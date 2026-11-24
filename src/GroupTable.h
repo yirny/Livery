@@ -288,7 +288,7 @@ namespace GroupTable
 		{
 			const auto version = a_json.find("version");
 			if (version == a_json.end() || !version->is_number_integer() || version->get<std::int64_t>() < 1 || version->get<std::int64_t>() > kVersion) {
-				return std::format("Its version is not a number from 1 to {}.", kVersion);
+				return std::format("Its version is not {} or an earlier one.", kVersion);
 			}
 			const auto next = a_json.find("nextKey");
 			if (next == a_json.end() || !next->is_number_unsigned() || next->get<std::uint64_t>() < 1 || next->get<std::uint64_t>() > 999'999'999) {

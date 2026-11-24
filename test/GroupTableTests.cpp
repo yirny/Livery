@@ -91,6 +91,31 @@ TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
 	CHECK_FALSE(GroupTable::CheckNames(table));
 }
 
+TEST_CASE("Commoners, right under Everyone, leaves out the hostile factions, soldiers and the court", "[groups]")
+{
+	const auto table = GroupTable::Presets();
+	REQUIRE(table.entries.size() > 1);
+	const auto& commoners = table.entries[1];
+	CHECK(commoners.key == "Commoners");
+	REQUIRE(commoners.conditions.size() == 1);
+	const auto& row = commoners.conditions[0];
+	CHECK(row.kind == GroupRules::Kind::kFaction);
+	CHECK(row.negated);
+	CHECK(row.forms.size() == GroupFactions::kHostile.size() + GroupFactions::kNotCommoners.size());
+	for (const auto& hostile : GroupFactions::kHostile) {
+		CHECK(std::ranges::find(row.forms, GroupFactions::FormOf(hostile)) != row.forms.end());
+	}
+	CHECK(std::ranges::find(row.forms, GroupFactions::FormOf({ "Dawnguard.esm", 0x003375, "" })) != row.forms.end());
+
+	const auto inGuards = [](std::uint32_t a_faction) { return a_faction == 0x86EEE; };
+	auto       resolved = row;
+	for (auto& form : resolved.forms) {
+		form.formID = form.ref.localID;  // as if every plugin loaded at index 00
+	}
+	CHECK(GroupRules::Fits({ resolved }, true, 0, [](std::uint32_t) { return false; }));
+	CHECK_FALSE(GroupRules::Fits({ resolved }, true, 0, inGuards));
+}
+
 TEST_CASE("An empty file is no file: the presets", "[groups]")
 {
 	Table table;
@@ -111,7 +136,7 @@ TEST_CASE("A file is read with the presets it lacks at the top", "[groups]")
 	CHECK(std::ranges::find(keys, "Forsworn") < std::ranges::find(keys, "Bandits"));
 
 	CHECK(Find(table, "Bandits")->name == "Highwaymen");
-	CHECK(Find(table, "Bandits")->conditions == GroupTable::Preset(GroupFactions::kPresets[10]).conditions);
+	CHECK(Find(table, "Bandits")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Bandits")).conditions);
 	CHECK(Find(table, "Thalmor")->removed);
 	CHECK(Find(table, "Thalmor")->name == "Thalmor");
 	CHECK(table.nextKey == 3);

@@ -192,8 +192,9 @@ necromancers have none; hostility comes from aggression), so the shipped list (�
 Livery's own `hostile` flag. While the hostile setting is off:
 
 - an NPC in any shipped hostile faction fits no group, a group without a Faction row included;
-- a group holding a hostile faction stays in the file and in the list, marked, and dresses no
-  one; its members are released as §6 says;
+- a group holding a hostile faction (in a Faction row not turned around: Commoners' `is none
+  of` row leaves them out and holds none) stays in the file and in the list, marked, and
+  dresses no one; its members are released as §6 says;
 - hostile presets are not offered and the faction picker lists no hostile faction.
 
 ## 8. Settings
@@ -259,12 +260,12 @@ The hostile factions (§7):
   the player takes.
 
 The presets, in the installed order, top to bottom (the lowest that fits gives a row, §5). Each
-key is the preset's name in English until the user renames it; each condition is one Faction
-row of a Skyrim.esm faction, Everyone's a Sex row:
+key is the preset's name in English until the user renames it; each condition is one row:
 
 | Key             | Condition                   |
 | --------------- | --------------------------- |
 | Everyone        | Sex is any of male, female  |
+| Commoners       | Faction is none of (below)  |
 | Farmers         | JobFarmerFaction            |
 | Miners          | JobMinerFaction             |
 | Merchants       | JobMerchantFaction          |
@@ -277,8 +278,14 @@ row of a Skyrim.esm faction, Everyone's a Sex row:
 | Bandits         | BanditFaction (hostile)     |
 | Forsworn        | ForswornFaction (hostile)   |
 
-- Everyone wins over none, for rain and cold layers over every NPC; a trade wins over
-  Merchants, which most shopkeepers are in too.
+- Commoners: the friendly NPCs who are neither soldiers nor nobles, for rain and cold layers over
+  town folk. Its row lists the hostile factions; the soldiers' IsGuardFaction,
+  CWImperialFaction, CWSonsFaction, ThalmorFaction, PenitusOculatusFaction, Dawnguard.esm's
+  DLC1HunterFaction (003375, the Dawnguard) and Dragonborn.esm's DLC2RavenRockGuardFaction
+  (0195AD); and the court's JobJarlFaction, JobStewardFaction, JobCourtWizardFaction and
+  JobHousecarlFaction, as no faction marks the nobility.
+- Everyone wins over none, for rain and cold layers over every NPC; Commoners over Everyone
+  alone; a trade wins over Merchants, which most shopkeepers are in too.
 - A preset has no outfit, so it dresses no one until the user gives it one.
 
 The picker's shipped factions (§9) and their labels (`LIVERY_STRINGS` texts) are settled at
