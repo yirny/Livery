@@ -6,7 +6,7 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built (§11 steps 0 to 5 done, 6a built): groups read from a `groups.json` written by hand
+Partly built (§11 steps 0 to 6a done): groups read from a `groups.json` written by hand
 dress the NPCs who fit and release them (§6); `GroupStore` writes the file, and the Groups tab
 (6b, 6c, 7) is not built. What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
@@ -385,9 +385,10 @@ Each step is a branch from `main`, built, checked and merged before the next.
    situation popup's conditions and the Add spell popup as before, in Vanilla and Nordic too.
 6. The window's groups, in three branches; each adds its texts to `LIVERY_STRINGS` with their
    Japanese lines:
-   - 6a. Built, not yet checked in game: `GroupStore`'s writes (Create, Apply of names,
-     conditions and order, Remove, RestorePresets, ForgetOutfit) over `GroupTable`'s edits,
-     their tests, and the Wardrobe's Remove taking the outfit off the groups' rows.
+   - 6a. Done: `GroupStore`'s writes (Create, Apply of names, conditions and order, Remove,
+     RestorePresets, ForgetOutfit) over `GroupTable`'s edits, their tests, and the Wardrobe's
+     Remove taking the outfit off the groups' rows. Checked: a bandit whose group's outfit was
+     removed wears Everyone's; groups.json untouched when no row held the outfit.
    - 6b. The Groups tab: the list and its order, `New Group...`, Remove, Restore Presets, why a
      group cannot dress, the presets' names shown in the chosen language.
    - 6c. The Edit group popup, the faction and race pickers, the factions' labels shown in the
