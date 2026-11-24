@@ -6,9 +6,9 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Not built. Built from `main` once custom situations (docs/custom-situations.md, branch
-`feature/custom-situations`) is in `main`: the editor and the situation registry it needs live
-there. Step 0 of §11 needs neither.
+Not built. What it builds on is in `main`: custom situations (docs/custom-situations.md, the
+editor and the situation registry) and layer outfits (docs/design.md §7 Layers). Step 0 of §11
+is done.
 
 ## 1. Scope
 
@@ -90,8 +90,11 @@ polled.
 - `rows` is apart from the definitions, by group key then situation key (`Situations::Name`,
   as the co-save's rows), so the rows alone can move to the co-save later. A row holds outfit
   ids, `random` and `chances`, the selection chances other than 100 by outfit id
-  (docs/situation-management-ui.md §1; the object left out when there are none); `chosen` is
-  each member's own and items left off are not stored (§1). An
+  (docs/situation-management-ui.md §1; the object left out when there are none). No `chosen` or
+  `chosenLayer` is stored: with random off the row wears the first base and the first layer on
+  its list (as `OutfitRows::SetRandom` sets them when random turns off), and the group's edits
+  keep at most one of each there; with random on each member keeps their own picks. Items left
+  off are not stored (§1). An
   outfit id the library no longer has is dropped at load (`OutfitRows::WithoutGone`); a
   situation key the registry does not know is kept and written back.
 - A group's name is unique among groups (ASCII case ignored).
@@ -114,27 +117,38 @@ polled.
   asks), not a child, not dead, and not assigned by hand (an assignment without a group
   marker). Someone assigned by hand never fits a group, whatever their rows hold. The hotkey's
   access setting gates the hotkey only and is not asked.
-- An NPC fits every group that can dress and whose conditions hold (decided 2026-11-21). Their
-  rows are merged per row (the Default and each situation): of the groups they fit that hold an
-  outfit in that row, the lowest in the list gives it, as in the Situation List. A guards
-  group's Default and an everyone group's Rain both reach a guard; with layer outfits
-  (docs/design.md §7 Layers) the rain gear goes over the armor. The merge takes the groups'
-  rows as plain values, tested without the engine.
-- When: at every 3D load (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
+- An NPC fits every group that can dress and whose conditions hold. Their rows are merged per
+  row (the Default and each situation) and per kind (docs/design.md §7 Layers): of the groups
+  they fit, the lowest in the list holding a base in that row gives its base, and the lowest
+  holding a layer gives its layer, as in the Situation List and as `OutfitRows::Resolve` and
+  `ResolveLayer` walk the two apart. A guards group's Default armor and an everyone group's
+  Default cloak (a layer) both reach a guard, the cloak over the armor; so does the everyone
+  group's Rain.
+- A merged row takes each kind's outfits, with their chances, from the group that gives that
+  kind. It is random when either of those rows is; a kind from a row with random off is then
+  its one outfit at the default chance, so it is always worn. The merge takes the groups' rows
+  as plain values, tested without the engine.
+- When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
+  (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
   (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to `groups.json`
-  took, and when either setting turns on. A member is judged again at each 3D load: someone
-  whose set of groups changed has the rows merged anew, and someone who fits none any more is
-  released.
-- The sink: with the feature off or no group that can dress (one atomic flag), it returns
-  before anything else, as today. Otherwise it puts the FormID on a pending list under a lock
-  and queues one SKSE task; the event names any reference and its thread is not documented, so
+  took, and when either setting turns on. Both events are needed (step 0): an NPC whose 3D
+  stayed loaded while the player stepped through a door gets the attach alone, and one who
+  follows the player into another cell the 3D load alone. A member is judged again at each:
+  someone whose set of groups changed has the rows merged anew, and someone who fits none any
+  more is released; an unchanged set does nothing, so the second of the two events for one NPC
+  costs a lookup.
+- The sinks: while the feature is off, or no group can dress and no member is left (one
+  atomic flag), they return before anything else, so play without groups costs what it does
+  today. Otherwise each puts the FormID on a pending list under a lock and queues one SKSE
+  task; the events name every reference of a cell and arrive on several threads (step 0), so
   the task, on the game thread, looks the actor up and filters. One member is dressed per
   task; the rest wait for the next.
 
 ## 6. Members
 
 A member is an ordinary assignment (`Assignments.cpp`) with the keys of the groups they fit:
-its rows are those groups' rows merged (§5), with its own `chosen` for a random row, its Default
+its rows are those groups' rows merged (§5), with its own picks (`chosen`, `chosenLayer`) for a
+random row, its Default
 with no outfit is what they wore when they fitted (`defaultPieces`), and the situation poll,
 the locks, the death release and the trade filter treat it as any other.
 
@@ -143,24 +157,32 @@ the locks, the death release and the trade filter treat it as any other.
 - Group removed or no longer able to dress: its members who fit another group have the rows
   merged anew without it. The rest, and every member when the feature is turned off, are
   released: in reach one per task; the others keep their record, marked for release, and are
-  released at their next 3D load.
+  released as they are met again (§5's attach or 3D load).
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. There is no other way to
   leave someone out.
 - Release everyone releases members as it releases anyone, and groups dress no one from then
   until a save is loaded, so the save made for an uninstall holds no one dressed again.
-- Lifetime, decided by step 0 of §11: when a task queued from the unload event still reaches
-  the actor and can release them, a member wears Livery's items only while their 3D is loaded
-  (released at unload, dressed again at load), which bounds the records and leaves nothing on
-  NPCs out of reach at an uninstall. Otherwise members stay dressed as anyone assigned by
-  hand, and the README's uninstall section says what stays on NPCs out of reach.
-- Co-save: `ASGN` v6 is unchanged and holds a member as any assignment. A record of its own,
+- Lifetime: a member wears Livery's items only while their cell is attached. As it detaches
+  (`TESCellAttachDetachEvent`, `attached` false) a task releases them, as Unassign does, and
+  their record goes; they are judged anew as it attaches again (§5). This bounds the records
+  and leaves nothing on NPCs out of reach at an uninstall. The detach is the signal, not the 3D
+  unload: in step 0 a guard whose 3D stayed loaded got no unload, while every NPC tried got the
+  detach, and its task still found them, 3D loaded, and released them, worn and carried.
+- A member who is the player's teammate at the detach (`Actor::IsPlayerTeammate`: a follower)
+  is not released then: every door detaches their cell, and they load in the next one. They
+  are released at the first detach after they stop being one. A follower who stops while out
+  of reach (left waiting until they go home) keeps the items until met again, as anyone
+  assigned by hand.
+- Co-save: `ASGN` v6 is unchanged and holds a member as any assignment; a save holds the
+  members whose cell was attached when it was made, and followers. A record of its own,
   written after it, names the members: entry count; per entry the actor FormID, a key count
   and the group keys (each as a situation key is written). A Livery that does not know it reads
   the members as assigned by hand. At load, a key whose group is gone or cannot dress is
   dropped and the rows merged anew; an entry with no key left marks the member for release.
 - A member whose reference is dynamic (`TESForm::IsDynamicForm`) is written to neither record:
-  the co-save cannot tell such ids apart. After a load they are met at 3D load as someone new.
+  the co-save cannot tell such ids apart. After a load they are met at attach or 3D load as
+  someone new.
 
 ## 7. Hostile factions
 
@@ -269,22 +291,28 @@ as `ItemChests` is (labels and tooltips to settle before the build):
 
 Each step is a branch from `main`, built, checked and merged before the next.
 
-0. In game, before any of it: (a) Release everyone with a dressed NPC out of reach, then what
-   they wear and keep when met again; (b) with a debug log on a branch that is not merged,
-   whether a task queued from `TESObjectLoadedEvent` with `loaded` false still finds the
-   actor and can release them, for a persistent and a leveled NPC. Decides §6's lifetime.
+0. Done in game: (a) Release everyone with a dressed NPC out of reach takes Livery's items off
+   them, worn and carried, as they are met again; (b) the events and the lifetime of §5 and §6,
+   from a debug log on a branch that is not merged (`debug/unload-release`). Not tried: a
+   dynamic reference.
 1. The access tier rename (§2).
 2. `GroupRules.h` and its tests (a new file in `CMakeLists.txt`'s test list), `GroupFactions.h`
    with the presets, `GroupStore` and its load at `kDataLoaded`. Checked by `ctest` and the
    log's load line.
 3. The two settings (§8).
-4. Fitting and members (§5, §6): the sink, the tasks, the group key, the co-save record, the
-   release paths, Release everyone. Checked in game with a `groups.json` written by hand:
-   bandits and guards dressed, a guard who fits an everyone group too wearing both groups'
-   rows, someone assigned by hand left alone, a save and a load, the feature turned off.
+4. Fitting and members (§5, §6), in two branches, each checked in game with a `groups.json`
+   written by hand:
+   - 4a. The sinks, the pending list, the tasks, the merge, the group keys, the co-save
+     record. Checked: bandits and guards dressed, a guard who fits an everyone group too
+     wearing both groups' rows, someone assigned by hand left alone, a save and a load.
+   - 4b. The release paths: the detach, a follower kept, a group removed or unable to dress,
+     the feature turned off, Release everyone, `Library::Remove`. Checked: members released as
+     the player leaves and dressed again on return, a follower dressed through doors, nothing
+     left on anyone after Release everyone, the feature turned off.
 5. The shared editor parts and the picker (§9), behavior unchanged.
 6. The Groups tab, the Edit group popup, the pickers.
-7. A group as the window's target (docs/target-switching.md §10 step 5).
+7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
+   steps 1 and 2 (the target dropdown).
 8. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, the README and the
    Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
 
@@ -295,5 +323,7 @@ To check while building step 4:
 - Whether a respawned leveled NPC keeps its reference with another sex or race.
 - Whether leveled guards are in their hold's crime faction for `Actor::IsInFaction`.
 - Whether `GetActorBase()->GetSex()` is the sex shown for a leveled NPC.
-- The thread `TESObjectLoadedEvent` arrives on, and the cost of the pending list while a cell
-  loads (every reference raises the event).
+- The cost of the pending list while a cell attaches (every reference raises both events).
+- Whether a task queued at the detach still finds a dynamic member.
+- Whether two SKSE tasks can run at once: in step 0 they ran on several thread IDs, around
+  loading screens too, while every game-thread contract assumes one at a time.
