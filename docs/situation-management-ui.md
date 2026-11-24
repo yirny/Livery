@@ -324,9 +324,12 @@ headings; with `Enable custom situations`, every situation but the Default has a
 the Default, the left column alone. The popup's edits (the name, Random Outfit, the
 selection weights, the conditions) are saved once it closes (§6). The left column:
 
-- `Name`, an underlined field (as the Save page's), its label with no icon. Ending the edit with it empty, or with a
-  name another situation has (ASCII case ignored), puts the previous name back; with that
-  empty too, `Unnamed Situation`. Enter or the field losing focus ends the edit, and the name
+- `Name`, an underlined field (as the Save page's), its label with no icon. Ending the edit with it empty, with a
+  name another situation has (ASCII case ignored), or with another preset's name as installed
+  it did not have as the edit began (`SituationTable::IsReservedName`), puts the previous name
+  back; with that empty too, `Unnamed Situation`. While such a name is typed, the field is red
+  with the reason under it (`A situation named "X" already exists.`, `The name "X" is reserved
+  for a preset situation.`) and Done is greyed with it (`SituationNameProblem`). Enter or the field losing focus ends the edit, and the name
   is saved as any edit is; no save starts while it is being typed. Under the Default's, after
   `SectionGap`, `This is #{Name}'s default outfit.` (`Theme::RunText`).
 - `Applies`: every situation's but the Default's is the Applies text with its links and the

@@ -314,7 +314,9 @@ makes that sort the one every page's list starts in when the window opens, writt
   - Save: writes the outfit as edited less its unticked pieces: the ticked pieces become its
     pieces in the library, for every actor and row that has it (unlike Apply, which leaves
     them off on one row only). Greyed until that differs from the library (icon, trimmed
-    name, ticked pieces), and with an empty name (`kNeedName`). A popup (`Save changes?`) lists
+    name, ticked pieces), with an empty name (`kNeedName`), and with one another outfit has,
+    the field red with the reason under it as it is typed (`OutfitNameProblem`, as the Save
+    page's). A popup (`Save changes?`) lists
     what changes under `Save your changes to #{Outfit}?`, one line each (`Items: N to M`,
     `New name: B`, `Icon: changed`, `N items from unloaded plugins stay in it.`); the
     buttons are `Confirm` / `Cancel`. When the save takes unticked items out of the outfit
@@ -373,7 +375,7 @@ makes that sort the one every page's list starts in when the window opens, writt
     `apply` and the row: the library write first (CLAUDE.md §2.1), a refused or failed one
     assigns nothing and shows the error; else through `Request::onManageApply` with the
     row. Greyed with no outfit selected, with no edited piece (`kNoLoadedPiece`), with
-    library edits and an empty name (`kNeedName`), and with no library edits while the actor
+    library edits and an empty name (`kNeedName`) or one another outfit has, and with no library edits while the actor
     wears the outfit now, every piece Livery put on still worn (`Request::piecesNotWorn` 0)
     and nothing else worn (`Request::extraWorn` 0), for the Default or a situation not
     removed, with the ticks that row's (`kWornAlready`), as Apply would change
