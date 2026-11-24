@@ -32,7 +32,9 @@ namespace RE
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
-// the Situation List's asks what applies now to onCheckSituations,
+// the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
+// order, Remove and Restore Presets to onGroupCreate, onGroupsOrder, onGroupRemove and
+// onGroupRestorePresets,
 // Apply and Restore go to
 // Request::onApply and Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
@@ -109,6 +111,18 @@ namespace CaptureWindow
 		std::vector<std::size_t> pieces;              // indices into Request::pieces of its loaded items, ascending, no repeats
 		std::size_t              unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
 		std::uint32_t            id = 0;              // Chests' id, handed back in ChestEdit::chest
+	};
+
+	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's
+	// order.
+	struct GroupInfo
+	{
+		std::string key;                // groups.json's, handed back to the handlers
+		std::string name;               // as shown (GroupTable::DisplayName)
+		bool        preset = false;     // one Livery installs, which Restore Presets brings back
+		bool        hasOutfit = false;  // an outfit in at least one row
+		std::string unable;             // why it dresses no one, a short note; "" when it can
+		std::size_t members = 0;        // the NPCs it dresses now, for Remove's popup
 	};
 
 	// What the chest editor saves.
@@ -287,6 +301,13 @@ namespace CaptureWindow
 		// a chest is loaded). Off, `chests` is empty.
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
+		// The NPC groups not removed (docs/npc-groups.md §9), in groups.json's order, and what
+		// Restore Presets would change on the Groups page, one line each (empty while every
+		// preset is as installed), with `offersGroups`: the Groups tab (Settings::NpcGroups at
+		// Open; never with `saveOnly`). Off, both are empty.
+		std::vector<GroupInfo>   groups;
+		std::vector<std::string> groupRestoreChanges;
+		bool                     offersGroups = false;
 		// Apply moves PieceGroup::kPlayer pieces to the NPC; off, the NPC gets copies.
 		bool movesFromPlayer = true;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
@@ -396,6 +417,18 @@ namespace CaptureWindow
 		std::function<void(const ChestEdit& edit)>   onChestUpdate;
 		std::function<void(std::uint32_t chest)>     onChestRemove;
 
+		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
+		// the New group popup's name (a group at the bottom with no conditions and no outfit),
+		// onGroupsOrder with the keys of `groups` in the order the user dragged them to, shortly
+		// after the last drop or as the page is left, onGroupRemove with the group Remove's popup
+		// confirmed, onGroupRestorePresets after Restore Presets' popup. Each writes groups.json
+		// first; a refused or failed write changes nothing. Each must end by calling SetOutfits(),
+		// with `groups` as written, or SetError(). Empty greys the button.
+		std::function<void(const std::string& name)>               onGroupCreate;
+		std::function<void(const std::vector<std::string>& order)> onGroupsOrder;
+		std::function<void(const std::string& key)>                onGroupRemove;
+		std::function<void()>                                      onGroupRestorePresets;
+
 		// Run on the game thread when the user ticks Live Preview: onPreviewOn
 		// with the ticked indices into `pieces` (ascending, maybe empty) returns
 		// "" once the preview is on, or why it cannot be (the tick then stays
@@ -456,6 +489,8 @@ namespace CaptureWindow
 		std::vector<SituationInfo>  situations;
 		std::vector<std::string>    restoreChanges;
 		std::vector<ChestInfo>      chests;  // empty while Request::offersChests is off
+		std::vector<GroupInfo>      groups;  // empty while Request::offersGroups is off, as groupRestoreChanges
+		std::vector<std::string>    groupRestoreChanges;
 		ActorSummary                actorSummary;
 		bool                        dressed = false;    // as Request::dressed
 		std::size_t                 piecesNotWorn = 0;  // as Request::piecesNotWorn
@@ -496,8 +531,9 @@ namespace CaptureWindow
 	// when gone; the Update tab is left when the wardrobe is empty), each
 	// list keeps its search, sort and folded headings, the Dress page drops ticks on
 	// pieces it no longer lists, the Situations page's edits start again from the rows and the
-	// situations (its selected situation and folded headings found again by key), and Manage
-	// Wardrobe's edits start again from the library, or
+	// situations (its selected situation and folded headings found again by key), the Groups
+	// page's order starts again from `list.groups` unless they are the groups it listed (its
+	// selection found again by key), and Manage Wardrobe's edits start again from the library, or
 	// the preview shows the Dress page's ticks when its outfit is gone. The heading of the pieces Livery put on
 	// from Request::wornOutfit takes the outfit's name now; when the outfit is gone they
 	// join the other worn pieces and Apply no longer offers to update it.

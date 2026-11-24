@@ -40,6 +40,7 @@
 	X(kPageDress, "Dress")                                                                                                          \
 	X(kPageWardrobe, "Wardrobe")                                                                                                    \
 	X(kPageSituations, "Situations")                                                                                                \
+	X(kPageGroups, "Groups")                                                                                                        \
 	X(kPageChests, "Chests")                                                                                                        \
 	X(kPageAppearance, "Appearance")                                                                                                \
 	X(kApply, "Apply")                                                                                                              \
@@ -505,6 +506,40 @@
 	X(kRestoreLineConditions, "{0}: conditions reset")                                                                                                                                                               \
 	X(kRestoreLineBoth, "{0}: name and conditions reset")
 
+// The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
+// Remove and Restore presets popups, and the preset groups' names, in GroupFactions::kPresets'
+// order (GroupTable::kPresetNames), each in English its key.
+#define LIVERY_STRINGS_GROUPS(X)                                                                                                                                               \
+	X(kGroupsSubtitle, "NPCs that match a group wear its outfits.")                                                                                                            \
+	X(kNewGroup, "New Group...")                                                                                                                                               \
+	X(kNameNewGroup, "Name the new group.")                                                                                                                                    \
+	X(kGroupNameHint, "Group Name")                                                                                                                                            \
+	X(kGroupsCount, "{0} groups")                                                                                                                                              \
+	X(kNoGroups, "No groups yet.")                                                                                                                                             \
+	X(kGroupNoOutfit, "No outfit")                                                                                                                                             \
+	X(kGroupNoConditions, "No conditions")                                                                                                                                     \
+	X(kGroupHostileOff, "Hostile NPCs excluded")                                                                                                                               \
+	X(kRemoveGroupQuestion, "Remove {0}?")                                                                                                                                     \
+	X(kGroupWornBy, "Worn by {0} NPCs")                                                                                                                                        \
+	X(kRestoreGroupBringsBack, "Restore Presets can bring this group back, but not its outfits.")                                                                              \
+	X(kRestoreGroupsHelp, "Restores the original names and conditions of preset groups.\nRemoved presets come back with no outfits.\nThe groups' outfits and order are kept.") \
+	X(kGroupPresetsAsInstalled, "No preset groups need restoring.")                                                                                                            \
+	X(kRestoreGroupsQuestion, "Restore the preset groups?")                                                                                                                    \
+	X(kGroupPresetNameReserved, "The name \"{0}\" is reserved for a preset group.")                                                                                            \
+	X(kGroupPresetEveryone, "Everyone")                                                                                                                                        \
+	X(kGroupPresetCommoners, "Commoners")                                                                                                                                      \
+	X(kGroupPresetFarmers, "Farmers")                                                                                                                                          \
+	X(kGroupPresetMiners, "Miners")                                                                                                                                            \
+	X(kGroupPresetMerchants, "Merchants")                                                                                                                                      \
+	X(kGroupPresetInnkeepers, "Innkeepers")                                                                                                                                    \
+	X(kGroupPresetBlacksmiths, "Blacksmiths")                                                                                                                                  \
+	X(kGroupPresetGuards, "Guards")                                                                                                                                            \
+	X(kGroupPresetImperialLegion, "Imperial Legion")                                                                                                                           \
+	X(kGroupPresetStormcloaks, "Stormcloaks")                                                                                                                                  \
+	X(kGroupPresetThalmor, "Thalmor")                                                                                                                                          \
+	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
+	X(kGroupPresetForsworn, "Forsworn")
+
 // Why a write to outfits.json, chests.json or groups.json was refused or failed, shown in the
 // window and logged.
 #define LIVERY_STRINGS_FILES(X)                                                                 \
@@ -668,6 +703,9 @@
 	X(kHudRemovedSituation, "Livery: removed the situation \"{0}\".")                                                \
 	X(kHudRemovedSituationFrom, "Livery: removed the situation \"{0}\"; cleared from {1} characters.")               \
 	X(kHudRestoredPresets, "Livery: restored the preset situations.")                                                \
+	X(kHudCreatedGroup, "Livery: created the group \"{0}\".")                                                        \
+	X(kHudRemovedGroup, "Livery: removed the group \"{0}\".")                                                        \
+	X(kHudRestoredGroupPresets, "Livery: restored the preset groups.")                                               \
 	X(kKeyNumber, "Key {0}")
 
 // The settings page on SKSE Menu Framework, drawn in the framework's font (Settings.cpp draws
@@ -763,6 +801,7 @@
 	LIVERY_STRINGS_CHESTS(X)       \
 	LIVERY_STRINGS_SITUATIONS(X)   \
 	LIVERY_STRINGS_CONDITIONS(X)   \
+	LIVERY_STRINGS_GROUPS(X)       \
 	LIVERY_STRINGS_FILES(X)        \
 	LIVERY_STRINGS_ITEMS(X)        \
 	LIVERY_STRINGS_CHARACTER(X)    \

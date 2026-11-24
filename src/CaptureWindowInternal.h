@@ -3,10 +3,10 @@
 
 // The capture window's constants, state and shared helpers, private to CaptureWindow.cpp
 // (the window and its tab column, the Dress and Save pages), OutfitPages.cpp (the
-// outfit browser and lists, the Load, the Wardrobe page and Edit pages) and
-// SituationPage.cpp (the Situations page). The helpers are defined in
-// CaptureWindow.cpp, the pages in OutfitPages.cpp and SituationPage.cpp; each definition
-// carries its comment.
+// outfit browser and lists, the Load, the Wardrobe page and Edit pages),
+// SituationPage.cpp (the Situations page), ChestPages.cpp (the Chests page and the chest
+// editor) and GroupPages.cpp (the Groups page). The helpers are defined in CaptureWindow.cpp,
+// the pages in their own files; each definition carries its comment.
 //
 // Contract: included after PCH.h. The functions that take a State run with State::mutex
 // held: the draw functions in the capture menu's PostDisplay, as CaptureWindow.h describes.
@@ -161,6 +161,7 @@ namespace CaptureWindow::Internal
 		kManage,      // the Wardrobe page
 		kEdit,        // the Wardrobe page's piece editor
 		kSituations,  // the Situations page
+		kGroups,      // the Groups page (docs/npc-groups.md §9)
 		kChests,      // the Chests page (docs/chest-ui.md)
 		kChestEdit,   // the chest editor, reached from the Chests page
 		kAppearance   // the window's skin and menu sounds (Settings)
@@ -337,6 +338,16 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 	};
 
+	// The Groups page's order as dragged, saved as it is edited (ScheduleAutosave), and its
+	// selection; a change a handler made (SetOutfits) takes the order from the request unless it
+	// lists the same groups.
+	struct GroupForm
+	{
+		std::vector<std::size_t>        order;      // indices into request.groups, top to bottom as shown
+		std::string                     selected;   // the selected group's key, which Remove is for; "" for none
+		std::array<char, kNameCapacity> newName{};  // the New group popup's field
+	};
+
 	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
 	// list follows a rename, an edit or a removal made with the window open.
 	struct ShownSource
@@ -399,6 +410,7 @@ namespace CaptureWindow::Internal
 		OutfitBrowser::State     manageBrowser;  // the Wardrobe page's
 		ManageForm               manage;
 		ChestForm                chest;
+		GroupForm                groupForm;
 		IconPicker               iconPicker;
 		int                      discardFor = -1;             // the outfit to select once Discard changes is chosen: index, -1 for none
 		std::string              manageApplyLabel;            // "Apply to #{Name}"
@@ -420,7 +432,7 @@ namespace CaptureWindow::Internal
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page or the chest editor saves its edits; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
-		const char*                 popupAfterSave = nullptr;  // the Situations page's popup to open once the running save took; nullptr for none
+		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
 		int                         recentreFrames = 0;        // frames left to pin the window to its place
 		std::optional<ImVec2>       placeCentre;               // where a pinned window's centre goes; none for the start place
 		ImVec2                      windowPos{};               // of the window in the last frame drawn
@@ -691,6 +703,27 @@ namespace CaptureWindow::Internal
 	// The chest's name and its items, read only, as the Load page's right column; `a_hint` as a
 	// field label while `a_index` is -1.
 	void DrawChestDetails(const State& a_state, int a_index, const char* a_hint);
+
+	// Height of a list of `a_rows` outfit rows (one at least) with no gap between them, exactly
+	// as tall as its rows, capped as FittedListHeight caps it with `a_reserved` pixels and the
+	// count line under it counted in.
+	float RowListHeight(std::size_t a_rows, float a_reserved);
+
+	// --- Groups page (GroupPages.cpp, docs/npc-groups.md §9) ------------------
+
+	void DrawGroupsPage(State& a_state);
+
+	// Starts the page's order from the request, keeping the order as dragged when the request
+	// lists the groups `a_before` listed (a change that left them as they were, such as another
+	// page's save); the selection stays while its group does.
+	void FillGroupForm(State& a_state, const std::vector<CaptureWindow::GroupInfo>& a_before);
+
+	// The page's order differs from groups.json's.
+	bool HasGroupEdits(const State& a_state);
+
+	// Saves the page's order now. Returns whether a save is on its way; the page takes no input
+	// until it ends.
+	bool SaveGroupEdits(State& a_state);
 
 	// the Wardrobe page's selected outfit differs from the library, or its rows from the actor's.
 	bool HasManageEdits(const State& a_state);

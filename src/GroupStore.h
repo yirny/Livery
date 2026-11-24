@@ -40,11 +40,12 @@ namespace GroupStore
 	//
 	// Each writes groups.json (docs/npc-groups.md §4) and only once the write took changes the
 	// table. Every refusal comes before the write: the file could not be read at Load, a group
-	// gone, or a name empty or another group's (GroupTable::CheckNames). Each returns why it
-	// refused or failed, in the chosen language, or nullopt. None re-judges the NPCs
-	// (GroupMembers::OnGroupsChanged).
+	// gone, a name empty or another group's (GroupTable::CheckNames), or a preset's name given to
+	// another group (GroupTable::IsReservedName). Each returns why it refused or failed, in the
+	// chosen language, or nullopt. None re-judges the NPCs (GroupMembers::OnGroupsChanged).
 
-	// One group's edit by the Groups tab: its name, and its conditions when given.
+	// One group's edit by the Groups tab: its name as the window shows it (a preset's name as
+	// installed is stored as its key, GroupTable::StoredName), and its conditions when given.
 	struct Edit
 	{
 		std::string                                 key;

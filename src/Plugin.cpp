@@ -35,7 +35,9 @@
 //                    Situation writes situations.json, clears the situation's rows
 //                    (Assignments::ForgetSituation) and takes those wearing it out of it as
 //                    Remove does; Restore Presets, New Situation and Duplicate write
-//                    situations.json; the settings page's
+//                    situations.json; the Groups page's New Group..., order, Remove and
+//                    Restore Presets write groups.json (GroupStore) and have the NPCs loaded
+//                    judged again (GroupMembers); the settings page's
 //                    Release everyone goes to Assignments
 //   Event sinks    - crosshair target, the capture hotkey
 //   Messaging      - situation data, outfit library and piece icon rules, settings page, sink and menu registration,
@@ -861,6 +863,57 @@ namespace
 		});
 	}
 
+	// Whether the open window lists the NPC groups (Request::offersGroups at Open).
+	bool g_groupsOffered = false;
+
+	// Why group `a_entry` dresses no one, as the Groups page's note, or "": no outfit, no
+	// condition (it fits no one), or a hostile faction while the hostile setting is off
+	// (docs/npc-groups.md §5, §7).
+	std::string UnableNote(const GroupTable::Table& table, const GroupTable::Entry& a_entry, bool hostileAllowed)
+	{
+		if (!GroupTable::HasOutfit(table, a_entry.key)) {
+			return Strings::Get(Strings::Text::kGroupNoOutfit);
+		}
+		if (a_entry.conditions.empty()) {
+			return Strings::Get(Strings::Text::kGroupNoConditions);
+		}
+		if (!hostileAllowed && GroupTable::HoldsHostile(a_entry)) {
+			return Strings::Get(Strings::Text::kGroupHostileOff);
+		}
+		return {};
+	}
+
+	// The groups not removed in groups.json's order, for the Groups page; empty while the window
+	// does not list them. Contract: game thread.
+	std::vector<CaptureWindow::GroupInfo> GroupInfos()
+	{
+		std::vector<CaptureWindow::GroupInfo> groups;
+		if (!g_groupsOffered) {
+			return groups;
+		}
+		const auto& table = GroupStore::Table();
+		const bool  hostileAllowed = Settings::HostileGroups();
+		for (const auto& entry : table.entries) {
+			if (entry.removed) {
+				continue;
+			}
+			groups.push_back({ .key = entry.key,
+				.name = GroupTable::DisplayName(entry),
+				.preset = !GroupTable::IsUser(entry),
+				.hasOutfit = GroupTable::HasOutfit(table, entry.key),
+				.unable = UnableNote(table, entry, hostileAllowed),
+				.members = Assignments::CountMembers(entry.key) });
+		}
+		return groups;
+	}
+
+	// What the Groups page's Restore Presets would change; empty while the window does not list
+	// the groups.
+	std::vector<std::string> GroupRestoreChanges()
+	{
+		return g_groupsOffered ? GroupTable::RestoreChanges(GroupStore::Table()) : std::vector<std::string>{};
+	}
+
 	// How the armor they wear differs from what Livery put on them, by `inventory`
 	// (CollectArmor): `notWorn`, Livery's pieces they wear no copy of (taken back in the trade
 	// menu, or taken off by another mod or by the player in their own inventory); `extra`, worn
@@ -1232,7 +1285,9 @@ namespace
 			.assigned = AssignedRows(choices),
 			.situations = SituationInfos(),
 			.restoreChanges = SituationStore::RestoreChanges(),
-			.chests = RebuiltChests(armors) };
+			.chests = RebuiltChests(armors),
+			.groups = GroupInfos(),
+			.groupRestoreChanges = GroupRestoreChanges() };
 		if (choices) {
 			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
 			list.dressed = choices->dressed;
@@ -1727,6 +1782,57 @@ namespace
 		};
 	}
 
+	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first and changes
+	// nothing on a refused or failed write; one that took has the NPCs loaded now judged again
+	// (GroupMembers::OnGroupsChanged), who wait while the window is open. The window, still open,
+	// shows the groups as written.
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachGroups(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		const auto actorID = actor.GetFormID();
+		request.groups = GroupInfos();
+		request.groupRestoreChanges = GroupRestoreChanges();
+		request.onGroupCreate = [actorID, armors](const std::string& name) {
+			if (const auto error = GroupStore::Create(name)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			Notify(Strings::Format(Strings::Text::kHudCreatedGroup, name));
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onGroupsOrder = [actorID, armors](const std::vector<std::string>& order) {
+			if (const auto error = GroupStore::Apply({}, order)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			logger::info("Livery: saved the groups' order");  // no HUD message: the page saves as it is edited
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onGroupRemove = [actorID, armors](const std::string& key) {
+			const auto& entries = GroupStore::Table().entries;
+			const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+			const auto  name = found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};  // read before Remove, which replaces the table
+			if (const auto error = GroupStore::Remove(key)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			Notify(Strings::Format(Strings::Text::kHudRemovedGroup, name));
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onGroupRestorePresets = [actorID, armors] {
+			if (const auto error = GroupStore::RestorePresets()) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			Notify(Strings::Get(Strings::Text::kHudRestoredGroupPresets));
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+	}
+
 	// The player's armor under Player's Inventory, for an NPC: the forms the NPC does
 	// not carry; the others are listed once, under the NPC's own headings. Returns the armor
 	// it added.
@@ -1798,6 +1904,8 @@ namespace
 			request.offersChests = true;
 			request.chests = ExistingChests(armors, request.pieces);
 		}
+		g_groupsOffered = !saveOnly && Settings::NpcGroups();
+		request.offersGroups = g_groupsOffered;
 		AttachSave(request, actor, armors, offered, choices);
 		if (saveOnly) {
 			request.saveOnly = true;
@@ -1811,6 +1919,9 @@ namespace
 			AttachSituations(request, actor, armors, offered);
 			if (request.offersChests) {
 				AttachChests(request, actor, armors);
+			}
+			if (request.offersGroups) {
+				AttachGroups(request, actor, armors);
 			}
 		}
 		BeginCamera(request, actor);

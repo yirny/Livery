@@ -115,6 +115,7 @@ else()
         src/Dressing.cpp
         src/FormPicker.cpp
         src/GroupMembers.cpp
+        src/GroupPages.cpp
         src/GroupStore.cpp
         src/Library.cpp
         src/MovementHold.cpp

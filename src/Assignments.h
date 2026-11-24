@@ -6,9 +6,11 @@
 #include "Situations.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Who Livery dresses in what (docs/design.md §2, §5, §7): kept in the SKSE co-save, put
@@ -138,6 +140,10 @@ namespace Assignments
 	// The keys of the groups they are a member of, in the list's order; empty for an actor
 	// assigned by hand, nullopt for one Livery does not dress. Contract: game thread.
 	std::optional<std::vector<std::string>> MemberGroups(RE::FormID a_actor);
+
+	// How many members the group with key `a_group` has among the records, for the Groups page's
+	// Remove popup. Contract: game thread.
+	std::size_t CountMembers(std::string_view a_group);
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their

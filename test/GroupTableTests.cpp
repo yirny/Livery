@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -9,6 +10,7 @@
 #include "GroupFactions.h"
 #include "GroupRules.h"
 #include "GroupTable.h"
+#include "Strings.h"
 
 namespace
 {
@@ -68,6 +70,71 @@ namespace
 		REQUIRE(at != std::string::npos);
 		return text.replace(at, a_from.size(), a_to);
 	}
+
+	// A language that names Everyone and Guards otherwise, every other text in English.
+	const char* French(Strings::Text a_text)
+	{
+		switch (a_text) {
+		case Strings::Text::kGroupPresetEveryone:
+			return "Tout le monde";
+		case Strings::Text::kGroupPresetGuards:
+			return "Gardes";
+		default:
+			return Strings::English(a_text);
+		}
+	}
+}
+
+TEST_CASE("Each preset's name as installed is its key in English", "[groups]")
+{
+	REQUIRE(GroupTable::kPresetNames.size() == GroupFactions::kPresets.size());
+	for (std::size_t i = 0; i < GroupTable::kPresetNames.size(); ++i) {
+		CHECK(std::string_view{ Strings::English(GroupTable::kPresetNames[i]) } == GroupFactions::kPresets[i].key);
+	}
+}
+
+TEST_CASE("A preset not renamed is shown in the chosen language and stored as its key", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	CHECK(GroupTable::DisplayName(*Find(table, "Everyone"), French) == "Tout le monde");
+	CHECK(GroupTable::DisplayName(*Find(table, "Bandits"), French) == "Highwaymen");  // renamed: as entered
+	CHECK(GroupTable::DisplayName(*Find(table, "user:2"), French) == "Whiterun guards");
+
+	CHECK(GroupTable::StoredName("Everyone", "Tout le monde", French) == "Everyone");
+	CHECK(GroupTable::StoredName("Everyone", "Everybody", French) == "Everybody");
+	CHECK(GroupTable::StoredName("user:2", "Tout le monde", French) == "Tout le monde");
+}
+
+TEST_CASE("A preset's name as installed is reserved for it, as its key or as shown", "[groups]")
+{
+	CHECK(GroupTable::IsReservedName("", "guards", French));
+	CHECK(GroupTable::IsReservedName("", "GARDES", French));
+	CHECK(GroupTable::IsReservedName("user:2", "Thalmor", French));  // a removed preset's too
+	CHECK_FALSE(GroupTable::IsReservedName("Guards", "Gardes", French));
+	CHECK_FALSE(GroupTable::IsReservedName("", "Whiterun guards", French));
+}
+
+TEST_CASE("Two groups shown under one name break the names' rule", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	Find(table, "user:2")->name = "gardes";
+	CHECK(GroupTable::CheckNames(table, French) == "A group named \"gardes\" already exists.");
+	CHECK_FALSE(GroupTable::CheckNames(table, Strings::English));
+}
+
+TEST_CASE("Restore Presets' lines name each preset that differs, in the list's order", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	CHECK(GroupTable::RestoreChanges(GroupTable::Presets()).empty());
+
+	Find(table, "Guards")->conditions.clear();
+	Find(table, "Guards")->name = "Watch";
+	Find(table, "Miners")->conditions.clear();
+	const auto lines = GroupTable::RestoreChanges(table);
+	CHECK(lines == std::vector<std::string>{ "Miners: conditions reset", "Watch: name and conditions reset", "Highwaymen: name reset", "Thalmor: restored" });
 }
 
 TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
