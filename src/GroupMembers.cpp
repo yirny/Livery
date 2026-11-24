@@ -423,6 +423,11 @@ namespace GroupMembers
 		SKSE::GetTaskInterface()->AddTask(ReadGroups);
 	}
 
+	void OnGroupsChanged()
+	{
+		SKSE::GetTaskInterface()->AddTask(ReadGroups);
+	}
+
 	void Resume()
 	{
 		Process();

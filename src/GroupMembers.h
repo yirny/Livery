@@ -32,6 +32,10 @@ namespace GroupMembers
 	// Queues an SKSE task. Any thread.
 	void OnOutfitsChanged();
 
+	// A write to groups.json took (GroupStore's writes): which groups can dress is read anew, and
+	// the NPCs loaded now are judged again. Queues an SKSE task. Any thread.
+	void OnGroupsChanged();
+
 	// Releases the members whose cell detached, then judges who still waits, up to the first NPC
 	// dressed or released; returns at once when nobody waits.
 	// Contract: game thread; the situation poll calls it, so the game is not paused or loading.

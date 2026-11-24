@@ -503,15 +503,18 @@
 	X(kRestoreLineConditions, "{0}: conditions reset")                                                                                                                                                               \
 	X(kRestoreLineBoth, "{0}: name and conditions reset")
 
-// Why a write to outfits.json or chests.json was refused or failed, shown in the window and
-// logged.
-#define LIVERY_STRINGS_FILES(X)                                                              \
-	X(kOutfitNameTaken, "An outfit named \"{0}\" already exists.")                           \
-	X(kOutfitNoLongerExists, "The outfit no longer exists.")                                 \
-	X(kChestNameTaken, "A chest named \"{0}\" already exists.")                              \
-	X(kChestNoLongerExists, "The chest no longer exists.")                                   \
-	X(kFileUnreadable, "Livery could not read {0}, so it changes nothing (see Livery.log).") \
-	X(kFileNotWritten, "Livery could not write {0} (see Livery.log).")                       \
+// Why a write to outfits.json, chests.json or groups.json was refused or failed, shown in the
+// window and logged.
+#define LIVERY_STRINGS_FILES(X)                                                                 \
+	X(kOutfitNameTaken, "An outfit named \"{0}\" already exists.")                              \
+	X(kOutfitNoLongerExists, "The outfit no longer exists.")                                    \
+	X(kChestNameTaken, "A chest named \"{0}\" already exists.")                                 \
+	X(kChestNoLongerExists, "The chest no longer exists.")                                      \
+	X(kGroupNameTaken, "A group named \"{0}\" already exists.")                                 \
+	X(kGroupNoLongerExists, "The group no longer exists.")                                      \
+	X(kGroupOrderMismatch, "The groups' order does not match the list. Open the window again.") \
+	X(kFileUnreadable, "Livery could not read {0}, so it changes nothing (see Livery.log).")    \
+	X(kFileNotWritten, "Livery could not write {0} (see Livery.log).")                          \
 	X(kCreatedInGame, "{0} was created in game and cannot be saved.")
 
 // What the window lists: SkyUI's armor types (the Type column), the enchanted mark's fallback

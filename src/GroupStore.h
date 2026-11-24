@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "GroupRules.h"
 #include "GroupTable.h"
 
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
 #include <vector>
 
 // The NPC groups (docs/npc-groups.md §4), the presets' and those the user defines, their order
@@ -30,4 +35,37 @@ namespace GroupStore
 	// The shipped hostile factions (GroupFactions::kHostile) whose plugins are loaded, by their
 	// FormIDs in this game's load order.
 	const std::vector<RE::FormID>& HostileFactions();
+
+	// --- Writes ---------------------------------------------------------------
+	//
+	// Each writes groups.json (docs/npc-groups.md §4) and only once the write took changes the
+	// table. Every refusal comes before the write: the file could not be read at Load, a group
+	// gone, or a name empty or another group's (GroupTable::CheckNames). Each returns why it
+	// refused or failed, in the chosen language, or nullopt. None re-judges the NPCs
+	// (GroupMembers::OnGroupsChanged).
+
+	// One group's edit by the Groups tab: its name, and its conditions when given.
+	struct Edit
+	{
+		std::string                                 key;
+		std::string                                 name;
+		std::optional<std::vector<GroupRules::Row>> conditions;
+	};
+
+	// A user's group at the bottom of the list, named `a_name`, with no conditions and no outfit.
+	std::optional<std::string> Create(const std::string& a_name);
+
+	// The groups' names and conditions as edited, and with `a_order` not empty the list in that
+	// order: the keys of every group not removed (GroupTable::Reorder).
+	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order);
+
+	// The group and its rows off the list: a user's for good, a preset as removed.
+	std::optional<std::string> Remove(const std::string& a_key);
+
+	// Every preset as installed (GroupTable::RestorePresets).
+	std::optional<std::string> RestorePresets();
+
+	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
+	// is written when no row holds it.
+	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit);
 }

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // FILE MAP
-//   Constants - file location
+//   Constants - file location, the refusal for a file that could not be read
 //   State     - the table as read, whether the file may be written
 //   Forms     - the FormIDs of the groups' factions and races in this game's load order
-//   API       - Load / WasLoaded / Table / HostileFactions
+//   File      - the checked write that every change goes through
+//   API       - Load / WasLoaded / Table / HostileFactions; Create / Apply / Remove /
+//               RestorePresets / ForgetOutfit
 //
 // The file's format and rules are in GroupTable.h.
 #include "PCH.h"
@@ -13,6 +15,8 @@
 
 #include "GroupTable.h"
 #include "PieceFile.h"
+#include "Strings.h"
+#include "Utils.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -23,7 +27,14 @@ namespace
 {
 	// --- Constants ------------------------------------------------------------
 
-	constexpr auto kGroupsFile = L"Data/SKSE/Plugins/Livery/groups.json";
+	constexpr auto        kGroupsFile = L"Data/SKSE/Plugins/Livery/groups.json";
+	constexpr const char* kGroupsName = "groups.json";
+
+	// Why nothing is written while the file could not be used (g_writable).
+	std::string Unreadable()
+	{
+		return Strings::Format(Strings::Text::kFileUnreadable, kGroupsName);
+	}
 
 	// --- State ----------------------------------------------------------------
 
@@ -69,6 +80,34 @@ namespace
 			}
 		}
 		return hostile;
+	}
+
+	// --- File -----------------------------------------------------------------
+
+	// Writes `a_table` through a temporary file (PieceFile::WriteText), and only once it took
+	// makes it the store's, its forms resolved. Returns why it refused or failed, or nullopt.
+	// Contract: every refusal comes before the write, the text read back as the next Load reads
+	// it included, so no write leaves a file the next session would refuse (CLAUDE.md §2.1).
+	std::optional<std::string> Commit(GroupTable::Table a_table)
+	{
+		if (!g_writable) {
+			return Unreadable();
+		}
+		if (auto problem = GroupTable::CheckNames(a_table)) {
+			return problem;
+		}
+		const auto        text = GroupTable::Serialize(a_table);
+		GroupTable::Table readBack;
+		if (const auto problem = GroupTable::Parse(text, readBack)) {
+			logger::error("groups.json was not written: it would not read back. {}", *problem);
+			return Strings::Format(Strings::Text::kFileNotWritten, kGroupsName);
+		}
+		if (auto problem = PieceFile::WriteText(GroupsPath(), text, kGroupsName)) {
+			return problem;
+		}
+		ResolveForms(a_table);
+		g_table = std::move(a_table);
+		return std::nullopt;
 	}
 }
 
@@ -124,5 +163,58 @@ namespace GroupStore
 	const std::vector<RE::FormID>& HostileFactions()
 	{
 		return g_hostile;
+	}
+
+	std::optional<std::string> Create(const std::string& a_name)
+	{
+		auto table = g_table;
+		GroupTable::AddUser(table, std::string(ExampleMod::TrimWhitespace(a_name)));
+		return Commit(std::move(table));
+	}
+
+	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order)
+	{
+		auto table = g_table;
+		for (const auto& [key, name, conditions] : a_edits) {
+			auto* entry = GroupTable::Find(table, key);
+			if (!entry || entry->removed) {
+				return Strings::Get(Strings::Text::kGroupNoLongerExists);
+			}
+			entry->name = std::string(ExampleMod::TrimWhitespace(name));
+			if (conditions) {
+				entry->conditions = *conditions;
+			}
+		}
+		if (!a_order.empty() && !GroupTable::Reorder(table, a_order)) {
+			return Strings::Get(Strings::Text::kGroupOrderMismatch);
+		}
+		return Commit(std::move(table));
+	}
+
+	std::optional<std::string> Remove(const std::string& a_key)
+	{
+		auto table = g_table;
+		if (!GroupTable::Remove(table, a_key)) {
+			return Strings::Get(Strings::Text::kGroupNoLongerExists);
+		}
+		return Commit(std::move(table));
+	}
+
+	std::optional<std::string> RestorePresets()
+	{
+		return Commit(GroupTable::RestorePresets(g_table));
+	}
+
+	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit)
+	{
+		auto table = g_table;
+		if (!GroupTable::ForgetOutfit(table, a_outfit)) {
+			return std::nullopt;
+		}
+		auto problem = Commit(std::move(table));
+		if (!problem) {
+			logger::info("Took the removed outfit {} off the groups' rows in groups.json", a_outfit);
+		}
+		return problem;
 	}
 }
