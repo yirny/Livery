@@ -379,7 +379,8 @@ Each step is a branch from `main`, built, checked and merged before the next.
      everyone; the feature and the hostile setting turned off; a member's outfit removed in
      the Wardrobe. A trip through a door releases and dresses again: the loading screen puts
      the detach and the attach in separate tasks.
-5. The shared editor parts and the picker (§9), behavior unchanged.
+5. Done: the shared editor parts and the picker (§9), behavior unchanged. Checked: the Edit
+   situation popup's conditions and the Add spell popup as before, in Vanilla and Nordic too.
 6. The Groups tab, the Edit group popup, the pickers, the presets' names and the factions'
    labels shown in the chosen language.
 7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
