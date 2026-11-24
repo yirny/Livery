@@ -22,7 +22,7 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
-//                 WearFor / HasMembers / MemberGroups / DressMember / ReleaseMember /
+//                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember /
 //                 ActorsWithSituations / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
@@ -2205,6 +2205,13 @@ namespace Assignments
 	{
 		const auto* assignment = FindAssignment(a_actor);
 		return assignment ? std::optional{ assignment->groups } : std::nullopt;
+	}
+
+	std::size_t CountMembers(std::string_view a_group)
+	{
+		return static_cast<std::size_t>(std::ranges::count_if(g_assignments, [a_group](const Assignment& a_assignment) {
+			return std::ranges::find(a_assignment.groups, a_group) != a_assignment.groups.end();
+		}));
 	}
 
 	bool DressMember(RE::Actor& a_actor, std::vector<std::string> a_groups, const OutfitRows::Rows& a_rows)

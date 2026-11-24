@@ -167,8 +167,12 @@ namespace GroupStore
 
 	std::optional<std::string> Create(const std::string& a_name)
 	{
+		auto name = std::string(ExampleMod::TrimWhitespace(a_name));
+		if (GroupTable::IsReservedName({}, name)) {
+			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
+		}
 		auto table = g_table;
-		GroupTable::AddUser(table, std::string(ExampleMod::TrimWhitespace(a_name)));
+		GroupTable::AddUser(table, std::move(name));
 		return Commit(std::move(table));
 	}
 
@@ -180,7 +184,13 @@ namespace GroupStore
 			if (!entry || entry->removed) {
 				return Strings::Get(Strings::Text::kGroupNoLongerExists);
 			}
-			entry->name = std::string(ExampleMod::TrimWhitespace(name));
+			const auto shown = std::string(ExampleMod::TrimWhitespace(name));
+			auto       stored = GroupTable::StoredName(key, shown);
+			// Only a name being given is refused for a preset's: one the file holds stays.
+			if (!ExampleMod::CaseInsensitiveEqual(stored, entry->name) && GroupTable::IsReservedName(key, stored)) {
+				return Strings::Format(Strings::Text::kGroupPresetNameReserved, shown);
+			}
+			entry->name = std::move(stored);
 			if (conditions) {
 				entry->conditions = *conditions;
 			}

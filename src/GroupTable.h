@@ -12,6 +12,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -38,7 +39,9 @@
 // (the conditions: GroupRules::ToJson). An entry's other fields are ignored.
 //
 // FILE MAP
-//   Table  - Entry / StoredRow / Table, the presets, the names' and dressing's rules
+//   Table  - Entry / StoredRow / Table, the presets
+//   Names  - a preset's name shown in the chosen language, the reserved names, the names' rule,
+//            Restore Presets' change lines; the dressing's rules
 //   Detail - the file's parse, piece by piece
 //   File   - Parse / Serialize
 //   Edits  - what GroupStore applies to a copy of its table before the write
@@ -106,25 +109,116 @@ namespace GroupTable
 		return found != GroupFactions::kPresets.end() ? &*found : nullptr;
 	}
 
+	// --- Names ------------------------------------------------------------------
+	//
+	// As situations.json keeps a preset situation's (SituationTable's Names): the file keeps a
+	// preset's name in English, its key, while the user has not renamed it, whatever the
+	// language. Such a name is shown in the chosen language (DisplayName), and one the window
+	// hands back unchanged is stored as the key again (StoredName).
+
+	// The presets' names as installed, in GroupFactions::kPresets' order; in English, its key.
+	inline constexpr std::array<Strings::Text, GroupFactions::kPresets.size()> kPresetNames{ Strings::Text::kGroupPresetEveryone,
+		Strings::Text::kGroupPresetCommoners, Strings::Text::kGroupPresetFarmers, Strings::Text::kGroupPresetMiners, Strings::Text::kGroupPresetMerchants,
+		Strings::Text::kGroupPresetInnkeepers, Strings::Text::kGroupPresetBlacksmiths, Strings::Text::kGroupPresetGuards,
+		Strings::Text::kGroupPresetImperialLegion, Strings::Text::kGroupPresetStormcloaks, Strings::Text::kGroupPresetThalmor,
+		Strings::Text::kGroupPresetBandits, Strings::Text::kGroupPresetForsworn };
+
+	// The place of the installed preset with key `a_key` in GroupFactions::kPresets, or nullopt.
+	inline std::optional<std::size_t> PresetIndex(std::string_view a_key)
+	{
+		const auto* preset = PresetOf(a_key);
+		return preset ? std::optional{ static_cast<std::size_t>(preset - GroupFactions::kPresets.data()) } : std::nullopt;
+	}
+
+	// The name shown for `a_entry`: a preset still named as installed in the language of
+	// `a_lookup`, any other as the file keeps it.
+	inline std::string DisplayName(const Entry& a_entry, SituationTable::Lookup a_lookup = Strings::Get)
+	{
+		if (const auto index = PresetIndex(a_entry.key); index && a_entry.name == a_entry.key) {
+			return a_lookup(kPresetNames[*index]);
+		}
+		return a_entry.name;
+	}
+
+	// The name the file keeps for `a_name`, as the window gives it for the group with key
+	// `a_key`: a preset's name as installed in the language of `a_lookup` is its key.
+	inline std::string StoredName(std::string_view a_key, std::string a_name, SituationTable::Lookup a_lookup = Strings::Get)
+	{
+		if (const auto index = PresetIndex(a_key); index && a_name == a_lookup(kPresetNames[*index])) {
+			return std::string{ a_key };
+		}
+		return a_name;
+	}
+
+	// Whether `a_name` is the name as installed of a preset other than the group with key `a_key`
+	// ("" for a new group), as its key or as shown in the language of `a_lookup` (ASCII case
+	// ignored). Such a name is kept for its preset, a removed one too, so Restore Presets never
+	// meets two groups of one name. Only a name being given is refused for it: a file written by
+	// hand may hold one, which Parse still reads.
+	inline bool IsReservedName(std::string_view a_key, std::string_view a_name, SituationTable::Lookup a_lookup = Strings::Get)
+	{
+		for (std::size_t i = 0; i < GroupFactions::kPresets.size(); ++i) {
+			const auto key = GroupFactions::kPresets[i].key;
+			if (key != a_key && (ExampleMod::CaseInsensitiveEqual(a_name, key) || ExampleMod::CaseInsensitiveEqual(a_name, a_lookup(kPresetNames[i])))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Why the names break the rules, or nullopt: every name has text, and no two groups not
-	// removed share one (ASCII case ignored). A sentence in the language of `a_lookup`: for the
-	// window, and with Strings::English for the log.
+	// removed share one, as the file keeps it or as shown in the language of `a_lookup` (ASCII
+	// case ignored). A sentence in that language: for the window, and with Strings::English for
+	// the log.
 	inline std::optional<std::string> CheckNames(const Table& a_table, SituationTable::Lookup a_lookup = Strings::Get)
 	{
-		const auto& entries = a_table.entries;
+		const auto&              entries = a_table.entries;
+		std::vector<std::string> shown;
 		for (const auto& entry : entries) {
 			if (ExampleMod::TrimWhitespace(entry.name).empty()) {
 				return a_lookup(Strings::Text::kNeedName);
 			}
+			shown.push_back(DisplayName(entry, a_lookup));
 		}
 		for (std::size_t i = 0; i < entries.size(); ++i) {
 			for (std::size_t j = i + 1; j < entries.size() && !entries[i].removed; ++j) {
-				if (!entries[j].removed && ExampleMod::CaseInsensitiveEqual(entries[i].name, entries[j].name)) {
-					return std::vformat(a_lookup(Strings::Text::kGroupNameTaken), std::make_format_args(entries[j].name));
+				if (!entries[j].removed &&
+					(ExampleMod::CaseInsensitiveEqual(entries[i].name, entries[j].name) || ExampleMod::CaseInsensitiveEqual(shown[i], shown[j]))) {
+					return std::vformat(a_lookup(Strings::Text::kGroupNameTaken), std::make_format_args(shown[j]));
 				}
 			}
 		}
 		return std::nullopt;
+	}
+
+	// What Restore Presets changes, one line per preset that differs from as installed, in the
+	// list's order, each under its name now (DisplayName), in the words of SituationTable's
+	// RestoreChanges: "Bandits: restored" for a removed one, else "Guards: name reset",
+	// "conditions reset" or "name and conditions reset". Empty while every preset is as
+	// installed.
+	inline std::vector<std::string> RestoreChanges(const Table& a_table)
+	{
+		using Strings::Text;
+		std::vector<std::string> lines;
+		for (const auto& entry : a_table.entries) {
+			const auto* preset = PresetOf(entry.key);
+			if (!preset) {
+				continue;
+			}
+			const auto installed = Preset(*preset);
+			const bool renamed = entry.name != installed.name;
+			const bool ruled = entry.conditions != installed.conditions;
+			if (entry.removed) {
+				lines.push_back(Strings::Format(Text::kRestoreLineRestored, DisplayName(entry)));
+			} else if (renamed && ruled) {
+				lines.push_back(Strings::Format(Text::kRestoreLineBoth, DisplayName(entry)));
+			} else if (renamed) {
+				lines.push_back(Strings::Format(Text::kRestoreLineName, DisplayName(entry)));
+			} else if (ruled) {
+				lines.push_back(Strings::Format(Text::kRestoreLineConditions, DisplayName(entry)));
+			}
+		}
+		return lines;
 	}
 
 	// Whether the group holds a hostile faction (GroupFactions::kHostile) in a Faction row not

@@ -10,8 +10,9 @@
 //                  does (RecordPadButton); FeedInput hands them and the cursor position to
 //                  ImGui, with keyboard navigation on
 //   Draw         - page switching, shared list and button-row helpers; the tab column
-//                  (the Dress page, the Wardrobe page, the Situations page, the Chests page while
-//                  Request::offersChests, Appearance) and its rule beside those pages; leaving a
+//                  (the Dress page, the Wardrobe page, the Situations page, the Groups page while
+//                  Request::offersGroups, the Chests page while Request::offersChests,
+//                  Appearance) and its rule beside those pages; leaving a
 //                  page with unsaved edits through the unsaved-changes alert (Save Changes,
 //                  Discard Changes, Back); mouse and key input over the game goes to onViewInput
 //   Capture page - the Dress page: the actor's pieces under a heading per group (their
@@ -39,7 +40,7 @@
 //                  INI at once (Settings); the window is drawn in a new skin from the next frame
 //   Outfit pages - the outfit browser and lists, the Load, the Wardrobe page and Edit pages:
 //                  OutfitPages.cpp; the Situations page: SituationPage.cpp; the Chests page and
-//                  the chest editor: ChestPages.cpp
+//                  the chest editor: ChestPages.cpp; the Groups page: GroupPages.cpp
 //   Menu sounds  - the game's menu sounds on Open and on clicks, unless turned off in Settings
 #include "PCH.h"
 
@@ -856,17 +857,19 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([] { CaptureWindow::Close(); });
 	}
 
-	// The Dress page, the Wardrobe page, the Situations page, the Chests page and Appearance
-	// have the tab column at the window's left edge; the pages they lead to do not.
+	// The Dress page, the Wardrobe page, the Situations page, the Groups page, the Chests page and
+	// Appearance have the tab column at the window's left edge; the pages they lead to do not.
 	bool HasTabs(Page a_page)
 	{
-		return a_page == Page::kCapture || a_page == Page::kManage || a_page == Page::kSituations || a_page == Page::kChests || a_page == Page::kAppearance;
+		return a_page == Page::kCapture || a_page == Page::kManage || a_page == Page::kSituations || a_page == Page::kGroups || a_page == Page::kChests ||
+		       a_page == Page::kAppearance;
 	}
 
-	// The Dress page, the Wardrobe page, the Situations page, the Chests page (Request::offersChests),
-	// then Appearance, each centred between the window's left edge and the rule. A click on
-	// another tab leaves the page for it (RequestLeave). Returns whether the keyboard focus is
-	// on a tab, which keeps an Up or Down move in the column (PushNavPart).
+	// The Dress page, the Wardrobe page, the Situations page, the Groups page
+	// (Request::offersGroups), the Chests page (Request::offersChests), then Appearance, each
+	// centred between the window's left edge and the rule. A click on another tab leaves the page
+	// for it (RequestLeave). Returns whether the keyboard focus is on a tab, which keeps an Up or
+	// Down move in the column (PushNavPart).
 	bool DrawTabColumn(State& a_state)
 	{
 		struct TabOption
@@ -875,10 +878,11 @@ namespace CaptureWindow::Internal
 			Strings::Text  name;
 			Page           page;
 		};
-		constexpr std::array<TabOption, 5> kTabs{ {
+		constexpr std::array<TabOption, 6> kTabs{ {
 			{ Theme::TabIcon::kDress, Strings::Text::kPageDress, Page::kCapture },
 			{ Theme::TabIcon::kWardrobe, Strings::Text::kPageWardrobe, Page::kManage },
 			{ Theme::TabIcon::kSituations, Strings::Text::kPageSituations, Page::kSituations },
+			{ Theme::TabIcon::kGroups, Strings::Text::kPageGroups, Page::kGroups },
 			{ Theme::TabIcon::kChests, Strings::Text::kPageChests, Page::kChests },
 			{ Theme::TabIcon::kAppearance, Strings::Text::kPageAppearance, Page::kAppearance },
 		} };
@@ -896,7 +900,7 @@ namespace CaptureWindow::Internal
 			if (a_state.request.saveOnly && (tab.page == Page::kManage || tab.page == Page::kSituations)) {
 				continue;
 			}
-			if (tab.page == Page::kChests && !a_state.request.offersChests) {
+			if ((tab.page == Page::kChests && !a_state.request.offersChests) || (tab.page == Page::kGroups && !a_state.request.offersGroups)) {
 				continue;
 			}
 			const bool selected = a_state.page == tab.page;
@@ -923,14 +927,17 @@ namespace CaptureWindow::Internal
 		}
 		const bool situations = a_state.page == Page::kSituations;
 		const bool chest = a_state.page == Page::kChestEdit;
+		const bool groups = a_state.page == Page::kGroups;
 		if (!a_state.error.empty()) {
 			// The last write was refused, and leaving again gives its edits up.
 			if (situations) {
 				FillSituationForm(a_state, a_state.request.situations);
 			} else if (chest) {
 				FillChestForm(a_state, a_state.chest.chest);
+			} else if (groups) {
+				FillGroupForm(a_state, {});
 			}
-		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state))) {
+		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state)) || (groups && SaveGroupEdits(a_state))) {
 			a_state.leave = a_leave;
 			a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
 			return;
@@ -1069,6 +1076,9 @@ namespace CaptureWindow::Internal
 			break;
 		case Page::kEdit:
 			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { OutfitRun(a_state.editTitle, a_state.manage.icon, a_state.manage.layer) }).Parts());
+			break;
+		case Page::kGroups:
+			Theme::HeadingText(Theme::HeadingIcon::kPeople, Strings::Get(Text::kPageGroups), Strings::Get(Text::kGroupsSubtitle));
 			break;
 		case Page::kChests:
 			{
@@ -2923,6 +2933,8 @@ namespace CaptureWindow
 			state.popupAfterSave = nullptr;
 			state.situationForm = {};
 			FillSituationForm(state, state.request.situations);
+			state.groupForm = {};
+			FillGroupForm(state, {});
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, state.request.actorName);
 			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, state.request.actorName);
 			state.manageApplyTip.clear();
@@ -2988,6 +3000,7 @@ namespace CaptureWindow
 			state.updateName = {};
 			state.manage = {};
 			state.situationForm = {};
+			state.groupForm = {};
 			state.pending.clear();
 			state.charByteCount = 0;
 		}
@@ -3069,6 +3082,8 @@ namespace CaptureWindow
 		request.restoreChanges = std::move(a_list.restoreChanges);
 		request.existingOutfits = std::move(a_list.existingOutfits);
 		request.chests = std::move(a_list.chests);
+		const auto groupsBefore = std::exchange(request.groups, std::move(a_list.groups));
+		request.groupRestoreChanges = std::move(a_list.groupRestoreChanges);
 		request.categories = std::move(a_list.categories);
 		if (!request.saveOnly) {  // a Save only window keeps its line: they dress as they please
 			request.actorSummary = std::move(a_list.actorSummary);
@@ -3107,6 +3122,7 @@ namespace CaptureWindow
 			OutfitBrowser::Rebuild(*browser, request);
 		}
 		FillSituationForm(state, situationsBefore);
+		FillGroupForm(state, groupsBefore);
 		if (a_list.createdSituation) {
 			SelectSituation(state, *a_list.createdSituation);
 		}
@@ -3340,6 +3356,9 @@ namespace CaptureWindow
 			break;
 		case Page::kSituations:
 			DrawSituationPage(state);
+			break;
+		case Page::kGroups:
+			DrawGroupsPage(state);
 			break;
 		case Page::kChests:
 			DrawChestsPage(state);

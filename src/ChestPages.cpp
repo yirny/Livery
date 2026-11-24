@@ -52,9 +52,6 @@ namespace CaptureWindow::Internal
 		return a_id != 0 && found != chests.end() ? static_cast<int>(found - chests.begin()) : -1;
 	}
 
-	// Height of a list of `a_rows` outfit rows (one at least) with no gap between them, exactly
-	// as tall as its rows, capped as FittedListHeight caps it with `a_reserved` pixels and the
-	// count line under it counted in.
 	float RowListHeight(std::size_t a_rows, float a_reserved)
 	{
 		Theme::PushSmallFont();
