@@ -27,6 +27,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace CaptureWindow::Internal
@@ -219,6 +220,16 @@ namespace CaptureWindow::Internal
 		std::optional<std::uint32_t> hoverColor;  // the colour the mouse was over last frame, which every icon shows
 	};
 
+	// A picker popup (DrawFormPicker) while it is open: its search, the entries it lists (indices
+	// into its source's entries) and its options' row as last drawn (px; 0 before). The source
+	// keeps the ticked ones.
+	struct FormPickerState
+	{
+		std::array<char, OutfitBrowser::kSearchCapacity> search{};
+		std::vector<std::size_t>                         shown;
+		float                                            optionsWidth = 0.0f;
+	};
+
 	// One situation of the Situations page as edited, in request.situations' order.
 	struct SituationEntry
 	{
@@ -282,15 +293,13 @@ namespace CaptureWindow::Internal
 		std::uint32_t chancesOpen = 0;
 		// The Add place popup's choice, in the order it shows them (request.places.At).
 		int placePick = 0;
-		// The Add spell popup: its search, Show all spells, Show player spells, the spells it lists
-		// (indices into the list OfferedSpells picks) and those ticked, in the order they were
+		// The Add spell popup: its picker (its shown entries index the list OfferedSpells picks),
+		// Show all spells, Show player spells, and the spells ticked, in the order they were
 		// ticked: copies, which stay as the search or the checkboxes change what is listed.
-		std::array<char, OutfitBrowser::kSearchCapacity> spellSearch{};
-		bool                                             spellShowAll = false;
-		bool                                             spellShowPlayer = false;
-		float                                            spellOptionsWidth = 0.0f;  // the two checkboxes' row as last drawn, px; 0 before
-		std::vector<std::size_t>                         spellShown;
-		std::vector<SituationRules::Spell>               spellPicks;
+		FormPickerState                    spellPicker;
+		bool                               spellShowAll = false;
+		bool                               spellShowPlayer = false;
+		std::vector<SituationRules::Spell> spellPicks;
 		// The Edit situation popup's conditions as last handed to Request::onCheckConditions, at
 		// `checkedAt` (ImGui::GetTime() seconds), with the ask's number and whether it was
 		// answered (SetConditionsHeld); the last answer taken: whether each condition is met now,
@@ -845,6 +854,65 @@ namespace CaptureWindow::Internal
 	float EndConditionBox(const ConditionBox& a_box);
 	// The width of a box whose content is `a_content` wide.
 	float ConditionBoxWidth(float a_content);
+
+	// --- Form picker (FormPicker.cpp) -----------------------------------------
+	//
+	// A popup that picks forms for a condition's row from a list (the Add spell popup): a line
+	// saying what it adds, a search, the source's options, the entries that match, each with a
+	// tick, how many are ticked with Clear All; Add, greyed with none ticked, / Cancel.
+
+	// An entry as a picker's list draws it.
+	struct PickerRow
+	{
+		const char*    name = "";       // a view into the source's entry
+		Theme::RowIcon icon;            // before its name; no key for none
+		bool           held = false;    // the row it adds to has it already: ticked, greyed, no click
+		bool           ticked = false;  // picked
+	};
+
+	// What a picker lists and picks: its entries, and the ones ticked, which it keeps across
+	// searches.
+	class FormPickerSource
+	{
+	public:
+		virtual ~FormPickerSource() = default;
+
+		virtual std::size_t      Count() const = 0;
+		virtual std::string_view Name(std::size_t a_entry) const = 0;  // what the search matches
+		virtual PickerRow        Row(std::size_t a_entry) const = 0;
+		virtual std::string      Tip(std::size_t a_entry) const = 0;  // on hover
+		virtual void             Toggle(std::size_t a_entry, bool a_ticked) = 0;
+		virtual std::size_t      Picked() const = 0;  // how many are ticked, those the search hides too
+		virtual void             ClearPicks() = 0;
+
+		// The options under the search, which change the entries: the width their row needs
+		// before it is drawn once (0 when it does not widen the popup), and their row. DrawOptions
+		// returns true when the entries changed.
+		virtual float OptionsWidthGuess() const { return 0.0f; }
+		virtual bool  DrawOptions() { return false; }
+		// Whether nothing is listed until something is typed.
+		virtual bool NeedsSearch() const { return false; }
+	};
+
+	// The texts of a picker: its popup's ID, the line over the search, the count line's wording
+	// for one and for several ({0}), the line past the most it lists ({0} how many more), and
+	// Add's reason while none is ticked.
+	struct FormPickerTexts
+	{
+		const char*   popup;
+		std::string   lead;
+		Strings::Text oneSelected;
+		Strings::Text selected;
+		Strings::Text more;
+		Strings::Text needPick;
+	};
+
+	// Opens picker `a_popup` with nothing typed, the search focused, the list from `a_source`.
+	void OpenFormPicker(State& a_state, FormPickerState& a_picker, const FormPickerSource& a_source, const char* a_popup);
+
+	// The picker popup, opened by OpenFormPicker. Returns true on Add; the source holds the ticked
+	// entries.
+	bool DrawFormPicker(State& a_state, FormPickerState& a_picker, FormPickerSource& a_source, const FormPickerTexts& a_texts);
 
 	// --- the Situations page (SituationPage.cpp) --------------------------------
 

@@ -247,14 +247,13 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   first and end with `SetOutfits`, as the chests'.
 - **Edit group popup**: the name and the conditions, in the condition editor's look (a box per
   row, `is` / `is not` / `is any of` / `is none of`, forms with ×, `Add Condition...`). The
-  drawing is the tab's own over `GroupRules`; the parts it shares with the Situations page
-  (the operator dropdown, the values dropdown, the remove cross, the box) move out of
-  `SituationPage.cpp`'s file scope in a change of their own, with no change in behavior. The
-  situation kinds are not extended: a group's kinds never reach situations.json or
-  `Situations::RowHolds`.
-- **Pickers**: the Add spell popup's structure (search, tick rows, the count line, Clear All,
-  Add) becomes a picker over a name, a form and an icon, in a change of its own with no change
-  in behavior, then lists factions and races too.
+  drawing is the tab's own over `GroupRules`, with the parts it shares with the Situations page
+  (`src/ConditionParts.cpp`: the operator dropdown, the values dropdown over `ValueOption`s,
+  the form list's frame, the box). The situation kinds are not extended: a group's kinds never
+  reach situations.json or `Situations::RowHolds`.
+- **Pickers**: a picker popup (`src/FormPicker.cpp`, `DrawFormPicker` over a
+  `FormPickerSource`: search, options, tick rows, the count line, Clear All, Add) is the Add
+  spell popup's structure; a faction and a race source join the spells'.
   - Factions: the shipped list (§10; hostile ones only with the setting), the factions of the
     window's NPC (`Actor::VisitFactions`; `TESFullName`, else the plugin and the FormID, as
     the engine keeps no editor ID for a faction), and the factions the existing groups hold.
