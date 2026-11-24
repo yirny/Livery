@@ -2,7 +2,7 @@
 //
 // FILE MAP
 //   Constants  - the INI's sections, keys and defaults (kIniKeys, with the comments a new
-//                file gets), the setting options, the NPC groups
+//                file gets), the setting options, the access tiers
 //   State      - each setting as last read or chosen, in atomics the game and render threads share
 //   Keys       - the hotkey's modifiers and key names; the controller hotkey's buttons
 //   INI        - Livery.ini's own writer (WriteIniValues: one read and one write, in the file's
@@ -256,21 +256,21 @@ namespace
 		{ L"Off", Strings::Text::kSetDisabled },
 	} };
 
-	struct NpcGroupSetting
+	struct AccessTierSetting
 	{
 		const wchar_t* key;
 		Strings::Text  label;
 		Strings::Text  who;            // the tooltip's first line
 		NpcAccess      defaultAccess;  // keep in step with kIniKeys
 	};
-	// In NpcGroup order.
-	constexpr std::array<NpcGroupSetting, 3> kNpcGroups{ {
+	// In AccessTier order.
+	constexpr std::array<AccessTierSetting, 3> kAccessTiers{ {
 		{ kFollowersAndSpouseKey, Strings::Text::kSetFollowers, Strings::Text::kSetFollowersWho, NpcAccess::kFull },
 		{ kFriendsKey, Strings::Text::kSetFriends, Strings::Text::kSetFriendsWho, NpcAccess::kSaveOnly },
 		{ kOtherNpcsKey, Strings::Text::kSetOtherNpcs, Strings::Text::kSetOtherNpcsWho, NpcAccess::kDisabled },
 	} };
 
-	std::array<std::atomic<NpcAccess>, kNpcGroups.size()> g_npcAccess{ NpcAccess::kFull, NpcAccess::kSaveOnly, NpcAccess::kDisabled };
+	std::array<std::atomic<NpcAccess>, kAccessTiers.size()> g_npcAccess{ NpcAccess::kFull, NpcAccess::kSaveOnly, NpcAccess::kDisabled };
 
 	using Settings::UnusedSlots;
 
@@ -651,25 +651,25 @@ namespace
 		}
 	}
 
-	void SaveNpcAccess(std::size_t a_group, NpcAccess a_access)
+	void SaveNpcAccess(std::size_t a_tier, NpcAccess a_access)
 	{
-		WriteIniValue(kIniSection, kNpcGroups[a_group].key, kNpcAccessOptions[static_cast<std::size_t>(a_access)].iniValue);
+		WriteIniValue(kIniSection, kAccessTiers[a_tier].key, kNpcAccessOptions[static_cast<std::size_t>(a_access)].iniValue);
 	}
 
-	// A missing key or a value Livery does not know keeps the group's default.
+	// A missing key or a value Livery does not know keeps the tier's default.
 	void LoadNpcAccess()
 	{
-		for (std::size_t group = 0; group < kNpcGroups.size(); ++group) {
+		for (std::size_t tier = 0; tier < kAccessTiers.size(); ++tier) {
 			wchar_t value[16]{};
-			::GetPrivateProfileStringW(kIniSection, kNpcGroups[group].key, L"", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
-			auto access = kNpcGroups[group].defaultAccess;
+			::GetPrivateProfileStringW(kIniSection, kAccessTiers[tier].key, L"", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+			auto access = kAccessTiers[tier].defaultAccess;
 			for (std::size_t option = 0; option < kNpcAccessOptions.size(); ++option) {
 				if (_wcsicmp(value, kNpcAccessOptions[option].iniValue) == 0) {
 					access = static_cast<NpcAccess>(option);
 				}
 			}
-			g_npcAccess[group] = access;
-			logger::info("{} = {}", Strings::English(kNpcGroups[group].label), Strings::English(kNpcAccessOptions[static_cast<std::size_t>(access)].label));
+			g_npcAccess[tier] = access;
+			logger::info("{} = {}", Strings::English(kAccessTiers[tier].label), Strings::English(kNpcAccessOptions[static_cast<std::size_t>(access)].label));
 		}
 	}
 
@@ -892,9 +892,9 @@ namespace
 		SaveFlag(kSituationsSection, kNotifyChangesKey, false);
 		g_unusedSlots = kDefaultUnusedSlots;
 		SaveUnusedSlots(kDefaultUnusedSlots);
-		for (std::size_t group = 0; group < kNpcGroups.size(); ++group) {
-			g_npcAccess[group] = kNpcGroups[group].defaultAccess;
-			SaveNpcAccess(group, kNpcGroups[group].defaultAccess);
+		for (std::size_t tier = 0; tier < kAccessTiers.size(); ++tier) {
+			g_npcAccess[tier] = kAccessTiers[tier].defaultAccess;
+			SaveNpcAccess(tier, kAccessTiers[tier].defaultAccess);
 		}
 		g_npcReaction = true;
 		SaveFlag(kIniSection, kNpcReactionKey, true);
@@ -1064,7 +1064,7 @@ namespace
 		ImGuiMCP::SameLine();
 	}
 
-	// One dropdown per NPC group, their labels right-aligned so the dropdowns line up; a
+	// One dropdown per access tier, their labels right-aligned so the dropdowns line up; a
 	// choice takes effect at the next hotkey press.
 	// Contract: render thread (RenderSettings).
 	void RenderNpcAccess()
@@ -1072,21 +1072,21 @@ namespace
 		constexpr float kComboWidthEms = 10.0f;  // the dropdown's width, of the font size
 
 		float labelColumn = 0.0f;
-		for (const auto& setting : kNpcGroups) {
+		for (const auto& setting : kAccessTiers) {
 			labelColumn = (std::max)(labelColumn, ImGuiMCP::CalcTextSize(PageText(setting.label)).x);
 		}
-		for (std::size_t group = 0; group < kNpcGroups.size(); ++group) {
-			const auto& setting = kNpcGroups[group];
-			const auto  current = static_cast<std::size_t>(g_npcAccess[group].load());
+		for (std::size_t tier = 0; tier < kAccessTiers.size(); ++tier) {
+			const auto& setting = kAccessTiers[tier];
+			const auto  current = static_cast<std::size_t>(g_npcAccess[tier].load());
 			LabelBefore(PageText(setting.label), labelColumn);
-			ImGuiMCP::PushID(static_cast<int>(group));
+			ImGuiMCP::PushID(static_cast<int>(tier));
 			ImGuiMCP::SetNextItemWidth(ImGuiMCP::GetFontSize() * kComboWidthEms);
 			if (ImGuiMCP::BeginCombo("##NpcAccess", PageText(kNpcAccessOptions[current].label))) {
 				for (std::size_t option = 0; option < kNpcAccessOptions.size(); ++option) {
 					if (ImGuiMCP::Selectable(PageText(kNpcAccessOptions[option].label), option == current)) {
 						const auto access = static_cast<NpcAccess>(option);
-						g_npcAccess[group] = access;
-						SaveNpcAccess(group, access);
+						g_npcAccess[tier] = access;
+						SaveNpcAccess(tier, access);
 						logger::info("{} = {} ({})", Strings::English(setting.label), Strings::English(kNpcAccessOptions[option].label), kMenuSource);
 					}
 				}
@@ -1553,9 +1553,9 @@ namespace Settings
 		return modifier == kNoGamepadButton || IsGamepadModifierHeld(modifier);
 	}
 
-	NpcAccess AccessOf(NpcGroup a_group)
+	NpcAccess AccessOf(AccessTier a_tier)
 	{
-		return g_npcAccess[static_cast<std::size_t>(a_group)].load();
+		return g_npcAccess[static_cast<std::size_t>(a_tier)].load();
 	}
 
 	UnusedSlots UnusedSlotsMode()

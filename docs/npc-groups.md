@@ -23,9 +23,8 @@ is done.
 
 - The feature's code: `GroupRules` (the model, a pure header), `GroupFactions` (the shipped
   factions and presets), `GroupStore` (`groups.json`), `GroupPages.cpp` (the tab).
-- `Settings::NpcGroup`, `AccessOf`, `kNpcGroups` and `GroupOf` (the hotkey's access per kind of
-  NPC, docs/design.md "group") are renamed to an access tier (`Settings::AccessTier`, ...) in a
-  change of their own before anything else, so "group" means one thing.
+- The hotkey's access per kind of NPC is an access tier (`Settings::AccessTier`, `TierOf`,
+  docs/design.md), so "group" means one thing.
 - `CaptureWindow::PieceGroup` (the Dress page's item groups) keeps its name.
 
 ## 3. Conditions
@@ -295,7 +294,7 @@ Each step is a branch from `main`, built, checked and merged before the next.
    them, worn and carried, as they are met again; (b) the events and the lifetime of §5 and §6,
    from a debug log on a branch that is not merged (`debug/unload-release`). Not tried: a
    dynamic reference.
-1. The access tier rename (§2).
+1. Done: the access tier rename (§2).
 2. `GroupRules.h` and its tests (a new file in `CMakeLists.txt`'s test list), `GroupFactions.h`
    with the presets, `GroupStore` and its load at `kDataLoaded`. Checked by `ctest` and the
    log's load line.

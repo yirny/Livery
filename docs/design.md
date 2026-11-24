@@ -263,13 +263,13 @@ the menu closes.
 
 With nothing under the crosshair, or anything but a person (`TESObjectREFR::IsHumanoid`, the
 `ActorTypeNPC` keyword: not a horse or a creature), the hotkey opens the window on the player,
-always Full management. An NPC falls in the first group that fits, read at the
-hotkey press (`GroupOf` in `src/Plugin.cpp`): followers and spouse (teammate flag or
+always Full management. An NPC falls in the first access tier that fits, read at the
+hotkey press (`TierOf` in `src/Plugin.cpp`): followers and spouse (teammate flag or
 `PlayerMarriedFaction`), friends (`BGSRelationship::GetRelationship` of `Actor::GetTemplateBase`
 and the player's base at Friend or better; no record is Acquaintance), other NPCs. Relationship
 data is not stored for templated actors and what scripts set on one is gone when the game
 session ends (CK wiki, GetRelationshipRank), so such an NPC may count as other NPCs after a
-restart. Each group has an access in `[General]` (`Settings::AccessOf`), defaults in brackets:
+restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults in brackets:
 `FollowersAndSpouse` (`Full`), `Friends` (`SaveOnly`), `OtherNPCs` (`Off`). Children are refused first.
 
 - `Full`: the whole window. `Off`: a HUD message, no window.
@@ -279,7 +279,7 @@ restart. Each group has an access in `[General]` (`Settings::AccessOf`), default
   the game running and never calls `OutfitPreview`, so the inventory stays untouched. An Update of the
   outfit the NPC wears still redresses them, as for every wearer of an updated outfit.
 
-The group is read only there: outfits an NPC already wears stay on when their group changes,
+The tier is read only there: outfits an NPC already wears stay on when their tier changes,
 and a Save only NPC in a Livery outfit is released by Full management or Release everyone.
 
 ### Items
