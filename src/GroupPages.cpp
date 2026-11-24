@@ -7,9 +7,9 @@
 //   Constants - the page's popups and the drag's payload
 //   Form      - the page's order and selection from the request, what differs from it, why a
 //               name cannot be given
-//   List      - the groups top to bottom, each with why it dresses no one at its right end; a
-//               click selects one, a drag by its grip moves it (the order, saved shortly after
-//               the drop, or as the page is left)
+//   List      - the Group List (?) label, then the groups top to bottom, each with why it
+//               dresses no one at its right end, greyed; a click selects one, a drag by its grip
+//               moves it (the order, saved shortly after the drop, or as the page is left)
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes)
 //   Page      - the list, New Group... / Exit, Remove at the row's left end, Restore Presets (?)
@@ -127,7 +127,7 @@ namespace CaptureWindow::Internal
 			ImGui::PushID(group.key.c_str());
 			const float top = ImGui::GetCursorScreenPos().y;
 			const bool  clicked = Theme::OutfitRow(group.name.c_str(), group.key == a_state.groupForm.selected,
-				{ .trailing = group.unable.empty() ? nullptr : group.unable.c_str() }, a_place % 2 == 1, Theme::Grip::kEdge, &kGroupIcon);
+				{ .trailing = group.unable.empty() ? nullptr : group.unable.c_str(), .trailingDim = true }, a_place % 2 == 1, Theme::Grip::kEdge, &kGroupIcon);
 			if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 				const GroupPayload payload{ .group = index };
 				ImGui::SetDragDropPayload(kGroupPayload, &payload, sizeof(payload));
@@ -151,11 +151,16 @@ namespace CaptureWindow::Internal
 			return clicked;
 		}
 
-		// The groups in the page's order over their count line. A click selects a group, or
-		// another click on it lets it go.
+		// The Group List (?) label, then the groups in the page's order over their count line. A
+		// click selects a group, or another click on it lets it go.
 		void DrawGroupList(State& a_state)
 		{
 			auto& form = a_state.groupForm;
+			Theme::LabelText(Strings::Get(Text::kGroupList));
+			const bool helpHovered = Theme::LabelHelpMark();
+			if (FocusStandIn("##listHelp") || helpHovered) {
+				DrawHelpTooltip(Strings::Get(Text::kGroupListHelp));
+			}
 			// No gap between rows, as the chest list's; popped before EndList.
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 			std::optional<std::size_t> clicked;
