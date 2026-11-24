@@ -16,13 +16,13 @@
 //   Co-save     - save, load (version 6; the rows of situations removed in situations.json
 //                 or unknown to this version dropped, but a user's situation's kept while
 //                 situations.json cannot be read),
-//                 the items the rows' outfits leave off, their selection chances and the layers
-//                 in records of their own, revert
+//                 the items the rows' outfits leave off, their selection chances, the layers and
+//                 the NPC groups' members in records of their own, revert
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
-//                 WearFor /
+//                 WearFor / HasMembers / MemberGroups / DressMember / ReleaseMember /
 //                 ActorsWithSituations / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
@@ -68,6 +68,12 @@ namespace
 	constexpr std::uint32_t kChancesVersion = 1;  // the only version read
 	constexpr std::uint32_t kLayersRecord = 'LAYR';
 	constexpr std::uint32_t kLayersVersion = 1;  // the only version read
+	constexpr std::uint32_t kMembersRecord = 'GRPM';
+	constexpr std::uint32_t kMembersVersion = 1;  // the only version read
+
+	// A reference made during play (a leveled spawn) has a FormID from here up; the game may
+	// give it to another reference later.
+	constexpr RE::FormID kFirstDynamicForm = 0xFF000000;
 
 	// --- Records --------------------------------------------------------------
 
@@ -106,6 +112,10 @@ namespace
 		// while situations.json could not be read (SituationTable::KeepsUnknownRow), written
 		// back on save; never worn or shown. Each holds something (HoldsSomething).
 		std::vector<KeptRow> kept;
+		// The keys of the NPC groups (GroupTable::Entry::key) whose merged rows `rows` are, in the
+		// list's order; empty for an actor the user assigned by hand. A member's rows change
+		// only by DressMember, and the first edit by hand makes them the user's (LeaveGroups).
+		std::vector<std::string> groups;
 	};
 
 	// Contract: game thread only.
@@ -121,6 +131,10 @@ namespace
 	std::mutex              g_managedLock;
 	std::vector<RE::FormID> g_managed;
 	std::vector<RE::FormID> g_dressed;
+
+	// Whether any assignment is a group's member. Contract: written on the game thread
+	// (SyncManaged), read by GroupMembers' sinks, whose thread is not documented, hence atomic.
+	std::atomic<bool> g_hasMembers{ false };
 
 	// Contract: game thread only. The NPC whose locks are off for the preview, or 0.
 	RE::FormID g_suspended = 0;
@@ -180,6 +194,7 @@ namespace
 		std::lock_guard lock{ g_managedLock };
 		g_managed.clear();
 		g_dressed.clear();
+		g_hasMembers = std::ranges::any_of(g_assignments, [](const Assignment& a_assignment) { return !a_assignment.groups.empty(); });
 		for (const auto& assignment : g_assignments) {
 			if (assignment.actor == kPlayerRef) {
 				continue;
@@ -189,6 +204,27 @@ namespace
 				g_dressed.push_back(assignment.actor);
 			}
 		}
+	}
+
+	// The user edits a member's rows by hand: they are the user's from here, and no group
+	// dresses or releases them again. Returns whether they were a member.
+	// Contract: SyncManaged follows when this returns true.
+	bool LeaveGroups(Assignment& a_assignment)
+	{
+		if (a_assignment.groups.empty()) {
+			return false;
+		}
+		a_assignment.groups.clear();
+		logger::info("{:08X} is no longer dressed by NPC groups: assigned by hand", a_assignment.actor);
+		return true;
+	}
+
+	// A member whose reference was made during play is not written to the co-save: its FormID
+	// may be another reference's in the next session, and its group dresses it again when it
+	// loads.
+	bool IsStored(const Assignment& a_assignment)
+	{
+		return a_assignment.groups.empty() || a_assignment.actor < kFirstDynamicForm;
 	}
 
 	bool IsManaged(RE::FormID a_actor)
@@ -1056,6 +1092,9 @@ namespace
 	void ForEachStoredRow(Call&& a_call)
 	{
 		for (const auto& assignment : g_assignments) {
+			if (!IsStored(assignment)) {
+				continue;
+			}
 			for (std::size_t i = 0; i < assignment.rows.size(); ++i) {
 				a_call(assignment.actor, Situations::Name(static_cast<Situation>(i)), assignment.rows[i]);
 			}
@@ -1140,7 +1179,7 @@ namespace
 
 	bool HasLayerState(const Assignment& a_assignment)
 	{
-		return a_assignment.layerRow.has_value() || a_assignment.overOwn;
+		return IsStored(a_assignment) && (a_assignment.layerRow.has_value() || a_assignment.overOwn);
 	}
 
 	void SaveLayers(SKSE::SerializationInterface* a_intfc)
@@ -1178,18 +1217,55 @@ namespace
 		}
 	}
 
+	// Record GRPM v1, written after ASGN while an assignment is an NPC group's member
+	// (Assignment::groups): the count of those assignments; per assignment the actor FormID, the
+	// count of its groups and their keys (each as a situation's key in ASGN), in the list's
+	// order. A record of its own, so a Livery that does not know GRPM skips it and reads the
+	// members as assigned by hand.
+
+	bool IsStoredMember(const Assignment& a_assignment)
+	{
+		return IsStored(a_assignment) && !a_assignment.groups.empty();
+	}
+
+	void SaveMembers(SKSE::SerializationInterface* a_intfc)
+	{
+		const auto count = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStoredMember));
+		if (count == 0) {
+			return;
+		}
+		if (!a_intfc->OpenRecord(kMembersRecord, kMembersVersion)) {
+			logger::error("Could not open the co-save record of the NPC groups' members");
+			return;
+		}
+		bool written = Write(*a_intfc, count);
+		for (const auto& assignment : g_assignments) {
+			if (!IsStoredMember(assignment)) {
+				continue;
+			}
+			written = written && Write(*a_intfc, assignment.actor) && Write(*a_intfc, static_cast<std::uint32_t>(assignment.groups.size()));
+			for (const auto& key : assignment.groups) {
+				written = written && WriteSituationKey(*a_intfc, key);
+			}
+		}
+		if (!written) {
+			logger::error("Could not write the co-save record of the NPC groups' members");
+		}
+	}
+
 	void OnSave(SKSE::SerializationInterface* a_intfc)
 	{
-		if (g_assignments.empty()) {
+		const auto stored = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStored));
+		if (stored == 0) {
 			return;
 		}
 		if (!a_intfc->OpenRecord(kAssignmentsRecord, kAssignmentsVersion)) {
 			logger::error("Could not open the co-save record");
 			return;
 		}
-		bool written = Write(*a_intfc, static_cast<std::uint32_t>(g_assignments.size()));
+		bool written = Write(*a_intfc, stored);
 		for (const auto& assignment : g_assignments) {
-			written = written && WriteAssignment(*a_intfc, assignment);
+			written = written && (!IsStored(assignment) || WriteAssignment(*a_intfc, assignment));
 		}
 		if (!written) {
 			logger::error("Could not write the co-save record");
@@ -1197,6 +1273,7 @@ namespace
 		SaveExclusions(a_intfc);
 		SaveChances(a_intfc);
 		SaveLayers(a_intfc);
+		SaveMembers(a_intfc);
 	}
 
 	bool ReadPiece(const SKSE::SerializationInterface& a_intfc, Dressing::Piece& a_piece, bool& a_resolved)
@@ -1598,6 +1675,52 @@ namespace
 		}
 	}
 
+	// A GRPM entry as read, its actor's FormID fixed for the current load order.
+	struct StoredMember
+	{
+		RE::FormID               actor = 0;
+		std::vector<std::string> groups;
+	};
+
+	// Reads the GRPM record. An entry whose actor's plugin is gone is dropped.
+	std::vector<StoredMember> ReadMembers(const SKSE::SerializationInterface& a_intfc)
+	{
+		std::vector<StoredMember> entries;
+		std::uint32_t             count = 0;
+		if (!Read(a_intfc, count)) {
+			logger::error("The co-save record of the NPC groups' members is cut short");
+			return entries;
+		}
+		for (; count > 0; --count) {
+			StoredMember  entry;
+			std::uint32_t keys = 0;
+			bool          read = Read(a_intfc, entry.actor) && Read(a_intfc, keys);
+			for (; read && keys > 0; --keys) {
+				read = ReadSituationKey(a_intfc, entry.groups.emplace_back());
+			}
+			if (!read) {
+				logger::error("The co-save record of the NPC groups' members is cut short");
+				return entries;
+			}
+			if (a_intfc.ResolveFormID(entry.actor, entry.actor)) {
+				entries.push_back(std::move(entry));
+			}
+		}
+		return entries;
+	}
+
+	// Makes the assignments read the members of their groups. An entry for an actor without an
+	// assignment is dropped.
+	// Contract: after the ASGN record was read, in whichever order the records came.
+	void AttachMembers(std::vector<StoredMember>& a_entries)
+	{
+		for (auto& entry : a_entries) {
+			if (auto* assignment = FindAssignment(entry.actor)) {
+				assignment->groups = std::move(entry.groups);
+			}
+		}
+	}
+
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
 	{
 		std::uint32_t                type = 0;
@@ -1606,7 +1729,16 @@ namespace
 		std::vector<StoredExclusion> exclusions;
 		std::vector<StoredChance>    chances;
 		StoredLayers                 layers;
+		std::vector<StoredMember>    members;
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (type == kMembersRecord) {
+				if (version != kMembersVersion) {
+					logger::warn("Co-save record GRPM version {} is not {}; the NPC groups' members are read as assigned by hand", version, kMembersVersion);
+					continue;
+				}
+				members = ReadMembers(*a_intfc);
+				continue;
+			}
 			if (type == kLayersRecord) {
 				if (version != kLayersVersion) {
 					logger::warn("Co-save record LAYR version {} is not {}; no layer is worn until the next dressing", version, kLayersVersion);
@@ -1644,6 +1776,7 @@ namespace
 		AttachExclusions(exclusions);
 		AttachChances(chances);
 		AttachLayers(layers);
+		AttachMembers(members);
 		for (auto& assignment : g_assignments) {
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
 		}
@@ -1826,8 +1959,9 @@ namespace Assignments
 			return;
 		}
 
-		const auto     id = a_actor.GetFormID();
-		auto&          assignment = FindOrAddAssignment(id);
+		const auto id = a_actor.GetFormID();
+		auto&      assignment = FindOrAddAssignment(id);
+		LeaveGroups(assignment);
 		RedressOptions options;
 		if (a_outfit != 0) {
 			GiveRow(assignment, Situation::kDefault, a_outfit);
@@ -1876,6 +2010,7 @@ namespace Assignments
 		}
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
+		LeaveGroups(assignment);
 		ApplyChanges(assignment, a_changes);
 		// A removed row that still holds an outfit is a random one with others on its list.
 		std::vector<Situation> emptied;
@@ -1925,6 +2060,7 @@ namespace Assignments
 		}
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
+		LeaveGroups(assignment);
 		const auto picks = GainedPicks(assignment, a_rows);
 		assignment.rows = a_rows;
 		for (const auto situation : Situations::Order()) {
@@ -1953,7 +2089,13 @@ namespace Assignments
 		}
 		const auto before = row.excluded;
 		OutfitRows::SetExcluded(row, assignment->layer, a_excluded);
-		return row.excluded != before;
+		if (row.excluded == before) {
+			return false;
+		}
+		if (LeaveGroups(*assignment)) {
+			SyncManaged();
+		}
+		return true;
 	}
 
 	bool TakeOffLayer(RE::FormID a_actor)
@@ -1967,6 +2109,9 @@ namespace Assignments
 			assignment->layer = 0;  // the next dressing keeps it (LayerFor), as a draw of none
 		} else {
 			OutfitRows::Take(row, assignment->layer);
+		}
+		if (LeaveGroups(*assignment)) {
+			SyncManaged();
 		}
 		return true;
 	}
@@ -2042,11 +2187,57 @@ namespace Assignments
 		// leave nothing, which ends the record. After a fallback, why it gave way alone.
 		const auto text = redressed->fallback ? EndOf(Strings::Format(Strings::Text::kHudFallbackAlone, FallbackText(a_actor, *redressed->fallback))) :
 		                                        SituationChangeText(a_actor, *assignment);
+		const bool member = !assignment->groups.empty();  // a group's member changes without a message
 		DropIfEmpty(id);
 		SyncManaged();
-		if (Settings::NotifySituationChanges()) {
+		if (!member && Settings::NotifySituationChanges()) {
 			Notify(text);
 		}
+		return true;
+	}
+
+	bool HasMembers()
+	{
+		return g_hasMembers;
+	}
+
+	std::optional<std::vector<std::string>> MemberGroups(RE::FormID a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor);
+		return assignment ? std::optional{ assignment->groups } : std::nullopt;
+	}
+
+	bool DressMember(RE::Actor& a_actor, std::vector<std::string> a_groups, const OutfitRows::Rows& a_rows)
+	{
+		const auto id = a_actor.GetFormID();
+		if (const auto* existing = FindAssignment(id); existing && existing->groups.empty()) {
+			return false;  // assigned by hand: the user's
+		}
+		if (a_groups.empty()) {
+			return false;
+		}
+		auto& assignment = FindOrAddAssignment(id);
+		assignment.groups = std::move(a_groups);
+		assignment.rows = a_rows;
+		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows));
+		if (redressed) {
+			logger::info("Dressed {:08X} as a member of {} NPC group(s) for {}: {} piece(s) on", id, assignment.groups.size(), Situations::Name(assignment.worn),
+				assignment.pieces.size());
+		}
+		DropIfEmpty(id);
+		SyncManaged();
+		return redressed.has_value();
+	}
+
+	bool ReleaseMember(RE::Actor& a_actor)
+	{
+		const auto  id = a_actor.GetFormID();
+		const auto* assignment = FindAssignment(id);
+		if (!assignment || assignment->groups.empty()) {
+			return false;
+		}
+		ReleaseActor(a_actor, true, true);
+		logger::info("Released {:08X}, who fits no NPC group now", id);
 		return true;
 	}
 

@@ -116,6 +116,30 @@ namespace GroupTable
 		return std::nullopt;
 	}
 
+	// Whether the group holds a hostile faction (GroupFactions::kHostile) in a Faction row not
+	// turned around: Commoners' `is none of` row leaves them out and holds none.
+	inline bool HoldsHostile(const Entry& a_entry)
+	{
+		return std::ranges::any_of(a_entry.conditions, [](const GroupRules::Row& a_row) {
+			return a_row.kind == GroupRules::Kind::kFaction && !a_row.negated && std::ranges::any_of(GroupFactions::kHostile, [&a_row](const GroupFactions::FactionRef& a_hostile) {
+				return std::ranges::find(a_row.forms, GroupFactions::FormOf(a_hostile)) != a_row.forms.end();
+			});
+		});
+	}
+
+	// Whether the group with key `a_key` has an outfit in at least one row.
+	inline bool HasOutfit(const Table& a_table, std::string_view a_key)
+	{
+		return std::ranges::any_of(a_table.rows, [a_key](const StoredRow& a_row) { return a_row.group == a_key && !a_row.row.outfits.empty(); });
+	}
+
+	// Whether the group can dress (docs/npc-groups.md §5): it is not removed, has an outfit in at
+	// least one row, and holds no hostile faction unless `a_hostileAllowed` (the hostile setting).
+	inline bool CanDress(const Table& a_table, const Entry& a_entry, bool a_hostileAllowed)
+	{
+		return !a_entry.removed && HasOutfit(a_table, a_entry.key) && (a_hostileAllowed || !HoldsHostile(a_entry));
+	}
+
 	namespace Detail
 	{
 		// A group's conditions; the entry's stay when `a_required` is false and they are left out

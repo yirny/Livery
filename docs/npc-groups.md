@@ -6,9 +6,10 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Not built. What it builds on is in `main`: custom situations (docs/custom-situations.md, the
-editor and the situation registry) and layer outfits (docs/design.md §7 Layers). Step 0 of §11
-is done.
+Partly built: steps 0 to 4a of §11 are done, so groups read from a `groups.json` written by
+hand dress the NPCs who fit; the release paths (4b) and the window (5 to 7) are not. What it
+builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
+situation registry) and layer outfits (docs/design.md §7 Layers).
 
 ## 1. Scope
 
@@ -23,7 +24,8 @@ is done.
 
 - The feature's code: `GroupRules` (the model, a pure header), `GroupFactions` (the shipped
   factions and presets), `GroupTable` (`groups.json`'s format, a pure header, as
-  `SituationTable`), `GroupStore` (`groups.json`), `GroupPages.cpp` (the tab).
+  `SituationTable`), `GroupStore` (`groups.json`), `GroupMerge` (the merged rows, a pure
+  header), `GroupMembers` (the sinks and who is judged), `GroupPages.cpp` (the tab).
 - The hotkey's access per kind of NPC is an access tier (`Settings::AccessTier`, `TierOf`,
   docs/design.md), so "group" means one thing.
 - `CaptureWindow::PieceGroup` (the Dress page's item groups) keeps its name.
@@ -115,9 +117,9 @@ polled.
 - A group **can dress** when it is not removed, has an outfit in at least one row, and holds
   no hostile faction while the hostile setting is off (§7).
 - Candidates: every actor but the player that is humanoid (`Actor::IsHumanoid`, as the hotkey
-  asks), not a child, not dead, and not assigned by hand (an assignment without a group
-  marker). Someone assigned by hand never fits a group, whatever their rows hold. The hotkey's
-  access setting gates the hotkey only and is not asked.
+  asks), not a child, not dead, with their 3D loaded in an attached cell, and not assigned by
+  hand (an assignment without a group marker). Someone assigned by hand never fits a group,
+  whatever their rows hold. The hotkey's access setting gates the hotkey only and is not asked.
 - An NPC fits every group that can dress and whose conditions hold. Their rows are merged per
   row (the Default and each situation) and per kind (docs/design.md §7 Layers): of the groups
   they fit, the lowest in the list holding a base in that row gives its base, and the lowest
@@ -127,8 +129,10 @@ polled.
   group's Rain.
 - A merged row takes each kind's outfits, with their chances, from the group that gives that
   kind. It is random when either of those rows is; a kind from a row with random off is then
-  its one outfit at the default chance, so it is always worn. The merge takes the groups' rows
-  as plain values, tested without the engine.
+  its one outfit at the default chance, so it is always worn. A row for a situation removed or
+  unknown to this session, and an outfit gone from the library, give nothing; someone whose
+  merged rows hold no outfit fits no group. The merge (`GroupMerge::Merge`) takes the groups'
+  rows as plain values, tested without the engine.
 - When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
   (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
   (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to `groups.json`
@@ -137,21 +141,28 @@ polled.
   follows the player into another cell the 3D load alone. A member is judged again at each:
   someone whose set of groups changed has the rows merged anew, and someone who fits none any
   more is released; an unchanged set does nothing, so the second of the two events for one NPC
-  costs a lookup.
+  costs a lookup. The first time a member is judged after a load, a settings change or a write
+  to `groups.json`, the rows are merged anew whatever the set: the groups' rows may have
+  changed under them.
 - The sinks: while the feature is off, or no group can dress and no member is left (one
   atomic flag), they return before anything else, so play without groups costs what it does
   today. Otherwise each puts the FormID on a pending list under a lock and queues one SKSE
   task; the events name every reference of a cell and arrive on several threads (step 0), so
-  the task, on the game thread, looks the actor up and filters. One member is dressed per
-  task; the rest wait for the next.
+  the task, on the game thread, looks the actor up and filters. A task judges up to the first
+  NPC it dresses or releases; the rest wait for the situation poll, which judges on in the same
+  way once a second (`GroupMembers::Resume`), and everyone waits while the window is open or a
+  preview is on.
+- Nobody is judged between `kPreLoadGame` and the load's end (`kPostLoadGame`, `kNewGame`),
+  after Release everyone until a save is loaded, or in the uninstall mode (`[Uninstall]
+  ReleaseEveryone`).
 
 ## 6. Members
 
 A member is an ordinary assignment (`Assignments.cpp`) with the keys of the groups they fit:
 its rows are those groups' rows merged (§5), with its own picks (`chosen`, `chosenLayer`) for a
-random row, its Default
-with no outfit is what they wore when they fitted (`defaultPieces`), and the situation poll,
-the locks, the death release and the trade filter treat it as any other.
+random row, its Default with no outfit is their own clothes (no `defaultPieces`), and the
+situation poll, the locks, the death release and the trade filter treat it as any other. No HUD
+message tells of a member's dressings; the log does.
 
 - Rows changed (§4's last writer): every member of that group has the rows merged anew; the
   poll redresses those in memory, one per second.
@@ -177,11 +188,12 @@ the locks, the death release and the trade filter treat it as any other.
   assigned by hand.
 - Co-save: `ASGN` v6 is unchanged and holds a member as any assignment; a save holds the
   members whose cell was attached when it was made, and followers. A record of its own,
-  written after it, names the members: entry count; per entry the actor FormID, a key count
-  and the group keys (each as a situation key is written). A Livery that does not know it reads
-  the members as assigned by hand. At load, a key whose group is gone or cannot dress is
-  dropped and the rows merged anew; an entry with no key left marks the member for release.
-- A member whose reference is dynamic (`TESForm::IsDynamicForm`) is written to neither record:
+  written after it (`GRPM` v1), names the members: entry count; per entry the actor FormID, a
+  key count (32 bits) and the group keys (each as a situation key is written). A Livery that
+  does not know it reads the members as assigned by hand. After a load a member is judged as
+  anyone met (§5): the groups that are gone or cannot dress fit no more, the rows are merged
+  anew, and a member who fits none is released.
+- A member whose reference is dynamic (a FormID from `0xFF000000`) is written to neither record:
   the co-save cannot tell such ids apart. After a load they are met at attach or 3D load as
   someone new.
 
@@ -207,8 +219,9 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   dropdown, and lets groups dress. Off: members are released (§6); `groups.json` is kept.
 - `[Window] HostileGroups`, `Include hostile NPCs`: §7. Indented under the first and greyed
   while it is off.
-- Turning either on or off takes effect at once (§5, §6), Restore default settings included;
-  that reaction comes with step 4.
+- Turning either on or off takes effect at once (§5, §6), Restore default settings included
+  (`GroupMembers::OnSettingsChanged`); until step 4b turning NPC groups off leaves the members
+  dressed.
 
 ## 9. Window
 
@@ -338,17 +351,17 @@ Each step is a branch from `main`, built, checked and merged before the next.
    from a debug log on a branch that is not merged (`debug/unload-release`). Not tried: a
    dynamic reference.
 1. Done: the access tier rename (§2).
-2. `GroupRules.h` (the conditions), `GroupFactions.h` (the hostile factions and the presets),
+2. Done: `GroupRules.h` (the conditions), `GroupFactions.h` (the hostile factions and the presets),
    `GroupTable.h` (the file's format), their tests, and `GroupStore` with its load at
    `kDataLoaded`. No text a player sees. Checked by `ctest` and the log's load line.
-3. Done: the two settings (§8), stored and shown; nothing reads them until step 4.
+3. Done: the two settings (§8), stored and shown.
 4. Fitting and members (§5, §6), in two branches, each checked in game with a `groups.json`
    written by hand:
-   - 4a. The sinks, the pending list, the tasks, the merge, the group keys, the co-save
-     record. Checked: bandits and guards dressed, a guard who fits an everyone group too
+   - 4a. Done: the sinks, the pending list, the tasks, the merge, the group keys, the co-save
+     record, the hold after Release everyone. Checked: bandits and guards dressed, a guard who fits an everyone group too
      wearing both groups' rows, someone assigned by hand left alone, a save and a load.
    - 4b. The release paths: the detach, a follower kept, a group removed or unable to dress,
-     the feature turned off, Release everyone, `Library::Remove`. Checked: members released as
+     the feature turned off, `Library::Remove`. Checked: members released as
      the player leaves and dressed again on return, a follower dressed through doors, nothing
      left on anyone after Release everyone, the feature turned off.
 5. The shared editor parts and the picker (§9), behavior unchanged.

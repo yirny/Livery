@@ -28,6 +28,7 @@
 
 #include "Assignments.h"
 #include "CaptureWindow.h"
+#include "GroupMembers.h"
 #include "OutfitPreview.h"
 #include "OutfitRows.h"
 #include "PieceIcons.h"
@@ -939,6 +940,7 @@ namespace
 		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
 			return;
 		}
+		GroupMembers::Resume();  // returns at once while no NPC waits for the groups
 		const auto actors = Assignments::ActorsWithSituations();
 		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
 		std::erase_if(g_lastSeen, gone);

@@ -226,3 +226,28 @@ TEST_CASE("A removed group's name may be another's", "[groups]")
 	CHECK(Find(table, "user:2")->name == "thalmor");
 	CHECK(Refuses(Edited(R"("name": "Whiterun guards")", R"("name": "GUARDS")")));
 }
+
+TEST_CASE("A group can dress with an outfit, while not removed, and hostile only when allowed", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const auto* bandits = Find(table, "Bandits");
+	const auto* user = Find(table, "user:2");
+	const auto* guards = Find(table, "Guards");
+	const auto* commoners = Find(table, "Commoners");
+	REQUIRE((bandits && user && guards && commoners));
+
+	CHECK(GroupTable::HoldsHostile(*bandits));
+	CHECK_FALSE(GroupTable::HoldsHostile(*guards));
+	CHECK_FALSE(GroupTable::HoldsHostile(*commoners));  // its row names them turned around
+
+	CHECK(GroupTable::CanDress(table, *user, false));
+	CHECK_FALSE(GroupTable::CanDress(table, *bandits, false));
+	CHECK(GroupTable::CanDress(table, *bandits, true));
+	CHECK_FALSE(GroupTable::CanDress(table, *guards, true));  // no outfit
+
+	table.rows.push_back({ .group = "Thalmor", .situation = "Default", .row = { .outfits = { 2 } } });
+	CHECK_FALSE(GroupTable::CanDress(table, *Find(table, "Thalmor"), true));  // removed
+	table.rows.push_back({ .group = "Guards", .situation = "Town", .row = {} });
+	CHECK_FALSE(GroupTable::HasOutfit(table, "Guards"));
+}

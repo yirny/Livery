@@ -322,6 +322,7 @@ namespace
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::filesystem::path      g_iniPath;   // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;  // set once by RegisterMenu, before the page can render
+	void (*g_groupsChanged)() = nullptr;    // the same
 
 	std::string g_language;  // [UI] Language, empty for Auto; written once in Load, read-only after
 
@@ -933,6 +934,9 @@ namespace
 		SaveFlag(kWindowSection, kNpcGroupsKey, false);
 		g_hostileGroups = false;
 		SaveFlag(kWindowSection, kHostileGroupsKey, false);
+		if (g_groupsChanged) {
+			g_groupsChanged();
+		}
 		g_menuSounds = true;
 		SaveMenuSounds(true);
 		logger::info("Settings restored to their defaults (SKSE Menu Framework)");
@@ -1279,6 +1283,9 @@ namespace
 			g_npcGroups = npcGroups;
 			SaveFlag(kWindowSection, kNpcGroupsKey, npcGroups);
 			logger::info("NpcGroups = {} (SKSE Menu Framework)", npcGroups);
+			if (g_groupsChanged) {
+				g_groupsChanged();
+			}
 		}
 		SettingTooltip(Text::kSetEnableNpcGroupsTip, Text::kSetOff);
 		ImGuiMCP::Indent();
@@ -1288,6 +1295,9 @@ namespace
 			g_hostileGroups = hostileGroups;
 			SaveFlag(kWindowSection, kHostileGroupsKey, hostileGroups);
 			logger::info("HostileGroups = {} (SKSE Menu Framework)", hostileGroups);
+			if (g_groupsChanged) {
+				g_groupsChanged();
+			}
 		}
 		SettingTooltip(Text::kSetIncludeHostileTip, Text::kSetOff);
 		ImGuiMCP::EndDisabled();
@@ -1563,7 +1573,7 @@ namespace Settings
 		logger::info("ReleaseEveryoneOnLoad = {}", g_releaseEveryoneOnLoad.load());
 	}
 
-	void RegisterMenu(void (*a_releaseEveryone)())
+	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)())
 	{
 		// The module handle, not IsInstalled() (a file check), tells whether the DLL actually loaded.
 		if (!GetMenuFrameworkModule()) {
@@ -1571,6 +1581,7 @@ namespace Settings
 			return;
 		}
 		g_releaseEveryone = a_releaseEveryone;
+		g_groupsChanged = a_groupsChanged;
 		SKSEMenuFramework::SetSection("Livery");
 		SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
 		// Registered for the life of the process; the framework owns the returned object.

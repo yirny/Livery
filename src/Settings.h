@@ -17,10 +17,11 @@ namespace Settings
 	void Load();
 
 	// The page ends with Release everyone, whose popup's Yes calls `a_releaseEveryone` on
-	// SKSE Menu Framework's render thread.
+	// SKSE Menu Framework's render thread; `a_groupsChanged` is called there too, after the page
+	// changed NpcGroups or HostileGroups.
 	// Contract: call at kPostLoad, when every SKSE plugin (SKSE Menu Framework
 	// included) is loaded. Does nothing when SKSE Menu Framework is not loaded.
-	void RegisterMenu(void (*a_releaseEveryone)());
+	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)());
 
 	// Who the hotkey tells apart among NPCs; the player is always Full management.
 	enum class AccessTier

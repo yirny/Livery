@@ -4,7 +4,7 @@
 //   Constants - file location
 //   State     - the table as read, whether the file may be written
 //   Forms     - the FormIDs of the groups' factions and races in this game's load order
-//   API       - Load / WasLoaded
+//   API       - Load / WasLoaded / Table / HostileFactions
 //
 // The file's format and rules are in GroupTable.h.
 #include "PCH.h"
@@ -32,6 +32,9 @@ namespace
 	GroupTable::Table g_table = GroupTable::Presets();
 	bool              g_writable = false;
 
+	// Contract: game thread only; set once by Load.
+	std::vector<RE::FormID> g_hostile;
+
 	std::filesystem::path GroupsPath()
 	{
 		return std::filesystem::current_path() / kGroupsFile;
@@ -55,6 +58,18 @@ namespace
 		}
 		return unloaded;
 	}
+
+	// Contract: as ResolveForms.
+	std::vector<RE::FormID> ResolveHostile()
+	{
+		std::vector<RE::FormID> hostile;
+		for (const auto& faction : GroupFactions::kHostile) {
+			if (const auto id = PieceFile::FormIDOf(GroupFactions::FormOf(faction).ref); id != 0) {
+				hostile.push_back(id);
+			}
+		}
+		return hostile;
+	}
 }
 
 namespace GroupStore
@@ -63,6 +78,7 @@ namespace GroupStore
 	{
 		g_table = GroupTable::Presets();
 		g_writable = false;
+		g_hostile = ResolveHostile();
 
 		std::string text;
 		switch (PieceFile::ReadText(GroupsPath(), text)) {
@@ -98,5 +114,15 @@ namespace GroupStore
 	bool WasLoaded()
 	{
 		return g_writable;
+	}
+
+	const GroupTable::Table& Table()
+	{
+		return g_table;
+	}
+
+	const std::vector<RE::FormID>& HostileFactions()
+	{
+		return g_hostile;
 	}
 }

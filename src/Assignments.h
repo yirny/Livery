@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 // Who Livery dresses in what (docs/design.md §2, §5, §7): kept in the SKSE co-save, put
@@ -124,6 +125,33 @@ namespace Assignments
 	// Returns whether they were redressed.
 	// Contract: game thread; no preview is on (the poll checks).
 	bool WearFor(RE::Actor& a_actor, const Situations::Applicable& a_now);
+
+	// --- NPC groups' members (docs/npc-groups.md §6) ---
+	// A member is an NPC dressed by the groups they fit, not by the user: their rows are the
+	// groups' merged rows (GroupMerge), no HUD message tells of their dressings, and the first
+	// change the user makes to them by hand (Assign, Change, SetRows, SetLayerExcluded,
+	// TakeOffLayer) makes the record the user's, which no group touches again.
+
+	// Whether anyone is a member. Any thread.
+	bool HasMembers();
+
+	// The keys of the groups they are a member of, in the list's order; empty for an actor
+	// assigned by hand, nullopt for one Livery does not dress. Contract: game thread.
+	std::optional<std::vector<std::string>> MemberGroups(RE::FormID a_actor);
+
+	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
+	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their
+	// situations now when that means another base or layer than they wear, as WearFor does; a
+	// Default with no outfit leaves a new member in their own clothes. Nothing for an actor
+	// assigned by hand. Returns whether they were redressed.
+	// Contract: game thread; no preview is on; the caller checked they can be dressed (an adult
+	// humanoid NPC, alive, their 3D loaded).
+	bool DressMember(RE::Actor& a_actor, std::vector<std::string> a_groups, const OutfitRows::Rows& a_rows);
+
+	// Ends a member's assignment as Unassign does, without a HUD message. Nothing, and false,
+	// for an actor assigned by hand or not dressed by Livery.
+	// Contract: game thread; no preview is on.
+	bool ReleaseMember(RE::Actor& a_actor);
 
 	// Whether WearFor would redress them for `a_now`: the rows it resolves to, or the base or
 	// layer those rows wear, are not what they wear. Changes nothing.

@@ -49,6 +49,7 @@
 #include "CaptureWindow.h"
 #include "Chests.h"
 #include "Dressing.h"
+#include "GroupMembers.h"
 #include "GroupStore.h"
 #include "Library.h"
 #include "MovementHold.h"
@@ -1916,6 +1917,7 @@ namespace
 				return;
 			}
 			Assignments::ReleaseEveryone();
+			GroupMembers::Hold();  // or the groups would dress their members again at once
 		});
 	}
 
@@ -1988,7 +1990,7 @@ namespace
 	{
 		switch (message->type) {
 		case SKSE::MessagingInterface::kPostLoad:
-			Settings::RegisterMenu(QueueReleaseEveryone);
+			Settings::RegisterMenu(QueueReleaseEveryone, GroupMembers::OnSettingsChanged);
 			break;
 
 		case SKSE::MessagingInterface::kInputLoaded:
@@ -2008,6 +2010,7 @@ namespace
 			PieceIcons::Load();      // its rule files go by the loaded plugins' names
 			SKSE::GetCrosshairRefEventSource()->AddEventSink(&CrosshairSink::Get());
 			Assignments::RegisterSinks();
+			GroupMembers::RegisterSinks();
 			Overlay::RegisterMenu();
 			OwnOutfitGuard::Install(RefreshAfterPass);  // not before this: it has to wrap the hook SPID makes at kPostLoad
 			break;
@@ -2016,6 +2019,7 @@ namespace
 			g_ready = false;
 			g_target = {};
 			Situations::Stop();
+			GroupMembers::Hold();
 			// The world the preview was set in is being replaced, inventories included: drop
 			// the preview without dressing anyone.
 			OutfitPreview::Abandon();
@@ -2030,9 +2034,14 @@ namespace
 			g_ready = true;
 			g_target = {};
 			Situations::Start();
-			// A new game has no one to release.
-			if (message->type == SKSE::MessagingInterface::kPostLoadGame && Settings::ReleaseEveryoneOnLoad()) {
-				QueueUninstallRelease();
+			// A new game has no one to release. In the uninstall mode the groups dress nobody:
+			// their hold stays (GroupMembers starts held, and kPreLoadGame holds).
+			if (Settings::ReleaseEveryoneOnLoad()) {
+				if (message->type == SKSE::MessagingInterface::kPostLoadGame) {
+					QueueUninstallRelease();
+				}
+			} else {
+				GroupMembers::OnGameLoaded();
 			}
 			break;
 
