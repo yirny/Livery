@@ -74,6 +74,8 @@ namespace
 	constexpr auto kShowSlotColumnKey = L"ShowSlotColumn";
 	constexpr auto kItemChestsKey = L"ItemChests";
 	constexpr auto kCustomSituationsKey = L"CustomSituations";
+	constexpr auto kNpcGroupsKey = L"NpcGroups";
+	constexpr auto kHostileGroupsKey = L"HostileGroups";
 	constexpr auto kOutfitSortKey = L"OutfitSort";
 	constexpr auto kOutfitSortDescendingKey = L"OutfitSortDescending";
 	constexpr auto kItemSortKey = L"ItemSort";
@@ -126,7 +128,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 28> kIniKeys{ {
+	constexpr std::array<IniKey, 30> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -181,6 +183,13 @@ namespace
 		{ kWindowSection, kCustomSituationsKey, L"0",
 			L"1 = the Situations page lets you create your own situations, order them and edit every situation's conditions.\n"
 			L"0 = situations you made stay in use, but none can be created or edited. They are kept in situations.json." },
+		{ kWindowSection, kNpcGroupsKey, L"0",
+			L"1 = Assign outfits to entire groups of NPCs, such as guards or bandits, and add a Groups tab to Livery.\n"
+			L"0 = NPCs return to their original outfits. Your groups are kept in groups.json." },
+		{ kWindowSection, kHostileGroupsKey, L"0",
+			L"1 = Allow groups to dress NPCs belonging to hostile factions, such as bandits and Forsworn.\n"
+			L"0 = Exclude these NPCs from all groups.\n"
+			L"Requires NpcGroups=1." },
 		{ kWindowSection, kOutfitSortKey, L"Name",
 			L"How Livery sorts its outfit lists: Icon or Name. Livery remembers the column label you last clicked." },
 		{ kWindowSection, kOutfitSortDescendingKey, L"0",
@@ -305,6 +314,8 @@ namespace
 	std::atomic<bool>          g_showSlotColumn{ false };
 	std::atomic<bool>          g_itemChests{ false };
 	std::atomic<bool>          g_customSituations{ false };
+	std::atomic<bool>          g_npcGroups{ false };
+	std::atomic<bool>          g_hostileGroups{ false };
 	std::atomic<bool>          g_protectFavorites{ true };
 	std::atomic<bool>          g_moveFromPlayer{ true };
 	std::atomic<bool>          g_notifySituationChanges{ false };
@@ -918,6 +929,10 @@ namespace
 		SaveFlag(kWindowSection, kItemChestsKey, false);
 		g_customSituations = false;
 		SaveFlag(kWindowSection, kCustomSituationsKey, false);
+		g_npcGroups = false;
+		SaveFlag(kWindowSection, kNpcGroupsKey, false);
+		g_hostileGroups = false;
+		SaveFlag(kWindowSection, kHostileGroupsKey, false);
 		g_menuSounds = true;
 		SaveMenuSounds(true);
 		logger::info("Settings restored to their defaults (SKSE Menu Framework)");
@@ -1255,6 +1270,29 @@ namespace
 		}
 		SettingTooltip(Text::kSetEnableCustomSituationsTip, Text::kSetOff);
 
+		SettingGap();
+
+		// Read when the window opens and as groups dress (docs/npc-groups.md §8). The tick under
+		// it only matters while it is on, so it is greyed otherwise.
+		bool npcGroups = g_npcGroups.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableNpcGroups), &npcGroups)) {
+			g_npcGroups = npcGroups;
+			SaveFlag(kWindowSection, kNpcGroupsKey, npcGroups);
+			logger::info("NpcGroups = {} (SKSE Menu Framework)", npcGroups);
+		}
+		SettingTooltip(Text::kSetEnableNpcGroupsTip, Text::kSetOff);
+		ImGuiMCP::Indent();
+		ImGuiMCP::BeginDisabled(!npcGroups);
+		bool hostileGroups = g_hostileGroups.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetIncludeHostile), &hostileGroups)) {
+			g_hostileGroups = hostileGroups;
+			SaveFlag(kWindowSection, kHostileGroupsKey, hostileGroups);
+			logger::info("HostileGroups = {} (SKSE Menu Framework)", hostileGroups);
+		}
+		SettingTooltip(Text::kSetIncludeHostileTip, Text::kSetOff);
+		ImGuiMCP::EndDisabled();
+		ImGuiMCP::Unindent();
+
 		// Every tick here is immersive when on; so are the dropdowns' defaults.
 		Heading(PageText(Text::kSetImmersion));
 
@@ -1501,6 +1539,16 @@ namespace Settings
 		g_customSituations = std::wstring_view{ value } == L"1";
 		logger::info("CustomSituations = {}", g_customSituations.load());
 
+		// A missing key keeps the default (off).
+		::GetPrivateProfileStringW(kWindowSection, kNpcGroupsKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_npcGroups = std::wstring_view{ value } == L"1";
+		logger::info("NpcGroups = {}", g_npcGroups.load());
+
+		// A missing key keeps the default (off).
+		::GetPrivateProfileStringW(kWindowSection, kHostileGroupsKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_hostileGroups = std::wstring_view{ value } == L"1";
+		logger::info("HostileGroups = {}", g_hostileGroups.load());
+
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
 
@@ -1655,6 +1703,16 @@ namespace Settings
 	bool CustomSituations()
 	{
 		return g_customSituations.load();
+	}
+
+	bool NpcGroups()
+	{
+		return g_npcGroups.load();
+	}
+
+	bool HostileGroups()
+	{
+		return g_hostileGroups.load();
 	}
 
 	SortOrder OutfitSort()

@@ -199,12 +199,16 @@ Livery's own `hostile` flag. While the hostile setting is off:
 
 ## 8. Settings
 
-Under Optional Features on the settings page, both off by default, read when the window opens
-as `ItemChests` is (labels and tooltips to settle before the build):
+Under Optional Features on the settings page, after Enable custom situations, both off by
+default (`Settings::NpcGroups`, `Settings::HostileGroups`, safe from any thread). The window
+reads them as it opens, as `ItemChests`; groups read them as they dress.
 
-- `[Window] NpcGroups`: adds the Groups tab and the groups in the target dropdown, and lets
-  groups dress. Off: members are released (§6); `groups.json` is kept.
-- `[Window] HostileGroups`: §7. Greyed while the first is off.
+- `[Window] NpcGroups`, `Enable NPC groups`: adds the Groups tab and the groups in the target
+  dropdown, and lets groups dress. Off: members are released (§6); `groups.json` is kept.
+- `[Window] HostileGroups`, `Include hostile NPCs`: §7. Indented under the first and greyed
+  while it is off.
+- Turning either on or off takes effect at once (§5, §6), Restore default settings included;
+  that reaction comes with step 4.
 
 ## 9. Window
 
@@ -337,7 +341,7 @@ Each step is a branch from `main`, built, checked and merged before the next.
 2. `GroupRules.h` (the conditions), `GroupFactions.h` (the hostile factions and the presets),
    `GroupTable.h` (the file's format), their tests, and `GroupStore` with its load at
    `kDataLoaded`. No text a player sees. Checked by `ctest` and the log's load line.
-3. The two settings (§8).
+3. Done: the two settings (§8), stored and shown; nothing reads them until step 4.
 4. Fitting and members (§5, §6), in two branches, each checked in game with a `groups.json`
    written by hand:
    - 4a. The sinks, the pending list, the tasks, the merge, the group keys, the co-save

@@ -106,6 +106,14 @@ namespace Settings
 	// and Remove stays. Read when the window opens. Safe from any thread.
 	bool CustomSituations();
 
+	// Whether NPC groups are on (docs/npc-groups.md §8): the window has the Groups tab, and groups
+	// dress the NPCs who fit them; off, groups.json is still read. Safe from any thread.
+	bool NpcGroups();
+
+	// Whether groups may dress members of hostile factions (docs/npc-groups.md §7). Counts only
+	// while NpcGroups is on. Safe from any thread.
+	bool HostileGroups();
+
 	// A list's sort: its sorted column, numbered as the list numbers its columns, and whether
 	// the order is reversed.
 	struct SortOrder
