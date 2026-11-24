@@ -10,7 +10,7 @@
 //                    stand (MovementHold) while the window is open, and turns to the player with a
 //                    greeting (NpcReaction) as it opens with the preview on; every close of the window
 //                    ends them all
-//   Capture        - hotkey handler: check the target (the player when nothing is aimed at) and what its group
+//   Capture        - hotkey handler: check the target (the player when nothing is aimed at) and what its access tier
 //                    allows (Settings::AccessOf; Save only opens a window that only saves what they wear), collect inventory
 //                    armor (and for an NPC the player's, per the settings), each piece with its group,
 //                    SkyUI's Type and Class (ArmorInfo), its icon (PieceIcons), its enchantment and its tempering, detect the class, list the library's outfits (adding
@@ -337,12 +337,12 @@ namespace
 	}
 
 	// In priority order: followers and spouse, then friends, then everyone else.
-	Settings::NpcGroup GroupOf(RE::Actor& actor)
+	Settings::AccessTier TierOf(RE::Actor& actor)
 	{
 		if (IsFollowerOrSpouse(actor)) {
-			return Settings::NpcGroup::kFollowersAndSpouse;
+			return Settings::AccessTier::kFollowersAndSpouse;
 		}
-		return IsPlayerFriend(actor) ? Settings::NpcGroup::kFriends : Settings::NpcGroup::kOtherNpcs;
+		return IsPlayerFriend(actor) ? Settings::AccessTier::kFriends : Settings::AccessTier::kOtherNpcs;
 	}
 
 	std::string DisplayName(const RE::TESObjectARMO& armor)
@@ -1880,12 +1880,12 @@ namespace
 			Notify(Strings::Get(Strings::Text::kHudNoChildren));
 			return;
 		}
-		// The NPC's group says what the hotkey may do, at this press only: outfits they already
-		// wear stay on whatever their group is now. The player is always Full management.
+		// The NPC's access tier says what the hotkey may do, at this press only: outfits they
+		// already wear stay on whatever their tier is now. The player is always Full management.
 		auto access = Settings::NpcAccess::kFull;
 		if (!isPlayer) {
-			const auto group = GroupOf(*actor);
-			access = Settings::AccessOf(group);
+			const auto tier = TierOf(*actor);
+			access = Settings::AccessOf(tier);
 			if (access == Settings::NpcAccess::kDisabled) {
 				Notify(Strings::Format(Strings::Text::kHudOwnWardrobe, actor->GetName() ? actor->GetName() : Strings::Get(Strings::Text::kNpc)));
 				return;
