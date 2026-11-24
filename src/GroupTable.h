@@ -6,6 +6,7 @@
 #include "OutfitRows.h"
 #include "PieceFile.h"
 #include "SituationTable.h"
+#include "Strings.h"
 #include "Utils.h"
 
 #include <nlohmann/json.hpp>
@@ -16,6 +17,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -34,8 +36,16 @@
 //     "rows": { "user:1": { "Default": { "outfits": [12], "random": false },
 //                           "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
 // (the conditions: GroupRules::ToJson). An entry's other fields are ignored.
+//
+// FILE MAP
+//   Table  - Entry / StoredRow / Table, the presets, the names' and dressing's rules
+//   Detail - the file's parse, piece by piece
+//   File   - Parse / Serialize
+//   Edits  - what GroupStore applies to a copy of its table before the write
 namespace GroupTable
 {
+	// --- Table ------------------------------------------------------------------
+
 	inline constexpr int kVersion = 1;  // the newest "version" this code reads and writes
 
 	struct Entry
@@ -97,19 +107,20 @@ namespace GroupTable
 	}
 
 	// Why the names break the rules, or nullopt: every name has text, and no two groups not
-	// removed share one (ASCII case ignored). A sentence in English, for the log.
-	inline std::optional<std::string> CheckNames(const Table& a_table)
+	// removed share one (ASCII case ignored). A sentence in the language of `a_lookup`: for the
+	// window, and with Strings::English for the log.
+	inline std::optional<std::string> CheckNames(const Table& a_table, SituationTable::Lookup a_lookup = Strings::Get)
 	{
 		const auto& entries = a_table.entries;
 		for (const auto& entry : entries) {
 			if (ExampleMod::TrimWhitespace(entry.name).empty()) {
-				return std::format("The group \"{}\" has no name.", entry.key);
+				return a_lookup(Strings::Text::kNeedName);
 			}
 		}
 		for (std::size_t i = 0; i < entries.size(); ++i) {
 			for (std::size_t j = i + 1; j < entries.size() && !entries[i].removed; ++j) {
 				if (!entries[j].removed && ExampleMod::CaseInsensitiveEqual(entries[i].name, entries[j].name)) {
-					return std::format("Two groups are named \"{}\".", entries[j].name);
+					return std::vformat(a_lookup(Strings::Text::kGroupNameTaken), std::make_format_args(entries[j].name));
 				}
 			}
 		}
@@ -340,7 +351,15 @@ namespace GroupTable
 		{
 			return static_cast<std::size_t>(std::ranges::find(a_table.entries, a_group, &Entry::key) - a_table.entries.begin());
 		}
+
+		// The rows by group in the list's order, each group's in the order they were.
+		inline void SortRows(Table& a_table)
+		{
+			std::ranges::stable_sort(a_table.rows, {}, [&a_table](const StoredRow& a_row) { return PlaceOf(a_table, a_row.group); });
+		}
 	}
+
+	// --- File -------------------------------------------------------------------
 
 	// Reads groups.json's text into `a_table`. An empty file (nothing but whitespace) is read as
 	// no file: the presets. All or nothing otherwise: one entry or row this version cannot read
@@ -375,13 +394,13 @@ namespace GroupTable
 			}
 			if (!problem) {
 				Detail::AddMissingPresets(table);  // before the names: a user's group may take a missing preset's
-				problem = CheckNames(table);
+				problem = CheckNames(table, Strings::English);
 			}
 		}
 		if (problem) {
 			return problem;
 		}
-		std::ranges::stable_sort(table.rows, {}, [&table](const StoredRow& a_row) { return Detail::PlaceOf(table, a_row.group); });
+		Detail::SortRows(table);
 		a_table = std::move(table);
 		return std::nullopt;
 	}
@@ -421,5 +440,97 @@ namespace GroupTable
 		}
 		nlohmann::ordered_json json{ { "version", kVersion }, { "nextKey", a_table.nextKey }, { "groups", std::move(groups) }, { "rows", std::move(rows) } };
 		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
+	}
+
+	// --- Edits ------------------------------------------------------------------
+	//
+	// The file's writers (docs/npc-groups.md §4), each on a copy of GroupStore's table; none
+	// checks the names, which GroupStore does on the result (CheckNames).
+
+	// The group with key `a_key`, or nullptr.
+	inline Entry* Find(Table& a_table, std::string_view a_key)
+	{
+		const auto found = std::ranges::find(a_table.entries, a_key, &Entry::key);
+		return found != a_table.entries.end() ? &*found : nullptr;
+	}
+
+	// Adds a user's group at the bottom of the list under the next key (SituationTable::UserKey),
+	// named `a_name`, with no conditions and no outfit. Returns its key.
+	inline std::string AddUser(Table& a_table, std::string a_name)
+	{
+		auto key = SituationTable::UserKey(a_table.nextKey++);
+		a_table.entries.push_back({ .key = key, .name = std::move(a_name) });
+		return key;
+	}
+
+	// Puts the groups not removed in the order of `a_shown`, their keys as the window lists them,
+	// each in a place one of them held: a removed preset keeps its place. The rows follow. Returns
+	// false, the table unchanged, when `a_shown` is not exactly the keys of the groups not removed.
+	inline bool Reorder(Table& a_table, std::span<const std::string> a_shown)
+	{
+		std::vector<Entry> shown;
+		for (const auto& key : a_shown) {
+			const auto found = std::ranges::find(a_table.entries, key, &Entry::key);
+			if (found == a_table.entries.end() || found->removed || std::ranges::find(shown, key, &Entry::key) != shown.end()) {
+				return false;
+			}
+			shown.push_back(*found);
+		}
+		if (shown.size() != static_cast<std::size_t>(std::ranges::count(a_table.entries, false, &Entry::removed))) {
+			return false;
+		}
+		auto next = shown.begin();
+		for (auto& entry : a_table.entries) {
+			if (!entry.removed) {
+				entry = std::move(*next++);
+			}
+		}
+		Detail::SortRows(a_table);
+		return true;
+	}
+
+	// Takes the group with key `a_key` and its rows off the list: a user's for good, a preset as
+	// removed, which Restore Presets brings back with no outfit. Returns false when the list holds
+	// no such group not removed.
+	inline bool Remove(Table& a_table, const std::string& a_key)
+	{
+		const auto found = std::ranges::find(a_table.entries, a_key, &Entry::key);
+		if (found == a_table.entries.end() || found->removed) {
+			return false;
+		}
+		std::erase_if(a_table.rows, [&a_key](const StoredRow& a_row) { return a_row.group == a_key; });  // before the entry: `a_key` may be its
+		if (IsUser(*found)) {
+			a_table.entries.erase(found);
+		} else {
+			found->removed = true;
+		}
+		return true;
+	}
+
+	// `a_table` with every preset as installed: its name, removed flag and conditions, in its
+	// place; the order, the user's groups and the rows stay as they are.
+	inline Table RestorePresets(Table a_table)
+	{
+		for (auto& entry : a_table.entries) {
+			if (const auto* preset = PresetOf(entry.key)) {
+				entry = Preset(*preset);
+			}
+		}
+		return a_table;
+	}
+
+	// Takes `a_outfit` off every row with its chance (OutfitRows::Take); a row left with no outfit
+	// leaves the table. Returns whether a row held it.
+	inline bool ForgetOutfit(Table& a_table, std::uint32_t a_outfit)
+	{
+		bool held = false;
+		for (auto& stored : a_table.rows) {
+			if (std::ranges::find(stored.row.outfits, a_outfit) != stored.row.outfits.end()) {
+				OutfitRows::Take(stored.row, a_outfit);
+				held = true;
+			}
+		}
+		std::erase_if(a_table.rows, [](const StoredRow& a_row) { return a_row.row.outfits.empty(); });
+		return held;
 	}
 }

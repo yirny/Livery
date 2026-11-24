@@ -6,8 +6,9 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built (§11 steps 0 to 4b done): groups read from a `groups.json` written by hand dress the
-NPCs who fit and release them (§6); the window (5 to 7) is not built. What it
+Partly built (§11 steps 0 to 5 done, 6a built): groups read from a `groups.json` written by hand
+dress the NPCs who fit and release them (§6); `GroupStore` writes the file, and the Groups tab
+(6b, 6c, 7) is not built. What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
 situation registry) and layer outfits (docs/design.md §7 Layers).
 
@@ -104,9 +105,10 @@ polled.
 - The same load and write rules as every shared file (CLAUDE.md §2.1): `GroupStore::Load` sets
   the writable state once; a write goes through a temporary file and a rename
   (`PieceFile::WriteText`), comes before any change to a member, and a refused or failed one
-  changes none. From step 6, with the file's other writers, `Library::Remove` takes the outfit
-  off the groups' rows too, after its own write; until then the rows keep its id, which gives
-  nothing (§5).
+  changes none. Every write is read back as the next load reads it before it is made, so none
+  leaves a file a later session refuses. After `Library::Remove` took an outfit out of the
+  library, `GroupStore::ForgetOutfit` takes it off the groups' rows; a failed write there is
+  logged and undoes nothing, as the id left on a row gives nothing (§5).
 - Writers: the Groups tab's New popup (a name, no conditions, no outfit), the editor's save of
   the user's edits (name, conditions), a drag in the list (order), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
@@ -381,12 +383,18 @@ Each step is a branch from `main`, built, checked and merged before the next.
      the detach and the attach in separate tasks.
 5. Done: the shared editor parts and the picker (§9), behavior unchanged. Checked: the Edit
    situation popup's conditions and the Add spell popup as before, in Vanilla and Nordic too.
-6. The Groups tab, the Edit group popup, the pickers, the presets' names and the factions'
-   labels shown in the chosen language.
+6. The window's groups, in three branches; each adds its texts to `LIVERY_STRINGS` with their
+   Japanese lines:
+   - 6a. Built, not yet checked in game: `GroupStore`'s writes (Create, Apply of names,
+     conditions and order, Remove, RestorePresets, ForgetOutfit) over `GroupTable`'s edits,
+     their tests, and the Wardrobe's Remove taking the outfit off the groups' rows.
+   - 6b. The Groups tab: the list and its order, `New Group...`, Remove, Restore Presets, why a
+     group cannot dress, the presets' names shown in the chosen language.
+   - 6c. The Edit group popup, the faction and race pickers, the factions' labels shown in the
+     chosen language.
 7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
    steps 1 and 2 (the target dropdown).
-8. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, the README and the
-   Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
+8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
 
 To check while building step 4:
 

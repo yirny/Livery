@@ -251,3 +251,110 @@ TEST_CASE("A group can dress with an outfit, while not removed, and hostile only
 	table.rows.push_back({ .group = "Guards", .situation = "Town", .row = {} });
 	CHECK_FALSE(GroupTable::HasOutfit(table, "Guards"));
 }
+
+TEST_CASE("A new group goes at the bottom under the next key, its name another's refused", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	CHECK(GroupTable::AddUser(table, "Riften guards") == "user:3");
+	CHECK(table.nextKey == 4);
+	CHECK(table.entries.back() == Entry{ .key = "user:3", .name = "Riften guards" });
+	CHECK_FALSE(GroupTable::CheckNames(table));
+
+	GroupTable::AddUser(table, "highwaymen");
+	CHECK(GroupTable::CheckNames(table) == "A group named \"highwaymen\" already exists.");
+	table.entries.back().name = "thalmor";  // a removed preset's
+	CHECK_FALSE(GroupTable::CheckNames(table));
+	table.entries.back().name = " ";
+	CHECK(GroupTable::CheckNames(table) == "Enter a name.");
+}
+
+TEST_CASE("Reorder puts the shown groups in order, a removed preset keeping its place", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	auto shown = Keys(table);
+	std::erase(shown, "Thalmor");
+	std::ranges::reverse(shown);
+	REQUIRE(GroupTable::Reorder(table, shown));
+
+	const auto keys = Keys(table);
+	CHECK(keys.front() == "user:2");
+	CHECK(keys[keys.size() - 2] == "Thalmor");
+	CHECK(keys.back() == "Everyone");
+	CHECK(table.rows.front().group == "user:2");  // the rows follow the list
+	CHECK(table.rows.back().group == "Bandits");
+}
+
+TEST_CASE("Reorder refuses a list that is not every group not removed", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const auto before = table;
+	auto       shown = Keys(table);
+	std::erase(shown, "Thalmor");
+
+	auto missing = shown;
+	missing.pop_back();
+	CHECK_FALSE(GroupTable::Reorder(table, missing));
+	auto twice = shown;
+	twice.back() = twice.front();
+	CHECK_FALSE(GroupTable::Reorder(table, twice));
+	auto removed = shown;
+	removed.push_back("Thalmor");
+	CHECK_FALSE(GroupTable::Reorder(table, removed));
+	auto unknown = shown;
+	unknown.back() = "user:9";
+	CHECK_FALSE(GroupTable::Reorder(table, unknown));
+	CHECK(table == before);
+}
+
+TEST_CASE("Remove takes a user's group out for good, a preset as removed, each with its rows", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	REQUIRE(GroupTable::Remove(table, "user:2"));
+	CHECK_FALSE(Find(table, "user:2"));
+	CHECK(table.nextKey == 3);  // never reused
+
+	REQUIRE(GroupTable::Remove(table, "Bandits"));
+	REQUIRE(Find(table, "Bandits"));
+	CHECK(Find(table, "Bandits")->removed);
+	CHECK(table.rows.empty());
+
+	CHECK_FALSE(GroupTable::Remove(table, "Bandits"));
+	CHECK_FALSE(GroupTable::Remove(table, "user:2"));
+	CHECK_FALSE(GroupTable::Remove(table, "Pirates"));
+}
+
+TEST_CASE("Restore Presets brings the presets back as installed, in their places", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	Find(table, "Guards")->conditions.clear();
+	const auto keys = Keys(table);
+	const auto restored = GroupTable::RestorePresets(table);
+
+	CHECK(Keys(restored) == keys);
+	CHECK(Find(restored, "Bandits")->name == "Bandits");
+	CHECK_FALSE(Find(restored, "Thalmor")->removed);
+	CHECK(Find(restored, "Guards")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Guards")).conditions);
+	CHECK(Find(restored, "user:2")->name == "Whiterun guards");
+	CHECK(restored.rows == table.rows);
+}
+
+TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	REQUIRE(GroupTable::ForgetOutfit(table, 4));
+	const auto town = std::ranges::find(table.rows, std::string{ "Town" }, &GroupTable::StoredRow::situation);
+	REQUIRE(town != table.rows.end());
+	CHECK(town->row.outfits == std::vector<std::uint32_t>{ 3 });
+	CHECK(OutfitRows::ChanceOf(town->row, 4) == OutfitRows::kDefaultChance);
+
+	REQUIRE(GroupTable::ForgetOutfit(table, 7));
+	CHECK(std::ranges::find(table.rows, std::string{ "Bandits" }, &GroupTable::StoredRow::group) == table.rows.end());
+	CHECK(table.rows.size() == 3);
+	CHECK_FALSE(GroupTable::ForgetOutfit(table, 99));
+}

@@ -1448,6 +1448,11 @@ namespace
 				return;
 			}
 			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
+			// The outfit is gone from the library already, so a failed write here undoes nothing:
+			// the id left on a group's row gives nothing (GroupMembers).
+			if (const auto error = GroupStore::ForgetOutfit(outfit)) {
+				logger::warn("groups.json still lists the removed outfit {} on a group's row: {}", outfit, *error);
+			}
 			GroupMembers::OnOutfitsChanged();  // the groups' rows give their members something else, or nothing
 			Notify(Strings::Format(users > 0 ? Strings::Text::kHudRemovedOutfitFrom : Strings::Text::kHudRemovedOutfit, name, users));
 			const auto                                target = handle.get();
