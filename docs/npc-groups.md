@@ -6,7 +6,7 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built (§11 steps 0 to 4b): groups read from a `groups.json` written by hand dress the
+Partly built (§11 steps 0 to 4b done): groups read from a `groups.json` written by hand dress the
 NPCs who fit and release them (§6); the window (5 to 7) is not built. What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
 situation registry) and layer outfits (docs/design.md §7 Layers).
@@ -373,12 +373,13 @@ Each step is a branch from `main`, built, checked and merged before the next.
    - 4a. Done: the sinks, the pending list, the tasks, the merge, the group keys, the co-save
      record, the hold after Release everyone. Checked: bandits and guards dressed, a guard who fits an everyone group too
      wearing both groups' rows, someone assigned by hand left alone, a save and a load.
-   - 4b. Built: the release paths: the detach, a follower kept, a group removed or unable to
+   - 4b. Done: the release paths: the detach, a follower kept, a group removed or unable to
      dress, the feature turned off, an outfit removed from the library or its layer flag
-     changed. To check in game: members released as the player leaves and dressed again on
-     return, a follower dressed through doors, a guard dressed after a quick trip through a
-     door, nothing left on anyone after Release everyone, the feature turned off, the hostile
-     setting turned off, a member's outfit removed in the Wardrobe.
+     changed. Checked: members released as the player leaves and dressed again on return,
+     one per second; a follower dressed through doors; nothing left on anyone after Release
+     everyone; the feature and the hostile setting turned off; a member's outfit removed in
+     the Wardrobe. A trip through a door releases and dresses again: the loading screen puts
+     the detach and the attach in separate tasks.
 5. The shared editor parts and the picker (§9), behavior unchanged.
 6. The Groups tab, the Edit group popup, the pickers, the presets' names and the factions'
    labels shown in the chosen language.
