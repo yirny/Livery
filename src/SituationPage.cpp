@@ -44,6 +44,7 @@
 
 #include "OutfitBrowser.h"
 #include "OutfitRows.h"
+#include "SituationTable.h"
 #include "Utils.h"
 #include "sarrai/Theme.h"
 
@@ -151,23 +152,27 @@ namespace CaptureWindow::Internal
 			return !form.entries.empty() && form.defaultPieces != a_state.request.assigned[0].pieces;
 		}
 
-		// The end of an edit of entry `a_index`'s name: an empty name, or one another situation
-		// has (ASCII case ignored), gives way to the name it had as the edit began, or with that
-		// unusable too, kUnnamed. The name is kept trimmed.
-		void EndNameEdit(SituationForm& a_form, std::size_t a_index)
+		// The end of an edit of entry `a_index`'s name: an empty name, one another situation has
+		// (ASCII case ignored), or another preset's name as installed it did not have before
+		// (SituationTable::IsReservedName) gives way to the name it had as the edit began, or
+		// with that unusable too, kUnnamed. The name is kept trimmed.
+		void EndNameEdit(State& a_state, std::size_t a_index)
 		{
-			const auto taken = [&a_form, a_index](const std::string& a_name) {
-				for (std::size_t j = 0; j < a_form.entries.size(); ++j) {
-					if (j != a_index && ExampleMod::CaseInsensitiveEqual(Trimmed(a_form.entries[j].name.data()), a_name)) {
+			auto&      form = a_state.situationForm;
+			const auto self = SituationTable::IndexOf(a_state.request.situations[a_index].situation);
+			const auto taken = [&form, a_index](const std::string& a_name) {
+				for (std::size_t j = 0; j < form.entries.size(); ++j) {
+					if (j != a_index && ExampleMod::CaseInsensitiveEqual(Trimmed(form.entries[j].name.data()), a_name)) {
 						return true;
 					}
 				}
 				return false;
 			};
-			auto& entry = a_form.entries[a_index];
-			auto  name = Trimmed(entry.name.data());
-			if (name.empty() || taken(name)) {
-				name = Trimmed(entry.nameBefore.c_str());
+			auto&      entry = form.entries[a_index];
+			const auto before = Trimmed(entry.nameBefore.c_str());
+			auto       name = Trimmed(entry.name.data());
+			if (name.empty() || taken(name) || (name != before && SituationTable::IsReservedName(self, name))) {
+				name = before;
 				if (name.empty() || taken(name)) {
 					name = kUnnamed;
 				}
@@ -176,12 +181,13 @@ namespace CaptureWindow::Internal
 		}
 
 		// The name being typed, if any, ends its edit before a save reads the names.
-		void EndNameEditing(SituationForm& a_form)
+		void EndNameEditing(State& a_state)
 		{
-			if (a_form.nameEditing >= 0 && static_cast<std::size_t>(a_form.nameEditing) < a_form.entries.size()) {
-				EndNameEdit(a_form, static_cast<std::size_t>(a_form.nameEditing));
+			auto& form = a_state.situationForm;
+			if (form.nameEditing >= 0 && static_cast<std::size_t>(form.nameEditing) < form.entries.size()) {
+				EndNameEdit(a_state, static_cast<std::size_t>(form.nameEditing));
 			}
-			a_form.nameEditing = -1;
+			form.nameEditing = -1;
 		}
 
 		// A name field that is no longer active ends its edit, before anything this frame reads
@@ -192,7 +198,7 @@ namespace CaptureWindow::Internal
 			auto& form = a_state.situationForm;
 			if (form.nameEditing >= 0 && ImGui::GetActiveID() != form.nameField) {
 				if (static_cast<std::size_t>(form.nameEditing) < form.entries.size()) {
-					EndNameEdit(form, static_cast<std::size_t>(form.nameEditing));
+					EndNameEdit(a_state, static_cast<std::size_t>(form.nameEditing));
 					ScheduleAutosave(a_state);
 				}
 				form.nameEditing = -1;
@@ -2481,7 +2487,7 @@ namespace CaptureWindow::Internal
 		void RequestReroll(State& a_state, std::size_t a_entry)
 		{
 			auto& form = a_state.situationForm;
-			EndNameEditing(form);
+			EndNameEditing(a_state);
 			form.viewedOutfit = 0;
 			form.viewedRow = -1;
 			RequestSituationsSave(a_state, a_state.request.situations[a_entry].situation);
@@ -2797,7 +2803,7 @@ namespace CaptureWindow::Internal
 
 	bool SaveSituationEdits(State& a_state)
 	{
-		EndNameEditing(a_state.situationForm);
+		EndNameEditing(a_state);
 		if (!a_state.request.onSituationsSave || !HasSituationEdits(a_state)) {
 			return false;
 		}

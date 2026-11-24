@@ -534,6 +534,31 @@ TEST_CASE("A user's situation's name follows the same rules as a preset's", "[si
 	CHECK_FALSE(SituationTable::CheckNames(table));
 }
 
+TEST_CASE("A preset's name as installed is kept for it, as its key and as shown", "[situations]")
+{
+	using SituationTable::IsReservedName;
+	const auto user = Situations::kPresetCount;  // a new user's situation's index
+	CHECK(IsReservedName(user, "Town"));
+	CHECK(IsReservedName(user, "default"));
+	CHECK(IsReservedName(user, "stad", Dutch));
+	CHECK(IsReservedName(user, "Town", Dutch));  // its key in any language
+	CHECK_FALSE(IsReservedName(user, "Rainy town"));
+	CHECK_FALSE(IsReservedName(user, "Stad"));  // shown so in Dutch only
+
+	CHECK_FALSE(IsReservedName(IndexOf(Situation::kTown), "town"));  // its own
+	CHECK(IsReservedName(IndexOf(Situation::kHome), "Town"));        // another preset's
+}
+
+TEST_CASE("Restore Presets meets a user's situation with a preset's name from before", "[situations]")
+{
+	auto table = SituationTable::Presets();
+	table.nextKey = 2;
+	At(table, Situation::kTown).name = "City";
+	AddUserTo(table, User(1, "Town"));
+	CHECK_FALSE(SituationTable::CheckNames(table));
+	CHECK(SituationTable::CheckNames(SituationTable::RestorePresets(table)) == std::optional<std::string>{ "Two situations are named \"Town\"." });
+}
+
 namespace
 {
 	SituationRules::Place PlaceOf(const char* a_plugin, std::uint32_t a_localID, const char* a_name, std::uint32_t a_formID = 0)

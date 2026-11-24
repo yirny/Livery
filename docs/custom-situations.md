@@ -12,7 +12,9 @@ Items marked *provisional* are tried in a prototype first and may change.
 - A user-defined situation has a key (`user:<n>`, §6), a name (the same rules as the presets':
   text, unique among situations not removed as the file keeps it and as shown, ASCII case
   ignored; a preset still named as installed is shown in the chosen language and stored in
-  English: `SituationTable::DisplayName`, `StoredName`, `CheckNames`), a list of condition rows
+  English: `SituationTable::DisplayName`, `StoredName`, `CheckNames`; a preset's name as
+  installed, in English or as shown, is never given to another situation, a removed preset's
+  included, so Restore Presets meets no clash: `IsReservedName`), a list of condition rows
   (§2), an `Allow during combat` flag and a place in the order (§8).
 - It is chosen for outfits like a preset: a row per assigned actor (`OutfitRows`), the Situations
   page, the HUD and the logs treat it the same; the co-save stores it by key, so no co-save
