@@ -783,6 +783,69 @@ namespace CaptureWindow::Internal
 	// user applies the outfit to, or nullopt.
 	std::optional<std::size_t> DrawApplyPopupBody(const State& a_state, const ApplySubject& a_subject);
 
+	// --- Condition editor parts (ConditionParts.cpp) --------------------------
+	//
+	// What a condition editor draws its rows with, knowing no kind of condition: the Situations
+	// page's, and the Edit group popup's (docs/npc-groups.md §9).
+
+	// The widest of `a_labels` as a dropdown's preview and row (Theme::DropdownWidth).
+	float WidestDropdown(std::initializer_list<const char*> a_labels);
+
+	// A row's operator: `a_positive` while `a_negated` is off, `a_negative` on. Returns true when
+	// switched; `a_hovered` tells the caller to show the kind's help (never while open).
+	bool DrawNegationDropdown(const char* a_id, const char* a_positive, const char* a_negative, float a_width, bool& a_negated, bool& a_hovered);
+
+	// A value a values dropdown offers: its label, its bit of the row's values, a rule above it
+	// ending a group of values, its tip on hover (nullptr for none).
+	struct ValueOption
+	{
+		const char*   label = nullptr;
+		std::uint32_t bit = 0;
+		bool          ruleAbove = false;
+		const char*   tip = nullptr;
+	};
+
+	// `a_options` as a multi-choice dropdown over `a_values`' bits, `a_width` the room it takes.
+	// Returns true when one was ticked or unticked.
+	bool DrawValuesDropdown(std::span<const ValueOption> a_options, std::uint32_t& a_values, float a_width);
+
+	// The widths a values dropdown asks for: the least that shows its widest value, and the most
+	// it needs, every value ticked.
+	struct ValuesWidth
+	{
+		float least;
+		float most;
+	};
+
+	ValuesWidth ValuesDropdownWidth(std::span<const ValueOption> a_options);
+
+	// A condition's line's plain text level with its dropdowns' text.
+	void AlignTextToField();
+
+	// A row's forms as a list inside its box (Theme::BeginList), as tall as its `a_rows` rows, a
+	// Theme::RemovableRow each. Returns whether to draw them; EndFormList follows either way.
+	bool BeginFormList(std::size_t a_rows);
+	void EndFormList();
+
+	// A condition's box: a 1px rule-coloured line with round corners around what is drawn between
+	// BeginConditionBox and EndConditionBox, padded inside, a gap under it. `a_right` is its
+	// right edge (screen x); the content's right edge is that less the padding.
+	// Contract: inside a scroll area, a child window with no table (its content region is
+	// narrowed by the padding until EndConditionBox).
+	struct ConditionBox
+	{
+		ImVec2 topLeft;   // screen, whole pixels
+		float  right;     // screen x
+		ImVec2 padding;   // inside, whole pixels at the window's scale
+		float  rounding;  // its corners' radius at the window's scale
+	};
+
+	ConditionBox BeginConditionBox(float a_right);
+	// Draws the box and leaves the cursor under it past the gap. Returns its height.
+	float EndConditionBox(const ConditionBox& a_box);
+	// The width of a box whose content is `a_content` wide.
+	float ConditionBoxWidth(float a_content);
+
 	// --- the Situations page (SituationPage.cpp) --------------------------------
 
 	void DrawSituationPage(State& a_state);

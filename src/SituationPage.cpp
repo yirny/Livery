@@ -23,7 +23,8 @@
 //                     heading with its Remove and a row that reads as a sentence (whose state or
 //                     the subject, an operator dropdown and its values), places or spells under it
 //                     with a × each, the one clicked in the Applies text lit; Add Condition...,
-//                     Allow during combat
+//                     Allow during combat. The dropdowns, the form list and the box are
+//                     ConditionParts.cpp's
 //   Right pane      - the outfit list with what a drag does under it; or an outfit's details with
 //                     Open in Wardrobe and Back, its pieces ticked as the row it was clicked under
 //                     wears them
@@ -80,11 +81,15 @@ namespace CaptureWindow::Internal
 		// How often the Edit situation popup asks whether its conditions are met (seconds): the
 		// weather, the time and the actor change under it.
 		constexpr double kHoldsRefresh = 0.5;
-		// A condition's box in the editor, in every skin (pixels at 1080p): its padding inside,
-		// the gap under it, its corners' radius.
-		constexpr ImVec2 kConditionBoxPadding{ 12.0f, 8.0f };
-		constexpr float  kConditionBoxGap = 8.0f;
-		constexpr float  kConditionBoxRounding = 4.0f;
+		// The most values a kind has (SituationRules::KindInfo::values), which a values dropdown
+		// offers (ValueOptionsOf).
+		constexpr std::size_t kMostValues = [] {
+			std::size_t most = 0;
+			for (const auto& info : SituationRules::kKinds) {
+				most = (std::max)(most, info.values.size());
+			}
+			return most;
+		}();
 		// Reasons a button is greyed out, shown on hover.
 		constexpr Strings::Ref kAsInstalled{ Text::kPresetsAsInstalled };
 		// The name a situation gets when neither the one typed nor the one before can be used.
@@ -1091,17 +1096,6 @@ namespace CaptureWindow::Internal
 			return Strings::Get(OperatorText(a_row.kind, count > 1, a_negated));
 		}
 
-		// The widest of `a_labels` as a dropdown's preview and row (Theme::DropdownWidth).
-		float WidestDropdown(std::initializer_list<const char*> a_labels)
-		{
-			const Theme::FieldStyle style{ .filled = true };
-			float                   widest = 0.0f;
-			for (const char* label : a_labels) {
-				widest = (std::max)(widest, Theme::DropdownWidth(label, style));
-			}
-			return widest;
-		}
-
 		// A row's operator dropdown is as wide as its widest wording (OperatorText), so a second
 		// value ticked ("is" to "is any of") never widens it.
 		float OperatorWidth(SituationRules::Kind a_kind)
@@ -1112,29 +1106,6 @@ namespace CaptureWindow::Internal
 				widest = (std::max)(widest, WidestDropdown({ Strings::Get(OperatorText(a_kind, true, false)), Strings::Get(OperatorText(a_kind, true, true)) }));
 			}
 			return widest;
-		}
-
-		// A dropdown of two choices, `a_positive` while `a_negated` is off and `a_negative` on: a
-		// row's operator, `a_width` wide (OperatorWidth). Returns true when switched; `a_hovered`
-		// tells the caller to show the kind's help (never while open).
-		bool DrawNegationDropdown(const char* a_id, const char* a_positive, const char* a_negative, float a_width, bool& a_negated, bool& a_hovered)
-		{
-			const Theme::FieldStyle style{ .filled = true };
-			ImGui::SetNextItemWidth(a_width);
-			const bool open = Theme::BeginCombo(a_id, ImGuiComboFlags_None, style);
-			a_hovered = !open && ImGui::IsItemHovered();
-			bool changed = false;
-			if (open) {
-				for (const bool negative : { false, true }) {
-					bool chosen = negative == a_negated;
-					if (Theme::DropdownRow(negative ? a_negative : a_positive, &chosen, false) && negative != a_negated) {
-						a_negated = negative;
-						changed = true;
-					}
-				}
-			}
-			Theme::EndCombo(open, a_negated ? a_negative : a_positive, style);
-			return changed;
 		}
 
 		// Whose state the row reads (SituationRules::Target): the wearer, named as the actor, or
@@ -1165,64 +1136,39 @@ namespace CaptureWindow::Internal
 			return changed;
 		}
 
-		// The values of `a_row`'s kind as a multi-choice dropdown, the ticked ones its preview
-		// ("Rain, Snow"), a greyed Select... with none; a rule between groups of values
-		// (Value::ruleAbove). `a_width` is the room it takes. In combat's tip warns while the
-		// situation does not apply in combat (`a_combatAllowed`, SituationRules::AppliesInCombat)
-		// and the row is not negated: it would never hold. Returns true when one was ticked or
-		// unticked.
-		bool DrawValuesDropdown(SituationRules::Row& a_row, float a_width, bool a_combatAllowed)
+		using ValueOptions = std::array<ValueOption, kMostValues>;
+
+		// The values of `a_kind` as a values dropdown offers them, filled into `a_options`; a rule
+		// between groups of values (Value::ruleAbove). With `a_neverInCombat` In combat's tip warns
+		// that the row would never hold: the situation does not apply in combat
+		// (SituationRules::AppliesInCombat) and the row is not negated.
+		std::span<const ValueOption> ValueOptionsOf(SituationRules::Kind a_kind, bool a_neverInCombat, ValueOptions& a_options)
 		{
-			const auto  values = SituationRules::InfoOf(a_row.kind).values;
-			std::string preview;
-			for (const auto& value : values) {
-				if (a_row.values & value.bit) {
-					preview += (preview.empty() ? "" : Strings::Get(Text::kListSeparator)) + std::string(Strings::Get(value.label));
-				}
+			const auto values = SituationRules::InfoOf(a_kind).values;
+			for (std::size_t i = 0; i < values.size(); ++i) {
+				const auto& value = values[i];
+				const bool  never = a_neverInCombat && a_kind == SituationRules::Kind::kState && value.bit == SituationRules::kInCombat;
+				a_options[i] = { .label = Strings::Get(value.label),
+					.bit = value.bit,
+					.ruleAbove = value.ruleAbove,
+					.tip = value.tip ? Strings::Get(never ? Text::kTipInCombatNotAllowed : *value.tip) : nullptr };
 			}
-			const Theme::FieldStyle style{ .previewIsHint = preview.empty(), .filled = true };
-			ImGui::SetNextItemWidth(a_width);
-			const bool open = Theme::BeginCombo("##values", ImGuiComboFlags_HeightLargest, style);
-			bool       changed = false;
-			if (open) {
-				for (const auto& value : values) {
-					if (value.ruleAbove) {
-						ImGui::Separator();
-					}
-					bool ticked = (a_row.values & value.bit) != 0;
-					if (Theme::DropdownRow(Strings::Get(value.label), &ticked, true)) {  // ticks keep it open for more
-						changed = true;
-						a_row.values ^= value.bit;
-					}
-					if (value.tip && ImGui::IsItemHovered()) {
-						const bool never = a_row.kind == SituationRules::Kind::kState && value.bit == SituationRules::kInCombat && !a_combatAllowed &&
-						                   !a_row.negated;
-						Theme::Tooltip(Strings::Get(never ? Text::kTipInCombatNotAllowed : *value.tip));
-					}
-				}
-			}
-			Theme::EndCombo(open, preview.empty() ? Strings::Get(Text::kSelectValues) : preview.c_str(), style);
-			return changed;
+			return { a_options.data(), values.size() };
 		}
 
-		// The widths a values dropdown asks for: the least that shows its widest value, and the
-		// most it needs, every value ticked.
-		struct ValuesWidth
+		// The values of `a_row`'s kind as a values dropdown (DrawValuesDropdown), `a_width` the
+		// room it takes; `a_combatAllowed`: the situation applies in combat (ValueOptionsOf).
+		// Returns true when one was ticked or unticked.
+		bool DrawRowValues(SituationRules::Row& a_row, float a_width, bool a_combatAllowed)
 		{
-			float least;
-			float most;
-		};
+			ValueOptions options;
+			return DrawValuesDropdown(ValueOptionsOf(a_row.kind, !a_combatAllowed && !a_row.negated, options), a_row.values, a_width);
+		}
 
-		ValuesWidth ValuesDropdownWidth(SituationRules::Kind a_kind)
+		ValuesWidth RowValuesWidth(SituationRules::Kind a_kind)
 		{
-			const Theme::FieldStyle style{ .filled = true };
-			std::string             all;
-			float                   least = 0.0f;
-			for (const auto& value : SituationRules::InfoOf(a_kind).values) {
-				least = (std::max)(least, Theme::DropdownWidth(Strings::Get(value.label), style));
-				all += (all.empty() ? "" : Strings::Get(Text::kListSeparator)) + std::string(Strings::Get(value.label));
-			}
-			return { least, Theme::ComboWidth(all.c_str(), style) };
+			ValueOptions options;
+			return ValuesDropdownWidth(ValueOptionsOf(a_kind, false, options));
 		}
 
 		// How wide a Time of day dropdown is: as its widest time, as the chosen language writes them.
@@ -1264,16 +1210,6 @@ namespace CaptureWindow::Internal
 			}
 			Theme::EndCombo(open, current.c_str(), style);
 			return changed;
-		}
-
-		// AlignTextToFramePadding for a condition's line: its plain text level with its
-		// dropdowns' text, which sits by the field's own padding (Theme::FieldHeight), not the
-		// skin's frame padding (Vanilla's and Nordic's underlined fields).
-		void AlignTextToField()
-		{
-			ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(ImGui::GetStyle().FramePadding.x, (Theme::FieldHeight({}) - ImGui::GetFontSize()) * 0.5f));
-			ImGui::AlignTextToFramePadding();
-			ImGui::PopStyleVar();
 		}
 
 		// `[8 PM] and [6 AM]`, a Time of day row's range. Returns true when a time was changed.
@@ -1407,14 +1343,7 @@ namespace CaptureWindow::Internal
 			auto&                      forms = SituationRules::FormsOf(a_row);
 			std::optional<std::size_t> removed;
 			if (!forms.empty()) {
-				// Contract: as tall as its rows, so it never scrolls and the mouse wheel reaches the
-				// conditions' scroll area around it. The rows are a tick row's height and gap apart,
-				// as the piece list's (Theme::RemovableRow).
-				PushListRowSpacing();  // popped before EndList, so the gap below the list is the normal one
-				const float rows = static_cast<float>(forms.size());
-				const float gap = ImGui::GetStyle().ItemSpacing.y;
-				const float height = std::ceil(rows * ImGui::GetFrameHeight() + (rows - 1.0f) * gap + Theme::ListPaddingY() * 2.0f);
-				if (Theme::BeginList("forms", height, true)) {
+				if (BeginFormList(forms.size())) {
 					for (std::size_t i = 0; i < forms.size(); ++i) {
 						const auto& form = forms[i];
 						const auto  icon = place ? Theme::RowIcon{} : RowSpellIcon(a_request, form);
@@ -1428,8 +1357,7 @@ namespace CaptureWindow::Internal
 						ShowFormTip(a_request, form, place, hovered);
 					}
 				}
-				ImGui::PopStyleVar();
-				Theme::EndList();
+				EndFormList();
 			}
 			if (removed) {
 				forms.erase(forms.begin() + static_cast<std::ptrdiff_t>(*removed));
@@ -1456,7 +1384,7 @@ namespace CaptureWindow::Internal
 			                                      ImGui::CalcTextSize(SubjectOf(info)).x;
 			width += gap + OperatorWidth(a_kind);
 			if (!info.values.empty()) {
-				width += gap + ValuesDropdownWidth(a_kind).most;
+				width += gap + RowValuesWidth(a_kind).most;
 			} else if (a_kind == SituationRules::Kind::kTimeOfDay) {
 				width += gap + TimeRangeWidth();
 			}
@@ -1466,7 +1394,7 @@ namespace CaptureWindow::Internal
 		// One condition: its heading (the kind's name, its help on the (?), a Remove link at the
 		// line's right end, `a_lineRight`), then the row under it as the section says; a Place or
 		// Spell row lists its forms under that, each with a ×; values or times that do not fit the
-		// row go under it. `a_combatAllowed`: the situation applies in combat (DrawValuesDropdown).
+		// row go under it. `a_combatAllowed`: the situation applies in combat (DrawRowValues).
 		ConditionEdit DrawConditionRow(const CaptureWindow::Request& a_request, SituationRules::Row& a_row, float a_lineRight, bool a_combatAllowed)
 		{
 			constexpr float kListIndent = 16.0f;  // pixels at 1080p, what sits under the row in from its left
@@ -1494,10 +1422,10 @@ namespace CaptureWindow::Internal
 			// The values on the row while they fit, else under it.
 			bool under = false;
 			if (!info.values.empty()) {
-				const auto width = ValuesDropdownWidth(a_row.kind);
+				const auto width = RowValuesWidth(a_row.kind);
 				if (FitsOnLine(width.least, a_lineRight)) {
 					ImGui::SameLine();
-					changed = DrawValuesDropdown(a_row, (std::min)(width.most, a_lineRight - ImGui::GetCursorScreenPos().x), a_combatAllowed) || changed;
+					changed = DrawRowValues(a_row, (std::min)(width.most, a_lineRight - ImGui::GetCursorScreenPos().x), a_combatAllowed) || changed;
 				} else {
 					under = true;
 				}
@@ -1514,9 +1442,7 @@ namespace CaptureWindow::Internal
 				const float indent = kListIndent * Theme::Scale();
 				ImGui::Indent(indent);
 				if (!info.values.empty()) {
-					changed =
-						DrawValuesDropdown(a_row, (std::min)(ValuesDropdownWidth(a_row.kind).most, a_lineRight - ImGui::GetCursorScreenPos().x), a_combatAllowed) ||
-						changed;
+					changed = DrawRowValues(a_row, (std::min)(RowValuesWidth(a_row.kind).most, a_lineRight - ImGui::GetCursorScreenPos().x), a_combatAllowed) || changed;
 				} else if (time) {
 					changed = DrawTimeRange(a_row) || changed;
 				} else {
@@ -1590,11 +1516,11 @@ namespace CaptureWindow::Internal
 			return changed;
 		}
 
-		// The fill inside the box of the condition clicked in the Applies text
-		// (SituationForm::editorFocus), its top left `a_topLeft`, as tall as the box was last
-		// drawn, fading out; scrolls the editor to it while SituationForm::editorScroll frames
-		// remain.
-		void LightFocusedCondition(SituationForm& a_form, ImVec2 a_topLeft, float a_right)
+		// The fill inside `a_box`, the box of the condition clicked in the Applies text
+		// (SituationForm::editorFocus), as tall as the box was last drawn, fading out; scrolls the
+		// editor to it while SituationForm::editorScroll frames remain.
+		// Contract: right after BeginConditionBox, so the fill lies under the condition's row.
+		void LightFocusedCondition(SituationForm& a_form, const ConditionBox& a_box)
 		{
 			constexpr double kLightSeconds = 1.5;  // from the editor's opening to the fill gone
 
@@ -1608,8 +1534,8 @@ namespace CaptureWindow::Internal
 			}
 			ImVec4 fill = ImGui::GetStyleColorVec4(ImGuiCol_Header);  // a selected row's
 			fill.w *= static_cast<float>(lit);
-			ImGui::GetWindowDrawList()->AddRectFilled(a_topLeft, ImVec2(a_right, a_topLeft.y + a_form.editorFocusHeight), ImGui::GetColorU32(fill),
-				kConditionBoxRounding * Theme::Scale());
+			ImGui::GetWindowDrawList()->AddRectFilled(a_box.topLeft, ImVec2(a_box.right, a_box.topLeft.y + a_form.editorFocusHeight), ImGui::GetColorU32(fill),
+				a_box.rounding);
 		}
 
 		// The editor's content width: the widest row any kind can have (ConditionRowWidth) in its
@@ -1621,7 +1547,7 @@ namespace CaptureWindow::Internal
 			for (const auto& info : SituationRules::kKinds) {
 				widest = (std::max)(widest, ConditionRowWidth(a_request, info.kind));
 			}
-			return widest + std::round(kConditionBoxPadding.x * Theme::Scale()) * 2.0f;
+			return ConditionBoxWidth(widest);
 		}
 
 		// A user's situation's conditions as edited: a row each (DrawConditionRow) in a box of a
@@ -1632,40 +1558,23 @@ namespace CaptureWindow::Internal
 		bool DrawConditionEditor(State& a_state, SituationRules::Rules& a_rules, bool& a_addForm)
 		{
 			auto&                      form = a_state.situationForm;
-			const float                scale = Theme::Scale();
-			const ImVec2               padding(std::round(kConditionBoxPadding.x * scale), std::round(kConditionBoxPadding.y * scale));
 			const float                boxRight = std::round(ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x);
-			auto*                      draw = ImGui::GetWindowDrawList();
 			const bool                 combatAllowed = SituationRules::AppliesInCombat(a_rules);
 			bool                       changed = false;
 			std::optional<std::size_t> removed;
 			for (std::size_t i = 0; i < a_rules.rows.size(); ++i) {
-				const bool   focused = static_cast<int>(i) == form.editorFocus;
-				const ImVec2 cursor = ImGui::GetCursorScreenPos();
-				const ImVec2 topLeft(std::round(cursor.x), std::round(cursor.y));
+				const bool focused = static_cast<int>(i) == form.editorFocus;
+				const auto box = BeginConditionBox(boxRight);
 				if (focused) {
-					LightFocusedCondition(form, topLeft, boxRight);
+					LightFocusedCondition(form, box);
 				}
-				ImGui::SetCursorScreenPos(ImVec2(topLeft.x, topLeft.y + padding.y));
-				ImGui::Indent(padding.x);
-				// The padding on the right too, for what aligns to the content's right edge (the
-				// heading's Remove, Theme::LabelLineLink). Contract: inside the scroll area, a child window
-				// with no table, whose content region GetContentRegionAvail reads.
-				auto* window = ImGui::GetCurrentWindow();
-				window->ContentRegionRect.Max.x -= padding.x;
-				window->WorkRect.Max.x -= padding.x;
 				ImGui::PushID(static_cast<int>(i));
-				const auto edit = DrawConditionRow(a_state.request, a_rules.rows[i], boxRight - padding.x, combatAllowed);
+				const auto edit = DrawConditionRow(a_state.request, a_rules.rows[i], boxRight - box.padding.x, combatAllowed);
 				ImGui::PopID();
-				window->WorkRect.Max.x += padding.x;
-				window->ContentRegionRect.Max.x += padding.x;
-				ImGui::Unindent(padding.x);
-				const float bottom = std::round(ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y + padding.y);
-				draw->AddRect(topLeft, ImVec2(boxRight, bottom), ImGui::GetColorU32(ImGuiCol_Border), kConditionBoxRounding * scale, ImDrawFlags_None, 1.0f);
+				const float height = EndConditionBox(box);
 				if (focused) {
-					form.editorFocusHeight = bottom - topLeft.y;
+					form.editorFocusHeight = height;
 				}
-				ImGui::SetCursorScreenPos(ImVec2(topLeft.x, bottom + std::round(kConditionBoxGap * scale)));
 				if (edit == ConditionEdit::kAddForm) {
 					a_state.situationForm.formRow = static_cast<int>(i);
 					a_addForm = true;
