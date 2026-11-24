@@ -103,8 +103,10 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   Create starts the Create tab again (Order, below).
 - Both tabs start with the name, as the Wardrobe page's field: no label (`Outfit Name` on hover
   while not being typed in; a failed save's error instead). An empty field shows `kNeedName`
-  inside it; a failed save turns it red, its error on hover, until the name is edited
-  (`DrawNameField`). The game's typed characters come in the ANSI code page, a double-byte one
+  inside it. A name another outfit has (the Update tab's own aside, ASCII case ignored) turns
+  it red as it is typed, `An outfit named "X" already exists.` under it, and greys Create,
+  Create and Apply or Update with that reason, Enter included (`OutfitNameProblem`); a failed
+  save turns it red, its error on hover, until the name is edited (`DrawNameField`). The game's typed characters come in the ANSI code page, a double-byte one
   in several events; the window turns them into UTF-8 (`RecordChar`).
 - `Create New Outfit`: the icon field and the name, as the Wardrobe page's (its `Choose icon`
   popup, docs/outfit-management-ui.md §4), the name starting from the first free `New Outfit

@@ -46,15 +46,17 @@ Under `Select a chest to open` the page lists the chests by name over a count li
 the chest icon in the text colour, at the list's left edge (`Theme::Grip::kFlush`: Modern keeps
 its padding); a click opens the editor on that chest. `Create New Chest...` (the chest icon before its label) opens the `New chest` popup: a name field (`Chest Name` on
 hover), `Create` (Enter) and `Cancel` (Escape); Create hands the name to `onChestCreate`, which
-adds an empty chest, and the list shows it. A taken or empty name is refused with the message
-under the list. `Exit` or Escape closes the window.
+adds an empty chest, and the list shows it. Create is greyed with no name (`kNeedName`) or one
+another chest has (ASCII case ignored): the field turns red as it is typed, `A chest named "X"
+already exists.` under it, and Enter does nothing (`ChestNameProblem`). `Exit` or Escape closes the window.
 
 ### Chest editor
 
 Reached from the Chests page; no tab column. Title `Edit <chest icon> #{Chest}`
 (`Theme::HeadingRunText`), the icon and the name in the palette's emphasis; the name follows the
 field once it is entered, by Enter or the field losing focus. A name left empty, or one another
-chest has (ASCII case ignored), gives way to the name as saved, with no message. Both lists' rows start at the list's left edge
+chest has (ASCII case ignored), gives way to the name as saved; while one another chest has is
+typed, the field is red with the reason under it, as the New chest popup's. Both lists' rows start at the list's left edge
 (`Theme::Grip::kFlush`), level with the group headings. The name field, then two
 columns, `Dress with Chest...` (the Dress tab's bare form before it), `Back`, and `Remove`
 as a link at the row's right end, as the Wardrobe page's:

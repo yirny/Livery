@@ -143,18 +143,34 @@ namespace CaptureWindow::Internal
 		return Trimmed(form.name.data()) != chest.name || form.pieces != chest.pieces;
 	}
 
-	// The New chest popup: the name, then Create (Enter with a name typed) / Cancel (Escape).
-	// Returns true on Create; the name is State::chest.newName.
+	// Why the chest name typed in `a_name` cannot be saved, for DrawNameField and Create: another
+	// chest than the one with id `a_self` (0 for none) has it, trimmed and ASCII case ignored, as
+	// Chests refuses it. Empty when none does.
+	std::string ChestNameProblem(const State& a_state, const std::array<char, kNameCapacity>& a_name, std::uint32_t a_self)
+	{
+		const auto name = ExampleMod::TrimWhitespace(a_name.data());
+		for (const auto& chest : a_state.request.chests) {
+			if (!name.empty() && chest.id != a_self && ExampleMod::CaseInsensitiveEqual(chest.name, name)) {
+				return Strings::Format(Text::kChestNameTaken, name);
+			}
+		}
+		return {};
+	}
+
+	// The New chest popup: the name, then Create (Enter with a name typed that no chest has) /
+	// Cancel (Escape). Returns true on Create; the name is State::chest.newName.
 	bool DrawCreatePopup(State& a_state)
 	{
 		if (!BeginModal(kChestCreatePopup)) {
 			return false;
 		}
 		ImGui::TextUnformatted(Strings::Get(Text::kNameNewChest));
-		const bool enter = DrawNameField(a_state, a_state.chest.newName, nullptr, nullptr, Strings::Get(Text::kChestName));
+		const auto problem = ChestNameProblem(a_state, a_state.chest.newName, 0);
+		const bool enter = DrawNameField(a_state, a_state.chest.newName, nullptr, nullptr, Strings::Get(Text::kChestName), false, problem);
 		BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
-		const bool typed = !Trimmed(a_state.chest.newName.data()).empty();
-		const bool create = ReasonButton(Strings::Get(Text::kCreate), ReasonIf(!typed, kNeedName)) || enter;
+		const bool  typed = !Trimmed(a_state.chest.newName.data()).empty();
+		const char* reason = problem.empty() ? nullptr : problem.c_str();
+		const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 		ImGui::SameLine();
 		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
@@ -519,7 +535,9 @@ namespace CaptureWindow::Internal
 	{
 		auto& form = a_state.chest;
 		BeginPageDisabled(a_state);
-		DrawNameField(a_state, form.name, nullptr, nullptr, Strings::Get(Text::kChestName));
+		// A name another chest has shows why while it is typed, and gives way once entered.
+		DrawNameField(a_state, form.name, nullptr, nullptr, Strings::Get(Text::kChestName), false,
+			form.chest >= 0 ? ChestNameProblem(a_state, form.name, ChestAt(a_state, form.chest).id) : std::string{});
 		// The name counts once it is entered: Enter or the field losing focus. Polled, as a
 		// link's click can leave the page in the frame the field lets go.
 		const bool nameActive = ImGui::IsItemActive();

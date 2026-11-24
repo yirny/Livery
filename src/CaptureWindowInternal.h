@@ -211,6 +211,9 @@ namespace CaptureWindow::Internal
 		// the outfit leave off on the row it gives it; never every one of `pieces`. Not an
 		// unsaved edit: selecting an outfit, or SetOutfits, starts it from the actor's rows.
 		std::vector<std::uint32_t> excluded;
+		// Why `name` cannot be saved (OutfitNameProblem), or empty: read anew as the Wardrobe page
+		// is drawn, for its field and every button that would save it.
+		std::string nameProblem;
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -487,10 +490,14 @@ namespace CaptureWindow::Internal
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
 	void        DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	std::string Trimmed(const char* a_text);
-	void        DrawError(const std::string& a_message);
+	void        DrawError(std::string_view a_message);
 	void        RequestCancel();
 	bool        DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
-		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false);
+		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {});
+	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
+	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
+	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
+	std::string OutfitNameProblem(const State& a_state, const std::array<char, kNameCapacity>& a_name, int a_self);
 	bool        BeginModal(const char* a_id, bool* a_centred = nullptr);
 	void        SetGroupHeadings(State& a_state);
 

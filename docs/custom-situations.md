@@ -262,7 +262,9 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   help says so (docs/situation-management-ui.md §4).
 - With `Request::customSituations`, the page's button row gains `New Situation...` (before
   Exit): the `New situation` popup asks
-  for a name (Create / Cancel, as the New chest popup), saving the page's edits first; the new
+  for a name (Create / Cancel, as the New chest popup; a name another situation has or a
+  preset's as installed turns the field red as it is typed, the reason under it, and greys
+  Create), saving the page's edits first; the new
   situation, with no conditions, is appended last, where it wins over every other, the
   Situation List scrolls to it and its Edit situation popup opens. Every situation but the
   Default has Remove Situation in that popup (a preset's Remove popup with the Restore Presets line, a

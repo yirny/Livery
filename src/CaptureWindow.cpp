@@ -49,6 +49,7 @@
 #include "OutfitBrowser.h"
 #include "Settings.h"
 #include "Strings.h"
+#include "Utils.h"
 #include "sarrai/Overlay.h"
 #include "sarrai/Theme.h"
 
@@ -525,6 +526,18 @@ namespace CaptureWindow::Internal
 		return a_state.request.existingOutfits[static_cast<std::size_t>(a_index)];
 	}
 
+	std::string OutfitNameProblem(const State& a_state, const std::array<char, kNameCapacity>& a_name, int a_self)
+	{
+		const auto  name = ExampleMod::TrimWhitespace(a_name.data());
+		const auto& outfits = a_state.request.existingOutfits;
+		for (std::size_t i = 0; i < outfits.size() && !name.empty(); ++i) {
+			if (static_cast<int>(i) != a_self && ExampleMod::CaseInsensitiveEqual(outfits[i].name, name)) {
+				return Strings::Format(Text::kOutfitNameTaken, name);
+			}
+		}
+		return {};
+	}
+
 	bool HasPiece(const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece)
 	{
 		return std::ranges::binary_search(a_outfit.pieces, a_piece);
@@ -659,10 +672,10 @@ namespace CaptureWindow::Internal
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing.x, Theme::ListRowGap(spacing.y)));
 	}
 
-	void DrawError(const std::string& a_message)
+	void DrawError(std::string_view a_message)
 	{
 		ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
-		ImGui::TextWrapped("%s", a_message.c_str());
+		ImGui::TextWrapped("%.*s", static_cast<int>(a_message.size()), a_message.data());
 		ImGui::PopStyleColor();
 	}
 
@@ -2336,14 +2349,17 @@ namespace CaptureWindow::Internal
 		return clicked;
 	}
 
-	// An outfit's name field (a Save page tab's, the Wardrobe page's), with no label: hovered while
-	// not being typed in, it says `Outfit Name`. Returns true when the user pressed Enter with a
-	// name typed. The empty field shows kNeedName; a failed save turns it red with the message
-	// on hover instead, until the name is edited. With `a_icon`, its icon field comes first on
-	// the line: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
+	// A name field with no label (an outfit's, a chest's, the New situation popup's): hovered while
+	// not being typed in, it says `a_hint`. Returns true when the user pressed Enter with a name
+	// typed that `a_problem` does not refuse. The empty field shows kNeedName. `a_problem`, why
+	// the name typed cannot be taken (a name another has, checked by the caller as it is typed),
+	// turns it red with the message under it; a failed save turns it red with the message on
+	// hover instead, until the name is edited. With `a_icon`, its icon field comes first on the
+	// line: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
 	// keeps the outfit's icon) it only shows the icon.
-	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer)
+	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
+		std::string_view a_problem)
 	{
 		Theme::SectionGap();  // a field with no label
 		if (a_icon) {
@@ -2366,7 +2382,8 @@ namespace CaptureWindow::Internal
 			a_state.focusNameField = false;
 		}
 		const bool              failed = !a_state.error.empty();
-		const Theme::FieldStyle style{ .look = failed ? Theme::FieldLook::kError : Theme::FieldLook::kNormal };
+		const bool              refused = !a_problem.empty();
+		const Theme::FieldStyle style{ .look = failed || refused ? Theme::FieldLook::kError : Theme::FieldLook::kNormal };
 		const bool              enter = Theme::InputText("##name", a_name.data(), a_name.size(), ImGuiInputTextFlags_EnterReturnsTrue, kNeedName, style);
 		if (failed) {
 			if (ImGui::IsItemEdited()) {
@@ -2377,7 +2394,10 @@ namespace CaptureWindow::Internal
 		} else if (ImGui::IsItemHovered() && !ImGui::IsItemActive()) {
 			Theme::Tooltip(a_hint);
 		}
-		return enter && !Trimmed(a_name.data()).empty();
+		if (refused) {
+			DrawError(a_problem);
+		}
+		return enter && !refused && !Trimmed(a_name.data()).empty();
 	}
 
 	// Makes outfit `a_index` (-1 for none) the Update tab's and shows it on the preview, or the
@@ -2437,7 +2457,8 @@ namespace CaptureWindow::Internal
 		CreateTabInput input;
 		ImGui::PushID("create");
 		const auto icon = CreateIcon(a_state, SavePieces(a_state));
-		input.enter = DrawNameField(a_state, a_state.createName, &icon, &input.iconClicked, Strings::Get(Text::kOutfitName), a_state.createLayer);
+		input.enter = DrawNameField(a_state, a_state.createName, &icon, &input.iconClicked, Strings::Get(Text::kOutfitName), a_state.createLayer,
+			OutfitNameProblem(a_state, a_state.createName, -1));
 		Theme::AfterFieldGap();
 		float layerLabelX = 0.0f;
 		DrawLayerTick(a_state.createLayer, layerLabelX);
@@ -2484,7 +2505,8 @@ namespace CaptureWindow::Internal
 		const OutfitIcons::Icon icon = chosen ? OutfitAt(a_state, a_state.chosenOutfit).icon : OutfitIcons::Icon{};
 		const bool              layer = chosen && OutfitAt(a_state, a_state.chosenOutfit).layer;
 		ImGui::BeginDisabled(!chosen);
-		input.enter = DrawNameField(a_state, a_state.updateName, &icon, nullptr, Strings::Get(Text::kOutfitName), layer);
+		input.enter = DrawNameField(a_state, a_state.updateName, &icon, nullptr, Strings::Get(Text::kOutfitName), layer,
+			chosen ? OutfitNameProblem(a_state, a_state.updateName, a_state.chosenOutfit) : std::string{});
 		ImGui::EndDisabled();
 		Theme::AfterFieldGap();
 		if (BeginColumns("columns", 3)) {
@@ -2538,6 +2560,7 @@ namespace CaptureWindow::Internal
 		} else {
 			BeginButtonRow({ save.c_str(), backLabel });
 		}
+		const auto  nameProblem = OutfitNameProblem(a_state, ActiveName(a_state), a_state.updateTab ? a_state.chosenOutfit : -1);
 		const char* reason = nullptr;
 		if (a_state.updateTab && !chosen) {
 			reason = kNeedOutfit;
@@ -2545,6 +2568,8 @@ namespace CaptureWindow::Internal
 			reason = kNeedPiece;
 		} else if (Trimmed(ActiveName(a_state).data()).empty()) {
 			reason = kNeedName;
+		} else if (!nameProblem.empty()) {
+			reason = nameProblem.c_str();
 		}
 		const bool pressed = ReasonButton(save.c_str(), reason) || a_enter;
 		bool       apply = false;

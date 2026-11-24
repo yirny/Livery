@@ -911,6 +911,9 @@ namespace CaptureWindow::Internal
 		if (!HasSaveChanges(a_state)) {
 			return kNoChanges;
 		}
+		if (!a_state.manage.nameProblem.empty()) {
+			return a_state.manage.nameProblem.c_str();
+		}
 		return ReasonIf(Trimmed(a_state.manage.name.data()).empty(), kNeedName);
 	}
 
@@ -935,7 +938,7 @@ namespace CaptureWindow::Internal
 			return ManageFormClick::kNone;
 		}
 		bool icon = false;
-		DrawNameField(a_state, form.name, &form.icon, &icon, Strings::Get(Text::kOutfitName), form.layer);
+		DrawNameField(a_state, form.name, &form.icon, &icon, Strings::Get(Text::kOutfitName), form.layer, form.nameProblem);
 		Theme::AfterFieldGap();
 		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
 		// it is ticked, so its tooltip follows.
@@ -1065,7 +1068,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Why Apply to #{Name} is greyed, or nullptr. It dresses the actor in the outfit as
-	// edited: unsaved library edits are saved first, so they need a name.
+	// edited: unsaved library edits are saved first, so they need a name no other outfit has.
 	const char* ApplyReason(const State& a_state)
 	{
 		const auto& form = a_state.manage;
@@ -1077,6 +1080,9 @@ namespace CaptureWindow::Internal
 		}
 		if (HasLibraryEdits(a_state) && Trimmed(form.name.data()).empty()) {
 			return kNeedName;
+		}
+		if (HasLibraryEdits(a_state) && !form.nameProblem.empty()) {
+			return form.nameProblem.c_str();
 		}
 		return ReasonIf(WearsManagedAsIs(a_state), kWornAlready);
 	}
@@ -1759,6 +1765,8 @@ namespace CaptureWindow::Internal
 		if (std::exchange(a_state.openLeave, false)) {
 			ImGui::OpenPopup(kLeavePopup);
 		}
+		auto& form = a_state.manage;
+		form.nameProblem = form.outfit >= 0 ? OutfitNameProblem(a_state, form.name, form.outfit) : std::string{};
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		BrowserControls controls;
 		int             clicked = -1;

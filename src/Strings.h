@@ -498,6 +498,7 @@
 	X(kCopyNameNumbered, "{0} - Copy {1}")                                                                                                                                                                           \
 	X(kNameEverySituation, "Enter a name for every situation.")                                                                                                                                                      \
 	X(kTwoSituationsNamed, "Two situations are named \"{0}\".")                                                                                                                                                      \
+	X(kSituationNameTaken, "A situation named \"{0}\" already exists.")                                                                                                                                              \
 	X(kPresetNameReserved, "The name \"{0}\" is reserved for a preset situation.")                                                                                                                                   \
 	X(kRestoreLineRestored, "{0}: restored")                                                                                                                                                                         \
 	X(kRestoreLineName, "{0}: name reset")                                                                                                                                                                           \

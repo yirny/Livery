@@ -152,28 +152,51 @@ namespace CaptureWindow::Internal
 			return !form.entries.empty() && form.defaultPieces != a_state.request.assigned[0].pieces;
 		}
 
-		// The end of an edit of entry `a_index`'s name: an empty name, one another situation has
-		// (ASCII case ignored), or another preset's name as installed it did not have before
-		// (SituationTable::IsReservedName) gives way to the name it had as the edit began, or
-		// with that unusable too, kUnnamed. The name is kept trimmed.
+		// Why the trimmed name `a_name` cannot be given to entry `a_entry` (nullopt for a new
+		// situation), or empty: another situation listed has it (ASCII case ignored), or it is
+		// another preset's name as installed (SituationTable::IsReservedName) that the entry did
+		// not have as its edit began. As SituationStore refuses it; for the name fields as they
+		// are typed, and their ends.
+		std::string SituationNameProblem(const State& a_state, std::string_view a_name, std::optional<std::size_t> a_entry)
+		{
+			const auto& form = a_state.situationForm;
+			if (a_name.empty()) {
+				return {};
+			}
+			for (std::size_t j = 0; j < form.entries.size(); ++j) {
+				if ((!a_entry || j != *a_entry) && ExampleMod::CaseInsensitiveEqual(ExampleMod::TrimWhitespace(form.entries[j].name.data()), a_name)) {
+					return Strings::Format(Text::kSituationNameTaken, a_name);
+				}
+			}
+			const auto index = a_entry ? SituationTable::IndexOf(a_state.request.situations[*a_entry].situation) : Situations::kPresetCount;
+			const bool before = a_entry && ExampleMod::TrimWhitespace(form.entries[*a_entry].nameBefore) == a_name;
+			if (!before && SituationTable::IsReservedName(index, a_name)) {
+				return Strings::Format(Text::kPresetNameReserved, a_name);
+			}
+			return {};
+		}
+
+		// Entry `a_entry`'s name as typed, while its field is being edited: why it cannot be
+		// given (SituationNameProblem), or empty. A name not being edited is the one saved.
+		std::string NameEditProblem(const State& a_state, std::size_t a_entry)
+		{
+			const auto& form = a_state.situationForm;
+			if (form.nameEditing != static_cast<int>(a_entry)) {
+				return {};
+			}
+			return SituationNameProblem(a_state, ExampleMod::TrimWhitespace(form.entries[a_entry].name.data()), a_entry);
+		}
+
+		// The end of an edit of entry `a_index`'s name: an empty name, or one it cannot be given
+		// (SituationNameProblem), gives way to the name it had as the edit began, or with that
+		// unusable too, kUnnamed. The name is kept trimmed.
 		void EndNameEdit(State& a_state, std::size_t a_index)
 		{
-			auto&      form = a_state.situationForm;
-			const auto self = SituationTable::IndexOf(a_state.request.situations[a_index].situation);
-			const auto taken = [&form, a_index](const std::string& a_name) {
-				for (std::size_t j = 0; j < form.entries.size(); ++j) {
-					if (j != a_index && ExampleMod::CaseInsensitiveEqual(Trimmed(form.entries[j].name.data()), a_name)) {
-						return true;
-					}
-				}
-				return false;
-			};
-			auto&      entry = form.entries[a_index];
-			const auto before = Trimmed(entry.nameBefore.c_str());
-			auto       name = Trimmed(entry.name.data());
-			if (name.empty() || taken(name) || (name != before && SituationTable::IsReservedName(self, name))) {
-				name = before;
-				if (name.empty() || taken(name)) {
+			auto& entry = a_state.situationForm.entries[a_index];
+			auto  name = Trimmed(entry.name.data());
+			if (name.empty() || !SituationNameProblem(a_state, name, a_index).empty()) {
+				name = Trimmed(entry.nameBefore.c_str());
+				if (name.empty() || !SituationNameProblem(a_state, name, a_index).empty()) {
 					name = kUnnamed;
 				}
 			}
@@ -1911,11 +1934,16 @@ namespace CaptureWindow::Internal
 			const bool  isDefault = a_entry == 0;
 			Theme::LabelText(Strings::Get(Text::kNameLabel));
 			ImGui::SetNextItemWidth(-FLT_MIN);
-			Theme::InputText("##name", entry.name.data(), entry.name.size(), ImGuiInputTextFlags_None, kNeedName);
+			const auto              problem = NameEditProblem(a_state, a_entry);
+			const Theme::FieldStyle style{ .look = problem.empty() ? Theme::FieldLook::kNormal : Theme::FieldLook::kError };
+			Theme::InputText("##name", entry.name.data(), entry.name.size(), ImGuiInputTextFlags_None, kNeedName, style);
 			if (ImGui::IsItemActivated()) {
 				entry.nameBefore = entry.name.data();
 				form.nameEditing = static_cast<int>(a_entry);
 				form.nameField = ImGui::GetItemID();
+			}
+			if (!problem.empty()) {
+				DrawError(problem);
 			}
 			if (isDefault) {
 				DrawDefaultNote(a_state);
@@ -2170,10 +2198,12 @@ namespace CaptureWindow::Internal
 			}
 			auto& name = a_state.situationForm.newName;
 			ImGui::TextUnformatted(Strings::Get(Text::kNameNewSituation));
-			const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kSituationNameHint));
+			const auto problem = SituationNameProblem(a_state, ExampleMod::TrimWhitespace(name.data()), std::nullopt);
+			const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kSituationNameHint), false, problem);
 			BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
-			const bool typed = !Trimmed(name.data()).empty();
-			const bool create = ReasonButton(Strings::Get(Text::kCreate), typed ? nullptr : kNeedName) || enter;
+			const bool  typed = !Trimmed(name.data()).empty();
+			const char* reason = problem.empty() ? nullptr : problem.c_str();
+			const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 			ImGui::SameLine();
 			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 			EndButtonRow();
@@ -2688,7 +2718,8 @@ namespace CaptureWindow::Internal
 			DrawAddFormPopups(a_state);
 
 			BeginButtonRow({ Strings::Get(Text::kDone) });
-			const bool done = Theme::Button(Strings::Get(Text::kDone));
+			const auto nameProblem = NameEditProblem(a_state, selected);
+			const bool done = ReasonButton(Strings::Get(Text::kDone), nameProblem.empty() ? nullptr : nameProblem.c_str());
 			const bool remove = selected > 0 && Theme::LineLink(Strings::Get(Text::kRemoveSituation));
 			bool       duplicate = false;
 			if (conditions) {
