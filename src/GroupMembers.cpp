@@ -5,10 +5,12 @@
 //   State       - the hold, whether any group can dress, the NPCs the events queued (any
 //                 thread) and those waiting for their turn (game thread)
 //   Judging     - who can be a member, the groups they fit, their merged rows; dressing or
-//                 releasing them
-//   Tasks       - the queued NPCs' turn, and the reading anew after a load or a settings change
+//                 releasing them, and releasing the members whose cell detached
+//   Tasks       - the queued NPCs' turn, and the reading anew after a load, a settings change
+//                 or a change of the library's outfits
 //   Event sinks - TESCellAttachDetachEvent, TESObjectLoadedEvent
-//   API         - RegisterSinks / Hold / OnGameLoaded / OnSettingsChanged / Resume
+//   API         - RegisterSinks / Hold / OnGameLoaded / OnSettingsChanged / OnOutfitsChanged /
+//                 Resume
 #include "PCH.h"
 
 #include "GroupMembers.h"
@@ -59,23 +61,32 @@ namespace
 	// Counts the holds and loads; the game thread forgets who waits when it moved (SyncEpoch).
 	std::atomic<std::uint32_t> g_epoch{ 0 };
 
-	std::mutex              g_pendingLock;
-	std::vector<RE::FormID> g_pending;              // queued by the sinks, not yet taken by a task
-	std::atomic<bool>       g_taskQueued{ false };  // a task that takes g_pending is on its way
+	// An NPC an event named: their cell detached, or it attached or their 3D loaded.
+	struct Pending
+	{
+		RE::FormID id = 0;
+		bool       detached = false;
+	};
+
+	std::mutex           g_pendingLock;
+	std::vector<Pending> g_pending;              // queued by the sinks, not yet taken by a task
+	std::atomic<bool>    g_taskQueued{ false };  // a task that takes g_pending is on its way
 
 	// Contract: game thread only.
 	std::uint32_t           g_seenEpoch = 0;
 	std::vector<RE::FormID> g_waiting;  // to judge, oldest first
+	std::vector<RE::FormID> g_leaving;  // whose cell detached: a member among them is released
 	// The members whose rows were merged from the groups since the last reading: a member the
 	// co-save brought is merged once more, since groups.json may have changed under them.
 	std::vector<RE::FormID> g_merged;
 
-	// Contract: game thread, before g_waiting or g_merged is read.
+	// Contract: game thread, before g_waiting, g_leaving or g_merged is read.
 	void SyncEpoch()
 	{
 		if (const auto epoch = g_epoch.load(); epoch != g_seenEpoch) {
 			g_seenEpoch = epoch;
 			g_waiting.clear();
+			g_leaving.clear();
 			g_merged.clear();
 		}
 	}
@@ -137,8 +148,8 @@ namespace
 	}
 
 	// Judges one NPC: dresses them as a member of the groups they fit, or releases a member who
-	// fits none now. An NPC the user assigned by hand is the user's. Returns whether they were
-	// dressed or released.
+	// fits none now, every member while NPC groups are off. An NPC the user assigned by hand is
+	// the user's. Returns whether they were dressed or released.
 	// Contract: game thread; no preview is on and the window is closed (Process checks).
 	bool Judge(RE::FormID a_id)
 	{
@@ -150,7 +161,11 @@ namespace
 		if (member && member->empty()) {
 			return false;
 		}
-		auto       fitting = FittingGroups(*actor);
+		const bool on = Settings::NpcGroups();
+		if (!on && !member) {
+			return false;
+		}
+		auto       fitting = on ? FittingGroups(*actor) : std::vector<std::string>{};
 		const auto merged = std::ranges::find(g_merged, a_id);
 		if (member && *member == fitting && merged != g_merged.end()) {
 			return false;
@@ -167,7 +182,11 @@ namespace
 			if (merged != g_merged.end()) {
 				g_merged.erase(merged);
 			}
-			return member && Assignments::ReleaseMember(*actor);
+			if (!member || !Assignments::ReleaseMember(*actor)) {
+				return false;
+			}
+			logger::info("Released {:08X}: {}", a_id, on ? "they fit no NPC group now" : "NPC groups are off");
+			return true;
 		}
 		if (merged == g_merged.end()) {
 			g_merged.push_back(a_id);
@@ -175,23 +194,52 @@ namespace
 		return Assignments::DressMember(*actor, std::move(fitting), rows);
 	}
 
-	// Judges who waits, oldest first, up to the first NPC dressed or released, so a camp that
-	// loads at once is spread out; the rest wait for Resume. Nothing while the window is open or
-	// a preview is on: the list waits too.
+	// Releases the members whose cell detached, all in this one task: their 3D goes some seconds
+	// later (docs/npc-groups.md §11 step 0), and one left for the poll could be out of reach by
+	// then. A teammate (a follower) stays dressed: every door detaches their cell, and their 3D
+	// loads in the next one.
+	// Contract: game thread; no preview is on and the window is closed (Process checks).
+	void ReleaseLeaving()
+	{
+		for (const auto id : std::exchange(g_leaving, {})) {
+			const auto member = Assignments::MemberGroups(id);
+			if (!member || member->empty()) {
+				continue;  // not dressed by Livery, or the user's
+			}
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			if (!actor) {
+				logger::warn("{:08X}, an NPC group's member, could not be found as their cell detached: they keep Livery's items until met again", id);
+				continue;
+			}
+			if (actor->IsPlayerTeammate()) {
+				continue;
+			}
+			std::erase(g_merged, id);
+			if (Assignments::ReleaseMember(*actor)) {
+				logger::info("Released {:08X}: their cell detached", id);
+			}
+		}
+	}
+
+	// Releases the members whose cell detached, then judges who waits, oldest first, up to the
+	// first NPC dressed or released, so a camp that loads at once is spread out; the rest wait
+	// for Resume. Nothing while the window is open or a preview is on: the lists wait too.
 	// Contract: game thread.
 	void Process()
 	{
 		SyncEpoch();
-		if (g_waiting.empty()) {
+		if (g_waiting.empty() && g_leaving.empty()) {
 			return;
 		}
-		if (!Settings::NpcGroups() || g_held) {
+		if (g_held) {
 			g_waiting.clear();
+			g_leaving.clear();
 			return;
 		}
 		if (CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
 			return;
 		}
+		ReleaseLeaving();
 		std::size_t judged = 0;
 		while (judged < g_waiting.size()) {
 			if (Judge(g_waiting[judged++])) {
@@ -201,6 +249,7 @@ namespace
 		g_waiting.erase(g_waiting.begin(), g_waiting.begin() + static_cast<std::ptrdiff_t>(judged));
 	}
 
+	// Contract: game thread, after SyncEpoch.
 	void Wait(RE::FormID a_id)
 	{
 		if (std::ranges::find(g_waiting, a_id) == g_waiting.end()) {
@@ -210,24 +259,35 @@ namespace
 
 	// --- Tasks ----------------------------------------------------------------
 
+	// The last event for an NPC wins: a member who steps out of reach and back before their turn
+	// stays dressed, and one who leaves before they were judged is not dressed.
 	// Contract: game thread (SKSE task), queued by the sinks.
 	void TakePending()
 	{
 		g_taskQueued = false;
-		std::vector<RE::FormID> pending;
+		std::vector<Pending> pending;
 		{
 			std::lock_guard lock{ g_pendingLock };
 			pending.swap(g_pending);
 		}
 		SyncEpoch();
-		for (const auto id : pending) {
-			Wait(id);
+		for (const auto& [id, detached] : pending) {
+			if (detached) {
+				std::erase(g_waiting, id);
+				if (std::ranges::find(g_leaving, id) == g_leaving.end()) {
+					g_leaving.push_back(id);
+				}
+			} else {
+				std::erase(g_leaving, id);
+				Wait(id);
+			}
 		}
 		Process();
 	}
 
 	// Reads which groups can dress, and has everyone loaded now judged again, members merged
-	// anew. The judging itself is left to Resume: after a load the game is not running yet.
+	// anew, or released while NPC groups are off. The judging itself is left to Resume: after a
+	// load the game is not running yet.
 	// Contract: game thread (SKSE task), after GroupStore::Load.
 	void ReadGroups()
 	{
@@ -237,12 +297,15 @@ namespace
 		const auto  able = std::ranges::count_if(table.entries, [&table, hostile](const GroupTable::Entry& a_entry) { return GroupTable::CanDress(table, a_entry, hostile); });
 		g_anyCanDress = able > 0;
 		g_merged.clear();
-		if (!Settings::NpcGroups() || g_held) {
+		if (g_held) {
 			return;
 		}
-		logger::info("NPC groups: {} group(s) can dress", able);
+		const bool on = Settings::NpcGroups();
+		if (on) {
+			logger::info("NPC groups: {} group(s) can dress", able);
+		}
 		auto* lists = RE::ProcessLists::GetSingleton();
-		if (!lists || (able == 0 && !Assignments::HasMembers())) {
+		if (!lists || ((!on || able == 0) && !Assignments::HasMembers())) {
 			return;
 		}
 		lists->ForEachHighActor([](RE::Actor* a_actor) {
@@ -255,21 +318,24 @@ namespace
 
 	// --- Event sinks ----------------------------------------------------------
 
-	// Whether the events have nothing to do. Any thread; no lock, allocation or log.
+	// Whether the events have nothing to do: nobody to dress, and no member left to release (a
+	// member stays while NPC groups are off until met again). Any thread; no lock, allocation or
+	// log.
 	bool IsIdle()
 	{
-		return !Settings::NpcGroups() || g_held || !(g_anyCanDress || Assignments::HasMembers());
+		return g_held || !(Assignments::HasMembers() || (Settings::NpcGroups() && g_anyCanDress));
 	}
 
-	// Any thread.
-	void Queue(RE::FormID a_id)
+	// Any thread. An NPC already queued keeps their place and takes the newer event (TakePending).
+	void Queue(RE::FormID a_id, bool a_detached)
 	{
 		{
 			std::lock_guard lock{ g_pendingLock };
-			if (std::ranges::find(g_pending, a_id) != g_pending.end()) {
+			if (const auto queued = std::ranges::find(g_pending, a_id, &Pending::id); queued != g_pending.end()) {
+				queued->detached = a_detached;
 				return;
 			}
-			g_pending.push_back(a_id);
+			g_pending.push_back({ .id = a_id, .detached = a_detached });
 		}
 		if (!g_taskQueued.exchange(true)) {
 			SKSE::GetTaskInterface()->AddTask(TakePending);
@@ -281,12 +347,12 @@ namespace
 	public:
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESCellAttachDetachEvent* a_event, RE::BSTEventSource<RE::TESCellAttachDetachEvent>*) override
 		{
-			if (IsIdle() || !a_event || !a_event->attached || !a_event->reference) {
+			if (IsIdle() || !a_event || !a_event->reference || (!a_event->attached && !Assignments::HasMembers())) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			const auto& reference = *a_event->reference;
 			if (reference.Is(RE::FormType::ActorCharacter) && reference.GetFormID() != kPlayerRef) {
-				Queue(reference.GetFormID());
+				Queue(reference.GetFormID(), !a_event->attached);
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}
@@ -307,7 +373,7 @@ namespace
 			if (IsIdle() || !a_event || !a_event->loaded || a_event->formID == kPlayerRef) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
-			Queue(a_event->formID);
+			Queue(a_event->formID, false);
 			return RE::BSEventNotifyControl::kContinue;
 		}
 
@@ -348,6 +414,11 @@ namespace GroupMembers
 	}
 
 	void OnSettingsChanged()
+	{
+		SKSE::GetTaskInterface()->AddTask(ReadGroups);
+	}
+
+	void OnOutfitsChanged()
 	{
 		SKSE::GetTaskInterface()->AddTask(ReadGroups);
 	}

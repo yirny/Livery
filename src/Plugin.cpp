@@ -156,8 +156,12 @@ namespace
 		std::size_t unloaded = 0;
 		Library::LoadedPieces(*outfit, &unloaded);
 		const bool keeps = layer ? keepBeneath.value_or(false) : outfit->keepBeneath;
+		const bool wasLayer = outfit->layer;
 		if (auto error = Library::Update(id, name, armors, icon.value_or(outfit->icon), layer.value_or(outfit->layer), keeps)) {
 			return error;
+		}
+		if (layer && *layer != wasLayer) {
+			GroupMembers::OnOutfitsChanged();  // the groups' rows merge per kind, base or layer
 		}
 		using Strings::Text;
 		const auto message = name == oldName ? (unloaded ? Text::kHudUpdatedUnloaded : Text::kHudUpdated) :
@@ -1444,6 +1448,7 @@ namespace
 				return;
 			}
 			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
+			GroupMembers::OnOutfitsChanged();  // the groups' rows give their members something else, or nothing
 			Notify(Strings::Format(users > 0 ? Strings::Text::kHudRemovedOutfitFrom : Strings::Text::kHudRemovedOutfit, name, users));
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;

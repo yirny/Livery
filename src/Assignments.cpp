@@ -2237,7 +2237,6 @@ namespace Assignments
 			return false;
 		}
 		ReleaseActor(a_actor, true, true);
-		logger::info("Released {:08X}, who fits no NPC group now", id);
 		return true;
 	}
 
@@ -2309,7 +2308,9 @@ namespace Assignments
 
 	// The pieces worn for a cleared situation row, or as a layer, stay on until the next
 	// dressing (WearFor), which ActorsWithSituations keeps the poll watching for. A Default's
-	// base worn from the outfit is no longer worn from a library outfit (wornOutfit 0).
+	// base worn from the outfit is no longer worn from a library outfit (wornOutfit 0), except
+	// a member's: it keeps the id, so their next dressing sees the base as changed and takes it
+	// off.
 	std::vector<RE::FormID> ForgetOutfit(std::uint32_t a_outfit, const std::vector<RE::TESObjectARMO*>& a_pieces, bool a_layer)
 	{
 		std::vector<RE::FormID> wearing;
@@ -2317,8 +2318,9 @@ namespace Assignments
 			return wearing;
 		}
 		for (auto& assignment : g_assignments) {
-			const bool situationBase = assignment.worn != Situation::kDefault && assignment.wornOutfit == a_outfit;
-			if ((situationBase || assignment.layer == a_outfit) && !assignment.pieces.empty()) {
+			const bool member = !assignment.groups.empty();  // a member's Default with no outfit is their own clothes
+			const bool baseTaken = (assignment.worn != Situation::kDefault || member) && assignment.wornOutfit == a_outfit;
+			if ((baseTaken || assignment.layer == a_outfit) && !assignment.pieces.empty()) {
 				wearing.push_back(assignment.actor);
 			}
 			const auto& defaultRow = assignment.rows[RowOf(Situation::kDefault)];
@@ -2330,10 +2332,10 @@ namespace Assignments
 				OutfitRows::Take(kept.row, a_outfit);
 			}
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
-			if (!a_layer && heldByDefault && !OutfitRows::HoldsAny(defaultRow) && assignment.defaultPieces.empty()) {
+			if (!a_layer && !member && heldByDefault && !OutfitRows::HoldsAny(defaultRow) && assignment.defaultPieces.empty()) {
 				assignment.defaultPieces = FormIDsOf(a_pieces);
 			}
-			if (assignment.worn == Situation::kDefault && assignment.wornOutfit == a_outfit) {
+			if (!member && assignment.worn == Situation::kDefault && assignment.wornOutfit == a_outfit) {
 				assignment.wornOutfit = 0;
 			}
 		}

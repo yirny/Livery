@@ -6,8 +6,8 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built: steps 0 to 4a of §11 are done, so groups read from a `groups.json` written by
-hand dress the NPCs who fit; the release paths (4b) and the window (5 to 7) are not. What it
+Partly built (§11 steps 0 to 4b done): groups read from a `groups.json` written by hand dress the
+NPCs who fit and release them (§6); the window (5 to 7) is not built. What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
 situation registry) and layer outfits (docs/design.md §7 Layers).
 
@@ -104,8 +104,9 @@ polled.
 - The same load and write rules as every shared file (CLAUDE.md §2.1): `GroupStore::Load` sets
   the writable state once; a write goes through a temporary file and a rename
   (`PieceFile::WriteText`), comes before any change to a member, and a refused or failed one
-  changes none. `Library::Remove` takes the outfit off the groups' rows too, after its own
-  write.
+  changes none. From step 6, with the file's other writers, `Library::Remove` takes the outfit
+  off the groups' rows too, after its own write; until then the rows keep its id, which gives
+  nothing (§5).
 - Writers: the Groups tab's New popup (a name, no conditions, no outfit), the editor's save of
   the user's edits (name, conditions), a drag in the list (order), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
@@ -136,22 +137,26 @@ polled.
 - When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
   (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
   (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to `groups.json`
-  took, and when either setting turns on. Both events are needed (step 0): an NPC whose 3D
+  took, when either setting changes, and after an outfit left the library or its layer flag
+  changed (`GroupMembers::OnOutfitsChanged`). Both events are needed (step 0): an NPC whose 3D
   stayed loaded while the player stepped through a door gets the attach alone, and one who
   follows the player into another cell the 3D load alone. A member is judged again at each:
   someone whose set of groups changed has the rows merged anew, and someone who fits none any
   more is released; an unchanged set does nothing, so the second of the two events for one NPC
-  costs a lookup. The first time a member is judged after a load, a settings change or a write
-  to `groups.json`, the rows are merged anew whatever the set: the groups' rows may have
-  changed under them.
-- The sinks: while the feature is off, or no group can dress and no member is left (one
-  atomic flag), they return before anything else, so play without groups costs what it does
-  today. Otherwise each puts the FormID on a pending list under a lock and queues one SKSE
-  task; the events name every reference of a cell and arrive on several threads (step 0), so
-  the task, on the game thread, looks the actor up and filters. A task judges up to the first
-  NPC it dresses or releases; the rest wait for the situation poll, which judges on in the same
-  way once a second (`GroupMembers::Resume`), and everyone waits while the window is open or a
-  preview is on.
+  costs a lookup. The first time a member is judged after a load, a settings change, a write
+  to `groups.json` or a change of the library's outfits, the rows are merged anew whatever the
+  set: the groups' rows may have changed under them.
+- The sinks: while no member is left and the feature is off or no group can dress (atomic
+  flags), they return before anything else, so play without groups costs what it does today;
+  a detach is queued only while someone is a member. Otherwise each puts the FormID on a
+  pending list under a lock, with whether it was a detach, and queues one SKSE task; the
+  events name every reference of a cell and arrive on several threads (step 0), so the task,
+  on the game thread, looks the actor up and filters. An NPC already on the list takes the
+  newer event: a member who steps out and back in before the task stays dressed. A task
+  releases every member whose cell detached (§6), then judges up to the first NPC it dresses
+  or releases; the rest wait for the situation poll, which judges on in the same way once a
+  second (`GroupMembers::Resume`), and everyone waits while the window is open or a preview
+  is on.
 - Nobody is judged between `kPreLoadGame` and the load's end (`kPostLoadGame`, `kNewGame`),
   after Release everyone until a save is loaded, or in the uninstall mode (`[Uninstall]
   ReleaseEveryone`).
@@ -166,10 +171,15 @@ message tells of a member's dressings; the log does.
 
 - Rows changed (§4's last writer): every member of that group has the rows merged anew; the
   poll redresses those in memory, one per second.
+- Outfit removed from the library (the Wardrobe page's Remove): `Assignments::ForgetOutfit`
+  gives a member no pieces for their Default, and the members wearing it, as their Default
+  too, are redressed at the window's close. Then, and after an outfit's layer flag changed
+  (the Wardrobe page's Save popup), every member in reach has the rows merged anew, one per
+  second, and one whose rows give nothing is released.
 - Group removed or no longer able to dress: its members who fit another group have the rows
   merged anew without it. The rest, and every member when the feature is turned off, are
-  released: in reach one per task; the others keep their record, marked for release, and are
-  released as they are met again (§5's attach or 3D load).
+  released: in reach one per second; the others keep their record and are released as they
+  are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. There is no other way to
   leave someone out.
@@ -181,11 +191,15 @@ message tells of a member's dressings; the log does.
   and leaves nothing on NPCs out of reach at an uninstall. The detach is the signal, not the 3D
   unload: in step 0 a guard whose 3D stayed loaded got no unload, while every NPC tried got the
   detach, and its task still found them, 3D loaded, and released them, worn and carried.
-- A member who is the player's teammate at the detach (`Actor::IsPlayerTeammate`: a follower)
-  is not released then: every door detaches their cell, and they load in the next one. They
-  are released at the first detach after they stop being one. A follower who stops while out
-  of reach (left waiting until they go home) keeps the items until met again, as anyone
-  assigned by hand.
+  Every member whose cell detached is released in that one task, not one per second: their 3D
+  goes some seconds later (bandits ~16 s in step 0), and one left waiting could be out of reach
+  by then. A member the task cannot find keeps the items until met again, with a warning in
+  the log.
+- A member who is the player's teammate at the detach's task (`Actor::IsPlayerTeammate`: a
+  follower) is not released then: every door detaches their cell, and they load in the next
+  one. They are released at the first detach after they stop being one. A follower who stops
+  while out of reach (left waiting until they go home) keeps the items until met again, as
+  anyone assigned by hand.
 - Co-save: `ASGN` v6 is unchanged and holds a member as any assignment; a save holds the
   members whose cell was attached when it was made, and followers. A record of its own,
   written after it (`GRPM` v1), names the members: entry count; per entry the actor FormID, a
@@ -220,8 +234,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - `[Window] HostileGroups`, `Include hostile NPCs`: §7. Indented under the first and greyed
   while it is off.
 - Turning either on or off takes effect at once (§5, §6), Restore default settings included
-  (`GroupMembers::OnSettingsChanged`); until step 4b turning NPC groups off leaves the members
-  dressed.
+  (`GroupMembers::OnSettingsChanged`).
 
 ## 9. Window
 
@@ -360,10 +373,13 @@ Each step is a branch from `main`, built, checked and merged before the next.
    - 4a. Done: the sinks, the pending list, the tasks, the merge, the group keys, the co-save
      record, the hold after Release everyone. Checked: bandits and guards dressed, a guard who fits an everyone group too
      wearing both groups' rows, someone assigned by hand left alone, a save and a load.
-   - 4b. The release paths: the detach, a follower kept, a group removed or unable to dress,
-     the feature turned off, `Library::Remove`. Checked: members released as
-     the player leaves and dressed again on return, a follower dressed through doors, nothing
-     left on anyone after Release everyone, the feature turned off.
+   - 4b. Done: the release paths: the detach, a follower kept, a group removed or unable to
+     dress, the feature turned off, an outfit removed from the library or its layer flag
+     changed. Checked: members released as the player leaves and dressed again on return,
+     one per second; a follower dressed through doors; nothing left on anyone after Release
+     everyone; the feature and the hostile setting turned off; a member's outfit removed in
+     the Wardrobe. A trip through a door releases and dresses again: the loading screen puts
+     the detach and the attach in separate tasks.
 5. The shared editor parts and the picker (§9), behavior unchanged.
 6. The Groups tab, the Edit group popup, the pickers, the presets' names and the factions'
    labels shown in the chosen language.

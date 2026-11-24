@@ -191,10 +191,12 @@ namespace Assignments
 	// hidden behind a `chosen` that was it is not worn. A Default this leaves wearing nothing
 	// gets `a_pieces`, the outfit's loaded pieces read before Library::Remove, as its pieces,
 	// unless it was a layer (`a_layer`, read before Library::Remove too); a Default's base worn
-	// from it stays on. An assignment left with nothing on them and no situation row holding an
-	// outfit ends. Nobody is redressed here; returns the actors wearing it for a situation now
-	// or as a layer, whom WearFor takes out of it (the actors not in memory at their next
-	// situation change, or as they load).
+	// from it stays on. An NPC group's member gets no pieces: their Default with no outfit is
+	// their own clothes, and a Default's base worn from it goes. An assignment left with nothing
+	// on them and no situation row holding an outfit ends. Nobody is redressed here; returns the
+	// actors wearing it for a situation now or as a layer, and the members wearing it as their
+	// Default, whom WearFor takes out of it (the actors not in memory at their next situation
+	// change, or as they load).
 	// Contract: game thread.
 	std::vector<RE::FormID> ForgetOutfit(std::uint32_t a_outfit, const std::vector<RE::TESObjectARMO*>& a_pieces, bool a_layer);
 
