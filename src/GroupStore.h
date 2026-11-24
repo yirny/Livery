@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "GroupTable.h"
+
+#include <vector>
+
 // The NPC groups (docs/npc-groups.md §4), the presets' and those the user defines, their order
 // and their outfit rows, shared by every save in Data/SKSE/Plugins/Livery/groups.json
 // (GroupTable.h), read whether or not groups are on.
@@ -18,4 +22,12 @@ namespace GroupStore
 
 	// Whether Load read the file, or found none; false for the whole session when it could not.
 	bool WasLoaded();
+
+	// The groups in the list's order with their rows; every preset as installed before Load and
+	// when the file could not be used. The reference holds until the next change of the table.
+	const GroupTable::Table& Table();
+
+	// The shipped hostile factions (GroupFactions::kHostile) whose plugins are loaded, by their
+	// FormIDs in this game's load order.
+	const std::vector<RE::FormID>& HostileFactions();
 }
