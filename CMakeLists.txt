@@ -111,7 +111,9 @@ else()
         src/CaptureWindow.cpp
         src/ChestPages.cpp
         src/Chests.cpp
+        src/ConditionParts.cpp
         src/Dressing.cpp
+        src/FormPicker.cpp
         src/GroupMembers.cpp
         src/GroupStore.cpp
         src/Library.cpp
