@@ -19,12 +19,12 @@ if(PLUGIN_TESTS_ONLY)
     include(CTest)
     include(Catch)
 
-    # The situations.json rules (src/SituationTable.h) parse and write JSON.
+    # The situations.json and groups.json rules (src/SituationTable.h, src/GroupTable.h) parse and write JSON.
     find_package(nlohmann_json CONFIG REQUIRED)
 
-    add_executable(${PROJECT_NAME}Tests test/ExampleTests.cpp test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp
-                                        test/PieceFileTests.cpp test/RegionClimateTests.cpp test/SituationStoreTests.cpp
-                                        test/StringsTests.cpp
+    add_executable(${PROJECT_NAME}Tests test/ExampleTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
+                                        test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp test/PieceFileTests.cpp
+                                        test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StringsTests.cpp
                                         src/OutfitBrowser.cpp)
 
     # CaptureWindow.h takes FreeCamera::ViewInput from sarrai-common (header only, no build of it here).
@@ -58,8 +58,8 @@ else()
     find_package(directxtk CONFIG REQUIRED)
     # Dear ImGui with the Win32 + DX11 backends, drawn by sarrai-common's overlay (lib/sarrai-common).
     find_package(imgui CONFIG REQUIRED)
-    # Reads and writes the outfit library, outfits.json (src/Library.cpp), and situations.json
-    # (src/SituationStore.cpp).
+    # Reads and writes the outfit library, outfits.json (src/Library.cpp), situations.json
+    # (src/SituationStore.cpp) and groups.json (src/GroupStore.cpp).
     find_package(nlohmann_json CONFIG REQUIRED)
     # rapidcsv must be in vcpkg.json (CommonLibSSE-NG unconditionally adds it as an include dir)
 
@@ -112,6 +112,7 @@ else()
         src/ChestPages.cpp
         src/Chests.cpp
         src/Dressing.cpp
+        src/GroupStore.cpp
         src/Library.cpp
         src/MovementHold.cpp
         src/NpcReaction.cpp

@@ -1,0 +1,228 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "GroupFactions.h"
+#include "GroupRules.h"
+#include "GroupTable.h"
+
+namespace
+{
+	using GroupTable::Entry;
+	using GroupTable::Table;
+
+	// A file with a user's group (its rows for Default, Town and a situation this version does
+	// not know), Bandits renamed and Thalmor removed; the other presets left out.
+	constexpr std::string_view kFile = R"({
+  "version": 1,
+  "nextKey": 3,
+  "groups": [
+    { "key": "Bandits", "name": "Highwaymen", "removed": false },
+    { "key": "Thalmor", "removed": true },
+    { "key": "user:2", "name": "Whiterun guards", "conditions": [
+      { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x086EEE", "name": "Guards" }] },
+      { "kind": "sex", "not": false, "values": ["female"] } ] }
+  ],
+  "rows": {
+    "user:2": {
+      "Default": { "outfits": [12], "random": false },
+      "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150, "3": 0 } },
+      "user:9": { "outfits": [5] }
+    },
+    "Bandits": { "Default": { "outfits": [7] } }
+  }
+})";
+
+	const Entry* Find(const Table& a_table, std::string_view a_key)
+	{
+		const auto found = std::ranges::find(a_table.entries, a_key, &Entry::key);
+		return found != a_table.entries.end() ? &*found : nullptr;
+	}
+
+	std::vector<std::string> Keys(const Table& a_table)
+	{
+		std::vector<std::string> keys;
+		for (const auto& entry : a_table.entries) {
+			keys.push_back(entry.key);
+		}
+		return keys;
+	}
+
+	// Parses `a_text`, expecting it refused: `a_table` is then the presets.
+	bool Refuses(std::string_view a_text)
+	{
+		Table      table;
+		const auto problem = GroupTable::Parse(a_text, table);
+		return problem.has_value() && table == GroupTable::Presets();
+	}
+
+	// kFile with `a_from` replaced by `a_to`, once.
+	std::string Edited(std::string_view a_from, std::string_view a_to)
+	{
+		std::string text{ kFile };
+		const auto  at = text.find(a_from);
+		REQUIRE(at != std::string::npos);
+		return text.replace(at, a_from.size(), a_to);
+	}
+}
+
+TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
+{
+	const auto table = GroupTable::Presets();
+	REQUIRE(table.entries.size() == GroupFactions::kPresets.size());
+	CHECK(table.entries.front().key == "Everyone");
+	CHECK(table.entries.front().conditions ==
+		  std::vector<GroupRules::Row>{ { .kind = GroupRules::Kind::kSex, .values = GroupRules::kMale | GroupRules::kFemale } });
+	for (const auto& entry : table.entries) {
+		CHECK(entry.name == entry.key);
+		CHECK_FALSE(entry.removed);
+		CHECK_FALSE(GroupTable::IsUser(entry));
+	}
+	const auto* bandits = Find(table, "Bandits");
+	REQUIRE(bandits);
+	REQUIRE(bandits->conditions.size() == 1);
+	CHECK(bandits->conditions[0].forms[0].ref.localID == 0x01BCC0);
+	CHECK(table.rows.empty());
+	CHECK(table.nextKey == 1);
+	CHECK_FALSE(GroupTable::CheckNames(table));
+}
+
+TEST_CASE("Commoners, right under Everyone, leaves out the hostile factions, soldiers and the court", "[groups]")
+{
+	const auto table = GroupTable::Presets();
+	REQUIRE(table.entries.size() > 1);
+	const auto& commoners = table.entries[1];
+	CHECK(commoners.key == "Commoners");
+	REQUIRE(commoners.conditions.size() == 1);
+	const auto& row = commoners.conditions[0];
+	CHECK(row.kind == GroupRules::Kind::kFaction);
+	CHECK(row.negated);
+	CHECK(row.forms.size() == GroupFactions::kHostile.size() + GroupFactions::kNotCommoners.size());
+	for (const auto& hostile : GroupFactions::kHostile) {
+		CHECK(std::ranges::find(row.forms, GroupFactions::FormOf(hostile)) != row.forms.end());
+	}
+	CHECK(std::ranges::find(row.forms, GroupFactions::FormOf({ "Dawnguard.esm", 0x003375, "" })) != row.forms.end());
+
+	const auto inGuards = [](std::uint32_t a_faction) { return a_faction == 0x86EEE; };
+	auto       resolved = row;
+	for (auto& form : resolved.forms) {
+		form.formID = form.ref.localID;  // as if every plugin loaded at index 00
+	}
+	CHECK(GroupRules::Fits({ resolved }, true, 0, [](std::uint32_t) { return false; }));
+	CHECK_FALSE(GroupRules::Fits({ resolved }, true, 0, inGuards));
+}
+
+TEST_CASE("An empty file is no file: the presets", "[groups]")
+{
+	Table table;
+	CHECK_FALSE(GroupTable::Parse(" \r\n\t", table));
+	CHECK(table == GroupTable::Presets());
+}
+
+TEST_CASE("A file is read with the presets it lacks at the top", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const auto keys = Keys(table);
+	REQUIRE(keys.size() == GroupFactions::kPresets.size() + 1);
+	CHECK(keys.front() == "Everyone");
+	CHECK(keys[keys.size() - 3] == "Bandits");
+	CHECK(keys[keys.size() - 2] == "Thalmor");
+	CHECK(keys.back() == "user:2");
+	CHECK(std::ranges::find(keys, "Forsworn") < std::ranges::find(keys, "Bandits"));
+
+	CHECK(Find(table, "Bandits")->name == "Highwaymen");
+	CHECK(Find(table, "Bandits")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Bandits")).conditions);
+	CHECK(Find(table, "Thalmor")->removed);
+	CHECK(Find(table, "Thalmor")->name == "Thalmor");
+	CHECK(table.nextKey == 3);
+
+	const auto* user = Find(table, "user:2");
+	REQUIRE(user);
+	CHECK(user->name == "Whiterun guards");
+	REQUIRE(user->conditions.size() == 2);
+	CHECK(user->conditions[1].values == GroupRules::kFemale);
+}
+
+TEST_CASE("Rows are kept by group and situation, unknown situations included, with no chosen outfit", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	REQUIRE(table.rows.size() == 4);
+	CHECK(table.rows[0].group == "Bandits");  // the list's order: Bandits is above user:2
+	CHECK(table.rows[0].row.outfits == std::vector<std::uint32_t>{ 7 });
+	CHECK_FALSE(table.rows[0].row.random);
+
+	const auto town = std::ranges::find(table.rows, std::string{ "Town" }, &GroupTable::StoredRow::situation);
+	REQUIRE(town != table.rows.end());
+	CHECK(town->group == "user:2");
+	CHECK(town->row.outfits == std::vector<std::uint32_t>{ 3, 4 });
+	CHECK(town->row.random);
+	CHECK(OutfitRows::ChanceOf(town->row, 3) == 0);
+	CHECK(OutfitRows::ChanceOf(town->row, 4) == 150);
+	for (const auto& stored : table.rows) {
+		CHECK(stored.row.chosen == 0);
+		CHECK(stored.row.chosenLayer == 0);
+	}
+	CHECK(std::ranges::find(table.rows, std::string{ "user:9" }, &GroupTable::StoredRow::situation) != table.rows.end());
+}
+
+TEST_CASE("Serialize writes what Parse reads back", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const auto text = GroupTable::Serialize(table);
+	CHECK(text.find("\"chosen") == std::string::npos);
+
+	Table read;
+	REQUIRE_FALSE(GroupTable::Parse(text, read));
+	CHECK(read == table);
+	CHECK(GroupTable::Serialize(read) == text);
+
+	Table presets;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(GroupTable::Presets()), presets));
+	CHECK(presets == GroupTable::Presets());
+}
+
+TEST_CASE("A row without outfits is not written", "[groups]")
+{
+	Table table = GroupTable::Presets();
+	table.rows.push_back({ .group = "Guards", .situation = "Default", .row = {} });
+	table.rows.push_back({ .group = "Guards", .situation = "Town", .row = { .outfits = { 2 } } });
+	const auto text = GroupTable::Serialize(table);
+	CHECK(text.find("\"Default\"") == std::string::npos);
+	CHECK(text.find("\"Town\"") != std::string::npos);
+}
+
+TEST_CASE("Parse refuses the whole file for what it cannot read", "[groups]")
+{
+	CHECK(Refuses("not JSON"));
+	CHECK(Refuses("[]"));
+	CHECK(Refuses(Edited(R"("version": 1)", R"("version": 2)")));
+	CHECK(Refuses(Edited(R"("nextKey": 3,)", "")));
+	CHECK(Refuses(Edited(R"("key": "Bandits")", R"("key": "Pirates")")));
+	CHECK(Refuses(Edited(R"("key": "Thalmor")", R"("key": "Bandits")")));
+	CHECK(Refuses(Edited(R"("nextKey": 3)", R"("nextKey": 2)")));
+	CHECK(Refuses(Edited(R"("name": "Whiterun guards")", R"("name": "highwaymen")")));
+	CHECK(Refuses(Edited(R"("name": "Whiterun guards", )", "")));
+	CHECK(Refuses(Edited(R"("removed": true)", R"("removed": "yes")")));
+	CHECK(Refuses(Edited(R"("kind": "sex")", R"("kind": "weather")")));
+	CHECK(Refuses(Edited(R"("Bandits": {)", R"("Pirates": {)")));
+	CHECK(Refuses(Edited(R"("outfits": [3, 4])", R"("outfits": [3, 3])")));
+	CHECK(Refuses(Edited(R"("outfits": [3, 4])", R"("outfits": [3, 0])")));
+	CHECK(Refuses(Edited(R"("4": 150)", R"("6": 150)")));
+	CHECK(Refuses(Edited(R"("4": 150)", R"("4": 201)")));
+	CHECK(Refuses(Edited(R"("random": true)", R"("random": 1)")));
+}
+
+TEST_CASE("A removed group's name may be another's", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "thalmor")"), table));
+	CHECK(Find(table, "user:2")->name == "thalmor");
+	CHECK(Refuses(Edited(R"("name": "Whiterun guards")", R"("name": "GUARDS")")));
+}

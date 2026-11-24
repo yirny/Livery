@@ -22,7 +22,8 @@ is done.
 ## 2. Names
 
 - The feature's code: `GroupRules` (the model, a pure header), `GroupFactions` (the shipped
-  factions and presets), `GroupStore` (`groups.json`), `GroupPages.cpp` (the tab).
+  factions and presets), `GroupTable` (`groups.json`'s format, a pure header, as
+  `SituationTable`), `GroupStore` (`groups.json`), `GroupPages.cpp` (the tab).
 - The hotkey's access per kind of NPC is an access tier (`Settings::AccessTier`, `TierOf`,
   docs/design.md), so "group" means one thing.
 - `CaptureWindow::PieceGroup` (the Dress page's item groups) keeps its name.
@@ -93,10 +94,11 @@ polled.
   `chosenLayer` is stored: with random off the row wears the first base and the first layer on
   its list (as `OutfitRows::SetRandom` sets them when random turns off), and the group's edits
   keep at most one of each there; with random on each member keeps their own picks. Items left
-  off are not stored (§1). An
-  outfit id the library no longer has is dropped at load (`OutfitRows::WithoutGone`); a
-  situation key the registry does not know is kept and written back.
-- A group's name is unique among groups (ASCII case ignored).
+  off are not stored (§1). An outfit id the library no longer has stays in the file, as a
+  co-save row keeps it, so restoring outfits.json brings it back; the merge reads the rows
+  through `OutfitRows::WithoutGone`. A situation key the registry does not know is kept and
+  written back.
+- A group's name is unique among the groups not removed (ASCII case ignored).
 - The same load and write rules as every shared file (CLAUDE.md §2.1): `GroupStore::Load` sets
   the writable state once; a write goes through a temporary file and a rename
   (`PieceFile::WriteText`), comes before any change to a member, and a refused or failed one
@@ -190,8 +192,9 @@ necromancers have none; hostility comes from aggression), so the shipped list (�
 Livery's own `hostile` flag. While the hostile setting is off:
 
 - an NPC in any shipped hostile faction fits no group, a group without a Faction row included;
-- a group holding a hostile faction stays in the file and in the list, marked, and dresses no
-  one; its members are released as §6 says;
+- a group holding a hostile faction (in a Faction row not turned around: Commoners' `is none
+  of` row leaves them out and holds none) stays in the file and in the list, marked, and
+  dresses no one; its members are released as §6 says;
 - hostile presets are not offered and the faction picker lists no hostile faction.
 
 ## 8. Settings
@@ -237,54 +240,90 @@ as `ItemChests` is (labels and tooltips to settle before the build):
 
 ## 10. Shipped factions and presets
 
-`src/GroupFactions.h`: plugin, local FormID, Livery's label (a `LIVERY_STRINGS` text), the
-`hostile` flag. Skyrim.esm, read from the file on 2026-11-20 (editor ID, FormID):
+`src/GroupFactions.h`, read from the plugins on 2026-11-20 and 2026-11-24 (editor ID, local
+FormID).
 
-| Faction                                   | FormID   | Hostile |
-| ----------------------------------------- | -------- | ------- |
-| BanditFaction                             | 0001BCC0 | yes     |
-| ForswornFaction                           | 00043599 | yes     |
-| NecromancerFaction                        | 00034B74 | yes     |
-| VampireFaction                            | 00027242 | yes     |
-| SilverHandFaction                         | 000AA0A4 | yes     |
-| IsGuardFaction                            | 00086EEE |         |
-| ThalmorFaction                            | 00039F26 |         |
-| PenitusOculatusFaction                    | 0002584B |         |
-| CWImperialFaction                         | 0002BF9A |         |
-| CWSonsFaction                             | 0002BF9B |         |
-| CompanionsFaction                         | 00048362 |         |
-| CollegeofWinterholdFaction                | 0001F259 |         |
-| DarkBrotherhoodFaction                    | 0001BDB3 |         |
-| KhajiitCaravanFaction                     | 000EB091 |         |
-| CrimeFactionWhiterun                      | 000267EA |         |
-| CrimeFactionEastmarch                     | 000267E3 |         |
-| CrimeFactionFalkreath                     | 00028170 |         |
-| CrimeFactionHaafingar                     | 00029DB0 |         |
-| CrimeFactionHjaalmarch                    | 0002816D |         |
-| CrimeFactionPale                          | 0002816E |         |
-| CrimeFactionReach                         | 0002816C |         |
-| CrimeFactionRift                          | 0002816B |         |
-| CrimeFactionWinterhold                    | 0002816F |         |
-| JobBlacksmithFaction                      | 0005091D |         |
-| JobInnkeeperFaction                       | 0005091B |         |
-| JobMerchantFaction                        | 00051596 |         |
-| JobApothecaryFaction                      | 0005091C |         |
-| JobCourtWizardFaction                     | 0005091E |         |
-| JobHousecarlFaction                       | 0005091F |         |
-| JobJarlFaction                            | 00050920 |         |
-| JobStewardFaction                         | 00050922 |         |
-| JobFarmerFaction                          | 00051591 |         |
-| JobLumberjackFaction                      | 00051595 |         |
-| JobMinerFaction                           | 00051597 |         |
-| JobPriestFaction                          | 0005159A |         |
-| JobBardFaction                            | 00053514 |         |
+The hostile factions (§7):
 
-- Which of these ship, their labels and the presets (Bandits, Forsworn, Guards, Blacksmiths,
-  Innkeepers, ... each with its conditions and no outfit) are settled at step 2 of §11, with
-  Dawnguard.esm and Dragonborn.esm read the same way.
+| Faction            | Plugin         | FormID |
+| ------------------ | -------------- | ------ |
+| BanditFaction      | Skyrim.esm     | 01BCC0 |
+| ForswornFaction    | Skyrim.esm     | 043599 |
+| NecromancerFaction | Skyrim.esm     | 034B74 |
+| VampireFaction     | Skyrim.esm     | 027242 |
+| WarlockFaction     | Skyrim.esm     | 026724 |
+| SilverHandFaction  | Skyrim.esm     | 0AA0A4 |
+| DLC2CultistFaction | Dragonborn.esm | 034FBC |
+
+- Dragonborn's Reavers are in BanditFaction.
+- Dawnguard's DLC1VampireFaction (the Volkihar court) is not hostile: that depends on the side
+  the player takes.
+
+The presets, in the installed order, top to bottom (the lowest that fits gives a row, §5). Each
+key is the preset's name in English until the user renames it; each condition is one row:
+
+| Key             | Condition                   |
+| --------------- | --------------------------- |
+| Everyone        | Sex is any of male, female  |
+| Commoners       | Faction is none of (below)  |
+| Farmers         | JobFarmerFaction            |
+| Miners          | JobMinerFaction             |
+| Merchants       | JobMerchantFaction          |
+| Innkeepers      | JobInnkeeperFaction         |
+| Blacksmiths     | JobBlacksmithFaction        |
+| Guards          | IsGuardFaction              |
+| Imperial Legion | CWImperialFaction           |
+| Stormcloaks     | CWSonsFaction               |
+| Thalmor         | ThalmorFaction              |
+| Bandits         | BanditFaction (hostile)     |
+| Forsworn        | ForswornFaction (hostile)   |
+
+- Commoners: the friendly NPCs who are neither soldiers nor nobles, for rain and cold layers over
+  town folk. Its row lists the hostile factions; the soldiers' IsGuardFaction,
+  CWImperialFaction, CWSonsFaction, ThalmorFaction, PenitusOculatusFaction, Dawnguard.esm's
+  DLC1HunterFaction (003375, the Dawnguard) and Dragonborn.esm's DLC2RavenRockGuardFaction
+  (0195AD); and the court's JobJarlFaction, JobStewardFaction, JobCourtWizardFaction and
+  JobHousecarlFaction, as no faction marks the nobility.
+- Everyone wins over none, for rain and cold layers over every NPC; Commoners over Everyone
+  alone; a trade wins over Merchants, which most shopkeepers are in too.
 - A preset has no outfit, so it dresses no one until the user gives it one.
-- Candidate preset, decided with the rest: Everyone (`Sex is any of male, female`), for rain and
-  cold layers over every NPC.
+
+The picker's shipped factions (§9) and their labels (`LIVERY_STRINGS` texts) are settled at
+step 6, from these Skyrim.esm factions:
+
+| Faction                    | FormID |
+| -------------------------- | ------ |
+| IsGuardFaction             | 086EEE |
+| ThalmorFaction             | 039F26 |
+| PenitusOculatusFaction     | 02584B |
+| CWImperialFaction          | 02BF9A |
+| CWSonsFaction              | 02BF9B |
+| CompanionsFaction          | 048362 |
+| CollegeofWinterholdFaction | 01F259 |
+| DarkBrotherhoodFaction     | 01BDB3 |
+| KhajiitCaravanFaction      | 0EB091 |
+| CrimeFactionWhiterun       | 0267EA |
+| CrimeFactionEastmarch      | 0267E3 |
+| CrimeFactionFalkreath      | 028170 |
+| CrimeFactionHaafingar      | 029DB0 |
+| CrimeFactionHjaalmarch     | 02816D |
+| CrimeFactionPale           | 02816E |
+| CrimeFactionReach          | 02816C |
+| CrimeFactionRift           | 02816B |
+| CrimeFactionWinterhold     | 02816F |
+| JobBlacksmithFaction       | 05091D |
+| JobInnkeeperFaction        | 05091B |
+| JobMerchantFaction         | 051596 |
+| JobApothecaryFaction       | 05091C |
+| JobCourtWizardFaction      | 05091E |
+| JobHousecarlFaction        | 05091F |
+| JobJarlFaction             | 050920 |
+| JobStewardFaction          | 050922 |
+| JobFarmerFaction           | 051591 |
+| JobLumberjackFaction       | 051595 |
+| JobMinerFaction            | 051597 |
+| JobPriestFaction           | 05159A |
+| JobBardFaction             | 053514 |
 
 ## 11. Implementation order
 
@@ -295,9 +334,9 @@ Each step is a branch from `main`, built, checked and merged before the next.
    from a debug log on a branch that is not merged (`debug/unload-release`). Not tried: a
    dynamic reference.
 1. Done: the access tier rename (§2).
-2. `GroupRules.h` and its tests (a new file in `CMakeLists.txt`'s test list), `GroupFactions.h`
-   with the presets, `GroupStore` and its load at `kDataLoaded`. Checked by `ctest` and the
-   log's load line.
+2. `GroupRules.h` (the conditions), `GroupFactions.h` (the hostile factions and the presets),
+   `GroupTable.h` (the file's format), their tests, and `GroupStore` with its load at
+   `kDataLoaded`. No text a player sees. Checked by `ctest` and the log's load line.
 3. The two settings (§8).
 4. Fitting and members (§5, §6), in two branches, each checked in game with a `groups.json`
    written by hand:
@@ -309,7 +348,8 @@ Each step is a branch from `main`, built, checked and merged before the next.
      the player leaves and dressed again on return, a follower dressed through doors, nothing
      left on anyone after Release everyone, the feature turned off.
 5. The shared editor parts and the picker (§9), behavior unchanged.
-6. The Groups tab, the Edit group popup, the pickers.
+6. The Groups tab, the Edit group popup, the pickers, the presets' names and the factions'
+   labels shown in the chosen language.
 7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
    steps 1 and 2 (the target dropdown).
 8. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, the README and the

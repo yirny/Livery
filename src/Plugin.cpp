@@ -49,6 +49,7 @@
 #include "CaptureWindow.h"
 #include "Chests.h"
 #include "Dressing.h"
+#include "GroupStore.h"
 #include "Library.h"
 #include "MovementHold.h"
 #include "NpcReaction.h"
@@ -2003,6 +2004,7 @@ namespace
 			SituationStore::Load();  // before any co-save load, which drops the rows of removed situations
 			Library::Load();         // pieces resolve against the loaded plugins, so not before this
 			Chests::Load();          // the same; read whether or not the Item chests setting is on
+			GroupStore::Load();      // its factions and races resolve against the loaded plugins too
 			PieceIcons::Load();      // its rule files go by the loaded plugins' names
 			SKSE::GetCrosshairRefEventSource()->AddEventSink(&CrosshairSink::Get());
 			Assignments::RegisterSinks();
