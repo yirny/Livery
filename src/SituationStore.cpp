@@ -112,6 +112,16 @@ namespace
 		return std::nullopt;
 	}
 
+	// Why `a_name` cannot be given to the situation at `a_index` for a preset's (IsReservedName),
+	// or nullopt.
+	std::optional<std::string> CheckReserved(std::size_t a_index, std::string_view a_name)
+	{
+		if (SituationTable::IsReservedName(a_index, a_name)) {
+			return Strings::Format(Strings::Text::kPresetNameReserved, a_name);
+		}
+		return std::nullopt;
+	}
+
 	// --- Forms ----------------------------------------------------------------
 
 	// Gives every place and spell of the user's situations its FormID in this game's load order
@@ -243,7 +253,13 @@ namespace SituationStore
 			if (rules && situation == Situations::Situation::kDefault) {
 				return Strings::Get(Strings::Text::kDefaultNoConditions);
 			}
-			entry.name = SituationTable::StoredName(index, name);
+			auto stored = SituationTable::StoredName(index, name);
+			if (stored != entry.name) {  // a name it holds from before stays
+				if (auto problem = CheckReserved(index, stored)) {
+					return problem;
+				}
+			}
+			entry.name = std::move(stored);
 			if (rules) {
 				entry.rules = *rules;
 			}
@@ -274,8 +290,12 @@ namespace SituationStore
 		if (auto problem = CheckRoom()) {
 			return problem;
 		}
+		std::string name{ ExampleMod::TrimWhitespace(a_name) };
+		if (auto problem = CheckReserved(g_table.size(), name)) {
+			return problem;
+		}
 		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, std::string(ExampleMod::TrimWhitespace(a_name)), {});
+		auto key = SituationTable::AddUserEntry(table, std::move(name), {});
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 
@@ -291,8 +311,12 @@ namespace SituationStore
 		if (source.removed) {
 			return Strings::Format(Strings::Text::kSituationRemoved, SituationStore::Name(a_source));
 		}
+		std::string name{ ExampleMod::TrimWhitespace(a_name) };
+		if (auto problem = CheckReserved(g_table.size(), name)) {
+			return problem;
+		}
 		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, std::string(ExampleMod::TrimWhitespace(a_name)), source.rules, a_source);
+		auto key = SituationTable::AddUserEntry(table, std::move(name), source.rules, a_source);
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 
@@ -318,7 +342,12 @@ namespace SituationStore
 		if (!g_writable) {
 			return Unreadable();
 		}
-		return Commit(SituationTable::RestorePresets(g_table));
+		// A file from before may give a user's situation a preset's name (IsReservedName).
+		auto table = SituationTable::RestorePresets(g_table);
+		if (auto problem = SituationTable::CheckNames(table)) {
+			return problem;
+		}
+		return Commit(std::move(table));
 	}
 
 	std::vector<std::string> RestoreChanges()

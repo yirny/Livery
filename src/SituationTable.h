@@ -199,6 +199,22 @@ namespace SituationTable
 		return a_name;
 	}
 
+	// Whether `a_name` is the name as installed of a preset other than the situation at `a_index`,
+	// as its key or as shown in the language of `a_lookup` (ASCII case ignored). Such a name is
+	// kept for its preset, a removed one too, so Restore Presets never meets two situations of one
+	// name. Only a name being given is refused for it: a file from before may hold one, which
+	// Parse still reads.
+	inline bool IsReservedName(std::size_t a_index, std::string_view a_name, Lookup a_lookup = Strings::Get)
+	{
+		for (std::size_t i = 0; i < Situations::kPresetCount; ++i) {
+			if (i != a_index && (ExampleMod::CaseInsensitiveEqual(a_name, Situations::Name(static_cast<Situations::Situation>(i))) ||
+									ExampleMod::CaseInsensitiveEqual(a_name, a_lookup(kPresetNames[i])))) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	// Why the names break the rules, or nullopt: every name has text, the Default is never
 	// removed (it may be renamed), and no two situations not removed share a name, as the file
 	// keeps it or as shown in the language of `a_lookup` (ASCII case ignored). Sentences in that
