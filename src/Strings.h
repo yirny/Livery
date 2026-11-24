@@ -511,6 +511,8 @@
 // order (GroupTable::kPresetNames), each in English its key.
 #define LIVERY_STRINGS_GROUPS(X)                                                                                                                                               \
 	X(kGroupsSubtitle, "NPCs that match a group wear its outfits.")                                                                                                            \
+	X(kGroupList, "Group List")                                                                                                                                                \
+	X(kGroupListHelp, "If an NPC matches several groups, the lowest group with an outfit for the current situation takes priority.\nDrag a group by its grip to reorder it.")  \
 	X(kNewGroup, "New Group...")                                                                                                                                               \
 	X(kNameNewGroup, "Name the new group.")                                                                                                                                    \
 	X(kGroupNameHint, "Group Name")                                                                                                                                            \

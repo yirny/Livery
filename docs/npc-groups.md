@@ -246,14 +246,15 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 ## 9. Window
 
 - **Groups tab** (`Page::kGroups`, `src/GroupPages.cpp`, a new `Theme::TabIcon` in
-  sarrai-common), shown with `Request::offersGroups`, never with `saveOnly`. The list, top to
+  sarrai-common), shown with `Request::offersGroups`, never with `saveOnly`. The Group List
+  label, its help (?) saying which group wins and that a grip drags; the list, top to
   bottom, each group dragged by its grip to another place (the order, saved shortly after the
   drop as the Situations page saves, as the page is left, or before a popup opens); a click
   selects a group. `New Group...` (a name, as the New situation popup), Edit, Remove at the
   button row's left end for the selected group (a popup naming how many NPCs it dresses now
   and, for a preset, what Restore Presets brings back), Restore Presets (?) at its right end. A
-  group that cannot dress says why at its row's right end (no outfit, no condition, hostile
-  setting off). The handlers write first, then judge the NPCs again
+  group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
+  hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
 - **Edit group popup**: the name and the conditions, in the condition editor's look (a box per
   row, `is` / `is not` / `is any of` / `is none of`, forms with ×, `Add Condition...`). The
