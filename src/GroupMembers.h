@@ -3,10 +3,11 @@
 
 // Who the NPC groups dress (docs/npc-groups.md §5, §6): an NPC whose 3D loads is judged once
 // against the groups that can dress, and one who fits wears the fitting groups' merged rows as
-// a member (Assignments::DressMember); a member who fits none any more is released. Nothing is
-// polled: the cell-attach and 3D-load events queue the NPCs, and the situation poll resumes
-// what a busy moment left waiting. While NPC groups are off, or no group can dress and nobody is
-// a member, the events return at once.
+// a member (Assignments::DressMember); a member who fits none any more, or whose cell detaches
+// while they are not a follower, is released. Nothing is polled: the cell-attach, cell-detach
+// and 3D-load events queue the NPCs, and the situation poll resumes what a busy moment left
+// waiting. While nobody is a member and NPC groups are off or no group can dress, the events
+// return at once.
 namespace GroupMembers
 {
 	// Contract: call once at kDataLoaded, after GroupStore::Load.
@@ -22,11 +23,17 @@ namespace GroupMembers
 	void OnGameLoaded();
 
 	// The NPC groups settings changed: which groups can dress is read anew, and the NPCs loaded
-	// now are judged again. A hold stays. Queues an SKSE task. Any thread.
+	// now are judged again; with NPC groups off, the members among them are released. A hold
+	// stays. Queues an SKSE task. Any thread.
 	void OnSettingsChanged();
 
-	// Judges who still waits, up to the first NPC dressed or released; returns at once when nobody
-	// does.
+	// An outfit left the library or its layer flag changed: the NPCs loaded now are judged again,
+	// members merged anew, so they wear what the groups' rows give without it, or are released.
+	// Queues an SKSE task. Any thread.
+	void OnOutfitsChanged();
+
+	// Releases the members whose cell detached, then judges who still waits, up to the first NPC
+	// dressed or released; returns at once when nobody waits.
 	// Contract: game thread; the situation poll calls it, so the game is not paused or loading.
 	void Resume();
 }
