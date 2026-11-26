@@ -89,12 +89,6 @@
 
 namespace
 {
-	// The target dropdown (docs/target-switching.md §2, §3): an actor within kNearUnits of the
-	// player, in a straight line, is near (an exterior cell's side); of the other NPCs Livery
-	// does not dress it offers the kOthersOffered nearest for each access.
-	constexpr float       kNearUnits = 4096.0f;
-	constexpr std::size_t kOthersOffered = 10;
-
 	RE::ObjectRefHandle g_target{};
 	bool                g_ready = false;
 
@@ -2353,6 +2347,7 @@ namespace
 	// being the units from the player in a straight line, the height counted.
 	bool IsNear(RE::Actor& actor, float distance)
 	{
+		constexpr float kNearUnits = 4096.0f;  // an exterior cell's side
 		return actor.Is3DLoaded() && distance <= kNearUnits;
 	}
 
@@ -2415,6 +2410,7 @@ namespace
 			consider(RE::TESForm::LookupByID<RE::Actor>(id));
 		}
 
+		constexpr std::size_t                    kOthersOffered = 10;  // of the NPCs Livery does not dress, the nearest for each access
 		std::vector<CaptureWindow::TargetChoice> choices;
 		for (const auto index : TargetOrder::Order(candidates, kOthersOffered)) {
 			auto*       actor = actors[index];

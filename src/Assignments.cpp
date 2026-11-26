@@ -75,10 +75,6 @@ namespace
 	constexpr std::uint32_t kPendingRecord = 'PEND';
 	constexpr std::uint32_t kPendingVersion = 1;  // the only version read
 
-	// A reference made during play (a leveled spawn) has a FormID from here up; the game may
-	// give it to another reference later.
-	constexpr RE::FormID kFirstDynamicForm = 0xFF000000;
-
 	// --- Records --------------------------------------------------------------
 
 	// A row stored under the key (Situations::Name) of a situation this session does not have.
@@ -232,6 +228,8 @@ namespace
 	// loads.
 	bool IsStored(const Assignment& a_assignment)
 	{
+		// A reference made during play (a leveled spawn) has a FormID from here up.
+		constexpr RE::FormID kFirstDynamicForm = 0xFF000000;
 		return a_assignment.groups.empty() || a_assignment.actor < kFirstDynamicForm;
 	}
 
