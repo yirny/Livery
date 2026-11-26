@@ -286,10 +286,11 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
   the group's (§4), through a handler of its own; a random row's die is no button (each member
-  picks their own), an outfit's details opened from a row have no ticks (§1), there is no note
-  on the Default's own items, and the texts that name the NPC name the group. Live Preview shows a
-  group only on the actor in view, and the Dress page lists that actor's items
-  (docs/target-switching.md §6, §7).
+  picks their own), an outfit's details opened from a row and the Wardrobe page's items have no
+  ticks (§1), there is no note on the Default's own items, and the texts that name the NPC name
+  the group (the Apply popup's question says `this group`). Apply, Create and Apply and the
+  Wardrobe page's Apply give the group's Default (§4). Live Preview shows a group only on the
+  actor in view, and the Dress page lists that actor's items (docs/target-switching.md §6, §7).
 
 ## 10. Shipped factions and presets
 
@@ -422,10 +423,11 @@ Each step is a branch from `main`, built, checked and merged before the next.
      released by the new conditions, the pickers (no nameless faction, no Charm Faction),
      the hostile setting, taken and reserved names. The Japanese texts are checked later.
 7. A group as the window's target (docs/target-switching.md §10 step 5), in two branches:
-   - 7a. The groups in the target dropdown, `GroupStore::SetRows`, and the group's window: the
-     actor in view's items, Preview on #{Name}, the Situations page showing and saving the
-     group's rows; Apply, Create and Apply and the Wardrobe page's Apply greyed.
-   - 7b. Those three give the group's Default (docs/target-switching.md §7).
+   - 7a. Done, checked in game: the groups in the target dropdown, `GroupStore::SetRows`, and
+     the group's window: the actor in view's items, Preview on #{Name}, the Situations page
+     showing and saving the group's rows.
+   - 7b. Apply, Create and Apply and the Wardrobe page's Apply give the group's Default
+     (docs/target-switching.md §7); the Wardrobe page's items have no ticks on a group.
 8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
 
 To check while building step 4:

@@ -955,13 +955,20 @@ namespace CaptureWindow::Internal
 		Theme::PushSmallFont();
 		const float under = ImGui::GetTextLineHeightWithSpacing() + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
 		Theme::PopSmallFont();
-		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
+		// A group's rows leave no item off (Request::groupTarget): the items are listed without ticks.
+		if (DrawPieceChoices(a_state, form.pieces, a_state.request.groupTarget ? nullptr : &form.excluded, ListBottom() - under)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
-		const auto selected = ManagedWorn(a_state).size();
-		const auto unloaded = OutfitAt(a_state, form.outfit).unloadedPieces;
-		const auto count = unloaded ? Strings::Format(Text::kItemsSelectedUnloaded, selected, form.pieces.size(), unloaded) :
-		                              Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
+		const auto  selected = ManagedWorn(a_state).size();
+		const auto  unloaded = OutfitAt(a_state, form.outfit).unloadedPieces;
+		std::string count;
+		if (a_state.request.groupTarget) {
+			count = PieceCountText(form.pieces.size(), unloaded);  // no ticks: the items are counted, as the Situations page's details count them
+		} else if (unloaded) {
+			count = Strings::Format(Text::kItemsSelectedUnloaded, selected, form.pieces.size(), unloaded);
+		} else {
+			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
+		}
 		Theme::CountText(count.c_str(), false);
 		const bool  edit = Theme::LabelLink(Strings::Get(Text::kEdit));
 		const char* saveLabel = Strings::Get(Text::kSave);
@@ -1037,6 +1044,9 @@ namespace CaptureWindow::Internal
 	// Apply's tooltip: what it dresses the actor for. Contract: an outfit is selected.
 	std::string ApplyTooltip(const State& a_state)
 	{
+		if (a_state.request.groupTarget) {
+			return Strings::Get(Text::kWardrobeApplyGroup);  // a group's Default, the only row offered
+		}
 		const auto& name = a_state.request.actorName;
 		const bool  layer = a_state.manage.layer;
 		if (const auto offered = OfferedRow(a_state, ManagedOutfitId(a_state), layer)) {
@@ -1412,6 +1422,10 @@ namespace CaptureWindow::Internal
 		if (a_subject.layer) {
 			// A layer goes over the row's outfit: `Wear A over their Default outfit?`
 			const auto texts = std::array{ Text::kOfferOver, Text::kOfferOverCreate, Text::kOfferOverEdits };
+			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
+		} else if (a_state.request.groupTarget) {
+			// `Apply A as this group's Default?`: the title names the group (no possessive of its name).
+			const auto texts = std::array{ Text::kApplyAsGroup, Text::kApplyAsGroupCreate, Text::kApplyAsGroupEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
 		} else {
 			const auto texts = row == 0 ? std::array{ Text::kApplyAs, Text::kApplyAsCreate, Text::kApplyAsEdits } :

@@ -4,8 +4,8 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Steps 1 to 4 (§10) are built and checked in game; the rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
-is their step 7 and this spec's step 5, and the steps that need none come first (§10).
+Steps 1 to 4 (§10) are built and checked in game; step 5, a group as a target (docs/npc-groups.md
+step 7), is built, its Applies not yet checked in game; the rest is not built.
 
 ## 1. Scope
 
@@ -163,12 +163,16 @@ window gets no camera input, as at Open. Game thread.
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
 - Group: a group's row holds outfit ids only. Ticks that are exactly a library outfit's items
-  give that outfit to the group's Default (the popup asks first when the Default holds one,
-  as on an actor). Any other ticks go to the Save page: `Apply` opens it, and `Create and
-  Apply` saves the outfit and gives it to the group's Default; the Wardrobe page's Apply gives
-  the outfit to the group's Default too. Nothing moves from the player's
-  inventory; members get copies as they are dressed. The write to `groups.json` comes first,
-  and a refused or failed one changes no member.
+  (the one last loaded, else the first in the list) give that outfit to the group's Default
+  (the popup asks first when the Default holds another of its kind, as on an actor:
+  `Apply A as this group's Default?`, the title naming the group). Any other ticks go to the
+  Save page: `Apply` opens its Create tab, and `Create and Apply` saves the outfit and gives it
+  to the group's Default; the Wardrobe page's Apply, and its Save and Apply, give the outfit to
+  the group's Default too, and its item list has no ticks (a group's row leaves no item off).
+  Nothing moves from the player's inventory; members get copies as they are dressed. The write
+  to `groups.json` comes first, and a refused or failed one changes no member; a Create and
+  Apply or a Save and Apply the group cannot take (groups.json unreadable, the group gone) is
+  refused before the library write.
 
 ## 8. Keeping the camera out of walls
 
@@ -208,7 +212,8 @@ stacked branches, checked in one session.
 3. Done: far actors without 3D, in memory (§3, §7), dressed at their 3D load.
 4. Done: preview on the actor in view (§6).
    Steps 2 to 4 and §9 checked in game in one session.
-5. Groups as targets (§6, §7), once docs/npc-groups.md's steps reach its window.
+5. Built: groups as targets (§6, §7), docs/npc-groups.md's step 7; its 7a is checked in game,
+   its 7b (the Applies) not yet.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
    the README and the Nexus page; CLAUDE.md §2.1 gains the Dress page's write to

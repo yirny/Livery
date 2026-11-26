@@ -300,9 +300,10 @@ namespace CaptureWindow
 		std::string inventoryOwner;
 		// The target is an NPC group (docs/target-switching.md §7, docs/npc-groups.md §9):
 		// `actorName` is its name, `assigned` its rows, and no one wears anything for it here, so a
-		// random row's die is no button and an outfit's details opened from a row have no ticks
-		// (a group's rows leave no item off). Apply, Create and Apply and the Wardrobe page's Apply
-		// follow their handlers (empty greys them).
+		// random row's die is no button, and an outfit's details opened from a row and the Wardrobe
+		// page's items have no ticks (a group's rows leave no item off). Apply hands onApply only a
+		// library outfit the ticks are exactly, and opens the Save page for other ticks; every Apply
+		// gives the Default (no outfit is worn for a group), and its popup names "this group".
 		bool groupTarget = false;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
