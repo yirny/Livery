@@ -25,7 +25,7 @@ if(PLUGIN_TESTS_ONLY)
     add_executable(${PROJECT_NAME}Tests test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
                                         test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp test/PieceFileTests.cpp
                                         test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StringsTests.cpp
-                                        src/OutfitBrowser.cpp)
+                                        test/TargetOrderTests.cpp src/OutfitBrowser.cpp)
 
     # CaptureWindow.h takes FreeCamera::ViewInput from sarrai-common (header only, no build of it here).
     target_include_directories(${PROJECT_NAME}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"

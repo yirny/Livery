@@ -4,8 +4,9 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target is their
-step 7 and this spec's step 5, and the steps that need none come first (§10).
+Step 1 (§10) is built and checked in game; the rest is not built. NPC groups
+(docs/npc-groups.md) have their Groups tab; a group as a target is their step 7 and this
+spec's step 5, and the steps that need none come first (§10).
 
 ## 1. Scope
 
@@ -28,27 +29,30 @@ step 7 and this spec's step 5, and the steps that need none come first (§10).
   on, then the near actor chosen last. A far target or a group never becomes it.
 - **Access**: what the hotkey access settings give an NPC (`Settings::AccessOf` of their
   `Settings::AccessTier`): Full management, Save only, or none.
-- `FreeCamera::Retarget(RE::Actor&)`: sarrai-common's new function (§5).
+- `FreeCamera::Retarget(RE::Actor&)`: sarrai-common's function (§5).
 
 ## 3. Target dropdown
 
 - The title of the Dress page and of the Situations page (`#{Name}`) is a dropdown, same font
-  and size as the title today. No other page has one. A window that only saves
-  (`Request::saveOnly`) has it on its Dress page.
+  and size as the title today (`Theme::BeginHeadingDropdown`: the title, then the skin's
+  dropdown arrow). No other page has one. A window that only saves (`Request::saveOnly`) has
+  it on its Dress page.
 - Its list: actors first, then a separator line, then the groups not removed (only with
   `Request::offersGroups`). The target now is marked. The list is built once, as the dropdown
-  opens; taller than the screen allows, it scrolls.
+  opens (`Request::onListTargets`, answered through `CaptureWindow::SetTargets`); taller than
+  the screen allows, it scrolls. The order is `src/TargetOrder.h`'s.
 - Near actors offered, in this order, nobody twice:
   1. The player.
   2. The actor the window opened on.
   3. NPCs with Full management: followers and spouse, then friends, then other NPCs.
   4. NPCs with Save only: followers and spouse, then friends, then other NPCs.
 - Within each tier of 3 and 4, those Livery dresses come first; then the nearest to the
-  player first.
+  player first. Livery dresses an NPC here when the user assigned them; an NPC group's member
+  does not count.
 - Of the other NPCs Livery does not dress, only the `kOthersOffered` (10, a file constant in
   `src/Plugin.cpp`) nearest are offered, counted apart for 3 and for 4. Nobody else is cut.
-- Not offered: an NPC whose access is none, and anyone the hotkey refuses (a child, a
-  creature).
+- Not offered: an NPC whose access is none, anyone the hotkey refuses (a child, a creature),
+  and the dead and disabled. The target now is always listed.
 - Far actors offered, after the near ones: those Livery dresses in this save (an assignment in
   the co-save), named as the co-save names them. Nobody else far can be listed: an actor not
   in memory cannot be found.
@@ -59,22 +63,28 @@ step 7 and this spec's step 5, and the steps that need none come first (§10).
   saved, the Wardrobe page's unsaved-changes alert asks first when it would at Exit (Back
   cancels the switch), Live Preview ends on them, the redresses queued for the close run
   (`RedressAtClose`), and the Dress page's ticks and loaded outfit are let go.
-- The window stays open on the page it shows, built again for the new target as the hotkey
-  builds it (the item list, the rows, the handlers). To an NPC with Save only it becomes the
-  window that only saves, and from there to someone with Full management the full window,
-  on the Dress page both ways.
+- The window stays open on the page it shows, where it stands on the screen, built again for
+  the new target as the hotkey builds it (the item list, the rows, the handlers;
+  `CaptureWindow::Switch`). To an NPC with Save only it becomes the window that only saves,
+  and from there to someone with Full management the full window, on the Dress page both
+  ways. The hotkey's checks run again first; a refusal, or an actor gone, changes nothing and
+  shows its reason in the window.
 - A near actor becomes the actor in view: the camera moves (§5), the movement hold
-  (`src/MovementHold.cpp`) goes to them, and with Live Preview on the preview begins on them;
-  a refusal greys the tick with its reason, as at Open.
+  (`src/MovementHold.cpp`) goes to them, and with Live Preview on (the tick as it was) the
+  preview begins on them and they turn to the player with a greeting, as at Open; a refusal
+  greys the tick with its reason, as at Open.
 - A far actor or a group leaves the actor in view, the camera and the hold as they are (§6).
 - Every step runs on the game thread (an SKSE task), in this order: the saves and the alert,
-  `OutfitPreview::End`, the queued redresses, the new target's data, `FreeCamera::Retarget`,
-  `OutfitPreview::Begin`.
+  then what the close does to the target (`LeaveTarget` in `src/Plugin.cpp`:
+  `OutfitPreview::End`, the queued redresses, the hold and the greeting's end), then the new
+  target's data with `OutfitPreview::Begin`, then `FreeCamera::Retarget`, as Open's
+  `BeginCamera` follows the preview. Saving stays blocked throughout.
 
 ## 5. Camera
 
 `FreeCamera::Retarget(actor)` moves the free camera from the session's actor to `actor` and
-makes `actor` the session's actor. Does nothing without `Begin`. Game thread.
+makes `actor` the session's actor. Without `Begin` it does nothing and returns false, and the
+window gets no camera input, as at Open. Game thread.
 
 - Read before the move, against the actor before, in that actor's own frame (their heading
   `GetAngleZ`, their feet `GetPosition`): the camera's offset forward of them, to their right
@@ -169,9 +179,10 @@ it and the actor, is not seen by the ray.
 
 Each step is a branch from `main`, built, checked and merged before the next.
 
-1. `FreeCamera::Retarget` and a switch among near actors on the Dress page, a window that only
-   saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
-   `kOthersOffered`.
+1. Done: `FreeCamera::Retarget` and a switch among near actors on the Dress page, a window that
+   only saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
+   `kOthersOffered`. Checked: the dropdown's list, switches among NPCs and to and from the
+   player, the camera carried over.
 2. The Situations page's dropdown; far actors with 3D.
 3. Far actors without 3D and not in memory (§7), after §9's check.
 4. Preview on the actor in view (§6).
