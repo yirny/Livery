@@ -4,8 +4,7 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Step 1 (§10) is built and checked in game, steps 2 to 4 are built and wait for one check in
-game; the rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
+Steps 1 to 4 (§10) are built and checked in game; the rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
 is their step 7 and this spec's step 5, and the steps that need none come first (§10).
 
 ## 1. Scope
@@ -201,15 +200,12 @@ stacked branches, checked in one session.
    only saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
    `kOthersOffered`. Checked: the dropdown's list, switches among NPCs and to and from the
    player, the camera carried over.
-2. Built: the Situations page's dropdown (a pick saves the page's edits first, as a tab does);
+2. Done: the Situations page's dropdown (a pick saves the page's edits first, as a tab does);
    far actors with 3D, Live Preview greyed on them (`{0} is too far away to preview.`) and its
-   tick taken back at the next near actor. To check: the list's far rows, a switch to and from
-   one, Apply on one, a switch from the Situations page to an NPC with Save only.
-3. Built: far actors without 3D, in memory (§3, §7). To check first, on a backed-up save:
-   §9's dressing at their 3D load; then the list's rows, a switch to one, Apply, the Wardrobe
-   page's Apply and the Situations page on one.
-4. Built: preview on the actor in view (§6). To check: the tick on and off, Apply on a far
-   target with it on, the copies gone and the actor in view's locks back after `End`.
+   tick taken back at the next near actor.
+3. Done: far actors without 3D, in memory (§3, §7), dressed at their 3D load.
+4. Done: preview on the actor in view (§6).
+   Steps 2 to 4 and §9 checked in game in one session.
 5. Groups as targets (§6, §7), once docs/npc-groups.md's steps reach its window.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
