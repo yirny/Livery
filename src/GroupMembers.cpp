@@ -139,12 +139,8 @@ namespace
 			const auto situation = Situations::FromKey(a_key);
 			return situation && !SituationStore::IsRemoved(*situation) ? std::optional{ OutfitRows::RowOf(*situation) } : std::nullopt;
 		};
-		const auto isLayer = [](std::uint32_t a_outfit) {
-			const auto* outfit = Library::Find(a_outfit);
-			return outfit && outfit->layer;
-		};
 		const auto inLibrary = [](std::uint32_t a_outfit) { return Library::Find(a_outfit) != nullptr; };
-		return GroupMerge::Merge(GroupStore::Table().rows, a_fitting, choices ? choices->rows : OutfitRows::Rows{}, rowOf, isLayer, inLibrary);
+		return GroupMerge::Merge(GroupStore::Table().rows, a_fitting, choices ? choices->rows : OutfitRows::Rows{}, rowOf, Library::IsLayer, inLibrary);
 	}
 
 	// Judges one NPC: dresses them as a member of the groups they fit, or releases a member who

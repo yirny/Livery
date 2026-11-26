@@ -1286,12 +1286,6 @@ namespace
 		return Library::Find(id) != nullptr;
 	}
 
-	bool IsLayerOutfit(std::uint32_t id)
-	{
-		const auto* outfit = Library::Find(id);
-		return outfit && outfit->layer;
-	}
-
 	// The actor's rows as they have them now, in RowSituation's order, without the outfits
 	// gone from the library (OutfitRows::WithoutGone), which RowsWith keeps.
 	std::vector<CaptureWindow::RowAssignment> AssignedRows(const std::optional<Assignments::Choices>& choices)
@@ -1497,7 +1491,7 @@ namespace
 			Assignments::Change(actor, { .outfit = outfit, .assign = { RowSituation(row) }, .excluded = excluded });
 		};
 		const auto shown = OutfitRows::WornPieces(pieces, excluded, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
-		return DressCaptured(actor, dress, armors, offered, IsLayerOutfit(outfit) ? nullptr : &shown);
+		return DressCaptured(actor, dress, armors, offered, Library::IsLayer(outfit) ? nullptr : &shown);
 	}
 
 	// What the open window shows of the library and of the actor's rows now (SetOutfits).
@@ -1730,7 +1724,7 @@ namespace
 			} else if (target && apply && edit.applyRow) {
 				redressed = ApplyOutfit(*target, edit.outfit, *edit.applyRow, edit.excluded, armors, offered, picked);
 			} else if (target && !apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
-				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, IsLayerOutfit(edit.outfit) ? nullptr : &picked);
+				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, Library::IsLayer(edit.outfit) ? nullptr : &picked);
 			} else if (target && !apply && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				// Its layer flag changed on a row they do not wear it for: what is due for them now
 				// goes on, as the poll would put it on. The others follow at their next dressing.
