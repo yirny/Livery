@@ -490,11 +490,14 @@ namespace
 
 	// The layer row `a_row` of `a_rows` (LiveRows) wears now, 0 for none (OutfitRows::WearsLayer):
 	// a random row keeps what it drew while it stays the layer row (none included), or wears the
-	// one just given.
+	// one just given when it is on that row's list: one given to another of `givenRows` leaves
+	// this row's draw as it is.
 	std::uint32_t LayerFor(const Assignment& a_assignment, const OutfitRows::Rows& a_rows, Situation a_row, const RedressOptions& a_options)
 	{
+		const auto&                  outfits = a_rows[RowOf(a_row)].outfits;
+		const bool                   onRow = a_options.givenLayer && (*a_options.givenLayer == 0 || std::ranges::find(outfits, *a_options.givenLayer) != outfits.end());
 		std::optional<std::uint32_t> kept;
-		if (a_options.givenLayer && IsGivenTo(a_options, a_row)) {
+		if (onRow && IsGivenTo(a_options, a_row)) {
 			kept = a_options.givenLayer;
 		} else if (a_assignment.layerRow == a_row) {
 			kept = a_assignment.layer;
