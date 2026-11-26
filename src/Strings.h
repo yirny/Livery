@@ -121,6 +121,7 @@
 	X(kApplyTooltip, "Dress {0} in the selected items.")                                                                                                 \
 	X(kApplyTooltipMove, "Dress {0} in the selected items.\nItems from your inventory move to {0}.")                                                     \
 	X(kApplyTooltipCopy, "Dress {0} in the selected items.\n{0} gets a new copy of each item from your inventory; yours stay with you.")                 \
+	X(kApplyTooltipGroup, "Set the selected items as this group's default outfit.\nItems that are not a saved outfit are saved to the Wardrobe first.")  \
 	X(kUpdateWithSelected, "Update {0} with the selected items?")                                                                                        \
 	X(kWornForSituation, "This is {0}'s {1} outfit.")                                                                                                    \
 	X(kApplyOnly, "Apply Only")                                                                                                                          \
@@ -180,6 +181,7 @@
 	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \
 	X(kWardrobeApplyDefault, "Dress {0} in this outfit as their default outfit.")                                                                                                               \
 	X(kWardrobeApplyFor, "Dress {0} in this outfit for {1}.")                                                                                                                                   \
+	X(kWardrobeApplyGroup, "Set this outfit as this group's default outfit.")                                                                                                                   \
 	X(kChangesLost, "Changes to {0} will be lost.")                                                                                                                                             \
 	X(kDiscardEdits, "Discard changes")                                                                                                                                                         \
 	X(kKeepEditing, "Keep editing")                                                                                                                                                             \
@@ -218,6 +220,9 @@
 	X(kApplyAs, "Apply {0} as {1}'s {2}?")                                                                                                                                                      \
 	X(kApplyAsCreate, "Create {0}, then apply it as {1}'s {2}?")                                                                                                                                \
 	X(kApplyAsEdits, "Save changes and apply {0} as {1}'s {2}?")                                                                                                                                \
+	X(kApplyAsGroup, "Apply {0} as this group's {1}?")                                                                                                                                          \
+	X(kApplyAsGroupCreate, "Create {0}, then apply it as this group's {1}?")                                                                                                                    \
+	X(kApplyAsGroupEdits, "Save changes and apply {0} as this group's {1}?")                                                                                                                    \
 	X(kApplyFor, "Apply {0} to {1} for {2}?")                                                                                                                                                   \
 	X(kApplyForCreate, "Create {0}, then apply it to {1} for {2}?")                                                                                                                             \
 	X(kApplyForEdits, "Save changes and apply {0} to {1} for {2}?")                                                                                                                             \

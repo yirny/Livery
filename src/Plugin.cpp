@@ -1318,26 +1318,89 @@ namespace
 		return found != stored.end() ? found->row : OutfitRows::Row{};
 	}
 
-	// Group `key`'s rows as the window shows them, in RowSituation's order, without the outfits
-	// gone from the library; with random off the first base and the first layer on a row's list
-	// are the ones worn (OutfitRows::SetRandom), as the merge gives them to the members.
+	// Group `key`'s row for `situation` as the window shows it, without the outfits gone from the
+	// library; with random off the first base and the first layer on its list are the ones worn
+	// (OutfitRows::SetRandom), as the merge gives them to the members.
+	// Contract: game thread.
+	OutfitRows::Row ShownGroupRow(const std::string& key, Situations::Situation situation)
+	{
+		auto row = OutfitRows::WithoutGone(StoredGroupRow(key, Situations::Name(situation)), InLibrary);
+		if (!row.random) {
+			OutfitRows::SetRandom(row, false, Library::IsLayer);
+		}
+		return row;
+	}
+
+	// Group `key`'s rows as the window shows them (ShownGroupRow), in RowSituation's order.
 	// Contract: game thread.
 	std::vector<CaptureWindow::RowAssignment> GroupAssignedRows(const std::string& key)
 	{
 		const auto                                offered = SituationStore::Offered();
 		std::vector<CaptureWindow::RowAssignment> rows(offered.size() + 1);
-		const auto                                shown = [&key](Situations::Situation situation) {
-			auto row = OutfitRows::WithoutGone(StoredGroupRow(key, Situations::Name(situation)), InLibrary);
-			if (!row.random) {
-				OutfitRows::SetRandom(row, false, Library::IsLayer);
-			}
-			return row;
-		};
-		rows[0] = { .row = shown(Situations::Situation::kDefault) };
+		rows[0] = { .row = ShownGroupRow(key, Situations::Situation::kDefault) };
 		for (std::size_t i = 0; i < offered.size(); ++i) {
-			rows[i + 1] = { .row = shown(offered[i]) };
+			rows[i + 1] = { .row = ShownGroupRow(key, offered[i]) };
 		}
 		return rows;
+	}
+
+	// Gives group `key` the rows `edits`, each in place of its row for that situation, in the form
+	// groups.json keeps (GroupTable::StoredForm, the outfits gone from the library kept,
+	// OutfitRows::KeepGone), then has the members judged again (GroupMembers::OnGroupsChanged).
+	// Returns why the write was refused or failed, which changes nothing.
+	// Contract: game thread.
+	std::optional<std::string> WriteGroupRows(const std::string& key, const std::vector<CaptureWindow::RowEdit>& edits)
+	{
+		std::vector<GroupTable::StoredRow> rows;
+		for (const auto& [situation, row] : edits) {
+			const std::string situationKey = Situations::Name(situation);
+			rows.push_back({ .group = key,
+				.situation = situationKey,
+				.row = OutfitRows::KeepGone(GroupTable::StoredForm(row), StoredGroupRow(key, situationKey), InLibrary) });
+		}
+		if (auto error = GroupStore::SetRows(key, rows)) {
+			return error;
+		}
+		GroupMembers::OnGroupsChanged();
+		return std::nullopt;
+	}
+
+	// Why group `key`'s rows cannot be written now (GroupStore::SetRows would refuse), or nullopt.
+	// Asked before a library write that is to give the group the outfit, so nothing is saved for
+	// a request refused.
+	// Contract: game thread.
+	std::optional<std::string> GroupRowsRefusal(const std::string& key)
+	{
+		if (!GroupStore::WasLoaded()) {
+			return Strings::Format(Strings::Text::kFileUnreadable, "groups.json");
+		}
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+		if (found == entries.end() || found->removed) {
+			return Strings::Get(Strings::Text::kGroupNoLongerExists);
+		}
+		return std::nullopt;
+	}
+
+	// Gives group `key`'s Default library outfit `outfit` (docs/target-switching.md §7) as the
+	// Wardrobe page's Apply gives an actor's (OutfitRows::Give), to the row as the window shows it:
+	// random off, in the place of the outfit of its kind, which the Apply popup named; random on,
+	// first on its list. Nobody is dressed here; members get copies as they are dressed.
+	// Contract: game thread. groups.json is written first, and a refused or failed write changes
+	// no member (CLAUDE.md §2.1).
+	std::optional<std::string> GiveGroupDefault(const std::string& key, std::uint32_t outfit)
+	{
+		if (!Library::Find(outfit)) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		constexpr auto kDefault = Situations::Situation::kDefault;
+		auto           row = ShownGroupRow(key, kDefault);
+		OutfitRows::Give(row, outfit, {}, Library::IsLayer);
+		if (auto error = WriteGroupRows(key, { { .situation = kDefault, .row = std::move(row) } })) {
+			return error;
+		}
+		logger::info("Gave outfit {} to the Default of the group {} in groups.json.", outfit, key);
+		return std::nullopt;
 	}
 
 	// The line under a group's name: why it dresses no one (UnableNote), or none.
@@ -1585,21 +1648,29 @@ namespace
 	// next free name for the Create tab and the new outfit as the Dress page's loaded one, and
 	// goes back to the Dress page (SetOutfits). For an actor whose 3D is not loaded (`unloaded`)
 	// both change their rows only (docs/target-switching.md §7), and nothing moves.
-	// `actor` is null while the window edits a group (§7): nobody is dressed.
+	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
+	// dressed, and Create and Apply gives the outfit to the group's Default (GiveGroupDefault).
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
 	// player's armor among them. A refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void AttachSave(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded)
+		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded, const std::string& group = {})
 	{
 		request.situations = SituationInfos();
 		request.assigned = AssignedRows(choices);
-		request.onSave = [handle = actor ? actor->GetHandle() : RE::ActorHandle{}, actorID = actor ? actor->GetFormID() : RE::FormID{}, armors, offered, name = request.actorName, unloaded](
-							 const CaptureWindow::SaveRequest& save) {
+		request.onSave = [handle = actor ? actor->GetHandle() : RE::ActorHandle{}, actorID = actor ? actor->GetFormID() : RE::FormID{}, armors, offered, name = request.actorName, unloaded,
+							 group](const CaptureWindow::SaveRequest& save) {
 			const auto target = handle.get();
-			if (save.applyRow && !target) {
-				// Before the write, so nothing is saved for a Create and Apply that cannot dress them.
+			// Before the write, so nothing is saved for a Create and Apply that cannot dress them, or
+			// that the group cannot take.
+			if (save.applyRow && !target && group.empty()) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
+			}
+			if (save.applyRow && !group.empty()) {
+				if (const auto refusal = GroupRowsRefusal(group)) {
+					CaptureWindow::SetError(*refusal);
+					return;
+				}
 			}
 			const auto picked = PickPieces(armors, save.pieces);
 			// The Update tab hands no layer flag over, so the outfit keeps its own.
@@ -1611,6 +1682,13 @@ namespace
 			}
 			const auto* saved = save.outfit ? Library::Find(save.outfit) : Library::FindByName(save.name);
 			const auto  outfit = saved ? saved->id : 0;
+			// A group's applyRow is its Default: no outfit is worn for it (Request::wornOutfit 0).
+			if (outfit != 0 && save.applyRow && !group.empty()) {
+				if (const auto error = GiveGroupDefault(group, outfit)) {
+					CaptureWindow::SetError(*error);  // the outfit is saved; the lists show it at the next change
+					return;
+				}
+			}
 
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			if (outfit != 0 && target && save.applyRow && unloaded) {
@@ -1758,11 +1836,12 @@ namespace
 	// the window, still open, shows the library as written. Apply writes nothing to the library.
 	// For an actor whose 3D is not loaded (`unloaded`) the changes to their rows are made without
 	// dressing them (docs/target-switching.md §7): Assignments::ChangeAway, MarkPending.
-	// `actor` is null while the window edits a group (§7): nobody is dressed, and Apply to #{Name}
-	// is greyed (no onManageApply).
+	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
+	// dressed, Save and Apply gives the outfit to the group's Default (GiveGroupDefault), and
+	// AttachGroupApply sets Apply to #{Name}.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered,
-		bool unloaded)
+		bool unloaded, const std::string& group = {})
 	{
 		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
@@ -1770,11 +1849,26 @@ namespace
 		// Preview on or off (RedressCaptured keeps the preview in step, on the outfit as edited,
 		// a layer on what they wear, and the Dress page follows what they wear). Save and Apply instead dresses them
 		// as Apply does (ApplyOutfit).
-		request.onManageUpdate = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SaveRequest& edit, bool apply) {
+		request.onManageUpdate = [handle, actorID, armors, offered, unloaded, group](const CaptureWindow::SaveRequest& edit, bool apply) {
+			// A group's applyRow is its Default: no outfit is worn for it (Request::wornOutfit 0).
+			const bool toGroup = apply && edit.applyRow && !group.empty();
+			if (toGroup) {
+				// Before the write, so nothing is saved for a Save and Apply the group cannot take.
+				if (const auto refusal = GroupRowsRefusal(group)) {
+					CaptureWindow::SetError(*refusal);
+					return;
+				}
+			}
 			const auto picked = PickPieces(armors, edit.pieces);
 			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
 				return;
+			}
+			if (toGroup) {
+				if (const auto error = GiveGroupDefault(group, edit.outfit)) {
+					CaptureWindow::SetError(*error);  // the edits are saved; the lists show them at the next change
+					return;
+				}
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -1833,7 +1927,7 @@ namespace
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		if (!actor) {
-			return;  // a group takes no outfit here: Apply to #{Name} greyed
+			return;  // a group's Apply to #{Name}: AttachGroupApply
 		}
 		// Apply to #{Name}: the outfit as the library has it goes to the row the window chose,
 		// its unticked items left off there, and on (ApplyOutfit), the window staying open; the
@@ -2092,22 +2186,35 @@ namespace
 				g_situationsEdited = true;
 			}
 			if (!save.rows.empty()) {
-				std::vector<GroupTable::StoredRow> rows;
-				for (const auto& [situation, row] : save.rows) {
-					const std::string situationKey = Situations::Name(situation);
-					rows.push_back({ .group = key,
-						.situation = situationKey,
-						.row = OutfitRows::KeepGone(GroupTable::StoredForm(row), StoredGroupRow(key, situationKey), InLibrary) });
-				}
-				if (const auto error = GroupStore::SetRows(key, rows)) {
+				if (const auto error = WriteGroupRows(key, save.rows)) {
 					CaptureWindow::SetError(*error);
 					return;
 				}
-				GroupMembers::OnGroupsChanged();
 				logger::info("Saved the rows of the group {} in groups.json.", key);  // no HUD message: the page saves as it is edited
 			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
 		};
+	}
+
+	// The Dress page's Apply and the Wardrobe page's Apply while group `key` is the window's target
+	// (docs/target-switching.md §7): the library outfit goes to the group's Default
+	// (GiveGroupDefault), and the window, still open, shows the rows as written. Nothing moves
+	// from the player's inventory. The window hands a group only a library outfit: the Dress page's
+	// ticks that are exactly one (others open the Save page), with no row but the Default (no
+	// outfit is worn for a group) and no item left off (the Wardrobe page shows no ticks on one).
+	// Contract: game thread; after AttachManage, which sets no Apply for a group.
+	void AttachGroupApply(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		const auto give = [key, armors](std::uint32_t outfit) {
+			if (const auto error = GiveGroupDefault(key, outfit)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
+		};
+		request.onApply = [give](const std::vector<std::size_t>&, const std::vector<std::size_t>&, std::uint32_t outfit, bool, const std::vector<std::uint32_t>&,
+							  const CaptureWindow::LayerApply&) { give(outfit); };
+		request.onManageApply = [give](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) { give(outfit); };
 	}
 
 	// The Chests page and the chest editor (docs/chest-ui.md): each handler writes chests.json
@@ -2443,8 +2550,9 @@ namespace
 	// `#{Name}'s Inventory` (the player's alone when they are the one), then the player's other
 	// armor; shows and saves the group's rows (AttachGroupRows); greys Live Preview and offers
 	// the preview on the actor in view only (Preview on #{Name}). Apply, Create and Apply and the
-	// Wardrobe page's Apply are greyed, Restore hidden. The camera and the movement hold stay on
-	// the actor in view; nobody is dressed and nothing moves.
+	// Wardrobe page's Apply give the group's Default (AttachGroupApply, AttachSave, AttachManage),
+	// Restore is hidden. The camera and the movement hold stay on the actor in view; nobody is
+	// dressed and nothing moves.
 	// Contract: game thread, the window open; `a_entry` is a group not removed.
 	void OpenGroupWindow(const GroupTable::Entry& a_entry, RE::PlayerCharacter& player)
 	{
@@ -2481,13 +2589,14 @@ namespace
 		}
 		g_groupsOffered = true;  // the dropdown offers groups only then
 		request.offersGroups = true;
-		AttachSave(request, nullptr, armors, offered, std::nullopt, false);
+		AttachSave(request, nullptr, armors, offered, std::nullopt, false, a_entry.key);
 		request.assigned = GroupAssignedRows(a_entry.key);
 		request.actorSummary = GroupSummary(a_entry.key);
 		request.movesFromPlayer = false;
 		request.protectsFavorites = Settings::ProtectFavorites();
 		AttachPreview(request, shown, armors, { .switched = true, .away = true });
-		AttachManage(request, nullptr, armors, offered, false);
+		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
+		AttachGroupApply(request, a_entry.key, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
 		AttachGroupRows(request, a_entry.key, armors);
 		if (request.offersChests) {

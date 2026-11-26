@@ -84,6 +84,8 @@ namespace CaptureWindow::Internal
 
 	constexpr float kBottomGap = 12.0f;  // pixels at 1080p, under the last button row on top of the window padding (EndButtonRow)
 
+	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";  // the Dress page's Apply on a group (BeginGroupApply)
+
 	// --- State ----------------------------------------------------------------
 
 	float g_pageSpacingY = 0.0f;  // the style's item spacing as the window begins, before any push (ListBottom)
@@ -2239,6 +2241,61 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// --- Apply on a group (docs/target-switching.md §7) ---------------------------
+
+	// The library outfit whose loaded pieces the ticks are exactly: the one last loaded, else the
+	// first in the list; 0 for none. A group wears no layer, so every tick counts (BaseTicks).
+	std::uint32_t GroupTickedOutfit(const State& a_state)
+	{
+		if (const auto loaded = TickedOutfitId(a_state)) {
+			return loaded;
+		}
+		const auto ticked = BaseTicks(a_state);
+		const auto found = std::ranges::find(a_state.request.existingOutfits, ticked, &CaptureWindow::ExistingOutfit::pieces);
+		return found != a_state.request.existingOutfits.end() ? found->id : 0;
+	}
+
+	// Apply on a group: ticks that are exactly a library outfit's items give it to the group's
+	// Default, after the popup when the Default holds another of its kind (ApplyAsksFirst names
+	// it); any other ticks open the Save page's Create tab, whose Create and Apply saves them and
+	// gives the new outfit to the Default.
+	// Contract: called in the window's own ID scope, as DrawGroupApplyPopup is.
+	void BeginGroupApply(State& a_state)
+	{
+		const auto outfit = GroupTickedOutfit(a_state);
+		if (outfit == 0) {
+			a_state.updateTab = false;
+			StartSaveTicks(a_state);
+			GoToPage(a_state, Page::kSave);
+			return;
+		}
+		if (ApplyAsksFirst(a_state, outfit, IsLayerOutfit(a_state, outfit))) {
+			ImGui::OpenPopup(kGroupApplyPopup);
+			return;
+		}
+		RequestApply(a_state, outfit, false);
+	}
+
+	// BeginGroupApply's popup, the Wardrobe page's Apply popup for the outfit the ticks are
+	// (`Apply A as this group's Default?`, `This replaces B.`). Returns that outfit on Apply, 0
+	// otherwise.
+	std::uint32_t DrawGroupApplyPopup(const State& a_state)
+	{
+		if (!BeginModal(kGroupApplyPopup)) {
+			return 0;
+		}
+		const int index = IndexOfOutfit(a_state, GroupTickedOutfit(a_state));
+		if (index < 0) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return 0;
+		}
+		const auto& outfit = OutfitAt(a_state, index);
+		const auto  row = DrawApplyPopupBody(a_state, { .name = outfit.name, .icon = outfit.icon, .id = outfit.id, .applyLabel = Strings::Get(Text::kApply), .layer = outfit.layer });
+		ImGui::EndPopup();
+		return row ? outfit.id : 0;
+	}
+
 	void DrawCapturePage(State& a_state)
 	{
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
@@ -2266,6 +2323,9 @@ namespace CaptureWindow::Internal
 		case ApplyChoice::kNone:
 			break;
 		}
+		if (const auto outfit = DrawGroupApplyPopup(a_state)) {
+			RequestApply(a_state, outfit, false);
+		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
 		}
@@ -2289,7 +2349,11 @@ namespace CaptureWindow::Internal
 			break;
 		case CaptureAction::kApply:
 			QueueMenuSound(kOkSound);
-			BeginApply(a_state);
+			if (a_state.request.groupTarget) {
+				BeginGroupApply(a_state);
+			} else {
+				BeginApply(a_state);
+			}
 			break;
 		case CaptureAction::kRestore:
 			QueueMenuSound(kOkSound);
@@ -3044,8 +3108,13 @@ namespace CaptureWindow
 			state.error.clear();
 			state.focusNameField = false;
 			state.status = Status::kEditing;
-			state.applyTooltip = Strings::Format(Text::kApplyTooltip, state.request.actorName);
-			state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, state.request.actorName);
+			if (state.request.groupTarget) {
+				state.applyTooltip = Strings::Get(Text::kApplyTooltipGroup);  // nothing moves to a group (BeginGroupApply)
+				state.applyFromPlayerTooltip = state.applyTooltip;
+			} else {
+				state.applyTooltip = Strings::Format(Text::kApplyTooltip, state.request.actorName);
+				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, state.request.actorName);
+			}
 			SetGroupHeadings(state);
 			// The item lists open in the sort the player last chose on one of them; a list without
 			// the Slot column sorts by Name ascending instead of Slot.
