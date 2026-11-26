@@ -507,8 +507,9 @@
 	X(kRestoreLineBoth, "{0}: name and conditions reset")
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
-// Remove and Restore presets popups, and the preset groups' names, in GroupFactions::kPresets'
-// order (GroupTable::kPresetNames), each in English its key.
+// Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'
+// order (GroupTable::kPresetNames), each in English its key; the Edit group popup's conditions
+// and its pickers; the shipped factions' labels (GroupFactions::kShipped).
 #define LIVERY_STRINGS_GROUPS(X)                                                                                                                                               \
 	X(kGroupsSubtitle, "NPCs that match a group wear its outfits.")                                                                                                            \
 	X(kGroupList, "Group List")                                                                                                                                                \
@@ -540,7 +541,73 @@
 	X(kGroupPresetStormcloaks, "Stormcloaks")                                                                                                                                  \
 	X(kGroupPresetThalmor, "Thalmor")                                                                                                                                          \
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
-	X(kGroupPresetForsworn, "Forsworn")
+	X(kGroupPresetForsworn, "Forsworn")                                                                                                                                        \
+	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
+	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
+	X(kKindFaction, "Faction")                                                                                                                                                 \
+	X(kKindSex, "Sex")                                                                                                                                                         \
+	X(kKindRace, "Race")                                                                                                                                                       \
+	X(kTipFaction, "Who the NPC works for or belongs to, such as the guards, a hold or a trade.")                                                                              \
+	X(kSubjectNpc, "The NPC")                                                                                                                                                  \
+	X(kSubjectRace, "The race")                                                                                                                                                \
+	X(kOperatorIn, "is in")                                                                                                                                                    \
+	X(kOperatorNotIn, "is not in")                                                                                                                                             \
+	X(kOperatorInAnyOf, "is in any of")                                                                                                                                        \
+	X(kOperatorInNoneOf, "is in none of")                                                                                                                                      \
+	X(kValueMale, "Male")                                                                                                                                                      \
+	X(kValueFemale, "Female")                                                                                                                                                  \
+	X(kAddFaction, "Add Faction...")                                                                                                                                           \
+	X(kAddRace, "Add Race...")                                                                                                                                                 \
+	X(kRemoveThisFaction, "Remove this faction.")                                                                                                                              \
+	X(kRemoveThisRace, "Remove this race.")                                                                                                                                    \
+	X(kAddFactionLead, "Add a faction to this condition.")                                                                                                                     \
+	X(kAddRaceLead, "Add a race to this condition.")                                                                                                                           \
+	X(kOneFactionSelected, "1 faction selected")                                                                                                                               \
+	X(kFactionsSelected, "{0} factions selected")                                                                                                                              \
+	X(kOneRaceSelected, "1 race selected")                                                                                                                                     \
+	X(kRacesSelected, "{0} races selected")                                                                                                                                    \
+	X(kSelectFaction, "Select at least one faction.")                                                                                                                          \
+	X(kSelectRace, "Select at least one race.")                                                                                                                                \
+	X(kFactionGuards, "Guards")                                                                                                                                                \
+	X(kFactionImperialLegion, "Imperial Legion")                                                                                                                               \
+	X(kFactionStormcloaks, "Stormcloaks")                                                                                                                                      \
+	X(kFactionThalmor, "Thalmor")                                                                                                                                              \
+	X(kFactionPenitusOculatus, "Penitus Oculatus")                                                                                                                             \
+	X(kFactionDawnguard, "Dawnguard")                                                                                                                                          \
+	X(kFactionRavenRockGuards, "Raven Rock guards")                                                                                                                            \
+	X(kFactionCompanions, "Companions")                                                                                                                                        \
+	X(kFactionCollege, "College of Winterhold")                                                                                                                                \
+	X(kFactionDarkBrotherhood, "Dark Brotherhood")                                                                                                                             \
+	X(kFactionKhajiitCaravans, "Khajiit caravans")                                                                                                                             \
+	X(kFactionJarls, "Jarls")                                                                                                                                                  \
+	X(kFactionStewards, "Stewards")                                                                                                                                            \
+	X(kFactionCourtWizards, "Court wizards")                                                                                                                                   \
+	X(kFactionHousecarls, "Housecarls")                                                                                                                                        \
+	X(kFactionBlacksmiths, "Blacksmiths")                                                                                                                                      \
+	X(kFactionInnkeepers, "Innkeepers")                                                                                                                                        \
+	X(kFactionMerchants, "Merchants")                                                                                                                                          \
+	X(kFactionApothecaries, "Apothecaries")                                                                                                                                    \
+	X(kFactionFarmers, "Farmers")                                                                                                                                              \
+	X(kFactionLumberjacks, "Lumberjacks")                                                                                                                                      \
+	X(kFactionMiners, "Miners")                                                                                                                                                \
+	X(kFactionPriests, "Priests")                                                                                                                                              \
+	X(kFactionBards, "Bards")                                                                                                                                                  \
+	X(kFactionWhiterun, "Whiterun Hold")                                                                                                                                       \
+	X(kFactionEastmarch, "Eastmarch Hold")                                                                                                                                     \
+	X(kFactionFalkreath, "Falkreath Hold")                                                                                                                                     \
+	X(kFactionHaafingar, "Haafingar Hold")                                                                                                                                     \
+	X(kFactionHjaalmarch, "Hjaalmarch Hold")                                                                                                                                   \
+	X(kFactionPale, "Pale Hold")                                                                                                                                               \
+	X(kFactionReach, "Reach Hold")                                                                                                                                             \
+	X(kFactionRift, "Rift Hold")                                                                                                                                               \
+	X(kFactionWinterhold, "Winterhold Hold")                                                                                                                                   \
+	X(kFactionBandits, "Bandits")                                                                                                                                              \
+	X(kFactionForsworn, "Forsworn")                                                                                                                                            \
+	X(kFactionNecromancers, "Necromancers")                                                                                                                                    \
+	X(kFactionVampires, "Vampires")                                                                                                                                            \
+	X(kFactionWarlocks, "Hostile mages")                                                                                                                                       \
+	X(kFactionSilverHand, "Silver Hand")                                                                                                                                       \
+	X(kFactionCultists, "Miraak's cultists")
 
 // Why a write to outfits.json, chests.json or groups.json was refused or failed, shown in the
 // window and logged.

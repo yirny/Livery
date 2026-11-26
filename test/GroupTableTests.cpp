@@ -183,6 +183,30 @@ TEST_CASE("Commoners, right under Everyone, leaves out the hostile factions, sol
 	CHECK_FALSE(GroupRules::Fits({ resolved }, true, 0, inGuards));
 }
 
+TEST_CASE("Every faction the presets hold is shipped with a label, each once", "[groups]")
+{
+	using GroupFactions::kShipped;
+	const auto shipped = [](const GroupRules::Form& a_form) {
+		return std::ranges::any_of(kShipped, [&a_form](const GroupFactions::ShippedFaction& a_faction) { return GroupFactions::FormOf(a_faction.faction) == a_form; });
+	};
+	for (const auto& entry : GroupTable::Presets().entries) {
+		for (const auto& row : entry.conditions) {
+			for (const auto& form : row.forms) {
+				CHECK(shipped(form));
+			}
+		}
+	}
+	for (std::size_t i = 0; i < kShipped.size(); ++i) {
+		CHECK(std::string_view{ Strings::English(kShipped[i].label) }.size() > 0);
+		for (std::size_t j = i + 1; j < kShipped.size(); ++j) {
+			CHECK_FALSE(GroupFactions::SameFaction(kShipped[i].faction, kShipped[j].faction));
+			CHECK(kShipped[i].label != kShipped[j].label);
+		}
+	}
+	CHECK(std::ranges::count_if(kShipped, [](const GroupFactions::ShippedFaction& a_faction) { return GroupFactions::IsHostile(a_faction.faction); }) ==
+		  static_cast<std::ptrdiff_t>(GroupFactions::kHostile.size()));
+}
+
 TEST_CASE("An empty file is no file: the presets", "[groups]")
 {
 	Table table;

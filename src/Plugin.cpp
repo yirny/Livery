@@ -51,6 +51,7 @@
 #include "CaptureWindow.h"
 #include "Chests.h"
 #include "Dressing.h"
+#include "GroupFactions.h"
 #include "GroupMembers.h"
 #include "GroupStore.h"
 #include "Library.h"
@@ -58,6 +59,7 @@
 #include "NpcReaction.h"
 #include "OutfitPreview.h"
 #include "OwnOutfitGuard.h"
+#include "PieceFile.h"
 #include "PieceIcons.h"
 #include "Settings.h"
 #include "SituationStore.h"
@@ -902,9 +904,134 @@ namespace
 				.preset = !GroupTable::IsUser(entry),
 				.hasOutfit = GroupTable::HasOutfit(table, entry.key),
 				.unable = UnableNote(table, entry, hostileAllowed),
-				.members = Assignments::CountMembers(entry.key) });
+				.members = Assignments::CountMembers(entry.key),
+				.conditions = entry.conditions });
 		}
 		return groups;
+	}
+
+	// A form's tip in the Edit group popup: its editor ID when known, then its plugin and FormID,
+	// to tell forms of one name apart.
+	std::string GroupFormTip(std::string_view a_editorID, const PieceFile::PieceRef& a_ref)
+	{
+		const auto head = std::format("{} {:06X}", a_ref.plugin, a_ref.localID);
+		return a_editorID.empty() ? head : std::format("{}\n{}", a_editorID, head);
+	}
+
+	// Whether the picker never offers `a_form` (GroupFactions::kNotOffered).
+	bool NotOffered(const GroupRules::Form& a_form)
+	{
+		return std::ranges::any_of(GroupFactions::kNotOffered, [&a_form](const GroupFactions::FactionRef& a_faction) { return GroupFactions::FormOf(a_faction) == a_form; });
+	}
+
+	// A faction or race as the Edit group popup names it (CaptureWindow::GroupFormChoice): its
+	// name in game, else its plugin and FormID; offered only with a name and not on
+	// GroupFactions::kNotOffered, as a nameless one tells the user nothing. nullopt for a form
+	// made in game, which no plugin names.
+	std::optional<CaptureWindow::GroupFormChoice> GroupChoiceOf(const RE::TESForm& a_form)
+	{
+		const auto* file = a_form.IsDynamicForm() ? nullptr : a_form.GetFile(0);
+		if (!file) {
+			return std::nullopt;
+		}
+		const GroupRules::Form form{ .ref = { std::string{ file->GetFilename() }, a_form.GetLocalFormID(), a_form.GetName() }, .formID = a_form.GetFormID() };
+		const auto*            editorID = a_form.GetFormEditorID();
+		return CaptureWindow::GroupFormChoice{ .form = form,
+			.label = form.ref.name.empty() ? std::format("{} {:06X}", form.ref.plugin, form.ref.localID) : form.ref.name,
+			.tip = GroupFormTip(editorID ? editorID : "", form.ref),
+			.offered = !form.ref.name.empty() && !NotOffered(form) };
+	}
+
+	// Adds `a_choice` to `a_choices` unless they name its form already.
+	void AddGroupChoice(std::vector<CaptureWindow::GroupFormChoice>& a_choices, CaptureWindow::GroupFormChoice a_choice)
+	{
+		if (std::ranges::find(a_choices, a_choice.form, &CaptureWindow::GroupFormChoice::form) == a_choices.end()) {
+			a_choices.push_back(std::move(a_choice));
+		}
+	}
+
+	// The forms of `a_kind` the groups' conditions hold that `a_choices` do not name yet, each
+	// as the game names it while loaded, else as groups.json does: the popup names them, and the
+	// picker offers the loaded ones again.
+	// Contract: game thread.
+	void AddGroupsForms(std::vector<CaptureWindow::GroupFormChoice>& a_choices, GroupRules::Kind a_kind)
+	{
+		for (const auto& entry : GroupStore::Table().entries) {
+			for (const auto& row : entry.conditions) {
+				if (row.kind != a_kind) {
+					continue;
+				}
+				for (const auto& form : row.forms) {
+					const auto* loaded = form.formID != 0 ? RE::TESForm::LookupByID(form.formID) : nullptr;
+					auto        choice = loaded ? GroupChoiceOf(*loaded) : std::nullopt;
+					if (!choice) {
+						const auto& ref = form.ref;
+						choice = CaptureWindow::GroupFormChoice{ .form = form,
+							.label = ref.name.empty() ? std::format("{} {:06X}", ref.plugin, ref.localID) : ref.name,
+							.tip = GroupFormTip({}, ref),
+							.offered = false };
+					}
+					AddGroupChoice(a_choices, std::move(*choice));
+				}
+			}
+		}
+	}
+
+	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
+	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
+	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold.
+	// Contract: game thread, after kDataLoaded.
+	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
+	{
+		const bool                                  hostileAllowed = Settings::HostileGroups();
+		std::vector<CaptureWindow::GroupFormChoice> choices;
+		for (const auto& shipped : GroupFactions::kShipped) {
+			auto form = GroupFactions::FormOf(shipped.faction);
+			form.formID = PieceFile::FormIDOf(form.ref);
+			choices.push_back({ .form = form,
+				.label = Strings::Get(shipped.label),
+				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
+				.offered = form.formID != 0 && (hostileAllowed || !GroupFactions::IsHostile(shipped.faction)) });
+		}
+		// A faction's last rank counts: a change after the base's (a rank below 0 leaves it).
+		std::vector<std::pair<RE::TESFaction*, std::int8_t>> ranks;
+		a_actor.VisitFactions([&ranks](RE::TESFaction* a_faction, std::int8_t a_rank) {
+			if (a_faction) {
+				const auto found = std::ranges::find(ranks, a_faction, &std::pair<RE::TESFaction*, std::int8_t>::first);
+				if (found != ranks.end()) {
+					found->second = a_rank;
+				} else {
+					ranks.emplace_back(a_faction, a_rank);
+				}
+			}
+			return false;  // every faction
+		});
+		for (const auto& [faction, rank] : ranks) {
+			auto choice = rank >= 0 ? GroupChoiceOf(*faction) : std::nullopt;
+			if (choice && choice->offered) {  // one not offered needs no label unless a group holds it, added below
+				AddGroupChoice(choices, std::move(*choice));
+			}
+		}
+		AddGroupsForms(choices, GroupRules::Kind::kFaction);
+		return choices;
+	}
+
+	// The races the Edit group popup names: the playable ones, then those the groups hold.
+	// Contract: game thread, after kDataLoaded.
+	std::vector<CaptureWindow::GroupFormChoice> GroupRaceChoices()
+	{
+		std::vector<CaptureWindow::GroupFormChoice> choices;
+		if (auto* dataHandler = RE::TESDataHandler::GetSingleton()) {
+			for (const auto* race : dataHandler->GetFormArray<RE::TESRace>()) {
+				if (race && race->data.flags.all(RE::RACE_DATA::Flag::kPlayable)) {
+					if (auto choice = GroupChoiceOf(*race)) {
+						AddGroupChoice(choices, std::move(*choice));
+					}
+				}
+			}
+		}
+		AddGroupsForms(choices, GroupRules::Kind::kRace);
+		return choices;
 	}
 
 	// What the Groups page's Restore Presets would change; empty while the window does not list
@@ -1792,6 +1919,8 @@ namespace
 		const auto actorID = actor.GetFormID();
 		request.groups = GroupInfos();
 		request.groupRestoreChanges = GroupRestoreChanges();
+		request.groupFactions = GroupFactionChoices(actor);
+		request.groupRaces = GroupRaceChoices();
 		request.onGroupCreate = [actorID, armors](const std::string& name) {
 			if (const auto error = GroupStore::Create(name)) {
 				CaptureWindow::SetError(*error);
@@ -1808,6 +1937,15 @@ namespace
 			}
 			GroupMembers::OnGroupsChanged();
 			logger::info("Livery: saved the groups' order");  // no HUD message: the page saves as it is edited
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onGroupEdit = [actorID, armors](const std::string& key, const std::string& name, const std::optional<std::vector<GroupRules::Row>>& conditions) {
+			if (const auto error = GroupStore::Apply({ { .key = key, .name = name, .conditions = conditions } }, {})) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			logger::info("Livery: saved the group \"{}\"{}", name, conditions ? " with its conditions" : "");  // no HUD message, as the Situations page's edits
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRemove = [actorID, armors](const std::string& key) {

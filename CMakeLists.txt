@@ -114,6 +114,7 @@ else()
         src/ConditionParts.cpp
         src/Dressing.cpp
         src/FormPicker.cpp
+        src/GroupEditor.cpp
         src/GroupMembers.cpp
         src/GroupPages.cpp
         src/GroupStore.cpp

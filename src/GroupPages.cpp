@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The capture window's Groups page (docs/npc-groups.md §9; see CaptureWindow.cpp for the window,
-// CaptureWindowInternal.h for the state).
+// GroupEditor.cpp for its Edit group popup, CaptureWindowInternal.h for the state).
 //
 // FILE MAP
 //   Constants - the page's popups and the drag's payload
@@ -12,9 +12,9 @@
 //               moves it (the order, saved shortly after the drop, or as the page is left)
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes)
-//   Page      - the list, New Group... / Exit, Remove at the row's left end, Restore Presets (?)
-//               at its right end; each write handed to the Request's handler, the order saved
-//               first
+//   Page      - the list, New Group... / Edit / Exit, Remove at the row's left end, Restore
+//               Presets (?) at its right end; each write handed to the Request's handler, the
+//               order saved first
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -54,25 +54,6 @@ namespace CaptureWindow::Internal
 			const auto& groups = a_state.request.groups;
 			const auto  found = std::ranges::find(groups, a_state.groupForm.selected, &CaptureWindow::GroupInfo::key);
 			return !a_state.groupForm.selected.empty() && found != groups.end() ? std::optional{ static_cast<std::size_t>(found - groups.begin()) } : std::nullopt;
-		}
-
-		// Why the trimmed name `a_name` cannot be given to a new group, or empty: a group listed
-		// has it (ASCII case ignored), or it is a preset's name as installed
-		// (GroupTable::IsReservedName). As GroupStore refuses it; for the field as it is typed.
-		std::string GroupNameProblem(const State& a_state, std::string_view a_name)
-		{
-			if (a_name.empty()) {
-				return {};
-			}
-			for (const auto& group : a_state.request.groups) {
-				if (ExampleMod::CaseInsensitiveEqual(group.name, a_name)) {
-					return Strings::Format(Text::kGroupNameTaken, a_name);
-				}
-			}
-			if (GroupTable::IsReservedName({}, a_name)) {
-				return Strings::Format(Text::kGroupPresetNameReserved, a_name);
-			}
-			return {};
 		}
 
 		// --- List -------------------------------------------------------------
@@ -289,6 +270,13 @@ namespace CaptureWindow::Internal
 			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data())] { onCreate(name); });
 		}
 
+		void RequestGroupEdit(State& a_state, GroupEdit a_edit)
+		{
+			BeginWrite(a_state);
+			auto onEdit = a_state.request.onGroupEdit;
+			SKSE::GetTaskInterface()->AddTask([onEdit, edit = std::move(a_edit)] { onEdit(edit.key, edit.name, edit.conditions); });
+		}
+
 		void RequestGroupRemove(State& a_state, std::string a_key)
 		{
 			BeginWrite(a_state);
@@ -318,21 +306,28 @@ namespace CaptureWindow::Internal
 		{
 			kNone,
 			kNew,
+			kEdit,
 			kRemove,
 			kRestore,
 			kExit
 		};
 
-		// New Group... and Exit centred; Restore Presets (?) at the row's right end, greyed while
-		// every preset is as installed; Remove at its left end, greyed with no group selected.
+		// New Group..., Edit (greyed with no group selected, saying why) and Exit centred;
+		// Restore Presets (?) at the row's right end, greyed while every preset is as installed;
+		// Remove at its left end, greyed with no group selected.
 		GroupAction DrawGroupButtons(const State& a_state)
 		{
 			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
 
 			const auto& request = a_state.request;
-			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
+			const bool  selected = SelectedGroup(a_state).has_value();
+			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kEdit), Strings::Get(Text::kExit) });
 			BeginItemDisabled(a_state, !request.onGroupCreate);
 			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
+			EndItemDisabled();
+			ImGui::SameLine();
+			BeginItemDisabled(a_state, !selected || !request.onGroupEdit);
+			const bool edit = ReasonButton(Strings::Get(Text::kEdit), ReasonIf(!selected, Strings::Get(Text::kSelectGroupToEdit)));
 			EndItemDisabled();
 			ImGui::SameLine();
 			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
@@ -352,12 +347,15 @@ namespace CaptureWindow::Internal
 			} else if (helpHovered) {
 				DrawHelpTooltip(Strings::Get(Text::kRestoreGroupsHelp));
 			}
-			BeginItemDisabled(a_state, !SelectedGroup(a_state) || !request.onGroupRemove);
+			BeginItemDisabled(a_state, !selected || !request.onGroupRemove);
 			const bool remove = Theme::LeftLineLink(Strings::Get(Text::kRemove));
 			EndItemDisabled();
 
 			if (create) {
 				return GroupAction::kNew;
+			}
+			if (edit) {
+				return GroupAction::kEdit;
 			}
 			if (remove) {
 				return GroupAction::kRemove;
@@ -379,6 +377,11 @@ namespace CaptureWindow::Internal
 				a_state.focusNameField = true;
 				OpenAfterSave(a_state, kNewGroupPopup);
 				break;
+			case GroupAction::kEdit:
+				QueueMenuSound(kOkSound);
+				a_state.groupForm.editKey = a_state.groupForm.selected;
+				OpenAfterSave(a_state, kEditGroupPopup);
+				break;
 			case GroupAction::kRemove:
 				QueueMenuSound(kOkSound);
 				OpenAfterSave(a_state, kRemoveGroupPopup);
@@ -394,6 +397,22 @@ namespace CaptureWindow::Internal
 				break;
 			}
 		}
+	}
+
+	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self)
+	{
+		if (a_name.empty()) {
+			return {};
+		}
+		for (const auto& group : a_state.request.groups) {
+			if (group.key != a_self && ExampleMod::CaseInsensitiveEqual(group.name, a_name)) {
+				return Strings::Format(Text::kGroupNameTaken, a_name);
+			}
+		}
+		if (GroupTable::IsReservedName(a_self, a_name)) {
+			return Strings::Format(Text::kGroupPresetNameReserved, a_name);
+		}
+		return {};
 	}
 
 	void FillGroupForm(State& a_state, const std::vector<CaptureWindow::GroupInfo>& a_before)
@@ -453,9 +472,9 @@ namespace CaptureWindow::Internal
 		return true;
 	}
 
-	// The list, then New Group... / Exit with Remove and Restore Presets at the row's ends. A drag
-	// moves a group; the order is saved shortly after the last drop, as the page is left, or
-	// before a popup opens.
+	// The list, then New Group... / Edit / Exit with Remove and Restore Presets at the row's ends.
+	// A drag moves a group; the order is saved shortly after the last drop, as the page is left,
+	// or before a popup opens.
 	void DrawGroupsPage(State& a_state)
 	{
 		if (a_state.popupAfterSave && a_state.status == Status::kEditing) {
@@ -487,6 +506,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRestoreGroupsPopup(a_state)) {
 			RequestGroupRestore(a_state);
+		}
+		if (auto edit = DrawEditGroupPopup(a_state)) {
+			RequestGroupEdit(a_state, std::move(*edit));
 		}
 		if (a_state.page == Page::kGroups && TakeAutosaveDue(a_state)) {
 			SaveGroupEdits(a_state);

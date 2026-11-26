@@ -2,7 +2,9 @@
 #pragma once
 
 #include "GroupRules.h"
+#include "Strings.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <initializer_list>
@@ -89,6 +91,78 @@ namespace GroupFactions
 		{ "Bandits", Rule::kFaction, { "Skyrim.esm", 0x01BCC0, "BanditFaction" } },
 		{ "Forsworn", Rule::kFaction, { "Skyrim.esm", 0x043599, "ForswornFaction" } },
 	} };
+
+	// A faction Livery names by a label of its own, in the chosen language: the plugins name few.
+	struct ShippedFaction
+	{
+		FactionRef    faction;
+		Strings::Text label;
+	};
+
+	// Every faction Livery names (§9, §10), in the faction picker's order: soldiers, guilds, the
+	// court, trades, holds, then the hostile ones, which the picker offers only with the hostile
+	// setting. It holds every faction of kHostile, kNotCommoners and kPresets, so the conditions
+	// of every preset show labels.
+	inline constexpr std::array<ShippedFaction, 40> kShipped{ {
+		{ { "Skyrim.esm", 0x086EEE, "IsGuardFaction" }, Strings::Text::kFactionGuards },
+		{ { "Skyrim.esm", 0x02BF9A, "CWImperialFaction" }, Strings::Text::kFactionImperialLegion },
+		{ { "Skyrim.esm", 0x02BF9B, "CWSonsFaction" }, Strings::Text::kFactionStormcloaks },
+		{ { "Skyrim.esm", 0x039F26, "ThalmorFaction" }, Strings::Text::kFactionThalmor },
+		{ { "Skyrim.esm", 0x02584B, "PenitusOculatusFaction" }, Strings::Text::kFactionPenitusOculatus },
+		{ { "Dawnguard.esm", 0x003375, "DLC1HunterFaction" }, Strings::Text::kFactionDawnguard },
+		{ { "Dragonborn.esm", 0x0195AD, "DLC2RavenRockGuardFaction" }, Strings::Text::kFactionRavenRockGuards },
+		{ { "Skyrim.esm", 0x048362, "CompanionsFaction" }, Strings::Text::kFactionCompanions },
+		{ { "Skyrim.esm", 0x01F259, "CollegeofWinterholdFaction" }, Strings::Text::kFactionCollege },
+		{ { "Skyrim.esm", 0x01BDB3, "DarkBrotherhoodFaction" }, Strings::Text::kFactionDarkBrotherhood },
+		{ { "Skyrim.esm", 0x0EB091, "KhajiitCaravanFaction" }, Strings::Text::kFactionKhajiitCaravans },
+		{ { "Skyrim.esm", 0x050920, "JobJarlFaction" }, Strings::Text::kFactionJarls },
+		{ { "Skyrim.esm", 0x050922, "JobStewardFaction" }, Strings::Text::kFactionStewards },
+		{ { "Skyrim.esm", 0x05091E, "JobCourtWizardFaction" }, Strings::Text::kFactionCourtWizards },
+		{ { "Skyrim.esm", 0x05091F, "JobHousecarlFaction" }, Strings::Text::kFactionHousecarls },
+		{ { "Skyrim.esm", 0x05091D, "JobBlacksmithFaction" }, Strings::Text::kFactionBlacksmiths },
+		{ { "Skyrim.esm", 0x05091B, "JobInnkeeperFaction" }, Strings::Text::kFactionInnkeepers },
+		{ { "Skyrim.esm", 0x051596, "JobMerchantFaction" }, Strings::Text::kFactionMerchants },
+		{ { "Skyrim.esm", 0x05091C, "JobApothecaryFaction" }, Strings::Text::kFactionApothecaries },
+		{ { "Skyrim.esm", 0x051591, "JobFarmerFaction" }, Strings::Text::kFactionFarmers },
+		{ { "Skyrim.esm", 0x051595, "JobLumberjackFaction" }, Strings::Text::kFactionLumberjacks },
+		{ { "Skyrim.esm", 0x051597, "JobMinerFaction" }, Strings::Text::kFactionMiners },
+		{ { "Skyrim.esm", 0x05159A, "JobPriestFaction" }, Strings::Text::kFactionPriests },
+		{ { "Skyrim.esm", 0x053514, "JobBardFaction" }, Strings::Text::kFactionBards },
+		{ { "Skyrim.esm", 0x0267EA, "CrimeFactionWhiterun" }, Strings::Text::kFactionWhiterun },
+		{ { "Skyrim.esm", 0x0267E3, "CrimeFactionEastmarch" }, Strings::Text::kFactionEastmarch },
+		{ { "Skyrim.esm", 0x028170, "CrimeFactionFalkreath" }, Strings::Text::kFactionFalkreath },
+		{ { "Skyrim.esm", 0x029DB0, "CrimeFactionHaafingar" }, Strings::Text::kFactionHaafingar },
+		{ { "Skyrim.esm", 0x02816D, "CrimeFactionHjaalmarch" }, Strings::Text::kFactionHjaalmarch },
+		{ { "Skyrim.esm", 0x02816E, "CrimeFactionPale" }, Strings::Text::kFactionPale },
+		{ { "Skyrim.esm", 0x02816C, "CrimeFactionReach" }, Strings::Text::kFactionReach },
+		{ { "Skyrim.esm", 0x02816B, "CrimeFactionRift" }, Strings::Text::kFactionRift },
+		{ { "Skyrim.esm", 0x02816F, "CrimeFactionWinterhold" }, Strings::Text::kFactionWinterhold },
+		{ { "Skyrim.esm", 0x01BCC0, "BanditFaction" }, Strings::Text::kFactionBandits },
+		{ { "Skyrim.esm", 0x043599, "ForswornFaction" }, Strings::Text::kFactionForsworn },
+		{ { "Skyrim.esm", 0x034B74, "NecromancerFaction" }, Strings::Text::kFactionNecromancers },
+		{ { "Skyrim.esm", 0x027242, "VampireFaction" }, Strings::Text::kFactionVampires },
+		{ { "Skyrim.esm", 0x026724, "WarlockFaction" }, Strings::Text::kFactionWarlocks },
+		{ { "Skyrim.esm", 0x0AA0A4, "SilverHandFaction" }, Strings::Text::kFactionSilverHand },
+		{ { "Dragonborn.esm", 0x034FBC, "DLC2CultistFaction" }, Strings::Text::kFactionCultists },
+	} };
+
+	// Factions the picker never offers though they have a name: the game's own, which say nothing
+	// of who an NPC is (Charm Faction, met on the player in game).
+	inline constexpr std::array<FactionRef, 1> kNotOffered{ {
+		{ "Skyrim.esm", 0x08F3E8, "MagicCharmFaction" },
+	} };
+
+	// The same faction: the same plugin and FormID within it.
+	constexpr bool SameFaction(const FactionRef& a_left, const FactionRef& a_right)
+	{
+		return a_left.localID == a_right.localID && a_left.plugin == a_right.plugin;
+	}
+
+	// Whether `a_faction` is one of kHostile.
+	constexpr bool IsHostile(const FactionRef& a_faction)
+	{
+		return std::ranges::any_of(kHostile, [&a_faction](const FactionRef& a_hostile) { return SameFaction(a_hostile, a_faction); });
+	}
 
 	inline GroupRules::Form FormOf(const FactionRef& a_faction)
 	{

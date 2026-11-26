@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "GroupRules.h"
 #include "OutfitIcons.h"
 #include "OutfitRows.h"
 #include "SituationRules.h"
@@ -33,8 +34,8 @@ namespace RE
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
-// order, Remove and Restore Presets to onGroupCreate, onGroupsOrder, onGroupRemove and
-// onGroupRestorePresets,
+// order, Edit group popup, Remove and Restore Presets to onGroupCreate, onGroupsOrder,
+// onGroupEdit, onGroupRemove and onGroupRestorePresets,
 // Apply and Restore go to
 // Request::onApply and Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
@@ -123,6 +124,20 @@ namespace CaptureWindow
 		bool        hasOutfit = false;  // an outfit in at least one row
 		std::string unable;             // why it dresses no one, a short note; "" when it can
 		std::size_t members = 0;        // the NPCs it dresses now, for Remove's popup
+		// Its conditions as groups.json has them, their forms' FormIDs resolved
+		// (GroupRules::Form::formID), which the Edit group popup edits.
+		std::vector<GroupRules::Row> conditions;
+	};
+
+	// A faction or race the Edit group popup names, and its picker offers (docs/npc-groups.md §9).
+	struct GroupFormChoice
+	{
+		GroupRules::Form form;  // its FormID resolved; 0 when its plugin is not loaded
+		// As shown: a shipped faction's label (GroupFactions::kShipped) in the chosen language,
+		// else its name in game, else its plugin and FormID.
+		std::string label;
+		std::string tip;             // on hover: its editor ID when known, then its plugin and FormID
+		bool        offered = true;  // the picker lists it: loaded, and not a shipped hostile faction while the hostile setting is off
 	};
 
 	// What the chest editor saves.
@@ -308,6 +323,11 @@ namespace CaptureWindow
 		std::vector<GroupInfo>   groups;
 		std::vector<std::string> groupRestoreChanges;
 		bool                     offersGroups = false;
+		// What the Edit group popup names and its pickers offer, with `offersGroups`, read at
+		// Open, each form once: the factions (the shipped ones, the actor's, those the groups
+		// hold) and the races (the playable ones, those the groups hold).
+		std::vector<GroupFormChoice> groupFactions;
+		std::vector<GroupFormChoice> groupRaces;
 		// Apply moves PieceGroup::kPlayer pieces to the NPC; off, the NPC gets copies.
 		bool movesFromPlayer = true;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
@@ -420,14 +440,18 @@ namespace CaptureWindow
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
 		// onGroupsOrder with the keys of `groups` in the order the user dragged them to, shortly
-		// after the last drop or as the page is left, onGroupRemove with the group Remove's popup
+		// after the last drop or as the page is left, onGroupEdit with the group the Edit group
+		// popup edited, once it closed with a change: its name as shown (trimmed, non-empty) and,
+		// when they changed, its conditions; onGroupRemove with the group Remove's popup
 		// confirmed, onGroupRestorePresets after Restore Presets' popup. Each writes groups.json
 		// first; a refused or failed write changes nothing. Each must end by calling SetOutfits(),
 		// with `groups` as written, or SetError(). Empty greys the button.
 		std::function<void(const std::string& name)>               onGroupCreate;
 		std::function<void(const std::vector<std::string>& order)> onGroupsOrder;
-		std::function<void(const std::string& key)>                onGroupRemove;
-		std::function<void()>                                      onGroupRestorePresets;
+		std::function<void(const std::string& key, const std::string& name, const std::optional<std::vector<GroupRules::Row>>& conditions)>
+													onGroupEdit;
+		std::function<void(const std::string& key)> onGroupRemove;
+		std::function<void()>                       onGroupRestorePresets;
 
 		// Run on the game thread when the user ticks Live Preview: onPreviewOn
 		// with the ticked indices into `pieces` (ascending, maybe empty) returns
