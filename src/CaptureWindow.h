@@ -293,8 +293,8 @@ namespace CaptureWindow
 		// window opens or switches.
 		std::string inViewName;
 		// The name the Inventory heading (PieceGroup::kCarried) names, `#{Name}'s Inventory`, while
-		// the pieces under it are another actor's (docs/target-switching.md §7); "" for the
-		// target's own, `Inventory`.
+		// the pieces under it are another actor's (a group as the target, docs/target-switching.md
+		// §7); "" for the target's own, `Inventory`.
 		std::string inventoryOwner;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.

@@ -680,6 +680,7 @@
 #define LIVERY_STRINGS_CHARACTER(X)                                                                    \
 	X(kNpc, "NPC")                                                                                     \
 	X(kSummaryNotDressed, "Not dressed by Livery right now.")                                          \
+	X(kSummaryNotDressedUntilNearby, "Not dressed by Livery until they are next nearby.")              \
 	X(kSummaryDressed, "Dressed by Livery{0}.")                                                        \
 	X(kSummaryWearingAs, "Wearing {0} as {1}{2}.")                                                     \
 	X(kSummaryWearingFor, "Wearing {0} for {1}{2}.")                                                   \
@@ -689,6 +690,7 @@
 	X(kGapNotWornMany, ", {0} items not worn")                                                         \
 	X(kGapExtraOne, ", {0} extra item worn")                                                           \
 	X(kGapExtraMany, ", {0} extra items worn")                                                         \
+	X(kGapUntilNearby, " until they are next nearby")                                                  \
 	X(kSummarySaveOnly, "{0} dresses as they please. You can save what they wear, but not change it.") \
 	X(kUsedByLine, "{0}: {1}")                                                                         \
 	X(kNewOutfitName, "New Outfit {0}")                                                                \

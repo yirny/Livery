@@ -56,8 +56,7 @@ is their step 7 and this spec's step 5, and the steps that need none come first 
 - Far actors offered, after the near ones: those Livery dresses in this save (an assignment in
   the co-save, `Assignments::ActorsAssignedByHand`) who are in memory, by their names. First
   those with 3D, the nearest first; then those without 3D whom the hotkey gives Full
-  management, as found (`TargetOrder::Rank::kAway`; Save only shows what they wear, which is
-  not read for them, §7). An actor not in memory (a non-persistent NPC whose cell is not
+  management, as found (`TargetOrder::Rank::kAway`). An actor not in memory (a non-persistent NPC whose cell is not
   loaded) cannot be found and the co-save holds no name, so nobody else far is listed.
 
 ## 4. Switching
@@ -78,7 +77,7 @@ is their step 7 and this spec's step 5, and the steps that need none come first 
   greys the tick with its reason, as at Open.
 - A far actor or a group leaves the actor in view, the camera and the hold as they are (§6).
   One without 3D is taken only while Livery dresses them by the user's assignment and the
-  hotkey gives Full management; the switch logs what their inventory reads (§9).
+  hotkey gives Full management.
 - Every step runs on the game thread (an SKSE task), in this order: the saves and the alert,
   then what the close does to the target (`LeaveTarget` in `src/Plugin.cpp`:
   `OutfitPreview::End`, the queued redresses, the hold and the greeting's end), then the new
@@ -137,9 +136,12 @@ window gets no camera input, as at Open. Game thread.
 | --- | --- | --- |
 | Near actor | as today | as today |
 | Far, 3D loaded | theirs, as today | as today; only the camera stays |
-| Far, without 3D (in memory) | the actor in view's and the player's | rows at once, dressed at their 3D load |
+| Far, without 3D (in memory) | theirs, under one heading | rows at once, dressed at their 3D load |
 | Group | the actor in view's and the player's | to the group's rows |
 
+- "Theirs, under one heading": their inventory and worn items read as they do with 3D; all
+  their armor goes under the Inventory heading, their worn items ticked, none under an
+  outfit's heading. The player's armor follows as usual.
 - "The actor in view's and the player's": the actor in view's armor under one heading,
   `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
@@ -151,7 +153,10 @@ window gets no camera input, as at Open. Game thread.
   gives its row as on an actor wearing none, and no die is a button. Apply, the Wardrobe page's
   Apply and Save, `Create and Apply` and the Situations page's save write their rows at once
   (`Assignments::AssignAway`, `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on
-  them; a HUD message says they are dressed when they are next nearby. The record waits for a
+  them. The HUD is hidden while the window is open, so the line under their name says it
+  while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or
+  reads `Not dressed by Livery until they are next nearby.` with nothing of Livery's on them.
+  The record waits for a
   dressing (co-save `PEND`, docs/design.md §5): the situation poll dresses them anew once their
   3D is loaded and the window closed, and the copies of the pieces they do not carry are made
   at that dressing. Nothing moves from the player's inventory (docs/ui-redesign.md §3); those
@@ -181,10 +186,6 @@ it and the actor, is not seen by the ray.
   off; someone just inside and just outside `kNearUnits`, outdoors across a cell border.
 - Where `GetPosition` is for an actor riding, seated, in a bed, swimming or ragdolled; a
   camera that jumps there needs a rule of its own.
-- An NPC in memory without 3D: whether their inventory and worn items read as they are. The
-  switch to one logs `<FormID> has no 3D: their inventory reads N armor item(s), M worn;
-  Livery's record has K piece(s) on them`. Decides only whether a later change lists their
-  items in §7's third row.
 - An Apply on an NPC without 3D, a save and a load, then a visit: they are dressed once their
   3D loads (`Dressed <FormID> for ..., their rows changed while away`), and not again after
   the next load.
@@ -205,8 +206,8 @@ stacked branches, checked in one session.
    tick taken back at the next near actor. To check: the list's far rows, a switch to and from
    one, Apply on one, a switch from the Situations page to an NPC with Save only.
 3. Built: far actors without 3D, in memory (§3, §7). To check first, on a backed-up save:
-   §9's dressing at their 3D load; then the list's rows, a switch to one and its log line,
-   Apply, the Wardrobe page's Apply and the Situations page on one.
+   §9's dressing at their 3D load; then the list's rows, a switch to one, Apply, the Wardrobe
+   page's Apply and the Situations page on one.
 4. Built: preview on the actor in view (§6). To check: the tick on and off, Apply on a far
    target with it on, the copies gone and the actor in view's locks back after `End`.
 5. Groups as targets (§6, §7), once docs/npc-groups.md's steps reach its window.

@@ -262,8 +262,8 @@ namespace
 	// settings say, or an open window switched to another actor (docs/target-switching.md §4),
 	// Live Preview on as its tick was. A far actor (`away`) leaves the camera, the movement hold
 	// and the actor they are on as they are, greys Live Preview and offers the preview on the
-	// actor in view (§6). One whose 3D is not loaded (`unloaded`) lists the actor in view's items
-	// in place of theirs, and the window's writes change their rows only (§7).
+	// actor in view (§6). For one whose 3D is not loaded (`unloaded`) the window names no outfit
+	// they wear, and its writes change their rows only (§7).
 	struct Opening
 	{
 		bool switched = false;
@@ -1197,16 +1197,20 @@ namespace
 	// With a layer over the outfit, both are named, `B over A`, after the outfit's icon; a layer
 	// over items that are no saved outfit, or over their own clothes, is named alone, for the
 	// row it is from.
+	// While their rows wait for a dressing at their 3D load (Choices::pending) the line says so,
+	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
+	// on them shows the change.
 	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps)
 	{
 		using Strings::Text;
 		if (!choices.dressed) {
-			return { .lead = Strings::Get(Text::kSummaryNotDressed) };
+			return { .lead = Strings::Get(choices.pending ? Text::kSummaryNotDressedUntilNearby : Text::kSummaryNotDressed) };
 		}
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
+		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
 		if (!stored && !layer) {
-			return { .lead = Strings::Format(Text::kSummaryDressed, GapsText(gaps)) };
+			return { .lead = Strings::Format(Text::kSummaryDressed, notes) };
 		}
 		const auto row = stored ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
 		const bool isDefault = row == Situations::Situation::kDefault;
@@ -1217,7 +1221,7 @@ namespace
 			.iconBadge = stored ? stored->layer : layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
-			.gaps = GapsText(gaps) };
+			.gaps = notes };
 	}
 
 	// The library layer Livery has on them over the base (docs/design.md §7 Layers); nullptr
@@ -1597,7 +1601,7 @@ namespace
 	// dressed with no preview on (DressCaptured), and the Dress page follows what they
 	// wear. Restore, shown while Livery has pieces on them, ends what Livery chose for them;
 	// it closes the window first, so the preview has put back what they wore before.
-	// For an actor whose 3D is not loaded (`unloaded`) the window lists no item of theirs, so the
+	// For an actor whose 3D is not loaded (`unloaded`) the window names no outfit they wear, so the
 	// ticks become their Default (Assignments::AssignAway), nothing moves, and Restore is hidden
 	// (docs/target-switching.md §7).
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
@@ -2179,8 +2183,8 @@ namespace
 	// With `opening.switched` the open window turns to `actor` (CaptureWindow::Switch), after
 	// LeaveTarget left the actor before: the camera is carried over, or stays for a far actor,
 	// and saving stays blocked. For a far actor Live Preview shows the actor in view (§6); for one
-	// whose 3D is not loaded `inventory` is the actor in view's, listed under their own name, and
-	// nothing in it counts as what the target wears (§7).
+	// whose 3D is not loaded the window names no outfit they wear, so nothing in `inventory` is
+	// grouped as Livery's (§7).
 	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
 		CaptureWindow::Request request;
@@ -2195,9 +2199,6 @@ namespace
 		if (inView) {
 			const char* name = inView->GetName();
 			request.inViewName = name && *name ? name : Strings::Get(Strings::Text::kNpc);
-			if (opening.unloaded) {
-				request.inventoryOwner = request.inViewName;
-			}
 		}
 		request.suggestedName = NextAutomaticName();
 		request.categories = CategoryOptions();
@@ -2317,7 +2318,7 @@ namespace
 
 	// Opens the window on `actor` with what `access` allows, or turns the open window to them
 	// (`opening`): Save only lists only what they wear.
-	// For one whose 3D is not loaded the actor in view's armor is listed in place of theirs
+	// One whose 3D is not loaded is listed too: their inventory and worn items read as they are
 	// (docs/target-switching.md §7).
 	// Contract: game thread; `access` is AccessFor's for them.
 	void OpenOn(RE::Actor& actor, Settings::NpcAccess access, const Opening& opening)
@@ -2325,9 +2326,7 @@ namespace
 		const bool  saveOnly = access == Settings::NpcAccess::kSaveOnly;
 		std::size_t skipped = 0;
 		std::size_t substituted = 0;
-		const auto  inView = opening.unloaded ? g_inView.get() : RE::NiPointer<RE::Actor>{};
-		auto*       listed = opening.unloaded ? inView.get() : &actor;
-		auto        inventory = listed ? CollectArmor(*listed, skipped, substituted) : std::vector<InventoryArmor>{};
+		auto        inventory = CollectArmor(actor, skipped, substituted);
 		if (saveOnly) {
 			std::erase_if(inventory, [](const InventoryArmor& piece) { return !piece.worn; });
 		}
@@ -2431,21 +2430,6 @@ namespace
 	// Contract: game thread.
 	bool g_previewTick = false;
 
-	// docs/target-switching.md §9's fact, read only: whether an NPC in memory without 3D shows
-	// their inventory and worn items as they are, beside the pieces Livery's record has on them.
-	// It decides only a later change; the window lists none of their items.
-	// Contract: game thread.
-	void LogUnloadedArmor(RE::Actor& actor)
-	{
-		std::size_t skipped = 0;
-		std::size_t substituted = 0;
-		const auto  armor = CollectArmor(actor, skipped, substituted);
-		const auto  worn = std::ranges::count_if(armor, &InventoryArmor::worn);
-		const auto  choices = Assignments::ChoicesOf(actor.GetFormID());
-		logger::info("{:08X} has no 3D: their inventory reads {} armor item(s), {} worn; Livery's record has {} piece(s) on them", actor.GetFormID(), armor.size(), worn,
-			choices ? choices->wornArmor.size() : 0);
-	}
-
 	// Turns the open window to `target` (docs/target-switching.md §4): the actor before is left as
 	// the window's close leaves them (LeaveTarget), then the window is built for the new one as
 	// the hotkey builds it, Live Preview on with `previewOn` for a near one. A near one takes the
@@ -2483,9 +2467,6 @@ namespace
 		g_previewTick = previewOn;
 		const bool nearby = !unloaded && IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
 		logger::info("The window switches to {:08X}{}", target, unloaded ? ", whose 3D is not loaded" : (nearby ? "" : ", far from the player"));
-		if (unloaded) {
-			LogUnloadedArmor(*actor);
-		}
 		LeaveTarget();
 		if (nearby) {
 			MovementHold::End();

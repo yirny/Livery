@@ -2559,6 +2559,7 @@ namespace Assignments
 			.layerRow = assignment->layerRow,
 			.layer = assignment->layer,
 			.overOwn = assignment->overOwn,
+			.pending = assignment->pending,
 		};
 	}
 

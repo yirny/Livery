@@ -260,6 +260,9 @@ namespace Assignments
 		std::uint32_t                        layer = 0;  // the layer they wear; 0 for none
 		// The layer is on over their own clothes, which stay on (no row has a base for them).
 		bool overOwn = false;
+		// Their rows changed while their 3D was not loaded: they are dressed anew once it loads
+		// (MarkPending), and until then wear what this says.
+		bool pending = false;
 	};
 
 	// nullopt when Livery does not dress them. Contract: game thread.
