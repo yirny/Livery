@@ -1129,6 +1129,11 @@ namespace Situations
 		g_lastSeen.clear();
 	}
 
+	void SeeAnew(std::uint32_t a_actor)
+	{
+		g_lastSeen.erase(a_actor);
+	}
+
 	void Stop()
 	{
 		g_running = false;

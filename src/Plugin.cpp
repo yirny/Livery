@@ -89,12 +89,6 @@
 
 namespace
 {
-	// The target dropdown (docs/target-switching.md §2, §3): an actor within kNearUnits of the
-	// player, in a straight line, is near (an exterior cell's side); of the other NPCs Livery
-	// does not dress it offers the kOthersOffered nearest for each access.
-	constexpr float       kNearUnits = 4096.0f;
-	constexpr std::size_t kOthersOffered = 10;
-
 	RE::ObjectRefHandle g_target{};
 	bool                g_ready = false;
 
@@ -1249,11 +1243,12 @@ namespace
 
 	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
 	// library outfit (0 for none), without the pieces that did not move (MovePlayerPieces).
+	// Returns whether they were dressed (Assignments::Assign).
 	// Contract: game thread; no preview is on (DressCaptured, or the window closed).
-	void AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit)
+	bool AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit)
 	{
 		std::erase_if(picked, [&notMoved](const RE::TESObjectARMO* armor) { return std::ranges::find(notMoved, armor) != notMoved.end(); });
-		Assignments::Assign(target, picked, outfit);
+		return Assignments::Assign(target, picked, outfit);
 	}
 
 	// Moves `moving`, the pieces ticked under Player's Inventory, to the NPC, when
@@ -1289,12 +1284,6 @@ namespace
 	bool InLibrary(std::uint32_t id)
 	{
 		return Library::Find(id) != nullptr;
-	}
-
-	bool IsLayerOutfit(std::uint32_t id)
-	{
-		const auto* outfit = Library::Find(id);
-		return outfit && outfit->layer;
 	}
 
 	// The actor's rows as they have them now, in RowSituation's order, without the outfits
@@ -1502,7 +1491,7 @@ namespace
 			Assignments::Change(actor, { .outfit = outfit, .assign = { RowSituation(row) }, .excluded = excluded });
 		};
 		const auto shown = OutfitRows::WornPieces(pieces, excluded, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
-		return DressCaptured(actor, dress, armors, offered, IsLayerOutfit(outfit) ? nullptr : &shown);
+		return DressCaptured(actor, dress, armors, offered, Library::IsLayer(outfit) ? nullptr : &shown);
 	}
 
 	// What the open window shows of the library and of the actor's rows now (SetOutfits).
@@ -1675,11 +1664,9 @@ namespace
 					}
 					return;
 				}
-				AssignMoved(*target, picked, notMoved, outfit);
 				// A new Default waits for its turn under a situation's outfit, so nothing was
 				// dressed: the layer's change goes on now.
-				const auto after = Assignments::ChoicesOf(actorID);
-				if (layerChanged && forSituation && after && after->layerRow != Situations::Situation::kDefault) {
+				if (!AssignMoved(*target, picked, notMoved, outfit) && layerChanged) {
 					Assignments::Refresh(*target, notMoved);
 				}
 			};
@@ -1737,7 +1724,7 @@ namespace
 			} else if (target && apply && edit.applyRow) {
 				redressed = ApplyOutfit(*target, edit.outfit, *edit.applyRow, edit.excluded, armors, offered, picked);
 			} else if (target && !apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
-				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, IsLayerOutfit(edit.outfit) ? nullptr : &picked);
+				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, Library::IsLayer(edit.outfit) ? nullptr : &picked);
 			} else if (target && !apply && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				// Its layer flag changed on a row they do not wear it for: what is due for them now
 				// goes on, as the poll would put it on. The others follow at their next dressing.
@@ -2354,6 +2341,7 @@ namespace
 	// being the units from the player in a straight line, the height counted.
 	bool IsNear(RE::Actor& actor, float distance)
 	{
+		constexpr float kNearUnits = 4096.0f;  // an exterior cell's side
 		return actor.Is3DLoaded() && distance <= kNearUnits;
 	}
 
@@ -2416,6 +2404,7 @@ namespace
 			consider(RE::TESForm::LookupByID<RE::Actor>(id));
 		}
 
+		constexpr std::size_t                    kOthersOffered = 10;  // of the NPCs Livery does not dress, the nearest for each access
 		std::vector<CaptureWindow::TargetChoice> choices;
 		for (const auto index : TargetOrder::Order(candidates, kOthersOffered)) {
 			auto*       actor = actors[index];

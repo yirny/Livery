@@ -75,10 +75,6 @@ namespace
 	constexpr std::uint32_t kPendingRecord = 'PEND';
 	constexpr std::uint32_t kPendingVersion = 1;  // the only version read
 
-	// A reference made during play (a leveled spawn) has a FormID from here up; the game may
-	// give it to another reference later.
-	constexpr RE::FormID kFirstDynamicForm = 0xFF000000;
-
 	// --- Records --------------------------------------------------------------
 
 	// A row stored under the key (Situations::Name) of a situation this session does not have.
@@ -232,6 +228,8 @@ namespace
 	// loads.
 	bool IsStored(const Assignment& a_assignment)
 	{
+		// A reference made during play (a leveled spawn) has a FormID from here up.
+		constexpr RE::FormID kFirstDynamicForm = 0xFF000000;
 		return a_assignment.groups.empty() || a_assignment.actor < kFirstDynamicForm;
 	}
 
@@ -412,14 +410,6 @@ namespace
 		return Library::Find(a_outfit) != nullptr;
 	}
 
-	// Whether library outfit `a_outfit` is a layer now (OutfitRows' `a_isLayer`); one gone from
-	// the library is not.
-	bool IsLayerOutfit(std::uint32_t a_outfit)
-	{
-		const auto* outfit = Library::Find(a_outfit);
-		return outfit && outfit->layer;
-	}
-
 	// Whether outfit `a_outfit` has an item loaded (OutfitRows' `a_wearable`): a layer with none
 	// is passed over, so another can be worn in its place.
 	bool WearableLayer(std::uint32_t a_outfit)
@@ -453,7 +443,7 @@ namespace
 	RedressOptions GivenTo(std::uint32_t a_outfit, std::vector<Situation> a_rows)
 	{
 		RedressOptions options{ .givenRows = std::move(a_rows) };
-		if (IsLayerOutfit(a_outfit)) {
+		if (Library::IsLayer(a_outfit)) {
 			options.givenLayer = a_outfit;
 		} else {
 			options.givenBase = a_outfit;
@@ -485,21 +475,24 @@ namespace
 	{
 		const bool given = a_options.givenBase != 0 && IsGivenTo(a_options, a_row);
 		const auto kept = given ? a_options.givenBase : (a_assignment.worn == a_row ? a_assignment.wornOutfit : 0);
-		return OutfitRows::Wears(a_rows[RowOf(a_row)], kept, RandomBelow, IsLayerOutfit);
+		return OutfitRows::Wears(a_rows[RowOf(a_row)], kept, RandomBelow, Library::IsLayer);
 	}
 
 	// The layer row `a_row` of `a_rows` (LiveRows) wears now, 0 for none (OutfitRows::WearsLayer):
 	// a random row keeps what it drew while it stays the layer row (none included), or wears the
-	// one just given.
+	// one just given when it is on that row's list: one given to another of `givenRows` leaves
+	// this row's draw as it is.
 	std::uint32_t LayerFor(const Assignment& a_assignment, const OutfitRows::Rows& a_rows, Situation a_row, const RedressOptions& a_options)
 	{
+		const auto&                  outfits = a_rows[RowOf(a_row)].outfits;
+		const bool                   onRow = a_options.givenLayer && (*a_options.givenLayer == 0 || std::ranges::find(outfits, *a_options.givenLayer) != outfits.end());
 		std::optional<std::uint32_t> kept;
-		if (a_options.givenLayer && IsGivenTo(a_options, a_row)) {
+		if (onRow && IsGivenTo(a_options, a_row)) {
 			kept = a_options.givenLayer;
 		} else if (a_assignment.layerRow == a_row) {
 			kept = a_assignment.layer;
 		}
-		return OutfitRows::WearsLayer(a_rows[RowOf(a_row)], kept, RandomBelow, IsLayerOutfit, WearableLayer);
+		return OutfitRows::WearsLayer(a_rows[RowOf(a_row)], kept, RandomBelow, Library::IsLayer, WearableLayer);
 	}
 
 	// What a dressing puts on: the base from row `row` (`outfit`, 0 for none or the Default's
@@ -516,9 +509,9 @@ namespace
 	// What is due for `a_now`, the rows as LiveRows sees them.
 	Due DueFor(const Assignment& a_assignment, const OutfitRows::Rows& a_rows, const Situations::Applicable& a_now, const RedressOptions& a_options)
 	{
-		Due due{ .row = OutfitRows::Resolve(a_rows, a_now, IsLayerOutfit) };
+		Due due{ .row = OutfitRows::Resolve(a_rows, a_now, Library::IsLayer) };
 		due.outfit = OutfitFor(a_assignment, a_rows, due.row, a_options);
-		due.layerRow = OutfitRows::ResolveLayer(a_rows, a_now, IsLayerOutfit, WearableLayer);
+		due.layerRow = OutfitRows::ResolveLayer(a_rows, a_now, Library::IsLayer, WearableLayer);
 		if (due.layerRow) {
 			due.layer = LayerFor(a_assignment, a_rows, *due.layerRow, a_options);
 		}
@@ -736,7 +729,7 @@ namespace
 	void GiveRow(Assignment& a_assignment, Situation a_row, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded = {})
 	{
 		auto& row = a_assignment.rows[RowOf(a_row)];
-		OutfitRows::Give(row, a_outfit, a_excluded, IsLayerOutfit);
+		OutfitRows::Give(row, a_outfit, a_excluded, Library::IsLayer);
 		if (a_row == Situation::kDefault && !row.random && row.chosen == a_outfit) {
 			a_assignment.defaultPieces.clear();
 		}
@@ -753,7 +746,7 @@ namespace
 		}
 		a_assignment.defaultPieces = FormIDsOf(a_armor);
 		auto& row = a_assignment.rows[RowOf(Situation::kDefault)];
-		OutfitRows::SortChosen(row, IsLayerOutfit);  // a layer chosen as a base before its flag changed stays
+		OutfitRows::SortChosen(row, Library::IsLayer);  // a layer chosen as a base before its flag changed stays
 		row.chosen = 0;
 		row.random = false;
 	}
@@ -810,7 +803,7 @@ namespace
 			return 0;
 		}
 		const auto gained = std::ranges::find_if(after.outfits, [&before, a_layer](std::uint32_t a_outfit) {
-			return IsLayerOutfit(a_outfit) == a_layer && std::ranges::find(before, a_outfit) == before.end();
+			return Library::IsLayer(a_outfit) == a_layer && std::ranges::find(before, a_outfit) == before.end();
 		});
 		return gained != after.outfits.end() ? *gained : 0;
 	}
@@ -2081,10 +2074,10 @@ namespace Assignments
 		Notify(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
 	}
 
-	void Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
 	{
 		if (!CanBeDressed(a_actor) || a_armor.empty()) {
-			return;
+			return false;
 		}
 
 		const auto id = a_actor.GetFormID();
@@ -2100,8 +2093,8 @@ namespace Assignments
 		// layer; a situation outfit they wear stays on and the Default waits for its turn.
 		const auto now = Situations::Evaluate(a_actor, assignment.rows);
 		const auto rows = LiveRows(assignment);
-		options.force = OutfitRows::Resolve(rows, now, IsLayerOutfit) == Situation::kDefault ||
-		                OutfitRows::ResolveLayer(rows, now, IsLayerOutfit, WearableLayer) == Situation::kDefault;
+		options.force = OutfitRows::Resolve(rows, now, Library::IsLayer) == Situation::kDefault ||
+		                OutfitRows::ResolveLayer(rows, now, Library::IsLayer, WearableLayer) == Situation::kDefault;
 		const auto result = Redress(assignment, a_actor, now, options);
 		const auto wornFor = assignment.worn;  // read before DropIfEmpty, which may end the record
 		DropIfEmpty(id);
@@ -2112,7 +2105,7 @@ namespace Assignments
 		const auto situation = SituationStore::Name(wornFor);
 		if (!result) {
 			Notify(Strings::Format(situational ? Text::kHudWillWearDefaultFor : Text::kHudWillWearDefault, name, situation));
-			return;
+			return false;
 		}
 
 		const auto added = std::ranges::count_if(result->result.worn, &Dressing::Piece::added);
@@ -2123,6 +2116,7 @@ namespace Assignments
 			text = Strings::Format(Text::kHudNoteAdded, text, added);
 		}
 		Notify(EndOf(WithRedressNotes(std::move(text), a_actor, *result)));
+		return true;
 	}
 
 	void Change(RE::Actor& a_actor, const Changes& a_changes)
@@ -2164,6 +2158,7 @@ namespace Assignments
 		LeaveGroups(assignment);
 		GiveDefault(assignment, a_armor, a_outfit);
 		assignment.pending = true;
+		Situations::SeeAnew(assignment.actor);
 		SyncManaged();
 		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
 	}
@@ -2179,6 +2174,7 @@ namespace Assignments
 		ApplyChanges(assignment, a_changes);
 		const auto text = ChangeHeadText(a_actor, assignment, a_changes);
 		assignment.pending = true;
+		Situations::SeeAnew(id);
 		DropIfEmpty(id);
 		SyncManaged();
 		Notify(EndOf(Strings::Format(Strings::Text::kHudDressedLater, text)));
@@ -2189,6 +2185,7 @@ namespace Assignments
 		DropIfEmpty(a_actor);  // nothing on them and nothing to put on: no dressing to wait for
 		if (auto* assignment = FindAssignment(a_actor)) {
 			assignment->pending = true;
+			Situations::SeeAnew(a_actor);
 		}
 		SyncManaged();
 	}
@@ -2303,10 +2300,10 @@ namespace Assignments
 			return picks;
 		}
 		if (assignment->worn == a_row) {
-			picks.base = OutfitRows::Pick(row, RandomBelow, [](std::uint32_t a_outfit) { return !IsLayerOutfit(a_outfit); });
+			picks.base = OutfitRows::Pick(row, RandomBelow, [](std::uint32_t a_outfit) { return !Library::IsLayer(a_outfit); });
 		}
 		if (assignment->layerRow == a_row) {
-			picks.layer = OutfitRows::DrawLayer(row, RandomBelow, [](std::uint32_t a_outfit) { return IsLayerOutfit(a_outfit) && WearableLayer(a_outfit); });
+			picks.layer = OutfitRows::DrawLayer(row, RandomBelow, [](std::uint32_t a_outfit) { return Library::IsLayer(a_outfit) && WearableLayer(a_outfit); });
 		}
 		return picks;
 	}

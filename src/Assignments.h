@@ -39,8 +39,9 @@ namespace Assignments
 	// `a_armor` stay out of this dressing only (pieces that could not be moved to them). NPCs
 	// get the pieces they lack, the player only when the settings allow it. Their own pieces
 	// that come off are noted and go back on at release. Shows the result as a HUD message.
+	// Returns whether they were dressed: false while the Default waits under a situation outfit.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
-	void Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
 
 	// What the capture window changes for one actor (docs/situation-management-ui.md §1): the
 	// rows that get library outfit `outfit` (OutfitRows::Give) and those that lose it

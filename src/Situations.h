@@ -262,4 +262,10 @@ namespace Situations
 	// by, so what it last saw may match now while another row's outfit is due.
 	// Contract: game thread.
 	void SeeAnew();
+
+	// Forgets what the poll last saw of `a_actor`, so it dresses them once their 3D is loaded even
+	// when their situations match what it saw before: for rows changed while their 3D was not
+	// loaded (Assignments::AssignAway, ChangeAway, MarkPending).
+	// Contract: game thread.
+	void SeeAnew(std::uint32_t a_actor);
 }

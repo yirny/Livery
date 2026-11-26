@@ -4,7 +4,7 @@
 //   Constants - file location and version
 //   State     - the outfits as read, the next id, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
-//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / Create / Update /
+//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / Create / Update /
 //               Remove
 //
 // outfits.json, version 1, or 2 while any outfit is a layer:
@@ -258,6 +258,12 @@ namespace Library
 	bool HasLoadedPiece(const Outfit& a_outfit)
 	{
 		return std::ranges::any_of(a_outfit.pieces, [](const PieceRef& a_piece) { return PieceFile::ArmorOf(a_piece) != nullptr; });
+	}
+
+	bool IsLayer(std::uint32_t a_id)
+	{
+		const auto* outfit = Find(a_id);
+		return outfit && outfit->layer;
 	}
 
 	// Contract: every refusal is checked before anything changes, so no outfit is ever

@@ -629,8 +629,8 @@ it (Layers below). Random off, the row wears `chosen`; random on, one of the lis
 goes on, in proportion to the outfits' selection chances (0 never; a row with every outfit at
 0 is passed over), and kept until it changes, a forced redress keeping it while it is on the list,
 and recorded as `chosen`, so turning random off keeps the last pick on. A click on the
-die of the row worn on the Situations page picks again, never the outfit worn or one at 0
-(`Assignments::PickAnother`), and puts the pick on at once. Giving a row an
+die of the row worn on the Situations page picks again among the outfits above 0, the one worn
+included (`Assignments::PickAnother`), and puts the pick on at once. Giving a row an
 outfit (`OutfitRows::Give`) with random on puts it at the front of the list; with random
 off it becomes `chosen` in the place of the outfit it replaces, which leaves the list, so
 the list keeps its length. The Save page changes no row but by Create and Apply, which gives
