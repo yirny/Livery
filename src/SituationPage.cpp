@@ -2364,6 +2364,8 @@ namespace CaptureWindow::Internal
 
 			bool NeedsSearch() const override { return state.situationForm.spellShowAll; }  // Show all spells lists every one
 
+			bool HasIcons() const override { return true; }  // SkyUI's icons before the spells
+
 		private:
 			State& state;
 		};

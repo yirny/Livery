@@ -6,9 +6,9 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built (§11 steps 0 to 6b done): groups dress the NPCs who fit and release them (§6);
-the Groups tab lists, orders, creates, removes and restores them; the Edit group popup (6c)
-and a group as the window's target (7) are not built. What it
+Partly built (§11 steps 0 to 6c done): groups dress the NPCs who fit and release them (§6);
+the Groups tab lists, orders, creates, edits, removes and restores them; a group as the
+window's target (7) is not built. What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
 situation registry) and layer outfits (docs/design.md §7 Layers).
 
@@ -250,26 +250,37 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   label, its help (?) saying which group wins and that a grip drags; the list, top to
   bottom, each group dragged by its grip to another place (the order, saved shortly after the
   drop as the Situations page saves, as the page is left, or before a popup opens); a click
-  selects a group. `New Group...` (a name, as the New situation popup), Edit, Remove at the
-  button row's left end for the selected group (a popup naming how many NPCs it dresses now
-  and, for a preset, what Restore Presets brings back), Restore Presets (?) at its right end. A
+  selects a group. `New Group...` (a name, as the New situation popup), Edit (greyed with no
+  group selected) and Exit centred; Remove at the button row's left end for the selected group
+  (a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
+  back), Restore Presets (?) at its right end. A
   group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
   hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
-- **Edit group popup**: the name and the conditions, in the condition editor's look (a box per
-  row, `is` / `is not` / `is any of` / `is none of`, forms with ×, `Add Condition...`). The
-  drawing is the tab's own over `GroupRules`, with the parts it shares with the Situations page
-  (`src/ConditionParts.cpp`: the operator dropdown, the values dropdown over `ValueOption`s,
-  the form list's frame, the box). The situation kinds are not extended: a group's kinds never
-  reach situations.json or `Situations::RowHolds`.
+- **Edit group popup** (`src/GroupEditor.cpp`): the name and the conditions, in the condition
+  editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` / `is in none
+  of` for a faction, `is` / `is not` / `is any of` / `is none of` for Sex and Race; forms with
+  ×, `Add Faction...` / `Add Race...`; `Add Condition...`, Sex and Race greyed once held). A
+  name taken or reserved turns the field red as it is typed and greys Done; the group's own
+  name always stays. Done or Escape closes it, and only then is a change written (the name,
+  and the conditions when they changed); Escape keeps the group's own name when the one typed
+  cannot be given. The drawing is the tab's own over `GroupRules`, with the parts it shares
+  with the Situations page (`src/ConditionParts.cpp`: the operator dropdown, the values
+  dropdown over `ValueOption`s, the form list's frame, the box). The situation kinds are not
+  extended: a group's kinds never reach situations.json or `Situations::RowHolds`.
 - **Pickers**: a picker popup (`src/FormPicker.cpp`, `DrawFormPicker` over a
   `FormPickerSource`: search, options, tick rows, the count line, Clear All, Add) is the Add
   spell popup's structure; a faction and a race source join the spells'.
-  - Factions: the shipped list (§10; hostile ones only with the setting), the factions of the
-    window's NPC (`Actor::VisitFactions`; `TESFullName`, else the plugin and the FormID, as
-    the engine keeps no editor ID for a faction), and the factions the existing groups hold.
-    No history is kept.
-  - Races: the playable races (`TESRace` `kPlayable`), read at Open.
+  - Factions: the shipped list (`GroupFactions::kShipped`: §10's picker factions, the hostile
+    ones, offered only with the setting, and Commoners' DLC soldiers, each under a label in the
+    chosen language), the factions the window's NPC is a member of (`Actor::VisitFactions`,
+    the last rank 0 or above) by their `TESFullName`, and the factions the existing groups hold.
+    A faction with no name, or on `GroupFactions::kNotOffered` (the game's own, such as Charm
+    Faction), is not offered; one a group holds is still shown there, nameless as its plugin
+    and FormID. Read at Open. No history is kept.
+  - Races: the playable races (`TESRace` `kPlayable`) and the races the existing groups hold,
+    read at Open.
+  - A hover gives the form's editor ID when the game keeps one, and its plugin and FormID.
 - **Target**: with `offersGroups`, the target dropdown in the title of the Situations page and
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
@@ -328,8 +339,9 @@ key is the preset's name in English until the user renames it; each condition is
   alone; a trade wins over Merchants, which most shopkeepers are in too.
 - A preset has no outfit, so it dresses no one until the user gives it one.
 
-The picker's shipped factions (§9) and their labels (`LIVERY_STRINGS` texts) are settled at
-step 6, from these Skyrim.esm factions:
+The picker's shipped factions (§9, `GroupFactions::kShipped`, each with a label among the
+`LIVERY_STRINGS` texts), besides the hostile ones and Commoners' DLC soldiers, are these
+Skyrim.esm factions:
 
 | Faction                    | FormID |
 | -------------------------- | ------ |
@@ -403,8 +415,10 @@ Each step is a branch from `main`, built, checked and merged before the next.
      them. Checked: the tab and its icon in the three skins, the presets in Japanese, a taken
      or reserved name refused as it is typed, the order kept after the window opens again,
      Remove and Restore Presets, a removed group's members released after the close.
-   - 6c. The Edit group popup, the faction and race pickers, the factions' labels shown in the
-     chosen language.
+   - 6c. Done: the Edit group popup, the faction and race pickers, the factions' labels shown
+     in the chosen language. Checked: names and conditions edited and written, NPCs dressed and
+     released by the new conditions, the pickers (no nameless faction, no Charm Faction),
+     the hostile setting, taken and reserved names. The Japanese texts are checked later.
 7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
    steps 1 and 2 (the target dropdown).
 8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.

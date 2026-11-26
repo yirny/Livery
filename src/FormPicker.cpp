@@ -79,15 +79,16 @@ namespace CaptureWindow::Internal
 			return changed;
 		}
 
-		// A row of the list: a tick row of the entry after its icon, a click ticking or unticking
-		// it (FormPickerSource::Toggle); one the row it adds to has already is ticked, greyed and
-		// takes no click. Its tip on hover, and for one held, that it is listed.
+		// A row of the list: a tick row of the entry, after its icon's room in a source with icons
+		// (FormPickerSource::HasIcons), a click ticking or unticking it (FormPickerSource::Toggle);
+		// one the row it adds to has already is ticked, greyed and takes no click. Its tip on
+		// hover, and for one held, that it is listed.
 		void DrawPickerRow(FormPickerSource& a_source, std::size_t a_entry)
 		{
 			const auto                       row = a_source.Row(a_entry);
 			bool                             ticked = row.held || row.ticked;
 			const std::array<const char*, 1> cells{ row.name };
-			const std::array<float, 1>       columnX{ Theme::RowIconRoom() };
+			const std::array<float, 1>       columnX{ a_source.HasIcons() ? Theme::RowIconRoom() : 0.0f };
 			ImGui::BeginDisabled(row.held);
 			const bool toggled = Theme::TickRow(cells, columnX, &ticked, row.icon);
 			bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);

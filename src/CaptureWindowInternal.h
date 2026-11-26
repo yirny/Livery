@@ -5,8 +5,9 @@
 // (the window and its tab column, the Dress and Save pages), OutfitPages.cpp (the
 // outfit browser and lists, the Load, the Wardrobe page and Edit pages),
 // SituationPage.cpp (the Situations page), ChestPages.cpp (the Chests page and the chest
-// editor) and GroupPages.cpp (the Groups page). The helpers are defined in CaptureWindow.cpp,
-// the pages in their own files; each definition carries its comment.
+// editor), GroupPages.cpp (the Groups page) and GroupEditor.cpp (its Edit group popup). The
+// helpers are defined in CaptureWindow.cpp, the pages in their own files; each definition
+// carries its comment.
 //
 // Contract: included after PCH.h. The functions that take a State run with State::mutex
 // held: the draw functions in the capture menu's PostDisplay, as CaptureWindow.h describes.
@@ -338,14 +339,42 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 	};
 
+	// One condition of the Edit group popup as edited, with the label each of its forms shows
+	// (GroupFormChoice::label), found as the popup opens or as a form is added.
+	struct GroupCondition
+	{
+		GroupRules::Row          row;
+		std::vector<std::string> labels;  // one per row.forms
+	};
+
 	// The Groups page's order as dragged, saved as it is edited (ScheduleAutosave), and its
 	// selection; a change a handler made (SetOutfits) takes the order from the request unless it
-	// lists the same groups.
+	// lists the same groups. The Edit group popup's edits, which no SetOutfits touches.
 	struct GroupForm
 	{
 		std::vector<std::size_t>        order;      // indices into request.groups, top to bottom as shown
-		std::string                     selected;   // the selected group's key, which Remove is for; "" for none
+		std::string                     selected;   // the selected group's key, which Edit and Remove are for; "" for none
 		std::array<char, kNameCapacity> newName{};  // the New group popup's field
+		// The Edit group popup: the group it edits (its key, set as it is asked for; the popup
+		// fills the edits from the request as it appears), its name and conditions as edited;
+		// whether a popup was open over it at the end of the last frame (Escape closed that, not
+		// the editor); whether it is still centred on the screen (BeginModal); its height under
+		// the conditions' scroll area (the button row and the padding), as last drawn, which the
+		// area leaves room for.
+		std::string                     editKey;
+		std::array<char, kNameCapacity> editName{};
+		std::vector<GroupCondition>     conditions;
+		bool                            editPopupAbove = false;
+		bool                            editCentred = true;
+		float                           editBelow = 0.0f;
+		// The Add faction or Add race popup over it: the condition it adds to (index into
+		// `conditions`; -1 for none), its picker, the entries it lists (indices into
+		// request.groupFactions or groupRaces, the ones offered) and those ticked, in the order
+		// they were ticked.
+		int                      pickerRow = -1;
+		FormPickerState          picker;
+		std::vector<std::size_t> pickerEntries;
+		std::vector<std::size_t> picks;
 	};
 
 	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
@@ -725,6 +754,29 @@ namespace CaptureWindow::Internal
 	// until it ends.
 	bool SaveGroupEdits(State& a_state);
 
+	// Why the trimmed name `a_name` cannot be given to the group with key `a_self` ("" for a new
+	// group), or empty: another group listed has it (ASCII case ignored), or it is another
+	// preset's name as installed (GroupTable::IsReservedName). As GroupStore refuses it; for the
+	// field as it is typed.
+	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self = {});
+
+	// --- Edit group popup (GroupEditor.cpp, docs/npc-groups.md §9) ------------
+
+	constexpr const char* kEditGroupPopup = "Edit group";
+
+	// What the Edit group popup leaves to save: as Request::onGroupEdit takes it.
+	struct GroupEdit
+	{
+		std::string                                 key;
+		std::string                                 name;
+		std::optional<std::vector<GroupRules::Row>> conditions;
+	};
+
+	// The popup, opened as kEditGroupPopup with GroupForm::editKey set. Returns the edit once it
+	// closed with a change, else nullopt.
+	// Contract: drawn every frame on the Groups page while it takes input (BeginModal).
+	std::optional<GroupEdit> DrawEditGroupPopup(State& a_state);
+
 	// the Wardrobe page's selected outfit differs from the library, or its rows from the actor's.
 	bool HasManageEdits(const State& a_state);
 
@@ -932,6 +984,9 @@ namespace CaptureWindow::Internal
 		virtual bool  DrawOptions() { return false; }
 		// Whether nothing is listed until something is typed.
 		virtual bool NeedsSearch() const { return false; }
+		// Whether its entries have icons (PickerRow::icon): their names then start past an
+		// icon's room, those without one too, so the names line up.
+		virtual bool HasIcons() const { return false; }
 	};
 
 	// The texts of a picker: its popup's ID, the line over the search, the count line's wording
