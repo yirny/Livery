@@ -1249,11 +1249,12 @@ namespace
 
 	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
 	// library outfit (0 for none), without the pieces that did not move (MovePlayerPieces).
+	// Returns whether they were dressed (Assignments::Assign).
 	// Contract: game thread; no preview is on (DressCaptured, or the window closed).
-	void AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit)
+	bool AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit)
 	{
 		std::erase_if(picked, [&notMoved](const RE::TESObjectARMO* armor) { return std::ranges::find(notMoved, armor) != notMoved.end(); });
-		Assignments::Assign(target, picked, outfit);
+		return Assignments::Assign(target, picked, outfit);
 	}
 
 	// Moves `moving`, the pieces ticked under Player's Inventory, to the NPC, when
@@ -1675,11 +1676,9 @@ namespace
 					}
 					return;
 				}
-				AssignMoved(*target, picked, notMoved, outfit);
 				// A new Default waits for its turn under a situation's outfit, so nothing was
 				// dressed: the layer's change goes on now.
-				const auto after = Assignments::ChoicesOf(actorID);
-				if (layerChanged && forSituation && after && after->layerRow != Situations::Situation::kDefault) {
+				if (!AssignMoved(*target, picked, notMoved, outfit) && layerChanged) {
 					Assignments::Refresh(*target, notMoved);
 				}
 			};

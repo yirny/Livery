@@ -2084,10 +2084,10 @@ namespace Assignments
 		Notify(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
 	}
 
-	void Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
 	{
 		if (!CanBeDressed(a_actor) || a_armor.empty()) {
-			return;
+			return false;
 		}
 
 		const auto id = a_actor.GetFormID();
@@ -2115,7 +2115,7 @@ namespace Assignments
 		const auto situation = SituationStore::Name(wornFor);
 		if (!result) {
 			Notify(Strings::Format(situational ? Text::kHudWillWearDefaultFor : Text::kHudWillWearDefault, name, situation));
-			return;
+			return false;
 		}
 
 		const auto added = std::ranges::count_if(result->result.worn, &Dressing::Piece::added);
@@ -2126,6 +2126,7 @@ namespace Assignments
 			text = Strings::Format(Text::kHudNoteAdded, text, added);
 		}
 		Notify(EndOf(WithRedressNotes(std::move(text), a_actor, *result)));
+		return true;
 	}
 
 	void Change(RE::Actor& a_actor, const Changes& a_changes)
