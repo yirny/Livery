@@ -392,13 +392,15 @@ namespace CaptureWindow::Internal
 	// window's close (Exit, Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
 	// Dress page with `loadChest`, the chest to load there (the chest editor's Dress with this
-	// chest...; 0 for none).
+	// chest...; 0 for none); or the actor `switchTo` picked in the target dropdown (RequestSwitch;
+	// 0 for none), `page` then unused.
 	struct PendingLeave
 	{
 		bool          exit = false;
 		Page          page = Page::kCapture;
 		std::uint32_t manageOutfit = 0;
 		std::uint32_t loadChest = 0;
+		std::uint32_t switchTo = 0;
 	};
 
 	struct State
@@ -614,16 +616,17 @@ namespace CaptureWindow::Internal
 	std::vector<std::size_t> OverWorn(const State& a_state, const std::vector<std::size_t>& a_own, const std::vector<std::size_t>& a_worn, bool a_keepBeneath);
 	std::string              QuotedOutfitName(const State& a_state, std::uint32_t a_outfit);
 
-	// Leaving a page: Exit, Escape or a tab. With unsaved edits the Wardrobe page first shows the
-	// unsaved-changes alert (kLeavePopup). The Situations page and the chest editor save theirs
-	// and go once the write took; after a refused write (State::error) they drop them and go,
-	// so a write that keeps failing cannot hold the window open. Else it goes.
+	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
+	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup). The Situations page
+	// and the chest editor save theirs and go once the write took; after a refused write
+	// (State::error) they drop them and go, so a write that keeps failing cannot hold the window
+	// open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
-	// Goes without asking: closes the window, or switches to the tab's page, which keeps every
-	// page's ticks and edits but the Situations page's outfit details, which close; with
-	// `manageOutfit`, the Wardrobe page first selects it; with `loadChest`, the Dress page first
-	// loads it as its Load does (LoadChest). The preview shows the Wardrobe page's
-	// selected outfit as edited there, the Dress page's ticks on the other tabs.
+	// Goes without asking: closes the window, turns it to `switchTo` (RequestSwitch), or switches
+	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
+	// outfit details, which close; with `manageOutfit`, the Wardrobe page first selects it; with
+	// `loadChest`, the Dress page first loads it as its Load does (LoadChest). The preview shows
+	// the Wardrobe page's selected outfit as edited there, the Dress page's ticks on the other tabs.
 	void Leave(State& a_state, const PendingLeave& a_leave);
 
 	enum class LeaveChoice

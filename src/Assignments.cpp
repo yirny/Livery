@@ -23,7 +23,7 @@
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
 //                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember /
-//                 ActorsWithSituations / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
+//                 ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
@@ -2271,6 +2271,17 @@ namespace Assignments
 			const bool situationLayer = assignment.layerRow && *assignment.layerRow != Situation::kDefault;
 			const bool layerGone = assignment.layer != 0 && !InLibrary(assignment.layer);  // a Default's layer ForgetOutfit took
 			if (HasSituations(assignment) || assignment.worn != Situation::kDefault || situationLayer || layerGone) {
+				actors.push_back(assignment.actor);
+			}
+		}
+		return actors;
+	}
+
+	std::vector<RE::FormID> ActorsAssignedByHand()
+	{
+		std::vector<RE::FormID> actors;
+		for (const auto& assignment : g_assignments) {
+			if (assignment.groups.empty()) {
 				actors.push_back(assignment.actor);
 			}
 		}

@@ -39,9 +39,10 @@
 //                    Restore Presets write groups.json (GroupStore) and have the NPCs loaded
 //                    judged again (GroupMembers); the settings page's
 //                    Release everyone goes to Assignments
-//   Switching      - the target dropdown (docs/target-switching.md): the near actors it offers in
-//                    TargetOrder's order, and the switch, which leaves the actor as the close does
-//                    (LeaveTarget) and builds the window for the new one, the camera carried over
+//   Switching      - the target dropdown (docs/target-switching.md): the actors it offers in
+//                    TargetOrder's order, near ones and far ones Livery dresses, and the switch,
+//                    which leaves the actor as the close does (LeaveTarget) and builds the window
+//                    for the new one, the camera carried over to a near one
 //   Event sinks    - crosshair target, the capture hotkey
 //   Messaging      - situation data, outfit library and piece icon rules, settings page, sink and menu registration,
 //                    the own-outfit guard's hook, ready state, the situation poll (Situations) around loads
@@ -259,11 +260,13 @@ namespace
 
 	// How OpenNameWindow takes the window: opened by the hotkey, Live Preview on as the
 	// settings say, or an open window switched to another actor (docs/target-switching.md §4),
-	// Live Preview on as its tick was.
+	// Live Preview on as its tick was. A far actor (`away`) leaves the camera, the movement hold
+	// and the actor they are on as they are, and greys Live Preview.
 	struct Opening
 	{
 		bool switched = false;
 		bool previewOn = false;  // with `switched`
+		bool away = false;       // with `switched`: the actor is far from the player
 	};
 
 	bool PreviewWanted(const Opening& opening)
@@ -312,6 +315,24 @@ namespace
 		}
 	}
 
+	// A far actor's Live Preview (docs/target-switching.md §6): greyed with its reason, nothing
+	// shown on anyone, and the game paused as with Live Preview off.
+	// Contract: after AttachPreview or AttachSaveOnlyPreview, which began nothing (Opening::away).
+	void GreyFarPreview(CaptureWindow::Request& request)
+	{
+		request.previewOn = false;
+		request.previewNote = Strings::Format(Strings::Text::kPreviewFar, request.actorName);
+	}
+
+	// Whether BeginCamera took the free camera for the open window, which a switch keeps.
+	// Contract: game thread; cleared as the window closes.
+	bool g_cameraTaken = false;
+
+	void TakeViewInput(CaptureWindow::Request& request)
+	{
+		request.onViewInput = [](const CaptureWindow::ViewInput& input) { FreeCamera::Move(input, Settings::CameraSpeedScale(), PreviewMoveLimits()); };
+	}
+
 	// Takes the camera for the window about to open, Live Preview on or off: input over the
 	// game moves FreeCamera. When it cannot take the camera (on a horse, seated) the game's own
 	// view stays and the window gets no onViewInput, so a drag over the game moves the cursor
@@ -325,20 +346,22 @@ namespace
 		if (!FreeCamera::Begin(actor)) {
 			return;
 		}
-		request.onViewInput = [](const CaptureWindow::ViewInput& input) { FreeCamera::Move(input, Settings::CameraSpeedScale(), PreviewMoveLimits()); };
+		g_cameraTaken = true;
+		TakeViewInput(request);
 		if (actor.IsPlayerRef()) {
 			FreeCamera::CentreSideways(actor, kCentreSeconds);
 		}
 	}
 
 	// The camera of a window switched to `actor` (docs/target-switching.md §5): carried over
-	// from the actor before when BeginCamera took it; when it could not (on a horse, seated),
-	// the game's view stays and the window gets no onViewInput, as BeginCamera leaves it.
+	// from the actor before when BeginCamera took it, or left on the actor it is on for a far
+	// actor (`away`); when BeginCamera could not take it (on a horse, seated), the game's view
+	// stays and the window gets no onViewInput, as BeginCamera leaves it.
 	// Contract: game thread, where BeginCamera would run.
-	void RetargetCamera(CaptureWindow::Request& request, RE::Actor& actor)
+	void SwitchCamera(CaptureWindow::Request& request, RE::Actor& actor, bool away)
 	{
-		if (FreeCamera::Retarget(actor)) {
-			request.onViewInput = [](const CaptureWindow::ViewInput& input) { FreeCamera::Move(input, Settings::CameraSpeedScale(), PreviewMoveLimits()); };
+		if (away ? g_cameraTaken : FreeCamera::Retarget(actor)) {
+			TakeViewInput(request);
 		}
 	}
 
@@ -2063,7 +2086,8 @@ namespace
 	// Leaves the window's actor as the window's close leaves them: the preview ends on them, the
 	// actors the Wardrobe page or the Situations page left for the close are redressed, the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
-	// and an NPC walks and looks where they like again.
+	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
+	// camera shows, whom a switch to a far actor keeps (MovementHold::End at the close).
 	// Contract: game thread, as the window closes or switches to another actor
 	// (docs/target-switching.md §4).
 	void LeaveTarget()
@@ -2075,11 +2099,10 @@ namespace
 		if (std::exchange(g_situationsEdited, false)) {
 			Situations::SeeAnew();
 		}
-		MovementHold::End();
 		NpcReaction::End();
 	}
 
-	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor);
+	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor, const Opening& opening);
 
 	// Contract: game thread (library reads that hand out armor forms run here, so
 	// the window itself never calls the library).
@@ -2091,7 +2114,8 @@ namespace
 	// (Request::saveOnly). The library write stays the Save page's; nothing else is attached
 	// but the target dropdown.
 	// With `opening.switched` the open window turns to `actor` (CaptureWindow::Switch), after
-	// LeaveTarget left the actor before: the camera is carried over and saving stays blocked.
+	// LeaveTarget left the actor before: the camera is carried over, or stays for a far actor,
+	// and saving stays blocked.
 	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
 		CaptureWindow::Request request;
@@ -2154,9 +2178,12 @@ namespace
 				AttachGroups(request, actor, armors);
 			}
 		}
-		AttachTargets(request, actor);
+		if (opening.away) {
+			GreyFarPreview(request);
+		}
+		AttachTargets(request, actor, opening);
 		if (opening.switched) {
-			RetargetCamera(request, actor);
+			SwitchCamera(request, actor, opening.away);
 		} else {
 			BeginCamera(request, actor);
 		}
@@ -2179,10 +2206,13 @@ namespace
 			};
 		}
 		// Every close, whatever closed the window, ends the camera, leaves the actor (LeaveTarget),
-		// lets saving back on and writes the lists' sorts the player changed.
+		// lets the NPC the camera shows walk again, lets saving back on and writes the lists'
+		// sorts the player changed.
 		request.onClose = [] {
 			FreeCamera::End();
+			g_cameraTaken = false;
 			LeaveTarget();
+			MovementHold::End();
 			g_openedOn = 0;
 			AllowSaving();
 			Settings::SaveSorts();
@@ -2190,7 +2220,9 @@ namespace
 		if (!opening.switched) {
 			BlockSaving();
 		}
-		MovementHold::Begin(actor);
+		if (!opening.away) {
+			MovementHold::Begin(actor);
+		}
 		// A frozen game (Live Preview off) would hold the head turn and the greeting until the close.
 		if (request.previewOn) {
 			NpcReaction::Begin(actor);
@@ -2234,13 +2266,21 @@ namespace
 		}
 	}
 
+	// Near the player (docs/target-switching.md §2): 3D loaded and within kNearUnits, `distance`
+	// being the units from the player in a straight line, the height counted.
+	bool IsNear(RE::Actor& actor, float distance)
+	{
+		return actor.Is3DLoaded() && distance <= kNearUnits;
+	}
+
 	// The actors the target dropdown offers now, in its order (docs/target-switching.md §3,
 	// TargetOrder): the player, the actor the window opened on, then the NPCs near the player
-	// (3D loaded, within kNearUnits) whom the hotkey would take, alive and not disabled;
-	// `current`, the window's actor, is marked and always listed. Livery dresses an NPC when
-	// the user assigned them, not when a group does.
-	// Contract: game thread, as the dropdown opens: it reads every actor in high process.
-	std::vector<CaptureWindow::TargetChoice> NearTargets(RE::FormID current)
+	// whom the hotkey would take, alive and not disabled, then the far ones with 3D whom Livery
+	// dresses; `current`, the window's actor, is marked and always listed. Livery dresses an
+	// NPC when the user assigned them, not when a group does.
+	// Contract: game thread, as the dropdown opens: it reads every actor in high process and
+	// every actor assigned by hand.
+	std::vector<CaptureWindow::TargetChoice> Targets(RE::FormID current)
 	{
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		auto* lists = RE::ProcessLists::GetSingleton();
@@ -2250,28 +2290,41 @@ namespace
 		std::vector<RE::Actor*>             actors{ player };
 		std::vector<TargetOrder::Candidate> candidates{ { .rank = TargetOrder::Rank::kPlayer } };
 		const auto                          from = player->GetPosition();
-		for (const auto& handle : lists->highActorHandles) {
-			const auto actor = handle.get();
+		const auto                          consider = [&](RE::Actor* actor) {
 			if (!actor || actor->IsPlayerRef() || !actor->IsHumanoid() || actor->IsChild() || actor->IsDead() || actor->IsDisabled()) {
-				continue;
+				return;
 			}
-			const auto  id = actor->GetFormID();
+			const auto id = actor->GetFormID();
+			if ((!actor->Is3DLoaded() && id != current) || std::ranges::find(actors, actor) != actors.end()) {
+				return;
+			}
 			const float distance = from.GetDistance(actor->GetPosition());
-			if (id != current && (!actor->Is3DLoaded() || distance > kNearUnits)) {
-				continue;
+			const bool  nearby = IsNear(*actor, distance);
+			const auto  groups = Assignments::MemberGroups(id);
+			const bool  dressed = groups && groups->empty();
+			if (!nearby && !dressed && id != current) {
+				return;
 			}
 			const auto tier = TierOf(*actor, false);
 			const auto access = Settings::AccessOf(tier);
 			if (access == Settings::NpcAccess::kDisabled && id != current) {
-				continue;
+				return;
 			}
 			auto rank = access == Settings::NpcAccess::kFull ? TargetOrder::Rank::kFull : TargetOrder::Rank::kSaveOnly;
-			if (id == g_openedOn) {
+			if (!nearby) {
+				rank = TargetOrder::Rank::kFar;
+			} else if (id == g_openedOn) {
 				rank = TargetOrder::Rank::kOpenedOn;
 			}
-			const auto groups = Assignments::MemberGroups(id);
-			actors.push_back(actor.get());
-			candidates.push_back({ .rank = rank, .tier = OrderTier(tier), .dressed = groups && groups->empty(), .distance = distance });
+			actors.push_back(actor);
+			candidates.push_back({ .rank = rank, .tier = OrderTier(tier), .dressed = dressed, .distance = distance });
+		};
+		for (const auto& handle : lists->highActorHandles) {
+			consider(handle.get().get());
+		}
+		// An actor away from the player may be in a lower process with their 3D loaded.
+		for (const auto id : Assignments::ActorsAssignedByHand()) {
+			consider(RE::TESForm::LookupByID<RE::Actor>(id));
 		}
 
 		std::vector<CaptureWindow::TargetChoice> choices;
@@ -2283,10 +2336,16 @@ namespace
 		return choices;
 	}
 
+	// Live Preview's tick as the last near actor left it: a far actor greys it, and the next near
+	// one takes it back (docs/target-switching.md §4).
+	// Contract: game thread.
+	bool g_previewTick = false;
+
 	// Turns the open window to `target` (docs/target-switching.md §4): the actor before is left as
 	// the window's close leaves them (LeaveTarget), then the window is built for the new one as
-	// the hotkey builds it, Live Preview on with `previewOn`. When the hotkey would refuse them
-	// now, or they are gone, nothing changes and the window says why.
+	// the hotkey builds it, Live Preview on with `previewOn` for a near one. A near one takes the
+	// movement hold; a far one leaves it, and the camera, on the actor they are on. When the
+	// hotkey would refuse them now, or they are gone, nothing changes and the window says why.
 	// Contract: game thread (SKSE task queued by the window), the window open.
 	void SwitchTarget(RE::FormID target, bool previewOn)
 	{
@@ -2295,8 +2354,9 @@ namespace
 		if (!CaptureWindow::IsOpen()) {
 			return;
 		}
+		auto* player = RE::PlayerCharacter::GetSingleton();
 		auto* actor = RE::TESForm::LookupByID<RE::Actor>(target);
-		if (!actor || !actor->Is3DLoaded() || actor->IsDisabled()) {
+		if (!player || !actor || !actor->Is3DLoaded() || actor->IsDisabled()) {
 			const char* name = actor ? actor->GetName() : nullptr;
 			CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name && *name ? name : Strings::Get(Strings::Text::kNpc)));
 			return;
@@ -2306,17 +2366,23 @@ namespace
 			CaptureWindow::SetError(RefusalText(*actor));
 			return;
 		}
-		logger::info("The window switches to {:08X}", target);
+		g_previewTick = previewOn;
+		const bool nearby = IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
+		logger::info("The window switches to {:08X}{}", target, nearby ? "" : ", far from the player");
 		LeaveTarget();
-		OpenOn(*actor, *access, { .switched = true, .previewOn = previewOn });
+		if (nearby) {
+			MovementHold::End();
+		}
+		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby });
 	}
 
-	// The target dropdown's handlers, for every window.
+	// The target dropdown's handlers, for every window. Live Preview is greyed on a far actor,
+	// so a switch from one carries the tick the last near actor left (g_previewTick).
 	// Contract: game thread.
-	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor)
+	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor, const Opening& opening)
 	{
-		request.onListTargets = [current = actor.GetFormID()](std::uint32_t ask) { CaptureWindow::SetTargets(ask, NearTargets(current)); };
-		request.onSwitchTarget = [](std::uint32_t target, bool previewOn) { SwitchTarget(target, previewOn); };
+		request.onListTargets = [current = actor.GetFormID()](std::uint32_t ask) { CaptureWindow::SetTargets(ask, Targets(current)); };
+		request.onSwitchTarget = [away = opening.away](std::uint32_t target, bool previewOn) { SwitchTarget(target, away ? g_previewTick : previewOn); };
 	}
 
 	// Contract: game thread (SKSE task queued by the hotkey sink).
