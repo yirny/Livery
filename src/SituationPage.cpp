@@ -577,15 +577,15 @@ namespace CaptureWindow::Internal
 			return worn;
 		}
 
-		// A met entry is worn when the base or the layer is from it; the Default is met always.
-		NowState StateNow(const State& a_state, std::size_t a_entry)
+		// A met entry is worn when the base or the layer is from it (`a_worn`, EntriesWornNow); the
+		// Default is met always.
+		NowState StateNow(const State& a_state, const WornNow& a_worn, std::size_t a_entry)
 		{
 			const auto& form = a_state.situationForm;
 			if (!form.situationsKnown) {
 				return NowState::kNone;
 			}
-			const auto worn = EntriesWornNow(a_state);
-			if (worn.base == a_entry || worn.layer == static_cast<int>(a_entry)) {
+			if (a_worn.base == a_entry || a_worn.layer == static_cast<int>(a_entry)) {
 				return NowState::kWorn;
 			}
 			if (a_entry == 0) {
@@ -594,13 +594,6 @@ namespace CaptureWindow::Internal
 			const auto situation = a_state.request.situations[a_entry].situation;
 			const auto items = std::span(form.situationsNow.items.data(), form.situationsNow.count);
 			return std::ranges::find(items, situation) != items.end() ? NowState::kOutranked : NowState::kNone;
-		}
-
-		// The entry the base is worn from now (EntriesWornNow) by the last answer; 0, the Default,
-		// until an answer.
-		std::size_t EntryWornNow(const State& a_state)
-		{
-			return EntriesWornNow(a_state).base;
 		}
 
 		// The last answer taken (CheckConditions) while it is `a_rules`' own, kept while the same
@@ -667,8 +660,8 @@ namespace CaptureWindow::Internal
 			if (a_by) {
 				DrawNeverWornText(form, *a_by);
 				TooltipBlankLine();
-			} else if (StateNow(a_state, a_entry) == NowState::kOutranked) {
-				const auto worn = EntryWornNow(a_state);
+			} else if (const auto wornNow = EntriesWornNow(a_state); StateNow(a_state, wornNow, a_entry) == NowState::kOutranked) {
+				const auto worn = wornNow.base;
 				const auto name = Trimmed(form.entries[worn].name.data());
 				const auto why = RunsOf(Text::kMetButOverridden, { SituationRun(name.c_str(), worn == 0) });
 				Theme::RunTextWrapped(why.Parts());
@@ -889,8 +882,8 @@ namespace CaptureWindow::Internal
 		// on the heading, its rule included, adds at the front. `a_dragHovered` becomes the entry
 		// while a drag hovers its folded heading, which opens once DrawSituationList has seen
 		// that for kDragExpandDelay. Returns HeadingClick::kDice or kEdit when its die or Edit was
-		// clicked, else kNone.
-		Theme::HeadingClick DrawSituationEntry(State& a_state, std::size_t a_entry, int& a_dragHovered)
+		// clicked, else kNone. `a_worn` is EntriesWornNow, read once for the list.
+		Theme::HeadingClick DrawSituationEntry(State& a_state, const WornNow& a_worn, std::size_t a_entry, int& a_dragHovered)
 		{
 			auto&      form = a_state.situationForm;
 			auto&      entry = form.entries[a_entry];
@@ -910,7 +903,7 @@ namespace CaptureWindow::Internal
 			constexpr float kOutrankedAlpha = 0.5f;
 			unsigned        nameColor = 0;
 			if (shows) {
-				switch (StateNow(a_state, a_entry)) {
+				switch (StateNow(a_state, a_worn, a_entry)) {
 				case NowState::kWorn:
 					nameColor = Theme::PositiveColor();
 					break;
@@ -993,12 +986,12 @@ namespace CaptureWindow::Internal
 		// The situation at place `a_place` of the order, its heading and what it shows: a drop of
 		// a situation over its heading's upper half goes before it, anywhere lower in its block
 		// after it. Returns what DrawSituationEntry returns.
-		Theme::HeadingClick DrawOrderedEntry(State& a_state, std::size_t a_place, int& a_dragHovered)
+		Theme::HeadingClick DrawOrderedEntry(State& a_state, const WornNow& a_worn, std::size_t a_place, int& a_dragHovered)
 		{
 			const auto  entry = a_state.situationForm.order[a_place];
 			const float top = ImGui::GetCursorScreenPos().y;
 			ImGui::PushID(static_cast<int>(entry));
-			const auto   click = DrawSituationEntry(a_state, entry, a_dragHovered);
+			const auto   click = DrawSituationEntry(a_state, a_worn, entry, a_dragHovered);
 			const float  bottom = ImGui::GetCursorScreenPos().y;
 			const float  left = ImGui::GetWindowPos().x;
 			const ImRect block(ImVec2(left, top), ImVec2(left + ImGui::GetWindowWidth(), bottom));
@@ -1039,6 +1032,7 @@ namespace CaptureWindow::Internal
 			// No gap between rows: the headings and rows hold it themselves (Theme::OutfitRow).
 			// Popped before EndList, as the outfit list's spacing is.
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+			const auto worn = EntriesWornNow(a_state);
 			int        dragHovered = -1;
 			ListClick  result;
 			const auto take = [&result](Theme::HeadingClick a_click, std::size_t a_entry) {
@@ -1050,7 +1044,7 @@ namespace CaptureWindow::Internal
 			};
 			if (Theme::BeginList("situations", SituationListHeight(a_state, top)) && !form.entries.empty()) {
 				ImGui::PushID(0);
-				take(DrawSituationEntry(a_state, 0, dragHovered), 0);
+				take(DrawSituationEntry(a_state, worn, 0, dragHovered), 0);
 				ImGui::PopID();
 				if (!form.order.empty()) {
 					// The rule between the Default and the order takes a situation dropped on it first.
@@ -1066,7 +1060,7 @@ namespace CaptureWindow::Internal
 					}
 				}
 				for (std::size_t p = 0; p < form.order.size(); ++p) {
-					take(DrawOrderedEntry(a_state, p, dragHovered), form.order[p]);
+					take(DrawOrderedEntry(a_state, worn, p, dragHovered), form.order[p]);
 				}
 			}
 			ImGui::PopStyleVar();
