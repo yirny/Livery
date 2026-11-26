@@ -9,10 +9,10 @@ step 7 and this spec's step 5, and the steps that need none come first (§10).
 
 ## 1. Scope
 
-- In: a target dropdown on the Dress and Situations pages, and on the Save page of a window
-  that only saves; an actor or a group as the target; the camera carried over to a near
-  target; a far target or a group previewed on the actor in view; the Dress page on a target
-  whose inventory cannot be read.
+- In: a target dropdown on the Dress and Situations pages, in a window that only saves too; an
+  actor or a group as the target; the camera carried over to a near target; a far target or a
+  group previewed on the actor in view; the Dress page on a target whose inventory cannot be
+  read.
 - Later, as a step of its own: keeping the carried camera out of walls (§8).
 
 ## 2. Names
@@ -33,8 +33,8 @@ step 7 and this spec's step 5, and the steps that need none come first (§10).
 ## 3. Target dropdown
 
 - The title of the Dress page and of the Situations page (`#{Name}`) is a dropdown, same font
-  and size as the title today. In a window that only saves (`Request::saveOnly`) the Save
-  page's title is the dropdown. No other page has one.
+  and size as the title today. No other page has one. A window that only saves
+  (`Request::saveOnly`) has it on its Dress page.
 - Its list: actors first, then a separator line, then the groups not removed (only with
   `Request::offersGroups`). The target now is marked. The list is built once, as the dropdown
   opens; taller than the screen allows, it scrolls.
@@ -61,8 +61,8 @@ step 7 and this spec's step 5, and the steps that need none come first (§10).
   (`RedressAtClose`), and the Dress page's ticks and loaded outfit are let go.
 - The window stays open on the page it shows, built again for the new target as the hotkey
   builds it (the item list, the rows, the handlers). To an NPC with Save only it becomes the
-  window that only saves, on its Save page; from there to someone with Full management, the
-  full window on the Dress page.
+  window that only saves, and from there to someone with Full management the full window,
+  on the Dress page both ways.
 - A near actor becomes the actor in view: the camera moves (§5), the movement hold
   (`src/MovementHold.cpp`) goes to them, and with Live Preview on the preview begins on them;
   a refusal greys the tick with its reason, as at Open.
@@ -169,9 +169,9 @@ it and the actor, is not seen by the ray.
 
 Each step is a branch from `main`, built, checked and merged before the next.
 
-1. `FreeCamera::Retarget` and a switch among near actors on the Dress page and on the Save
-   page of a window that only saves (§3–§5), for the feel of the camera, of `kNearUnits` and
-   of `kOthersOffered`.
+1. `FreeCamera::Retarget` and a switch among near actors on the Dress page, a window that only
+   saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
+   `kOthersOffered`.
 2. The Situations page's dropdown; far actors with 3D.
 3. Far actors without 3D and not in memory (§7), after §9's check.
 4. Preview on the actor in view (§6).
