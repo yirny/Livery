@@ -6,7 +6,7 @@
 //   Forms     - the FormIDs of the groups' factions and races in this game's load order
 //   File      - the checked write that every change goes through
 //   API       - Load / WasLoaded / Table / HostileFactions; Create / Apply / Remove /
-//               RestorePresets / ForgetOutfit
+//               RestorePresets / SetRows / ForgetOutfit
 //
 // The file's format and rules are in GroupTable.h.
 #include "PCH.h"
@@ -213,6 +213,15 @@ namespace GroupStore
 	std::optional<std::string> RestorePresets()
 	{
 		return Commit(GroupTable::RestorePresets(g_table));
+	}
+
+	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows)
+	{
+		auto table = g_table;
+		if (!GroupTable::SetRows(table, a_key, a_rows)) {
+			return Strings::Get(Strings::Text::kGroupNoLongerExists);
+		}
+		return Commit(std::move(table));
 	}
 
 	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit)

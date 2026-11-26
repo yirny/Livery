@@ -392,15 +392,15 @@ namespace CaptureWindow::Internal
 	// window's close (Exit, Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
 	// Dress page with `loadChest`, the chest to load there (the chest editor's Dress with this
-	// chest...; 0 for none); or the actor `switchTo` picked in the target dropdown (RequestSwitch;
-	// 0 for none), `page` then unused.
+	// chest...; 0 for none); or the actor or group `switchTo` picked in the target dropdown
+	// (RequestSwitch; nullopt for none), `page` then unused.
 	struct PendingLeave
 	{
-		bool          exit = false;
-		Page          page = Page::kCapture;
-		std::uint32_t manageOutfit = 0;
-		std::uint32_t loadChest = 0;
-		std::uint32_t switchTo = 0;
+		bool                                       exit = false;
+		Page                                       page = Page::kCapture;
+		std::uint32_t                              manageOutfit = 0;
+		std::uint32_t                              loadChest = 0;
+		std::optional<CaptureWindow::TargetChoice> switchTo;
 	};
 
 	struct State

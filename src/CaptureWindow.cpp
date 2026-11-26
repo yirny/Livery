@@ -17,10 +17,10 @@
 //                  page with unsaved edits through the unsaved-changes alert (Save Changes,
 //                  Discard Changes, Back); mouse and key input over the game goes to onViewInput
 //   Capture page - the Dress page: its title, the target dropdown (the Situations page's too),
-//                  which turns the window to another actor once the page is left (onListTargets,
-//                  onSwitchTarget); the actor's pieces under a heading per group (their
-//                  Livery outfit, other worn, carried, the player's, the loaded outfit's or
-//                  chest's), in Name / Type / Slot (Settings) columns sorted by a click on a
+//                  which turns the window to another actor or a group once the page is left
+//                  (onListTargets, onSwitchTarget); the actor's pieces under a heading per
+//                  group (their Livery outfit, other worn, carried, the player's, the loaded
+//                  outfit's or chest's), in Name / Type / Slot (Settings) columns sorted by a click on a
 //                  column label (the piece list the Edit page shows too, PieceList), each tick
 //                  handed to onPieceToggled; under the list the count line, ending in Add from
 //                  Wardrobe..., with Add from Chest... on the line below (the Load page; each
@@ -919,13 +919,15 @@ namespace CaptureWindow::Internal
 	}
 
 	// A pick in the target dropdown, once the page it was made on is left: the page waits,
-	// greyed, while onSwitchTarget leaves the actor and builds the window for `a_actor` (Switch),
-	// or says why it cannot (SetError).
-	void RequestSwitch(State& a_state, std::uint32_t a_actor)
+	// greyed, while onSwitchTarget leaves the target and builds the window for `a_target`
+	// (Switch), or says why it cannot (SetError).
+	void RequestSwitch(State& a_state, const CaptureWindow::TargetChoice& a_target)
 	{
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
-		SKSE::GetTaskInterface()->AddTask([onSwitch = a_state.request.onSwitchTarget, a_actor, previewOn = a_state.previewOn] { onSwitch(a_actor, previewOn); });
+		SKSE::GetTaskInterface()->AddTask([onSwitch = a_state.request.onSwitchTarget, actor = a_target.actor, group = a_target.group, previewOn = a_state.previewOn] {
+			onSwitch(actor, group, previewOn);
+		});
 	}
 
 	void RequestLeave(State& a_state, PendingLeave a_leave)
@@ -982,8 +984,8 @@ namespace CaptureWindow::Internal
 			RequestCancel();
 			return;
 		}
-		if (a_leave.switchTo != 0) {
-			RequestSwitch(a_state, a_leave.switchTo);  // Switch builds every page anew
+		if (a_leave.switchTo) {
+			RequestSwitch(a_state, *a_leave.switchTo);  // Switch builds every page anew
 			return;
 		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
@@ -1108,10 +1110,11 @@ namespace CaptureWindow::Internal
 
 	// The title of the Dress page and of the Situations page as the target dropdown
 	// (docs/target-switching.md §3): each time it opens it asks Request::onListTargets for the
-	// actors, listing the window's actor alone until the answer comes; a pick of another leaves
-	// the page as a tab does (RequestLeave), so the Situations page's edits are saved first, then
-	// goes to RequestSwitch. Greyed while a write or a Live Preview tick runs; a save made as the
-	// Situations page is edited keeps its look (BeginPageDisabled). Plain without the handlers.
+	// actors and groups, listing the window's target alone until the answer comes, a line between
+	// the actors and the groups; a pick of another leaves the page as a tab does (RequestLeave),
+	// so the Situations page's edits are saved first, then goes to RequestSwitch. Greyed while a
+	// write or a Live Preview tick runs; a save made as the Situations page is edited keeps its
+	// look (BeginPageDisabled). Plain without the handlers.
 	void DrawTargetTitle(State& a_state)
 	{
 		const auto& request = a_state.request;
@@ -1128,8 +1131,8 @@ namespace CaptureWindow::Internal
 
 		BeginPageDisabled(a_state);
 		BeginItemDisabled(a_state, a_state.previewBusy);
-		const bool                   open = DrawTargetHeading(a_state, "##target", rowsWidth);
-		std::optional<std::uint32_t> picked;
+		const bool                                 open = DrawTargetHeading(a_state, "##target", rowsWidth);
+		std::optional<CaptureWindow::TargetChoice> picked;
 		if (open) {
 			if (!a_state.targetsOpen) {
 				a_state.targetsAsk = ++g_targetAsks;
@@ -1137,10 +1140,13 @@ namespace CaptureWindow::Internal
 				SKSE::GetTaskInterface()->AddTask([onList = request.onListTargets, ask = a_state.targetsAsk] { onList(ask); });
 			}
 			for (std::size_t i = 0; i < rows.size(); ++i) {
+				if (i > 0 && !rows[i].group.empty() && rows[i - 1].group.empty()) {
+					ImGui::Separator();
+				}
 				ImGui::PushID(static_cast<int>(i));
 				bool chosen = rows[i].current;
 				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false) && !rows[i].current) {
-					picked = rows[i].actor;
+					picked = rows[i];
 					ImGui::CloseCurrentPopup();
 				}
 				ImGui::PopID();
@@ -2045,10 +2051,12 @@ namespace CaptureWindow::Internal
 		const char* noPiece = ReasonIf(CountTickedPieces(a_state) == 0, kNeedPiece);
 		bool        apply = false;
 		if (!saveOnly) {
+			ImGui::BeginDisabled(!a_state.request.onApply);
 			apply = ReasonButton(applyLabel, noPiece, nullptr, Theme::HeadingIcon::kDressedForm);
-			if (!noPiece && ImGui::IsItemHovered()) {
+			if (!noPiece && a_state.request.onApply && ImGui::IsItemHovered()) {
 				Theme::Tooltip(TickedFromPlayer(a_state).empty() ? a_state.applyTooltip.c_str() : a_state.applyFromPlayerTooltip.c_str());
 			}
+			ImGui::EndDisabled();
 			ImGui::SameLine();
 		}
 		const bool save = ReasonButton(kSaveToWardrobe, noPiece, Strings::Get(Text::kSaveToWardrobeTooltip), Theme::HeadingIcon::kWardrobe);
@@ -2722,7 +2730,9 @@ namespace CaptureWindow::Internal
 		bool       apply = false;
 		if (offersApply) {
 			ImGui::SameLine();
+			ImGui::BeginDisabled(!a_state.request.onApply);  // Create and Apply follows Apply (docs/target-switching.md §7)
 			apply = ReasonButton(createAndApply, reason);
+			ImGui::EndDisabled();
 		}
 		ImGui::SameLine();
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);

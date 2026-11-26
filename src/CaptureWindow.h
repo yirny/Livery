@@ -141,12 +141,14 @@ namespace CaptureWindow
 		bool        offered = true;  // the picker lists it: loaded, and not a shipped hostile faction while the hostile setting is off
 	};
 
-	// An actor the target dropdown offers as the window's target (docs/target-switching.md §3).
+	// An actor or an NPC group the target dropdown offers as the window's target
+	// (docs/target-switching.md §3).
 	struct TargetChoice
 	{
-		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget
+		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget; 0 for a group
+		std::string   group;      // a group's key (GroupInfo::key), handed to Request::onSwitchTarget; "" for an actor
 		std::string   name;
-		bool          current = false;  // the window's actor now
+		bool          current = false;  // the window's target now
 	};
 
 	// What the chest editor saves.
@@ -296,6 +298,12 @@ namespace CaptureWindow
 		// the pieces under it are another actor's (a group as the target, docs/target-switching.md
 		// §7); "" for the target's own, `Inventory`.
 		std::string inventoryOwner;
+		// The target is an NPC group (docs/target-switching.md §7, docs/npc-groups.md §9):
+		// `actorName` is its name, `assigned` its rows, and no one wears anything for it here, so a
+		// random row's die is no button and an outfit's details opened from a row have no ticks
+		// (a group's rows leave no item off). Apply, Create and Apply and the Wardrobe page's Apply
+		// follow their handlers (empty greys them).
+		bool groupTarget = false;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
 		Situations::Situation wornFor = Situations::Situation::kDefault;
@@ -473,12 +481,13 @@ namespace CaptureWindow
 
 		// Run on the game thread from the title of the Dress page and of the Situations page, the
 		// target dropdown (docs/target-switching.md §3, §4): onListTargets each time it opens,
-		// which hands the actors it offers back to SetTargets with `ask`; onSwitchTarget with the
-		// actor picked and Live Preview's tick now, once the Situations page's edits are saved,
-		// which leaves the actor before as the window's close does and must end by calling
-		// Switch() with the new actor's Request, or SetError(). Both empty leave the titles plain.
-		std::function<void(std::uint32_t ask)>                   onListTargets;
-		std::function<void(std::uint32_t actor, bool previewOn)> onSwitchTarget;
+		// which hands the actors and groups it offers back to SetTargets with `ask`; onSwitchTarget
+		// with the actor or the group picked (TargetChoice::actor, group) and Live Preview's tick
+		// now, once the Situations page's edits are saved, which leaves the target before as the
+		// window's close does and must end by calling Switch() with the new target's Request, or
+		// SetError(). Both empty leave the titles plain.
+		std::function<void(std::uint32_t ask)>                                             onListTargets;
+		std::function<void(std::uint32_t actor, const std::string& group, bool previewOn)> onSwitchTarget;
 
 		// Run on the game thread when the user ticks Live Preview: onPreviewOn
 		// with the ticked indices into `pieces` (ascending, maybe empty) returns
@@ -564,10 +573,10 @@ namespace CaptureWindow
 	void Close();
 	void SetError(const std::string& message);
 
-	// Ends onSwitchTarget: the open window turns to the actor `request` is for, as Open would
+	// Ends onSwitchTarget: the open window turns to the actor or group `request` is for, as Open would
 	// build it, on the page it shows (the Dress page for a window that only saves;
 	// docs/target-switching.md §4), where it stands on the screen. The old Request's onClose is
-	// dropped unrun: the handler left that actor already.
+	// dropped unrun: the handler left that target already.
 	// The game freezes or runs as `request.previewOn` says.
 	void Switch(Request request);
 
