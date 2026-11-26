@@ -2168,6 +2168,7 @@ namespace Assignments
 		LeaveGroups(assignment);
 		GiveDefault(assignment, a_armor, a_outfit);
 		assignment.pending = true;
+		Situations::SeeAnew(assignment.actor);
 		SyncManaged();
 		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
 	}
@@ -2183,6 +2184,7 @@ namespace Assignments
 		ApplyChanges(assignment, a_changes);
 		const auto text = ChangeHeadText(a_actor, assignment, a_changes);
 		assignment.pending = true;
+		Situations::SeeAnew(id);
 		DropIfEmpty(id);
 		SyncManaged();
 		Notify(EndOf(Strings::Format(Strings::Text::kHudDressedLater, text)));
@@ -2193,6 +2195,7 @@ namespace Assignments
 		DropIfEmpty(a_actor);  // nothing on them and nothing to put on: no dressing to wait for
 		if (auto* assignment = FindAssignment(a_actor)) {
 			assignment->pending = true;
+			Situations::SeeAnew(a_actor);
 		}
 		SyncManaged();
 	}
