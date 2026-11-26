@@ -449,3 +449,58 @@ TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it"
 	CHECK(table.rows.size() == 3);
 	CHECK_FALSE(GroupTable::ForgetOutfit(table, 99));
 }
+
+TEST_CASE("StoredForm keeps a random row whole and a fixed one's worn base and layer alone", "[groups]")
+{
+	OutfitRows::Row row{ .outfits = { 3, 4, 5, 6 }, .random = true, .chosen = 4, .chosenLayer = 6 };
+	OutfitRows::SetChance(row, 5, 0);
+	OutfitRows::SetExcluded(row, 3, { 0x12 });
+	auto stored = GroupTable::StoredForm(row);
+	CHECK(stored.outfits == std::vector<std::uint32_t>{ 3, 4, 5, 6 });
+	CHECK(stored.random);
+	CHECK(OutfitRows::ChanceOf(stored, 5) == 0);
+	CHECK(stored.chosen == 0);
+	CHECK(stored.chosenLayer == 0);
+	CHECK(stored.excluded.empty());
+
+	row.random = false;
+	stored = GroupTable::StoredForm(row);
+	CHECK(stored.outfits == std::vector<std::uint32_t>{ 4, 6 });
+	CHECK_FALSE(stored.random);
+	CHECK(stored.chances.empty());
+	CHECK(stored.chosen == 0);
+}
+
+TEST_CASE("SetRows replaces a group's rows by situation, adds new ones and drops empty ones", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const std::vector<GroupTable::StoredRow> rows{ { .situation = "Town", .row = { .outfits = { 8 } } }, { .situation = "Default", .row = {} },
+		{ .situation = "Rain", .row = { .outfits = { 9 }, .random = true } } };
+	REQUIRE(GroupTable::SetRows(table, "user:2", rows));
+	const auto rowOf = [&table](std::string_view a_group, std::string_view a_situation) {
+		const auto found = std::ranges::find_if(table.rows, [&](const GroupTable::StoredRow& a_row) { return a_row.group == a_group && a_row.situation == a_situation; });
+		return found != table.rows.end() ? &found->row : nullptr;
+	};
+	REQUIRE(rowOf("user:2", "Town"));
+	CHECK(rowOf("user:2", "Town")->outfits == std::vector<std::uint32_t>{ 8 });
+	CHECK_FALSE(rowOf("user:2", "Town")->random);
+	CHECK_FALSE(rowOf("user:2", "Default"));
+	REQUIRE(rowOf("user:2", "Rain"));
+	CHECK(rowOf("user:2", "user:9"));  // a situation unknown here is kept
+	CHECK(rowOf("Bandits", "Default"));
+	// The rows stay by group in the list's order: Bandits' first.
+	CHECK(table.rows.front().group == "Bandits");
+
+	Table copy = table;
+	CHECK_FALSE(GroupTable::SetRows(table, "Thalmor", rows));  // removed
+	CHECK_FALSE(GroupTable::SetRows(table, "user:7", rows));   // not on the list
+	CHECK(table == copy);
+
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK(readBack.rows.size() == table.rows.size());
+	for (const auto& stored : table.rows) {
+		CHECK(std::ranges::find(readBack.rows, stored) != readBack.rows.end());
+	}
+}

@@ -117,8 +117,9 @@ polled.
 - Writers: the Groups tab's New popup (a name, no conditions, no outfit), the editor's save of
   the user's edits (name, conditions), a drag in the list (order), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
-  group is its target, and the Dress page's Apply and Create and Apply while a group is its
-  target (the group's Default; docs/target-switching.md §7). Nothing else writes the file.
+  group is its target, and the Dress page's Apply, Create and Apply and the Wardrobe page's Apply
+  while a group is its target (the group's Default; docs/target-switching.md §7). Nothing else
+  writes the file.
 
 ## 5. Who fits
 
@@ -284,8 +285,9 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - **Target**: with `offersGroups`, the target dropdown in the title of the Situations page and
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
-  the group's (§4), through a handler of its own; there is no dice or reroll, no note on the
-  Default's own items, and the texts that name the NPC name the group. Live Preview shows a
+  the group's (§4), through a handler of its own; a random row's die is no button (each member
+  picks their own), an outfit's details opened from a row have no ticks (§1), there is no note
+  on the Default's own items, and the texts that name the NPC name the group. Live Preview shows a
   group only on the actor in view, and the Dress page lists that actor's items
   (docs/target-switching.md §6, §7).
 
@@ -419,8 +421,11 @@ Each step is a branch from `main`, built, checked and merged before the next.
      in the chosen language. Checked: names and conditions edited and written, NPCs dressed and
      released by the new conditions, the pickers (no nameless faction, no Charm Faction),
      the hostile setting, taken and reserved names. The Japanese texts are checked later.
-7. A group as the window's target (docs/target-switching.md §10 step 5), after that spec's
-   steps 1 and 2 (the target dropdown).
+7. A group as the window's target (docs/target-switching.md §10 step 5), in two branches:
+   - 7a. The groups in the target dropdown, `GroupStore::SetRows`, and the group's window: the
+     actor in view's items, Preview on #{Name}, the Situations page showing and saving the
+     group's rows; Apply, Create and Apply and the Wardrobe page's Apply greyed.
+   - 7b. Those three give the group's Default (docs/target-switching.md §7).
 8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
 
 To check while building step 4:

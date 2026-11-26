@@ -613,6 +613,45 @@ namespace GroupTable
 		return a_table;
 	}
 
+	// A row as the Situations page leaves it, in the form the file keeps (§4): random on, its
+	// outfits with their chances; random off, only the base and the layer it wears (`chosen`,
+	// `chosenLayer`), so each is the first of its kind on the list, with their chances. No pick
+	// and no item left off is kept.
+	inline OutfitRows::Row StoredForm(const OutfitRows::Row& a_row)
+	{
+		OutfitRows::Row stored{ .random = a_row.random };
+		for (const auto outfit : a_row.outfits) {
+			if (a_row.random || outfit == a_row.chosen || outfit == a_row.chosenLayer) {
+				stored.outfits.push_back(outfit);
+				OutfitRows::SetChance(stored, outfit, OutfitRows::ChanceOf(a_row, outfit));
+			}
+		}
+		return stored;
+	}
+
+	// Gives group `a_key` the rows `a_rows` (their `group` unread), each in place of the group's
+	// row for its situation, as they are: StoredForm and the outfits gone from the library come
+	// before. A row with no outfit leaves the table. Returns false, the table unchanged, when the
+	// list holds no such group not removed.
+	inline bool SetRows(Table& a_table, const std::string& a_key, std::span<const StoredRow> a_rows)
+	{
+		const auto* entry = Find(a_table, a_key);
+		if (!entry || entry->removed) {
+			return false;
+		}
+		for (const auto& given : a_rows) {
+			const auto found = std::ranges::find_if(a_table.rows, [&](const StoredRow& a_row) { return a_row.group == a_key && a_row.situation == given.situation; });
+			if (found != a_table.rows.end()) {
+				found->row = given.row;
+			} else {
+				a_table.rows.push_back({ .group = a_key, .situation = given.situation, .row = given.row });
+			}
+		}
+		std::erase_if(a_table.rows, [](const StoredRow& a_row) { return a_row.row.outfits.empty(); });
+		Detail::SortRows(a_table);
+		return true;
+	}
+
 	// Takes `a_outfit` off every row with its chance (OutfitRows::Take); a row left with no outfit
 	// leaves the table. Returns whether a row held it.
 	inline bool ForgetOutfit(Table& a_table, std::uint32_t a_outfit)

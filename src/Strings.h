@@ -696,7 +696,8 @@
 	X(kNewOutfitName, "New Outfit {0}")                                                                \
 	X(kPreviewCharacterGone, "Preview off: the character is gone.")                                    \
 	X(kNoLongerHere, "{0} is no longer here.")                                                         \
-	X(kPreviewFar, "{0} is too far away to preview.")
+	X(kPreviewFar, "{0} is too far away to preview.")                                                  \
+	X(kPreviewGroup, "A group cannot be previewed.")
 
 // HUD messages, each a whole sentence with "Livery" in it. An outfit update's values: {0} its
 // name, {1} its items, {2} those from plugins not loaded, {3} its old name; a move's: {0} the

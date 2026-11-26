@@ -66,6 +66,11 @@ namespace GroupStore
 	// Every preset as installed (GroupTable::RestorePresets).
 	std::optional<std::string> RestorePresets();
 
+	// Group `a_key`'s rows by the Situations page while the group is the window's target
+	// (docs/target-switching.md §7), each in place of its row for that situation, in the form the
+	// file keeps (GroupTable::StoredForm, with the outfits gone from the library kept before).
+	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows);
+
 	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
 	// is written when no row holds it.
 	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit);

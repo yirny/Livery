@@ -117,8 +117,9 @@ window gets no camera input, as at Open. Game thread.
   near target and a window that only saves do not show it. Its tooltip: `Keeps the game
   running and shows the selected items on #{Name} instead.` / `#{Name} gets their own outfit
   back afterward.` A refusal greys it with its reason; Live Preview keeps its own.
-- Off: Live Preview is greyed with its reason; nothing is shown on anyone. The pages behave as
-  they do on a target with Live Preview off.
+- Off: Live Preview is greyed with its reason (`#{Name} is too far away to preview.`, on a group
+  `A group cannot be previewed.`); nothing is shown on anyone. The pages behave as they do on a
+  target with Live Preview off.
 - On: `OutfitPreview::Begin` runs on the actor in view with the ticked items, and the ticks,
   an outfit selected on the outfit pages and a row's outfit show on them as they would on a
   near target. The preview's own path covers the items they do not carry: a plain copy is
@@ -164,7 +165,8 @@ window gets no camera input, as at Open. Game thread.
 - Group: a group's row holds outfit ids only. Ticks that are exactly a library outfit's items
   give that outfit to the group's Default (the popup asks first when the Default holds one,
   as on an actor). Any other ticks go to the Save page: `Apply` opens it, and `Create and
-  Apply` saves the outfit and gives it to the group's Default. Nothing moves from the player's
+  Apply` saves the outfit and gives it to the group's Default; the Wardrobe page's Apply gives
+  the outfit to the group's Default too. Nothing moves from the player's
   inventory; members get copies as they are dressed. The write to `groups.json` comes first,
   and a refused or failed one changes no member.
 
