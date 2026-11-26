@@ -22,8 +22,8 @@ namespace RE
 
 // The "name this outfit" window drawn with ImGui (see CaptureWindow.cpp).
 //
-// Contract: Open, Close, SetError, SetOutfits, SetConditionsHeld, SetSituationsNow and
-// RefusePreview run on the game thread; FeedInput and Draw run in the overlay menu's PostDisplay
+// Contract: Open, Close, SetError, Switch, SetOutfits, SetConditionsHeld, SetSituationsNow,
+// SetTargets and RefusePreview run on the game thread; FeedInput and Draw run in the overlay menu's PostDisplay
 // (sarrai-common, Overlay.cpp);
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
@@ -35,7 +35,8 @@ namespace RE
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
 // order, Edit group popup, Remove and Restore Presets to onGroupCreate, onGroupsOrder,
-// onGroupEdit, onGroupRemove and onGroupRestorePresets,
+// onGroupEdit, onGroupRemove and onGroupRestorePresets, the Dress page's title dropdown to
+// onListTargets and onSwitchTarget,
 // Apply and Restore go to
 // Request::onApply and Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
@@ -138,6 +139,14 @@ namespace CaptureWindow
 		std::string label;
 		std::string tip;             // on hover: its editor ID when known, then its plugin and FormID
 		bool        offered = true;  // the picker lists it: loaded, and not a shipped hostile faction while the hostile setting is off
+	};
+
+	// An actor the Dress page's title offers as the window's target (docs/target-switching.md §3).
+	struct TargetChoice
+	{
+		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget
+		std::string   name;
+		bool          current = false;  // the window's actor now
 	};
 
 	// What the chest editor saves.
@@ -453,6 +462,15 @@ namespace CaptureWindow
 		std::function<void(const std::string& key)> onGroupRemove;
 		std::function<void()>                       onGroupRestorePresets;
 
+		// Run on the game thread from the Dress page's title, the target dropdown
+		// (docs/target-switching.md §3, §4): onListTargets each time it opens, which hands the
+		// actors it offers back to SetTargets with `ask`; onSwitchTarget with the actor picked
+		// and Live Preview's tick now, which leaves the actor before as the window's close does
+		// and must end by calling Switch() with the new actor's Request, or SetError(). Both
+		// empty leave the title plain.
+		std::function<void(std::uint32_t ask)>                   onListTargets;
+		std::function<void(std::uint32_t actor, bool previewOn)> onSwitchTarget;
+
 		// Run on the game thread when the user ticks Live Preview: onPreviewOn
 		// with the ticked indices into `pieces` (ascending, maybe empty) returns
 		// "" once the preview is on, or why it cannot be (the tick then stays
@@ -536,6 +554,16 @@ namespace CaptureWindow
 	void Open(Request request);
 	void Close();
 	void SetError(const std::string& message);
+
+	// Ends onSwitchTarget: the open window turns to the actor `request` is for, as Open would
+	// build it, on the page it shows (docs/target-switching.md §4), where it stands on the
+	// screen. The old Request's onClose is dropped unrun: the handler left that actor already.
+	// The game freezes or runs as `request.previewOn` says.
+	void Switch(Request request);
+
+	// Request::onListTargets' answer to `ask`: the actors the target dropdown offers, in its
+	// order. Only the answer to the latest ask is shown.
+	void SetTargets(std::uint32_t ask, std::vector<TargetChoice> targets);
 
 	// Request::onCheckConditions' answer to `ask`: whether each condition is met now, one per
 	// row asked. The Applies text colours its conditions by the answer to the latest ask only.

@@ -39,6 +39,9 @@
 //                    Restore Presets write groups.json (GroupStore) and have the NPCs loaded
 //                    judged again (GroupMembers); the settings page's
 //                    Release everyone goes to Assignments
+//   Switching      - the target dropdown (docs/target-switching.md): the near actors it offers in
+//                    TargetOrder's order, and the switch, which leaves the actor as the close does
+//                    (LeaveTarget) and builds the window for the new one, the camera carried over
 //   Event sinks    - crosshair target, the capture hotkey
 //   Messaging      - situation data, outfit library and piece icon rules, settings page, sink and menu registration,
 //                    the own-outfit guard's hook, ready state, the situation poll (Situations) around loads
@@ -65,6 +68,7 @@
 #include "SituationStore.h"
 #include "Situations.h"
 #include "Strings.h"
+#include "TargetOrder.h"
 #include "TradeFilter.h"
 #include "sarrai/FreeCamera.h"
 #include "sarrai/Overlay.h"
@@ -84,6 +88,12 @@
 
 namespace
 {
+	// The target dropdown (docs/target-switching.md §2, §3): an actor within kNearUnits of the
+	// player, in a straight line, is near (an exterior cell's side); of the other NPCs Livery
+	// does not dress it offers the kOthersOffered nearest for each access.
+	constexpr float       kNearUnits = 4096.0f;
+	constexpr std::size_t kOthersOffered = 10;
+
 	RE::ObjectRefHandle g_target{};
 	bool                g_ready = false;
 
@@ -247,22 +257,36 @@ namespace
 		return limits;
 	}
 
+	// How OpenNameWindow takes the window: opened by the hotkey, Live Preview on as the
+	// settings say, or an open window switched to another actor (docs/target-switching.md §4),
+	// Live Preview on as its tick was.
+	struct Opening
+	{
+		bool switched = false;
+		bool previewOn = false;  // with `switched`
+	};
+
+	bool PreviewWanted(const Opening& opening)
+	{
+		return opening.switched ? opening.previewOn : Settings::LivePreview();
+	}
+
 	// The live preview of a Save only window: the running game, nothing else.
 	// Contract: game thread. It never calls OutfitPreview, so it cannot touch the inventory, and
 	// leaves onPieceToggled and onPreviewPieces empty (Request::saveOnly).
-	void AttachSaveOnlyPreview(CaptureWindow::Request& request)
+	void AttachSaveOnlyPreview(CaptureWindow::Request& request, const Opening& opening)
 	{
 		request.onPreviewOn = [](const std::vector<std::size_t>&) { return std::string{}; };
 		request.onPreviewOff = [] {};
-		request.previewOn = Settings::LivePreview();
+		request.previewOn = PreviewWanted(opening);
 	}
 
 	// Wires the live preview into the window about to open, and starts it when
-	// the settings say so. While it is on, ticks change the pieces OutfitPreview
+	// `opening` wants it (PreviewWanted). While it is on, ticks change the pieces OutfitPreview
 	// dresses the actor in; the window's Live Preview tick starts and ends it.
 	// When the preview cannot start, the window greys the tick and says why.
 	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachPreview(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
+	void AttachPreview(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const Opening& opening)
 	{
 		request.onPreviewOn = [handle = actor.GetHandle(), armors](const std::vector<std::size_t>& pieces) -> std::string {
 			const auto target = handle.get();
@@ -276,7 +300,7 @@ namespace
 		request.onPieceToggled = [armors](std::size_t index, bool on) { OutfitPreview::SetPiece(armors[index], on); };
 		request.onPreviewPieces = [armors](const std::vector<std::size_t>& pieces) { OutfitPreview::Show(PickPieces(armors, pieces)); };
 
-		if (Settings::LivePreview()) {
+		if (PreviewWanted(opening)) {
 			std::vector<std::size_t> ticked;
 			for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 				if (request.pieces[i].selected) {
@@ -307,6 +331,17 @@ namespace
 		}
 	}
 
+	// The camera of a window switched to `actor` (docs/target-switching.md §5): carried over
+	// from the actor before when BeginCamera took it; when it could not (on a horse, seated),
+	// the game's view stays and the window gets no onViewInput, as BeginCamera leaves it.
+	// Contract: game thread, where BeginCamera would run.
+	void RetargetCamera(CaptureWindow::Request& request, RE::Actor& actor)
+	{
+		if (FreeCamera::Retarget(actor)) {
+			request.onViewInput = [](const CaptureWindow::ViewInput& input) { FreeCamera::Move(input, Settings::CameraSpeedScale(), PreviewMoveLimits()); };
+		}
+	}
+
 	// --- Capture --------------------------------------------------------------
 
 	// Followers via the teammate flag; spouses via Skyrim.esm's PlayerMarriedFaction.
@@ -323,12 +358,12 @@ namespace
 	}
 
 	// Whether the game ranks the actor and the player Friend or better (Friend, Confidant, Ally,
-	// Lover), by their relationship record; none is Acquaintance. Runs at a hotkey press only, so
-	// the log can show what the game answered.
+	// Lover), by their relationship record; none is Acquaintance. With `log`, at a hotkey press,
+	// the log shows what the game answered; the target dropdown asks quietly for everyone near.
 	// Contract: relationship data is not stored for templated actors, and what scripts set on one
 	// is gone when the game session ends (CK wiki, GetRelationshipRank), so such an NPC may count
 	// as Other NPCs after a restart.
-	bool IsPlayerFriend(RE::Actor& actor)
+	bool IsPlayerFriend(RE::Actor& actor, bool log)
 	{
 		using Level = RE::BGSRelationship::RELATIONSHIP_LEVEL;
 		auto* base = actor.GetTemplateBase();
@@ -339,20 +374,48 @@ namespace
 		}
 		const auto* relationship = RE::BGSRelationship::GetRelationship(base, playerBase);
 		if (!relationship) {
-			logger::info("{:08X} has no relationship with the player", actor.GetFormID());
+			if (log) {
+				logger::info("{:08X} has no relationship with the player", actor.GetFormID());
+			}
 			return false;
 		}
-		logger::info("{:08X} has relationship level {} with the player", actor.GetFormID(), relationship->level.underlying());
+		if (log) {
+			logger::info("{:08X} has relationship level {} with the player", actor.GetFormID(), relationship->level.underlying());
+		}
 		return relationship->level <= Level::kFriend;  // the enum runs from Lover (0) down to Archnemesis
 	}
 
-	// In priority order: followers and spouse, then friends, then everyone else.
-	Settings::AccessTier TierOf(RE::Actor& actor)
+	// In priority order: followers and spouse, then friends, then everyone else. `log` as
+	// IsPlayerFriend's.
+	Settings::AccessTier TierOf(RE::Actor& actor, bool log)
 	{
 		if (IsFollowerOrSpouse(actor)) {
 			return Settings::AccessTier::kFollowersAndSpouse;
 		}
-		return IsPlayerFriend(actor) ? Settings::AccessTier::kFriends : Settings::AccessTier::kOtherNpcs;
+		return IsPlayerFriend(actor, log) ? Settings::AccessTier::kFriends : Settings::AccessTier::kOtherNpcs;
+	}
+
+	// What the hotkey allows on `actor`: the player always Full management, an NPC what their
+	// access tier gives. nullopt for a child (Livery never dresses children; Assignments refuses
+	// them too) or an NPC whose access is none; RefusalText says why.
+	std::optional<Settings::NpcAccess> AccessFor(RE::Actor& actor, bool log)
+	{
+		if (actor.IsChild()) {
+			return std::nullopt;
+		}
+		if (actor.IsPlayerRef()) {
+			return Settings::NpcAccess::kFull;
+		}
+		const auto access = Settings::AccessOf(TierOf(actor, log));
+		return access == Settings::NpcAccess::kDisabled ? std::nullopt : std::optional{ access };
+	}
+
+	std::string RefusalText(RE::Actor& actor)
+	{
+		if (actor.IsChild()) {
+			return Strings::Get(Strings::Text::kHudNoChildren);
+		}
+		return Strings::Format(Strings::Text::kHudOwnWardrobe, actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc));
 	}
 
 	std::string DisplayName(const RE::TESObjectARMO& armor)
@@ -1361,7 +1424,7 @@ namespace
 
 	// The queued actors taken out of what they wore only while loaded and alive, as the poll
 	// does; the others are dressed when they load (Assignments::ActorsWithSituations).
-	// Contract: game thread, in the window's onClose after OutfitPreview::End.
+	// Contract: game thread, in LeaveTarget (the window's close or switch) after OutfitPreview::End.
 	void RedressAtClose()
 	{
 		for (const auto id : std::exchange(g_redressAtClose, {})) {
@@ -1992,6 +2055,32 @@ namespace
 		return added;
 	}
 
+	// The actor the hotkey opened the window on, which the target dropdown offers second; kept
+	// while the window switches, cleared as it closes.
+	// Contract: game thread.
+	RE::FormID g_openedOn = 0;
+
+	// Leaves the window's actor as the window's close leaves them: the preview ends on them, the
+	// actors the Wardrobe page or the Situations page left for the close are redressed, the poll
+	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
+	// and an NPC walks and looks where they like again.
+	// Contract: game thread, as the window closes or switches to another actor
+	// (docs/target-switching.md §4).
+	void LeaveTarget()
+	{
+		g_capturedActor = 0;
+		g_refreshCapturedWorn = nullptr;
+		OutfitPreview::End();
+		RedressAtClose();
+		if (std::exchange(g_situationsEdited, false)) {
+			Situations::SeeAnew();
+		}
+		MovementHold::End();
+		NpcReaction::End();
+	}
+
+	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor);
+
 	// Contract: game thread (library reads that hand out armor forms run here, so
 	// the window itself never calls the library).
 	// Every inventory piece is listed, the worn ones under the library outfit Livery put on
@@ -1999,8 +2088,11 @@ namespace
 	// ticked. For an NPC the player's armor follows (AddPlayerPieces), then the library
 	// outfits' other pieces, for Load Outfit.
 	// `saveOnly`: the window only saves what `inventory` holds, the worn armor, as an outfit
-	// (Request::saveOnly). The library write stays the Save page's; nothing else is attached.
-	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly)
+	// (Request::saveOnly). The library write stays the Save page's; nothing else is attached
+	// but the target dropdown.
+	// With `opening.switched` the open window turns to `actor` (CaptureWindow::Switch), after
+	// LeaveTarget left the actor before: the camera is carried over and saving stays blocked.
+	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
 		CaptureWindow::Request request;
 		request.actorName = actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc);
@@ -2049,10 +2141,10 @@ namespace
 			request.saveOnly = true;
 			request.offersWardrobe = false;
 			request.actorSummary.lead = Strings::Format(Strings::Text::kSummarySaveOnly, request.actorName);
-			AttachSaveOnlyPreview(request);
+			AttachSaveOnlyPreview(request, opening);
 		} else {
 			AttachAssignment(request, actor, armors, offered, choices);
-			AttachPreview(request, actor, armors);
+			AttachPreview(request, actor, armors, opening);
 			AttachManage(request, actor, armors, offered);
 			AttachSituations(request, actor, armors, offered);
 			if (request.offersChests) {
@@ -2062,7 +2154,12 @@ namespace
 				AttachGroups(request, actor, armors);
 			}
 		}
-		BeginCamera(request, actor);
+		AttachTargets(request, actor);
+		if (opening.switched) {
+			RetargetCamera(request, actor);
+		} else {
+			BeginCamera(request, actor);
+		}
 		// A Save only window lists what they wear as it opened: its game runs, and a refresh at each
 		// pass would undo the ticks the player is choosing.
 		if (!saveOnly) {
@@ -2081,31 +2178,145 @@ namespace
 				CaptureWindow::SetOutfitsWhileIdle(std::move(list));
 			};
 		}
-		// Every close, whatever closed the window, ends the camera and the preview, redresses the actors
-		// the Wardrobe page or the Situations page left for it, has the poll see everyone anew
-		// when the situations' conditions or order changed (Situations::SeeAnew), lets saving
-		// back on, lets an NPC walk again and writes the lists' sorts the player changed.
+		// Every close, whatever closed the window, ends the camera, leaves the actor (LeaveTarget),
+		// lets saving back on and writes the lists' sorts the player changed.
 		request.onClose = [] {
-			g_capturedActor = 0;
-			g_refreshCapturedWorn = nullptr;
 			FreeCamera::End();
-			OutfitPreview::End();
-			RedressAtClose();
-			if (std::exchange(g_situationsEdited, false)) {
-				Situations::SeeAnew();
-			}
+			LeaveTarget();
+			g_openedOn = 0;
 			AllowSaving();
-			MovementHold::End();
-			NpcReaction::End();
 			Settings::SaveSorts();
 		};
-		BlockSaving();
+		if (!opening.switched) {
+			BlockSaving();
+		}
 		MovementHold::Begin(actor);
 		// A frozen game (Live Preview off) would hold the head turn and the greeting until the close.
 		if (request.previewOn) {
 			NpcReaction::Begin(actor);
 		}
-		CaptureWindow::Open(std::move(request));
+		if (opening.switched) {
+			CaptureWindow::Switch(std::move(request));
+		} else {
+			CaptureWindow::Open(std::move(request));
+		}
+	}
+
+	// Opens the window on `actor` with what `access` allows, or turns the open window to them
+	// (`opening`): Save only lists only what they wear.
+	// Contract: game thread; `access` is AccessFor's for them.
+	void OpenOn(RE::Actor& actor, Settings::NpcAccess access, const Opening& opening)
+	{
+		const bool  saveOnly = access == Settings::NpcAccess::kSaveOnly;
+		std::size_t skipped = 0;
+		std::size_t substituted = 0;
+		auto        inventory = CollectArmor(actor, skipped, substituted);
+		if (saveOnly) {
+			std::erase_if(inventory, [](const InventoryArmor& piece) { return !piece.worn; });
+		}
+		// The window also offers carried armor and Load Outfit, so it opens even when
+		// the actor carries no armor.
+		OpenNameWindow(actor, inventory, saveOnly, opening);
+	}
+
+	// --- Switching the target ---------------------------------------------------
+
+	// Where the target dropdown ranks an access tier (TargetOrder).
+	TargetOrder::Tier OrderTier(Settings::AccessTier tier)
+	{
+		switch (tier) {
+		case Settings::AccessTier::kFollowersAndSpouse:
+			return TargetOrder::Tier::kFollowersAndSpouse;
+		case Settings::AccessTier::kFriends:
+			return TargetOrder::Tier::kFriends;
+		default:
+			return TargetOrder::Tier::kOtherNpcs;
+		}
+	}
+
+	// The actors the target dropdown offers now, in its order (docs/target-switching.md §3,
+	// TargetOrder): the player, the actor the window opened on, then the NPCs near the player
+	// (3D loaded, within kNearUnits) whom the hotkey would take, alive and not disabled;
+	// `current`, the window's actor, is marked and always listed. Livery dresses an NPC when
+	// the user assigned them, not when a group does.
+	// Contract: game thread, as the dropdown opens: it reads every actor in high process.
+	std::vector<CaptureWindow::TargetChoice> NearTargets(RE::FormID current)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		auto* lists = RE::ProcessLists::GetSingleton();
+		if (!player || !lists) {
+			return {};
+		}
+		std::vector<RE::Actor*>             actors{ player };
+		std::vector<TargetOrder::Candidate> candidates{ { .rank = TargetOrder::Rank::kPlayer } };
+		const auto                          from = player->GetPosition();
+		for (const auto& handle : lists->highActorHandles) {
+			const auto actor = handle.get();
+			if (!actor || actor->IsPlayerRef() || !actor->IsHumanoid() || actor->IsChild() || actor->IsDead() || actor->IsDisabled()) {
+				continue;
+			}
+			const auto  id = actor->GetFormID();
+			const float distance = from.GetDistance(actor->GetPosition());
+			if (id != current && (!actor->Is3DLoaded() || distance > kNearUnits)) {
+				continue;
+			}
+			const auto tier = TierOf(*actor, false);
+			const auto access = Settings::AccessOf(tier);
+			if (access == Settings::NpcAccess::kDisabled && id != current) {
+				continue;
+			}
+			auto rank = access == Settings::NpcAccess::kFull ? TargetOrder::Rank::kFull : TargetOrder::Rank::kSaveOnly;
+			if (id == g_openedOn) {
+				rank = TargetOrder::Rank::kOpenedOn;
+			}
+			const auto groups = Assignments::MemberGroups(id);
+			actors.push_back(actor.get());
+			candidates.push_back({ .rank = rank, .tier = OrderTier(tier), .dressed = groups && groups->empty(), .distance = distance });
+		}
+
+		std::vector<CaptureWindow::TargetChoice> choices;
+		for (const auto index : TargetOrder::Order(candidates, kOthersOffered)) {
+			auto*       actor = actors[index];
+			const char* name = actor->GetName();
+			choices.push_back({ .actor = actor->GetFormID(), .name = name && *name ? name : Strings::Get(Strings::Text::kNpc), .current = actor->GetFormID() == current });
+		}
+		return choices;
+	}
+
+	// Turns the open window to `target` (docs/target-switching.md §4): the actor before is left as
+	// the window's close leaves them (LeaveTarget), then the window is built for the new one as
+	// the hotkey builds it, Live Preview on with `previewOn`. When the hotkey would refuse them
+	// now, or they are gone, nothing changes and the window says why.
+	// Contract: game thread (SKSE task queued by the window), the window open.
+	void SwitchTarget(RE::FormID target, bool previewOn)
+	{
+		// A load closes the window between the pick and this task; holding the new actor then
+		// would outlast the window.
+		if (!CaptureWindow::IsOpen()) {
+			return;
+		}
+		auto* actor = RE::TESForm::LookupByID<RE::Actor>(target);
+		if (!actor || !actor->Is3DLoaded() || actor->IsDisabled()) {
+			const char* name = actor ? actor->GetName() : nullptr;
+			CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name && *name ? name : Strings::Get(Strings::Text::kNpc)));
+			return;
+		}
+		const auto access = AccessFor(*actor, true);
+		if (!access) {
+			CaptureWindow::SetError(RefusalText(*actor));
+			return;
+		}
+		logger::info("The window switches to {:08X}", target);
+		LeaveTarget();
+		OpenOn(*actor, *access, { .switched = true, .previewOn = previewOn });
+	}
+
+	// The target dropdown's handlers, for every window.
+	// Contract: game thread.
+	void AttachTargets(CaptureWindow::Request& request, RE::Actor& actor)
+	{
+		request.onListTargets = [current = actor.GetFormID()](std::uint32_t ask) { CaptureWindow::SetTargets(ask, NearTargets(current)); };
+		request.onSwitchTarget = [](std::uint32_t target, bool previewOn) { SwitchTarget(target, previewOn); };
 	}
 
 	// Contract: game thread (SKSE task queued by the hotkey sink).
@@ -2135,34 +2346,15 @@ namespace
 		if (!actor) {
 			return;
 		}
-		const bool isPlayer = actor == player;
-		// Livery never dresses children (Assignments refuses them too).
-		if (actor->IsChild()) {
-			Notify(Strings::Get(Strings::Text::kHudNoChildren));
+		// The NPC's access tier says what the hotkey may do, at this press only: outfits they
+		// already wear stay on whatever their tier is now.
+		const auto access = AccessFor(*actor, true);
+		if (!access) {
+			Notify(RefusalText(*actor));
 			return;
 		}
-		// The NPC's access tier says what the hotkey may do, at this press only: outfits they
-		// already wear stay on whatever their tier is now. The player is always Full management.
-		auto access = Settings::NpcAccess::kFull;
-		if (!isPlayer) {
-			const auto tier = TierOf(*actor);
-			access = Settings::AccessOf(tier);
-			if (access == Settings::NpcAccess::kDisabled) {
-				Notify(Strings::Format(Strings::Text::kHudOwnWardrobe, actor->GetName() ? actor->GetName() : Strings::Get(Strings::Text::kNpc)));
-				return;
-			}
-		}
-		const bool saveOnly = access == Settings::NpcAccess::kSaveOnly;
-
-		std::size_t skipped = 0;
-		std::size_t substituted = 0;
-		auto        inventory = CollectArmor(*actor, skipped, substituted);
-		if (saveOnly) {
-			std::erase_if(inventory, [](const InventoryArmor& piece) { return !piece.worn; });
-		}
-		// The window also offers carried armor and Load Outfit, so it opens even when
-		// the actor carries no armor.
-		OpenNameWindow(*actor, inventory, saveOnly);
+		g_openedOn = actor->GetFormID();
+		OpenOn(*actor, *access, {});
 	}
 
 	// The settings page's Release everyone, refused while a release could break what the

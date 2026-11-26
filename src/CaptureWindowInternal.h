@@ -494,6 +494,12 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitIcons::Icon> createIcon;
 		bool                             createLayer = false;        // the Create tab's Layer tick; a Create unticks it
 		bool                             createKeepBeneath = false;  // the Create tab's Keep items beneath tick, as createLayer
+		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
+		// the ask made when it last opened (Request::onListTargets), and whether it was open.
+		std::vector<CaptureWindow::TargetChoice> targets;
+		std::uint32_t                            targetsAsk = 0;
+		bool                                     targetsAnswered = false;
+		bool                                     targetsOpen = false;
 	};
 
 	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with the

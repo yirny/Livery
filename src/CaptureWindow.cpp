@@ -3,7 +3,8 @@
 // FILE MAP
 //   State        - the one State (CaptureWindowInternal.h, with the constants), the game freeze,
 //                  the cursor diagnostics logged at Close, menu sounds, text trimming
-//   Game thread  - Open / Close / SetError (also freeze and unfreeze the game while Live Preview is off)
+//   Game thread  - Open / Switch / Close / SetError (also freeze and unfreeze the game while Live
+//                  Preview is off), SetTargets
 //   Input        - QueueInput translates engine events (typed bytes in the ANSI code page into
 //                  UTF-16, RecordChar) and moves the game's cursor (the
 //                  mouse or the right stick); the controller works the window as the keyboard
@@ -15,7 +16,8 @@
 //                  Appearance) and its rule beside those pages; leaving a
 //                  page with unsaved edits through the unsaved-changes alert (Save Changes,
 //                  Discard Changes, Back); mouse and key input over the game goes to onViewInput
-//   Capture page - the Dress page: the actor's pieces under a heading per group (their
+//   Capture page - the Dress page: its title, the target dropdown, which turns the window to
+//                  another actor (onListTargets, onSwitchTarget); the actor's pieces under a heading per group (their
 //                  Livery outfit, other worn, carried, the player's, the loaded outfit's or
 //                  chest's), in Name / Type / Slot (Settings) columns sorted by a click on a
 //                  column label (the piece list the Edit page shows too, PieceList), each tick
@@ -1047,26 +1049,96 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// `a_title` over the actor's summary line.
-	void DrawSummaryHeading(const char* a_title, const CaptureWindow::ActorSummary& a_summary)
+	// `a_title` over the actor's summary line. With `a_dropdownId` the title is a dropdown
+	// (Theme::BeginHeadingDropdown, its rows `a_rowsWidth` wide): returns whether its popup is
+	// open, which the caller fills and ends (Theme::EndHeadingDropdown).
+	bool DrawSummaryHeading(const char* a_title, const CaptureWindow::ActorSummary& a_summary, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
 	{
+		constexpr auto kIcon = Theme::HeadingIcon::kBareForm;
 		if (a_summary.outfit.empty()) {
-			Theme::HeadingText(Theme::HeadingIcon::kBareForm, a_title, a_summary.lead.c_str());
-			return;
+			if (a_dropdownId) {
+				return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_title, a_summary.lead.c_str(), a_rowsWidth);
+			}
+			Theme::HeadingText(kIcon, a_title, a_summary.lead.c_str());
+			return false;
 		}
 		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr };
 		const auto               runs = RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
-		Theme::HeadingText(Theme::HeadingIcon::kBareForm, a_title, runs.Parts());
+		if (a_dropdownId) {
+			return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_title, runs.Parts(), a_rowsWidth);
+		}
+		Theme::HeadingText(kIcon, a_title, runs.Parts());
+		return false;
 	}
 
-	// The page's heading: the Dress page's own title over the summary line; Manage
-	// Wardrobe's, the Situations page's and the Edit page's with no summary line; the Load page's the actor's name over the summary line;
-	// Appearance's over where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
-	void DrawTitle(const State& a_state)
+	// The number of the last ask handed to Request::onListTargets, never reset, so an answer
+	// to an ask made before a switch or a close is never taken for a later one.
+	std::uint32_t g_targetAsks = 0;
+
+	// A pick in the target dropdown: the page waits, greyed, while onSwitchTarget leaves the
+	// actor and builds the window for `a_actor` (Switch), or says why it cannot (SetError).
+	void RequestSwitch(State& a_state, std::uint32_t a_actor)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		QueueMenuSound(kOkSound);
+		SKSE::GetTaskInterface()->AddTask([onSwitch = a_state.request.onSwitchTarget, a_actor, previewOn = a_state.previewOn] { onSwitch(a_actor, previewOn); });
+	}
+
+	// The Dress page's title as the target dropdown (docs/target-switching.md §3): each time it
+	// opens it asks Request::onListTargets for the actors, listing the window's actor alone until
+	// the answer comes; a pick of another goes to RequestSwitch. Greyed while a change or a Live
+	// Preview tick runs. Plain without the handlers.
+	void DrawTargetTitle(State& a_state)
+	{
+		const auto& request = a_state.request;
+		if (!request.onListTargets || !request.onSwitchTarget) {
+			DrawSummaryHeading(request.actorName.c_str(), request.actorSummary);
+			return;
+		}
+		const CaptureWindow::TargetChoice                  own{ .name = request.actorName, .current = true };
+		const std::span<const CaptureWindow::TargetChoice> rows = a_state.targetsAnswered ? std::span(a_state.targets) : std::span(&own, 1);
+		float                                              rowsWidth = 0.0f;
+		for (const auto& row : rows) {
+			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false));
+		}
+
+		ImGui::BeginDisabled(a_state.status != Status::kEditing || a_state.previewBusy);
+		const bool                   open = DrawSummaryHeading(request.actorName.c_str(), request.actorSummary, "##target", rowsWidth);
+		std::optional<std::uint32_t> picked;
+		if (open) {
+			if (!a_state.targetsOpen) {
+				a_state.targetsAsk = ++g_targetAsks;
+				a_state.targetsAnswered = false;
+				SKSE::GetTaskInterface()->AddTask([onList = request.onListTargets, ask = a_state.targetsAsk] { onList(ask); });
+			}
+			for (std::size_t i = 0; i < rows.size(); ++i) {
+				ImGui::PushID(static_cast<int>(i));
+				bool chosen = rows[i].current;
+				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false) && !rows[i].current) {
+					picked = rows[i].actor;
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::PopID();
+			}
+		}
+		a_state.targetsOpen = open;
+		Theme::EndHeadingDropdown(open);
+		ImGui::EndDisabled();
+		if (picked) {
+			RequestSwitch(a_state, *picked);
+		}
+	}
+
+	// The page's heading: the Dress page's own title, the target dropdown (DrawTargetTitle), over
+	// the summary line; Manage Wardrobe's, the Situations page's and the Edit page's with no
+	// summary line; the Load page's the actor's name over the summary line; Appearance's over
+	// where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
+	void DrawTitle(State& a_state)
 	{
 		switch (a_state.page) {
 		case Page::kCapture:
-			DrawSummaryHeading(a_state.request.actorName.c_str(), a_state.request.actorSummary);
+			DrawTargetTitle(a_state);
 			break;
 		case Page::kManage:
 			Theme::HeadingText(Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kPageWardrobe));
@@ -2871,11 +2943,14 @@ namespace CaptureWindow
 
 	// --- Game thread ----------------------------------------------------------
 
-	void Open(Request a_request)
+	namespace
 	{
-		auto& state = GetState();
+		// What Open and Switch set alike: the window shows `a_request`, its pages' ticks, edits,
+		// lists and Live Preview built anew. Open and Switch set the page, the place, the input
+		// and the game's freeze.
+		// Contract: State::mutex held.
+		void StartRequest(State& state, Request&& a_request)
 		{
-			const std::scoped_lock lock(state.mutex);
 			state.request = std::move(a_request);
 			state.pieceTicked = std::make_unique<bool[]>(state.request.pieces.size());
 			state.wornPieces.clear();
@@ -2892,12 +2967,8 @@ namespace CaptureWindow
 			state.chosenOutfit = -1;
 			state.situationsLabel = Strings::Format(Text::kSituationsLabel, state.request.actorName);
 			state.error.clear();
-			state.pending.clear();
-			state.charByteCount = 0;
 			state.focusNameField = false;
 			state.status = Status::kEditing;
-			state.resetImGui = true;
-			state.page = Page::kCapture;
 			state.applyTooltip = Strings::Format(Text::kApplyTooltip, state.request.actorName);
 			state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, state.request.actorName);
 			SetGroupHeadings(state);
@@ -2942,14 +3013,30 @@ namespace CaptureWindow
 			state.editShown.clear();
 			state.saveTicked = std::make_unique<bool[]>(state.request.pieces.size());
 			state.saveShown.clear();
-			state.recentreFrames = kRecentreFrames;
-			state.placeCentre.reset();  // the start place
 			++state.session;
 			state.previewOn = state.request.previewOn;
 			state.previewBusy = false;
 			state.viewDragButton = -1;
 			state.viewDragX = 0.0f;
 			state.viewDragY = 0.0f;
+			state.targets.clear();
+			state.targetsAnswered = false;
+			state.targetsOpen = false;
+		}
+	}
+
+	void Open(Request a_request)
+	{
+		auto& state = GetState();
+		{
+			const std::scoped_lock lock(state.mutex);
+			StartRequest(state, std::move(a_request));
+			state.pending.clear();
+			state.charByteCount = 0;
+			state.resetImGui = true;
+			state.page = Page::kCapture;
+			state.recentreFrames = kRecentreFrames;
+			state.placeCentre.reset();  // the start place
 			state.padNav = false;
 			state.padClicks = false;
 			state.navMoveWide = false;
@@ -2969,6 +3056,39 @@ namespace CaptureWindow
 		}
 		Overlay::ShowMenu();
 		QueueMenuSound(kOpenSound);
+	}
+
+	// The menu, the input and the cursor stay as they are; the window keeps its centre.
+	void Switch(Request a_request)
+	{
+		auto& state = GetState();
+		bool  freeze = false;
+		bool  froze = false;
+		{
+			const std::scoped_lock lock(state.mutex);
+			if (state.status == Status::kClosed) {
+				return;  // onSwitchTarget checks IsOpen first
+			}
+			StartRequest(state, std::move(a_request));
+			HoldCentre(state);
+			// As Open: a live preview needs the game running.
+			freeze = !state.previewOn;
+			froze = std::exchange(state.frozeGame, freeze);
+		}
+		if (freeze != froze) {
+			SetGameFrozen(freeze);
+		}
+	}
+
+	void SetTargets(std::uint32_t a_ask, std::vector<TargetChoice> a_targets)
+	{
+		auto&                  state = GetState();
+		const std::scoped_lock lock(state.mutex);
+		if (state.status == Status::kClosed || state.targetsAsk != a_ask) {
+			return;  // an answer to an ask made before the dropdown opened again
+		}
+		state.targets = std::move(a_targets);
+		state.targetsAnswered = true;
 	}
 
 	void Close()
