@@ -68,6 +68,17 @@ TEST_CASE("TargetOrder: far NPCs after the near ones, the nearest first, never c
 	CHECK(TargetOrder::Order(candidates, 1) == std::vector<std::size_t>{ 4, 1, 2, 3, 0 });
 }
 
+TEST_CASE("TargetOrder: NPCs without 3D last, as found", "[target-order]")
+{
+	const std::vector<Candidate> candidates{
+		Npc(Rank::kAway, Tier::kOtherNpcs, 9000.0f, true),         // 0
+		Npc(Rank::kFar, Tier::kOtherNpcs, 8000.0f, true),          // 1
+		Npc(Rank::kAway, Tier::kFollowersAndSpouse, 10.0f, true),  // 2: its distance is not read
+		{ .rank = Rank::kPlayer },                                 // 3
+	};
+	CHECK(TargetOrder::Order(candidates, 0) == std::vector<std::size_t>{ 3, 1, 0, 2 });
+}
+
 TEST_CASE("TargetOrder: equal ones keep their order", "[target-order]")
 {
 	const std::vector<Candidate> candidates{

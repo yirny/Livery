@@ -1974,6 +1974,7 @@ namespace CaptureWindow::Internal
 		if (DrawKeepBeneathTick(a_state.manage.keepBeneath, a_state.manage.layer, layerLabelX) || layerChanged) {
 			QueuePreview(a_state, EditPageShown(a_state));
 		}
+		DrawInViewToggle(a_state, list, &EditPageShown);
 		const char* useLabel = Strings::Get(Text::kUseSelectedItems);
 		BeginButtonRow({ useLabel, Strings::Get(Text::kBack) });
 		const auto ticked = Ticked(a_state, list);

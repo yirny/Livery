@@ -482,6 +482,11 @@ namespace CaptureWindow::Internal
 		bool                        navMoveWide = false;  // a Left or Right move that found nothing goes again this frame, widened (WidenNavMove)
 		std::array<char, 4>         charBytes{};          // the ANSI bytes of a character not yet whole (RecordChar)
 		std::int32_t                charByteCount = 0;    // how many of charBytes are held
+		// A far target's Preview on #{Name} tick (DrawInViewToggle): its label and tooltip, made as
+		// the request starts, and why the preview cannot be on, "" when it can.
+		std::string inViewLabel;
+		std::string inViewTip;
+		std::string inViewNote;
 		// Cursor diagnostics, logged as the window closes (LogCursorState): whether the mouse
 		// moves reached the Cursor Menu, which moves the game's cursor the window reads.
 		std::uint32_t cursorMoves = 0;      // mouse moves meant for the Cursor Menu since Open
@@ -537,7 +542,11 @@ namespace CaptureWindow::Internal
 	// "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the Chests tab's chest.
 	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, Theme::HeadingIcon a_icon, Theme::LinkLine a_line = Theme::LinkLine::kSame);
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
-	void        DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
+	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
+	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),
+	// as DrawPreviewToggle takes `a_shown`. Nothing on another target.
+	// Contract: on a line of its own, after what the page puts on Live Preview's line.
+	void        DrawInViewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	std::string Trimmed(const char* a_text);
 	void        DrawError(std::string_view a_message);
 	void        RequestCancel();

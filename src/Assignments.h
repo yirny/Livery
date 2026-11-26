@@ -63,6 +63,27 @@ namespace Assignments
 	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
 
+	// --- An NPC whose 3D is not loaded (docs/target-switching.md §7) ---
+	// The window's writes for them change their rows only: nothing is put on them and nothing
+	// moves to them. The record waits for a dressing (MarkPending): once their 3D is loaded and
+	// the window closed, the situation poll dresses them anew for their situations then, even in
+	// what they wore (WearFor), the pieces they lack added as copies.
+
+	// Assign's rows without the dressing, with a HUD message that says when it comes.
+	// Contract: game thread; their 3D is not loaded.
+	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
+
+	// Change's rows without the dressing (`leaveOut` unused), with one HUD message that says when
+	// it comes.
+	// Contract: game thread; their 3D is not loaded; no row is in both lists.
+	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes);
+
+	// Their next dressing runs even in what they wear: after SetRows for them, or after the
+	// library outfit they wear changed. A record with nothing on them and nothing to put on ends
+	// instead. Nothing for an actor Livery does not dress.
+	// Contract: game thread.
+	void MarkPending(RE::FormID a_actor);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.
@@ -123,7 +144,8 @@ namespace Assignments
 	// the list. A situation's base that puts nothing on falls back to the Default's; a layer
 	// with nothing loaded is passed over. An outfit that left the library (another save's row)
 	// counts as not on its row (OutfitRows::WithoutGone). An assignment left with nothing on
-	// them and no situation row holding an outfit ends.
+	// them and no situation row holding an outfit ends. A record that waits for a dressing
+	// (MarkPending) is dressed even in what it wears.
 	// Returns whether they were redressed.
 	// Contract: game thread; no preview is on (the poll checks).
 	bool WearFor(RE::Actor& a_actor, const Situations::Applicable& a_now);
@@ -170,8 +192,8 @@ namespace Assignments
 	Situations::Applicable SituationsNow(RE::Actor& a_actor);
 
 	// The actors the situation poll watches: those with a situation row holding an outfit,
-	// and those still wearing one whose row ForgetOutfit cleared, whom their next dressing
-	// takes out of it. Contract: game thread.
+	// those still wearing one whose row ForgetOutfit cleared, whom their next dressing takes
+	// out of it, and those waiting for a dressing (MarkPending). Contract: game thread.
 	std::vector<RE::FormID> ActorsWithSituations();
 
 	// The actors assigned by hand (no group's members), the player's record included, for the

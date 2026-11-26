@@ -463,7 +463,7 @@ would have to be kept in step).
 
 ## 5. Co-save
 
-Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1) and `LAYR` (version 1), read in the SKSE load
+Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1) and `PEND` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
 callback, cleared on revert; a record of another version is skipped with a log line. A
 situation is stored by its key (`Situations::Name`, the key `situations.json` uses): a
 length byte and its characters, so situations can be added or removed without a new
@@ -516,6 +516,15 @@ outfit off kept rows too, and a kept row then holding nothing goes.
   have is dropped (the next dressing draws anew), and a row entry as an `EXCL` one is. An
   assignment, or a kept row, that holds nothing is dropped only after every record is read,
   since `LAYR` may give a row its layer.
+- `PEND`, written after `ASGN` while an assignment waits for a dressing (`Assignment::pending`):
+  a count and the actor FormIDs. The window marks it when it changes the rows of an NPC whose
+  3D is not loaded, without dressing them (docs/target-switching.md §7,
+  `Assignments::AssignAway`, `ChangeAway`, `MarkPending`); the situation poll watches such an
+  actor and, once their 3D is loaded and the window closed, dresses them anew even in what they
+  wear (`WearFor`), the pieces they lack added as copies (§2 step 2). Any dressing clears it. A
+  record of its own, so a Livery that does not know `PEND` skips it: they keep what they wear
+  until their next change of situation. At load, after `ASGN`, an actor without an assignment
+  is dropped.
 
 Per character and per save by construction. An export/import of assignment sets (JSON)
 can come later if sharing across characters is wanted.
