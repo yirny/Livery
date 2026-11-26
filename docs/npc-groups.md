@@ -426,8 +426,10 @@ Each step is a branch from `main`, built, checked and merged before the next.
    - 7a. Done, checked in game: the groups in the target dropdown, `GroupStore::SetRows`, and
      the group's window: the actor in view's items, Preview on #{Name}, the Situations page
      showing and saving the group's rows.
-   - 7b. Apply, Create and Apply and the Wardrobe page's Apply give the group's Default
+   - 7b. Done: Apply, Create and Apply and the Wardrobe page's Apply give the group's Default
      (docs/target-switching.md §7); the Wardrobe page's items have no ticks on a group.
+     Checked: the Wardrobe page's Apply, the Dress page's Apply (a matching outfit, its popup,
+     the Save page for no match), Create and Apply, the members dressed after the close.
 8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
 
 To check while building step 4:

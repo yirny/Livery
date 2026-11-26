@@ -4,8 +4,8 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Steps 1 to 4 (§10) are built and checked in game; step 5, a group as a target (docs/npc-groups.md
-step 7), is built, its Applies not yet checked in game; the rest is not built.
+Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a target
+(docs/npc-groups.md step 7); the rest is not built.
 
 ## 1. Scope
 
@@ -212,8 +212,7 @@ stacked branches, checked in one session.
 3. Done: far actors without 3D, in memory (§3, §7), dressed at their 3D load.
 4. Done: preview on the actor in view (§6).
    Steps 2 to 4 and §9 checked in game in one session.
-5. Built: groups as targets (§6, §7), docs/npc-groups.md's step 7; its 7a is checked in game,
-   its 7b (the Applies) not yet.
+5. Done: groups as targets (§6, §7), docs/npc-groups.md's step 7, checked in game.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
    the README and the Nexus page; CLAUDE.md §2.1 gains the Dress page's write to
