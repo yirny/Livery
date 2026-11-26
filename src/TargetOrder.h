@@ -18,7 +18,8 @@ namespace TargetOrder
 		kOpenedOn,  // the actor the window opened on
 		kFull,      // a near NPC with Full management
 		kSaveOnly,  // a near NPC with Save only
-		kFar        // a far NPC Livery dresses
+		kFar,       // a far NPC Livery dresses
+		kAway       // an NPC Livery dresses whose 3D is not loaded
 	};
 
 	// The hotkey access tiers (Settings::AccessTier), in their order.
@@ -34,13 +35,13 @@ namespace TargetOrder
 		Rank  rank = Rank::kFull;
 		Tier  tier = Tier::kOtherNpcs;  // counts for kFull and kSaveOnly only
 		bool  dressed = false;          // Livery dresses them by the user's assignment
-		float distance = 0.0f;          // units from the player
+		float distance = 0.0f;          // units from the player; not read for kAway
 	};
 
 	// Indices into `a_candidates` in the order offered: by rank, then within kFull and kSaveOnly
 	// by tier, those Livery dresses first in each tier, then the nearest first; kFar the nearest
-	// first alone; equal ones keep their order. Of the other NPCs Livery does not dress only the
-	// `a_othersOffered` nearest are kept, counted apart for kFull and for kSaveOnly.
+	// first alone; kAway as found; equal ones keep their order. Of the other NPCs Livery does not
+	// dress only the `a_othersOffered` nearest are kept, counted apart for kFull and for kSaveOnly.
 	inline std::vector<std::size_t> Order(std::span<const Candidate> a_candidates, std::size_t a_othersOffered)
 	{
 		std::vector<std::size_t> sorted(a_candidates.size());
@@ -50,7 +51,8 @@ namespace TargetOrder
 		const auto key = [&](std::size_t a_index) {
 			const auto& candidate = a_candidates[a_index];
 			const bool  tiered = candidate.rank == Rank::kFull || candidate.rank == Rank::kSaveOnly;
-			return std::tuple(candidate.rank, tiered ? candidate.tier : Tier::kFollowersAndSpouse, tiered && !candidate.dressed, candidate.distance);
+			return std::tuple(candidate.rank, tiered ? candidate.tier : Tier::kFollowersAndSpouse, tiered && !candidate.dressed,
+				candidate.rank == Rank::kAway ? 0.0f : candidate.distance);
 		};
 		std::ranges::stable_sort(sorted, [&](std::size_t a_left, std::size_t a_right) { return key(a_left) < key(a_right); });
 

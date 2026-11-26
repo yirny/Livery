@@ -4,8 +4,8 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Step 1 (§10) is built and checked in game, step 2 is built and waits for its check in game; the
-rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
+Step 1 (§10) is built and checked in game, steps 2 to 4 are built and wait for one check in
+game; the rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
 is their step 7 and this spec's step 5, and the steps that need none come first (§10).
 
 ## 1. Scope
@@ -53,9 +53,11 @@ is their step 7 and this spec's step 5, and the steps that need none come first 
   `src/Plugin.cpp`) nearest are offered, counted apart for 3 and for 4. Nobody else is cut.
 - Not offered: an NPC whose access is none, anyone the hotkey refuses (a child, a creature),
   and the dead and disabled. The target now is always listed.
-- Far actors offered, after the near ones, the nearest first: those Livery dresses in this save
-  (an assignment in the co-save, `Assignments::ActorsAssignedByHand`), named as the co-save
-  names them. Nobody else far can be listed: an actor not in memory cannot be found.
+- Far actors offered, after the near ones: those Livery dresses in this save (an assignment in
+  the co-save, `Assignments::ActorsAssignedByHand`) who are in memory, by their names. First
+  those with 3D, the nearest first; then those without 3D whom the hotkey gives Full
+  management, as found (`TargetOrder::Rank::kAway`). An actor not in memory (a non-persistent NPC whose cell is not
+  loaded) cannot be found and the co-save holds no name, so nobody else far is listed.
 
 ## 4. Switching
 
@@ -74,6 +76,8 @@ is their step 7 and this spec's step 5, and the steps that need none come first 
   preview begins on them and they turn to the player with a greeting, as at Open; a refusal
   greys the tick with its reason, as at Open.
 - A far actor or a group leaves the actor in view, the camera and the hold as they are (§6).
+  One without 3D is taken only while Livery dresses them by the user's assignment and the
+  hotkey gives Full management.
 - Every step runs on the game thread (an SKSE task), in this order: the saves and the alert,
   then what the close does to the target (`LeaveTarget` in `src/Plugin.cpp`:
   `OutfitPreview::End`, the queued redresses, the hold and the greeting's end), then the new
@@ -109,9 +113,11 @@ window gets no camera input, as at Open. Game thread.
 
 ## 6. Preview on the actor in view
 
-- On a far actor or a group, a tick under Live Preview, `Preview on #{Name}` (the actor in
-  view's name; the label and its tooltip to settle before the build), off each time such a
-  target is chosen. A near target does not show it.
+- On a far actor or a group, a tick on the line under Live Preview's, `Preview on #{Name}`
+  (the actor in view's name, `Request::inViewName`), off each time such a target is chosen. A
+  near target and a window that only saves do not show it. Its tooltip: `Keeps the game
+  running and shows the selected items on #{Name} instead.` / `#{Name} gets their own outfit
+  back afterward.` A refusal greys it with its reason; Live Preview keeps its own.
 - Off: Live Preview is greyed with its reason; nothing is shown on anyone. The pages behave as
   they do on a target with Live Preview off.
 - On: `OutfitPreview::Begin` runs on the actor in view with the ticked items, and the ticks,
@@ -119,7 +125,8 @@ window gets no camera input, as at Open. Game thread.
   near target. The preview's own path covers the items they do not carry: a plain copy is
   added, and `End` takes it back; their own locks are off for the preview and back at `End`
   (`Assignments::SuspendLocks`). Enchantments and tempering of the target's copies are not
-  shown.
+  shown. A dressing of a far target with 3D ends it and begins it again on the actor in view
+  (`DressCaptured`, `g_inView` in `src/Plugin.cpp`).
 - Nothing the preview does reaches the target or the actor in view's rows.
 - On a group this replaces docs/npc-groups.md's "no Live Preview"; dice and reroll stay off.
 
@@ -129,23 +136,32 @@ window gets no camera input, as at Open. Game thread.
 | --- | --- | --- |
 | Near actor | as today | as today |
 | Far, 3D loaded | theirs, as today | as today; only the camera stays |
-| Far, in memory without 3D | theirs when §9's check passes, else the next row | rows at once, dressed at their 3D load |
-| Far, not in memory | the actor in view's and the player's | rows at once, dressed at their 3D load |
+| Far, without 3D (in memory) | theirs, under one heading | rows at once, dressed at their 3D load |
 | Group | the actor in view's and the player's | to the group's rows |
 
-- "The actor in view's and the player's": the list the Dress page builds for the actor in
-  view as its target (headings 1–5 of docs/ui-redesign.md §1, the worn items ticked), with
-  `Add from Wardrobe...` and `Add from Chest...` as usual. Opened on the player, the player's
-  items alone.
+- "Theirs, under one heading": their inventory and worn items read as they do with 3D; all
+  their armor goes under the Inventory heading, their worn items ticked, none under an
+  outfit's heading. The player's armor follows as usual.
+- "The actor in view's and the player's": the actor in view's armor under one heading,
+  `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
+  the player's other armor under the player's heading, with `Add from Wardrobe...` and
+  `Add from Chest...` as usual. Opened on the player, the player's items alone.
 - `Save to Wardrobe...` works on every target; `Create and Apply` follows this section's Apply.
-- `Restore Outfit` is hidden on a group.
-- Far actor without 3D: Apply writes their rows at once and puts nothing on them; they are
-  dressed when their 3D loads, by the path that dresses a managed NPC then. For one not in
-  memory this needs a row change that takes no `RE::Actor&` (`Assignments::Change` takes one
-  today), and the copies of the pieces they do not carry are made at that dressing, not at
-  the assignment (docs/design.md §2 step 2 makes them at assignment today). Nothing moves from
-  the player's inventory to an actor not in memory (docs/ui-redesign.md §3); those pieces
-  become copies.
+- `Restore Outfit` is hidden on a group and on an actor without 3D.
+- Far actor without 3D: the window names no outfit they wear (`Request::wornOutfit` and
+  `wornLayer` 0), so the Dress page's ticks become their Default, the Wardrobe page's Apply
+  gives its row as on an actor wearing none, and no die is a button. Apply, the Wardrobe page's
+  Apply and Save, `Create and Apply` and the Situations page's save write their rows at once
+  (`Assignments::AssignAway`, `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on
+  them. The HUD is hidden while the window is open, so the line under their name says it
+  while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or
+  reads `Not dressed by Livery until they are next nearby.` with nothing of Livery's on them.
+  The record waits for a
+  dressing (co-save `PEND`, docs/design.md §5): the situation poll dresses them anew once their
+  3D is loaded and the window closed, and the copies of the pieces they do not carry are made
+  at that dressing. Nothing moves from the player's inventory (docs/ui-redesign.md §3); those
+  pieces become copies. The Situations page offers the places and spells around the player
+  and reads no condition for them.
 - Group: a group's row holds outfit ids only. Ticks that are exactly a library outfit's items
   give that outfit to the group's Default (the popup asks first when the Default holds one,
   as on an actor). Any other ticks go to the Save page: `Apply` opens it, and `Create and
@@ -170,14 +186,16 @@ it and the actor, is not seen by the ray.
   off; someone just inside and just outside `kNearUnits`, outdoors across a cell border.
 - Where `GetPosition` is for an actor riding, seated, in a bed, swimming or ragdolled; a
   camera that jumps there needs a rule of its own.
-- An NPC in memory without 3D: whether their inventory and worn items read as they are, and
-  whether Apply's moves reach them. Decides §7's third row.
+- An Apply on an NPC without 3D, a save and a load, then a visit: they are dressed once their
+  3D loads (`Dressed <FormID> for ..., their rows changed while away`), and not again after
+  the next load.
 - The player's third-person model after a switch to them from first person, and after `End`.
 - Preview on the actor in view: copies gone after `End`; the actor in view's locks back on.
 
 ## 10. Implementation order
 
-Each step is a branch from `main`, built, checked and merged before the next.
+Each step is a branch from `main`, built, checked and merged before the next; steps 2 to 4 are
+stacked branches, checked in one session.
 
 1. Done: `FreeCamera::Retarget` and a switch among near actors on the Dress page, a window that
    only saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
@@ -187,10 +205,13 @@ Each step is a branch from `main`, built, checked and merged before the next.
    far actors with 3D, Live Preview greyed on them (`{0} is too far away to preview.`) and its
    tick taken back at the next near actor. To check: the list's far rows, a switch to and from
    one, Apply on one, a switch from the Situations page to an NPC with Save only.
-3. Far actors without 3D and not in memory (§7), after §9's check.
-4. Preview on the actor in view (§6).
+3. Built: far actors without 3D, in memory (§3, §7). To check first, on a backed-up save:
+   §9's dressing at their 3D load; then the list's rows, a switch to one, Apply, the Wardrobe
+   page's Apply and the Situations page on one.
+4. Built: preview on the actor in view (§6). To check: the tick on and off, Apply on a far
+   target with it on, the copies gone and the actor in view's locks back after `End`.
 5. Groups as targets (§6, §7), once docs/npc-groups.md's steps reach its window.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
    the README and the Nexus page; CLAUDE.md §2.1 gains the Dress page's write to
-   `groups.json` and the row change without the actor.
+   `groups.json`.

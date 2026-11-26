@@ -114,6 +114,8 @@
 	X(kPreviewRightDrag, "Right drag - pans")                                                                                                            \
 	X(kPreviewWheel, "Mouse wheel - zooms")                                                                                                              \
 	X(kPreviewMove, "W / A / S / D - moves (hold Shift for half speed)")                                                                                 \
+	X(kPreviewOn, "Preview on {0}")                                                                                                                      \
+	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                   \
 	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
 	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
 	X(kApplyTooltip, "Dress {0} in the selected items.")                                                                                                 \
@@ -678,6 +680,7 @@
 #define LIVERY_STRINGS_CHARACTER(X)                                                                    \
 	X(kNpc, "NPC")                                                                                     \
 	X(kSummaryNotDressed, "Not dressed by Livery right now.")                                          \
+	X(kSummaryNotDressedUntilNearby, "Not dressed by Livery until they are next nearby.")              \
 	X(kSummaryDressed, "Dressed by Livery{0}.")                                                        \
 	X(kSummaryWearingAs, "Wearing {0} as {1}{2}.")                                                     \
 	X(kSummaryWearingFor, "Wearing {0} for {1}{2}.")                                                   \
@@ -687,6 +690,7 @@
 	X(kGapNotWornMany, ", {0} items not worn")                                                         \
 	X(kGapExtraOne, ", {0} extra item worn")                                                           \
 	X(kGapExtraMany, ", {0} extra items worn")                                                         \
+	X(kGapUntilNearby, " until they are next nearby")                                                  \
 	X(kSummarySaveOnly, "{0} dresses as they please. You can save what they wear, but not change it.") \
 	X(kUsedByLine, "{0}: {1}")                                                                         \
 	X(kNewOutfitName, "New Outfit {0}")                                                                \
@@ -726,7 +730,7 @@
 // to the Default: {0} the outfit, {1} the situation, {2} the character. A Part is one change to
 // who wears what for which situations: {0} the outfit and {1} the situations, NoOutfit's {0}
 // the situations; ChangeHead takes the character and the parts joined, and DressedNow,
-// DressedNowFor ({1} the situation) and OwnClothesNow add what they wear after it.
+// DressedNowFor ({1} the situation), DressedLater and OwnClothesNow add what they wear after it.
 #define LIVERY_STRINGS_HUD_DRESSING(X)                                                                               \
 	X(kHudYouWearOwn, "Livery: you now wear your own clothes.")                                                      \
 	X(kHudWearsOwn, "Livery: {0} now wears their own clothes.")                                                      \
@@ -743,6 +747,7 @@
 	X(kHudFallbackAlone, "Livery: {0}")                                                                              \
 	X(kHudWillWearDefault, "Livery: {0} will wear these by default; dressed now.")                                   \
 	X(kHudWillWearDefaultFor, "Livery: {0} will wear these by default; dressed now for {1}.")                        \
+	X(kHudWillWearDefaultAway, "Livery: {0} will wear these by default; dressed when they are next nearby.")         \
 	X(kHudYouWearThese, "Livery: you now wear these")                                                                \
 	X(kHudYouWearTheseFor, "Livery: you now wear these for {1}")                                                     \
 	X(kHudWearsThese, "Livery: {0} now wears these")                                                                 \
@@ -762,6 +767,7 @@
 	X(kHudPartNoLonger, "{0} no longer for {1}")                                                                     \
 	X(kHudDressedNow, "{0}. Dressed now")                                                                            \
 	X(kHudDressedNowFor, "{0}. Dressed now for {1}")                                                                 \
+	X(kHudDressedLater, "{0}. Dressed when they are next nearby")                                                    \
 	X(kHudOwnClothesNow, "{0}. Own clothes now")                                                                     \
 	X(kHudChildrenNotDressed, "Livery: children cannot be dressed.")                                                 \
 	X(kHudDead, "Livery: {0} is dead.")                                                                              \

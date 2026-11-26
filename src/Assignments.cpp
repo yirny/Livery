@@ -16,12 +16,14 @@
 //   Co-save     - save, load (version 6; the rows of situations removed in situations.json
 //                 or unknown to this version dropped, but a user's situation's kept while
 //                 situations.json cannot be read),
-//                 the items the rows' outfits leave off, their selection chances, the layers and
-//                 the NPC groups' members in records of their own, revert
+//                 the items the rows' outfits leave off, their selection chances, the layers,
+//                 the NPC groups' members and the dressings that wait for an actor's 3D in
+//                 records of their own, revert
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
-//   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
+//   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
+//                 SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
 //                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember /
 //                 ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
@@ -70,6 +72,8 @@ namespace
 	constexpr std::uint32_t kLayersVersion = 1;  // the only version read
 	constexpr std::uint32_t kMembersRecord = 'GRPM';
 	constexpr std::uint32_t kMembersVersion = 1;  // the only version read
+	constexpr std::uint32_t kPendingRecord = 'PEND';
+	constexpr std::uint32_t kPendingVersion = 1;  // the only version read
 
 	// A reference made during play (a leveled spawn) has a FormID from here up; the game may
 	// give it to another reference later.
@@ -116,6 +120,10 @@ namespace
 		// list's order; empty for an actor the user assigned by hand. A member's rows change
 		// only by DressMember, and the first edit by hand makes them the user's (LeaveGroups).
 		std::vector<std::string> groups;
+		// Their rows changed while their 3D was not loaded (AssignAway, ChangeAway, MarkPending):
+		// the poll watches them (ActorsWithSituations), and their next dressing runs even in what
+		// is due (WearFor). Any dressing clears it (Wear).
+		bool pending = false;
 	};
 
 	// Contract: game thread only.
@@ -622,6 +630,7 @@ namespace
 		a_assignment.layerRow = a_due.layerRow;
 		a_assignment.layer = a_due.layer;
 		a_assignment.overOwn = overOwn && !worn.result.worn.empty();
+		a_assignment.pending = false;  // dressed for their rows as they are now
 		LockNewOutfitCopies(a_assignment, a_actor);
 		if (auto& row = a_assignment.rows[RowOf(a_due.row)]; row.random && a_due.outfit != 0) {
 			row.chosen = a_due.outfit;  // on the list: OutfitRows::Wears picks from it
@@ -733,6 +742,22 @@ namespace
 		}
 	}
 
+	// The Default Assign makes: library outfit `a_outfit` with all its items (GiveRow), or with
+	// `a_outfit` 0 `a_armor` as the Default's pieces, `chosen` 0 and random off. Nobody is
+	// dressed here.
+	void GiveDefault(Assignment& a_assignment, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	{
+		if (a_outfit != 0) {
+			GiveRow(a_assignment, Situation::kDefault, a_outfit);
+			return;
+		}
+		a_assignment.defaultPieces = FormIDsOf(a_armor);
+		auto& row = a_assignment.rows[RowOf(Situation::kDefault)];
+		OutfitRows::SortChosen(row, IsLayerOutfit);  // a layer chosen as a base before its flag changed stays
+		row.chosen = 0;
+		row.random = false;
+	}
+
 	// The rows Change makes: the removed ones lose the outfit, the assigned ones get it.
 	// Nobody is dressed here.
 	// Contract: no row is in both lists.
@@ -744,6 +769,35 @@ namespace
 		for (const auto row : a_changes.assign) {
 			GiveRow(a_assignment, row, a_changes.outfit, a_changes.excluded);
 		}
+	}
+
+	// The HUD's head for the rows Change made: `Livery: Lydia: "Guard" for Town; no outfit for
+	// Castle any more`, without what they wear after it.
+	// Contract: right after ApplyChanges; every caller assigns the outfit to a row, so there is
+	// always a part to name.
+	std::string ChangeHeadText(RE::Actor& a_actor, const Assignment& a_assignment, const Assignments::Changes& a_changes)
+	{
+		using Strings::Text;
+		// A removed row that still holds an outfit is a random one with others on its list.
+		std::vector<Situation> emptied;
+		std::vector<Situation> kept;
+		for (const auto row : a_changes.remove) {
+			(OutfitRows::HoldsAny(a_assignment.rows[RowOf(row)]) ? kept : emptied).push_back(row);
+		}
+		std::string parts;
+		const auto  add = [&parts](const std::string& a_part) {
+			parts = parts.empty() ? a_part : Strings::Format(Text::kHudNoteJoin, parts, a_part);
+		};
+		if (!a_changes.assign.empty()) {
+			add(Strings::Format(Text::kHudPartFor, QuotedOutfitName(a_changes.outfit), JoinSituations(a_changes.assign)));
+		}
+		if (!emptied.empty()) {
+			add(Strings::Format(Text::kHudPartNoOutfit, JoinSituations(emptied)));
+		}
+		if (!kept.empty()) {
+			add(Strings::Format(Text::kHudPartNoLonger, QuotedOutfitName(a_changes.outfit), JoinSituations(kept)));
+		}
+		return Strings::Format(Text::kHudChangeHead, NameOf(a_actor), parts);
 	}
 
 	// The outfit of one kind (a layer with `a_layer`, else a base) row `a_row` gains first in
@@ -1253,6 +1307,35 @@ namespace
 		}
 	}
 
+	// Record PEND v1, written after ASGN while an assignment waits for a dressing
+	// (Assignment::pending): the count of those assignments and their actor FormIDs. A record of
+	// its own, so a Livery that does not know PEND skips it: they keep what they wear until their
+	// next change of situation.
+
+	bool IsStoredPending(const Assignment& a_assignment)
+	{
+		return IsStored(a_assignment) && a_assignment.pending;
+	}
+
+	void SavePending(SKSE::SerializationInterface* a_intfc)
+	{
+		const auto count = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStoredPending));
+		if (count == 0) {
+			return;
+		}
+		if (!a_intfc->OpenRecord(kPendingRecord, kPendingVersion)) {
+			logger::error("Could not open the co-save record of the dressings waiting for 3D");
+			return;
+		}
+		bool written = Write(*a_intfc, count);
+		for (const auto& assignment : g_assignments) {
+			written = written && (!IsStoredPending(assignment) || Write(*a_intfc, assignment.actor));
+		}
+		if (!written) {
+			logger::error("Could not write the co-save record of the dressings waiting for 3D");
+		}
+	}
+
 	void OnSave(SKSE::SerializationInterface* a_intfc)
 	{
 		const auto stored = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStored));
@@ -1274,6 +1357,7 @@ namespace
 		SaveChances(a_intfc);
 		SaveLayers(a_intfc);
 		SaveMembers(a_intfc);
+		SavePending(a_intfc);
 	}
 
 	bool ReadPiece(const SKSE::SerializationInterface& a_intfc, Dressing::Piece& a_piece, bool& a_resolved)
@@ -1721,6 +1805,40 @@ namespace
 		}
 	}
 
+	// Reads the PEND record. An actor whose plugin is gone is dropped.
+	std::vector<RE::FormID> ReadPending(const SKSE::SerializationInterface& a_intfc)
+	{
+		std::vector<RE::FormID> actors;
+		std::uint32_t           count = 0;
+		if (!Read(a_intfc, count)) {
+			logger::error("The co-save record of the dressings waiting for 3D is cut short");
+			return actors;
+		}
+		for (; count > 0; --count) {
+			RE::FormID actor = 0;
+			if (!Read(a_intfc, actor)) {
+				logger::error("The co-save record of the dressings waiting for 3D is cut short");
+				return actors;
+			}
+			if (a_intfc.ResolveFormID(actor, actor)) {
+				actors.push_back(actor);
+			}
+		}
+		return actors;
+	}
+
+	// Marks the assignments read that wait for a dressing. An actor without an assignment is
+	// dropped.
+	// Contract: after the ASGN record was read, in whichever order the records came.
+	void AttachPending(const std::vector<RE::FormID>& a_actors)
+	{
+		for (const auto actor : a_actors) {
+			if (auto* assignment = FindAssignment(actor)) {
+				assignment->pending = true;
+			}
+		}
+	}
+
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
 	{
 		std::uint32_t                type = 0;
@@ -1730,7 +1848,16 @@ namespace
 		std::vector<StoredChance>    chances;
 		StoredLayers                 layers;
 		std::vector<StoredMember>    members;
+		std::vector<RE::FormID>      pending;
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (type == kPendingRecord) {
+				if (version != kPendingVersion) {
+					logger::warn("Co-save record PEND version {} is not {}; nobody waits for a dressing at their 3D", version, kPendingVersion);
+					continue;
+				}
+				pending = ReadPending(*a_intfc);
+				continue;
+			}
 			if (type == kMembersRecord) {
 				if (version != kMembersVersion) {
 					logger::warn("Co-save record GRPM version {} is not {}; the NPC groups' members are read as assigned by hand", version, kMembersVersion);
@@ -1777,6 +1904,7 @@ namespace
 		AttachChances(chances);
 		AttachLayers(layers);
 		AttachMembers(members);
+		AttachPending(pending);
 		for (auto& assignment : g_assignments) {
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
 		}
@@ -1962,17 +2090,11 @@ namespace Assignments
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
 		LeaveGroups(assignment);
+		GiveDefault(assignment, a_armor, a_outfit);
 		RedressOptions options;
 		if (a_outfit != 0) {
-			GiveRow(assignment, Situation::kDefault, a_outfit);
 			options = GivenTo(a_outfit, { Situation::kDefault });
 			options.leaveOut = PiecesNotIn(a_outfit, a_armor);
-		} else {
-			assignment.defaultPieces = FormIDsOf(a_armor);
-			auto& row = assignment.rows[RowOf(Situation::kDefault)];
-			OutfitRows::SortChosen(row, IsLayerOutfit);  // a layer chosen as a base before its flag changed stays
-			row.chosen = 0;
-			row.random = false;
 		}
 		// The new Default goes on even when they already wore the Default, as their base or their
 		// layer; a situation outfit they wear stays on and the Default waits for its turn.
@@ -2012,12 +2134,7 @@ namespace Assignments
 		auto&      assignment = FindOrAddAssignment(id);
 		LeaveGroups(assignment);
 		ApplyChanges(assignment, a_changes);
-		// A removed row that still holds an outfit is a random one with others on its list.
-		std::vector<Situation> emptied;
-		std::vector<Situation> kept;
-		for (const auto row : a_changes.remove) {
-			(OutfitRows::HoldsAny(assignment.rows[RowOf(row)]) ? kept : emptied).push_back(row);
-		}
+		auto text = ChangeHeadText(a_actor, assignment, a_changes);
 		auto options = GivenTo(a_changes.outfit, a_changes.assign);
 		options.force = true;
 		options.leaveOut = a_changes.leaveOut;
@@ -2027,22 +2144,7 @@ namespace Assignments
 		DropIfEmpty(id);
 		SyncManaged();
 
-		// Contract: every caller assigns the outfit to a row, so there is always a part to name.
 		using Strings::Text;
-		std::string parts;
-		const auto  add = [&parts](const std::string& a_part) {
-			parts = parts.empty() ? a_part : Strings::Format(Text::kHudNoteJoin, parts, a_part);
-		};
-		if (!a_changes.assign.empty()) {
-			add(Strings::Format(Text::kHudPartFor, QuotedOutfitName(a_changes.outfit), JoinSituations(a_changes.assign)));
-		}
-		if (!emptied.empty()) {
-			add(Strings::Format(Text::kHudPartNoOutfit, JoinSituations(emptied)));
-		}
-		if (!kept.empty()) {
-			add(Strings::Format(Text::kHudPartNoLonger, QuotedOutfitName(a_changes.outfit), JoinSituations(kept)));
-		}
-		auto text = Strings::Format(Text::kHudChangeHead, NameOf(a_actor), parts);
 		if (pieces == 0) {
 			text = Strings::Format(Text::kHudOwnClothesNow, text);
 		} else if (worn == Situation::kDefault) {
@@ -2051,6 +2153,44 @@ namespace Assignments
 			text = Strings::Format(Text::kHudDressedNowFor, text, SituationStore::Name(worn));
 		}
 		Notify(EndOf(result ? WithRedressNotes(std::move(text), a_actor, *result) : text));
+	}
+
+	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	{
+		if (!CanBeDressed(a_actor) || a_armor.empty()) {
+			return;
+		}
+		auto& assignment = FindOrAddAssignment(a_actor.GetFormID());
+		LeaveGroups(assignment);
+		GiveDefault(assignment, a_armor, a_outfit);
+		assignment.pending = true;
+		SyncManaged();
+		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
+	}
+
+	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes)
+	{
+		if (!CanBeDressed(a_actor)) {
+			return;
+		}
+		const auto id = a_actor.GetFormID();
+		auto&      assignment = FindOrAddAssignment(id);
+		LeaveGroups(assignment);
+		ApplyChanges(assignment, a_changes);
+		const auto text = ChangeHeadText(a_actor, assignment, a_changes);
+		assignment.pending = true;
+		DropIfEmpty(id);
+		SyncManaged();
+		Notify(EndOf(Strings::Format(Strings::Text::kHudDressedLater, text)));
+	}
+
+	void MarkPending(RE::FormID a_actor)
+	{
+		DropIfEmpty(a_actor);  // nothing on them and nothing to put on: no dressing to wait for
+		if (auto* assignment = FindAssignment(a_actor)) {
+			assignment->pending = true;
+		}
+		SyncManaged();
 	}
 
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows, bool a_dropDefaultPieces)
@@ -2178,11 +2318,13 @@ namespace Assignments
 		if (!assignment) {
 			return false;
 		}
-		const auto redressed = Redress(*assignment, a_actor, a_now);
+		const bool pending = assignment->pending;  // Wear clears it
+		const auto redressed = Redress(*assignment, a_actor, a_now, { .force = pending });
 		if (!redressed) {
 			return false;
 		}
-		logger::info("Dressed {:08X} for {}: {} piece(s) on", id, Situations::Name(assignment->worn), assignment->pieces.size());
+		logger::info("Dressed {:08X} for {}{}: {} piece(s) on", id, Situations::Name(assignment->worn), pending ? ", their rows changed while away" : "",
+			assignment->pieces.size());
 		// Read before DropIfEmpty: a situation outfit gone from their rows (ForgetOutfit) may
 		// leave nothing, which ends the record. After a fallback, why it gave way alone.
 		const auto text = redressed->fallback ? EndOf(Strings::Format(Strings::Text::kHudFallbackAlone, FallbackText(a_actor, *redressed->fallback))) :
@@ -2270,7 +2412,7 @@ namespace Assignments
 		for (const auto& assignment : g_assignments) {
 			const bool situationLayer = assignment.layerRow && *assignment.layerRow != Situation::kDefault;
 			const bool layerGone = assignment.layer != 0 && !InLibrary(assignment.layer);  // a Default's layer ForgetOutfit took
-			if (HasSituations(assignment) || assignment.worn != Situation::kDefault || situationLayer || layerGone) {
+			if (HasSituations(assignment) || assignment.worn != Situation::kDefault || situationLayer || layerGone || assignment.pending) {
 				actors.push_back(assignment.actor);
 			}
 		}
@@ -2417,6 +2559,7 @@ namespace Assignments
 			.layerRow = assignment->layerRow,
 			.layer = assignment->layer,
 			.overOwn = assignment->overOwn,
+			.pending = assignment->pending,
 		};
 	}
 

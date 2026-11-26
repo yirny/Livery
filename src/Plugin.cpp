@@ -261,12 +261,15 @@ namespace
 	// How OpenNameWindow takes the window: opened by the hotkey, Live Preview on as the
 	// settings say, or an open window switched to another actor (docs/target-switching.md §4),
 	// Live Preview on as its tick was. A far actor (`away`) leaves the camera, the movement hold
-	// and the actor they are on as they are, and greys Live Preview.
+	// and the actor they are on as they are, greys Live Preview and offers the preview on the
+	// actor in view (§6). For one whose 3D is not loaded (`unloaded`) the window names no outfit
+	// they wear, and its writes change their rows only (§7).
 	struct Opening
 	{
 		bool switched = false;
 		bool previewOn = false;  // with `switched`
 		bool away = false;       // with `switched`: the actor is far from the player
+		bool unloaded = false;   // with `away`: their 3D is not loaded
 	};
 
 	bool PreviewWanted(const Opening& opening)
@@ -316,7 +319,9 @@ namespace
 	}
 
 	// A far actor's Live Preview (docs/target-switching.md §6): greyed with its reason, nothing
-	// shown on anyone, and the game paused as with Live Preview off.
+	// shown on anyone, and the game paused as with Live Preview off, until the tick under it
+	// (Request::inViewName) starts the preview on the actor in view, through the handlers
+	// AttachPreview wired to them.
 	// Contract: after AttachPreview or AttachSaveOnlyPreview, which began nothing (Opening::away).
 	void GreyFarPreview(CaptureWindow::Request& request)
 	{
@@ -1167,6 +1172,12 @@ namespace
 	RE::FormID            g_capturedActor = 0;
 	std::function<void()> g_refreshCapturedWorn;
 
+	// Contract: game thread. The actor in view (docs/target-switching.md §2): whom the camera and
+	// the movement hold are on, and whom Live Preview shows; the actor the window opened on, then
+	// the near actor chosen last. Set as the window opens or switches to a near actor, cleared as
+	// it closes.
+	RE::ActorHandle g_inView;
+
 	// `, 1 item not worn`, `, 2 extra items worn`, both, or "".
 	std::string GapsText(const WornGaps& gaps)
 	{
@@ -1186,16 +1197,20 @@ namespace
 	// With a layer over the outfit, both are named, `B over A`, after the outfit's icon; a layer
 	// over items that are no saved outfit, or over their own clothes, is named alone, for the
 	// row it is from.
+	// While their rows wait for a dressing at their 3D load (Choices::pending) the line says so,
+	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
+	// on them shows the change.
 	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps)
 	{
 		using Strings::Text;
 		if (!choices.dressed) {
-			return { .lead = Strings::Get(Text::kSummaryNotDressed) };
+			return { .lead = Strings::Get(choices.pending ? Text::kSummaryNotDressedUntilNearby : Text::kSummaryNotDressed) };
 		}
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
+		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
 		if (!stored && !layer) {
-			return { .lead = Strings::Format(Text::kSummaryDressed, GapsText(gaps)) };
+			return { .lead = Strings::Format(Text::kSummaryDressed, notes) };
 		}
 		const auto row = stored ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
 		const bool isDefault = row == Situations::Situation::kDefault;
@@ -1206,7 +1221,7 @@ namespace
 			.iconBadge = stored ? stored->layer : layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
-			.gaps = GapsText(gaps) };
+			.gaps = notes };
 	}
 
 	// The library layer Livery has on them over the base (docs/design.md §7 Layers); nullptr
@@ -1403,9 +1418,9 @@ namespace
 
 	// Runs `dress` on the captured actor with the window open. Assignments run only with no
 	// preview on, as the preview puts back what it found at Begin: with it on, it ends, `dress`
-	// runs and it begins again on `shown`, or with none on what they wear now, the camera and
-	// the movement hold staying; a refusal turns Live Preview off with the reason, the camera
-	// still staying. With it off
+	// runs and it begins again on `shown`, or with none on what they wear now, on the actor in
+	// view (them, or the one a far target leaves in view), the camera and the movement hold
+	// staying; a refusal turns the preview off with the reason, the camera still staying. With it off
 	// `dress` runs in the game the window froze, and an NPC's model is rebuilt after it. Then
 	// returns their pieces for the window (SetOutfits).
 	// Contract: game thread; `actor` is the captured actor; `armors` matches the window's
@@ -1429,7 +1444,9 @@ namespace
 		const auto  inventory = CollectArmor(actor, skipped, substituted);
 		g_capturedGaps = GapsOf(Assignments::ChoicesOf(actor.GetFormID()), inventory);  // before the preview begins again
 		if (previewing) {
-			if (const auto reason = OutfitPreview::Begin(actor, shown ? *shown : WornArmors(inventory)); !reason.empty()) {
+			const auto inView = g_inView.get();
+			const auto reason = inView ? OutfitPreview::Begin(*inView, shown ? *shown : WornArmors(inventory)) : std::string{ Strings::Get(Strings::Text::kPreviewCharacterGone) };
+			if (!reason.empty()) {
 				CaptureWindow::RefusePreview(reason);
 			}
 		}
@@ -1517,15 +1534,17 @@ namespace
 	// the outfit, each at once with the window open, Live Preview on or off (DressCaptured, as
 	// Apply). The window, still open, shows the library as written, after Create with the
 	// next free name for the Create tab and the new outfit as the Dress page's loaded one, and
-	// goes back to the Dress page (SetOutfits).
+	// goes back to the Dress page (SetOutfits). For an actor whose 3D is not loaded (`unloaded`)
+	// both change their rows only (docs/target-switching.md §7), and nothing moves.
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
 	// player's armor among them. A refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void AttachSave(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices)
+		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded)
 	{
 		request.situations = SituationInfos();
 		request.assigned = AssignedRows(choices);
-		request.onSave = [handle = actor.GetHandle(), actorID = actor.GetFormID(), armors, offered, name = request.actorName](const CaptureWindow::SaveRequest& save) {
+		request.onSave = [handle = actor.GetHandle(), actorID = actor.GetFormID(), armors, offered, name = request.actorName, unloaded](
+							 const CaptureWindow::SaveRequest& save) {
 			const auto target = handle.get();
 			if (save.applyRow && !target) {
 				// Before the write, so nothing is saved for a Create and Apply that cannot dress them.
@@ -1544,7 +1563,13 @@ namespace
 			const auto  outfit = saved ? saved->id : 0;
 
 			std::optional<CaptureWindow::ActorPieces> redressed;
-			if (outfit != 0 && target && save.applyRow) {
+			if (outfit != 0 && target && save.applyRow && unloaded) {
+				Assignments::ChangeAway(*target, { .outfit = outfit, .assign = { RowSituation(*save.applyRow) } });
+			} else if (target && save.outfit != 0 && unloaded) {
+				if (WearsOutfit(Assignments::ChoicesOf(actorID), outfit)) {
+					Assignments::MarkPending(actorID);
+				}
+			} else if (outfit != 0 && target && save.applyRow) {
 				// Create and Apply: the pieces move before the row dresses anyone, so the dressing
 				// finds them carried; those that did not move stay out of it, never a copy.
 				const auto dress = [&] {
@@ -1576,24 +1601,34 @@ namespace
 	// dressed with no preview on (DressCaptured), and the Dress page follows what they
 	// wear. Restore, shown while Livery has pieces on them, ends what Livery chose for them;
 	// it closes the window first, so the preview has put back what they wore before.
+	// For an actor whose 3D is not loaded (`unloaded`) the window names no outfit they wear, so the
+	// ticks become their Default (Assignments::AssignAway), nothing moves, and Restore is hidden
+	// (docs/target-switching.md §7).
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
 	// player's armor among them. A refused or failed library write moves and assigns nothing
 	// (CLAUDE.md §2.1).
 	void AttachAssignment(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices)
+		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded)
 	{
 		const auto handle = actor.GetHandle();
 		const auto actorID = actor.GetFormID();
-		request.movesFromPlayer = Settings::MoveFromPlayer();
+		request.movesFromPlayer = !unloaded && Settings::MoveFromPlayer();
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
-		request.onApply = [handle, actorID, armors, offered, name = request.actorName](const std::vector<std::size_t>& pieces,
+		request.onApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](const std::vector<std::size_t>& pieces,
 							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
 							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer) {
 			const auto target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
+				return;
+			}
+			// The window names no outfit they wear (Request::wornOutfit and wornLayer 0), so
+			// `updateWorn`, `excluded` and `layer` are empty here.
+			if (unloaded) {
+				Assignments::AssignAway(*target, PickPieces(armors, pieces), outfit);
+				CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 				return;
 			}
 			// The row they wear as the window shows it, which follows a redress made while it is
@@ -1653,12 +1688,14 @@ namespace
 			list.actorPieces = std::move(dressed);
 			CaptureWindow::SetOutfits(std::move(list));
 		};
-		request.onRestore = [handle] {
-			CaptureWindow::Close();
-			if (const auto target = handle.get()) {
-				Assignments::Unassign(*target);
-			}
-		};
+		if (!unloaded) {
+			request.onRestore = [handle] {
+				CaptureWindow::Close();
+				if (const auto target = handle.get()) {
+					Assignments::Unassign(*target);
+				}
+			};
+		}
 		if (choices) {
 			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
 			request.dressed = choices->dressed;
@@ -1671,8 +1708,11 @@ namespace
 	// refused or failed write changes nothing, assigns nothing and redresses no one (CLAUDE.md
 	// §2.1). Then the actors are redressed (RedressCaptured, QueueRedress, ApplyOutfit), and
 	// the window, still open, shows the library as written. Apply writes nothing to the library.
+	// For an actor whose 3D is not loaded (`unloaded`) the changes to their rows are made without
+	// dressing them (docs/target-switching.md §7): Assignments::ChangeAway, MarkPending.
 	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachManage(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered)
+	void AttachManage(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered,
+		bool unloaded)
 	{
 		const auto handle = actor.GetHandle();
 		const auto actorID = actor.GetFormID();
@@ -1680,7 +1720,7 @@ namespace
 		// Preview on or off (RedressCaptured keeps the preview in step, on the outfit as edited,
 		// a layer on what they wear, and the Dress page follows what they wear). Save and Apply instead dresses them
 		// as Apply does (ApplyOutfit).
-		request.onManageUpdate = [handle, actorID, armors, offered](const CaptureWindow::SaveRequest& edit, bool apply) {
+		request.onManageUpdate = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SaveRequest& edit, bool apply) {
 			const auto picked = PickPieces(armors, edit.pieces);
 			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
@@ -1688,7 +1728,13 @@ namespace
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
-			if (target && apply && edit.applyRow) {
+			if (target && unloaded) {
+				if (apply && edit.applyRow) {
+					Assignments::ChangeAway(*target, { .outfit = edit.outfit, .assign = { RowSituation(*edit.applyRow) }, .excluded = edit.excluded });
+				} else if (!apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
+					Assignments::MarkPending(actorID);
+				}
+			} else if (target && apply && edit.applyRow) {
 				redressed = ApplyOutfit(*target, edit.outfit, *edit.applyRow, edit.excluded, armors, offered, picked);
 			} else if (target && !apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
 				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, IsLayerOutfit(edit.outfit) ? nullptr : &picked);
@@ -1704,7 +1750,7 @@ namespace
 		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its
 		// pieces (Assignments::ForgetOutfit); one HUD message sums it up. The captured actor,
 		// redressed at once, is shown as they are now, and the Dress page follows.
-		request.onManageRemove = [handle, actorID, armors, offered](std::uint32_t outfit) {
+		request.onManageRemove = [handle, actorID, armors, offered, unloaded](std::uint32_t outfit) {
 			const auto* stored = Library::Find(outfit);
 			// Read before Remove, which leaves `stored` stale. The armor forms stay valid.
 			const auto name = stored ? stored->name : std::string{};
@@ -1726,7 +1772,7 @@ namespace
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			for (const auto id : wearing) {
-				if (id == actorID && target) {
+				if (id == actorID && target && !unloaded) {
 					redressed = RedressCaptured(*target, {}, armors, offered, nullptr);
 				} else {
 					QueueRedress(id);
@@ -1739,7 +1785,7 @@ namespace
 		// Apply to #{Name}: the outfit as the library has it goes to the row the window chose,
 		// its unticked items left off there, and on (ApplyOutfit), the window staying open; the
 		// Dress page follows what they wear.
-		request.onManageApply = [handle, actorID, armors, offered, name = request.actorName](std::uint32_t outfit, std::size_t row,
+		request.onManageApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](std::uint32_t outfit, std::size_t row,
 									const std::vector<std::uint32_t>& excluded) {
 			const auto target = handle.get();
 			if (!target) {
@@ -1754,6 +1800,11 @@ namespace
 			const auto pieces = Library::LoadedPieces(*stored);
 			if (pieces.empty()) {
 				CaptureWindow::SetError(Strings::Get(Strings::Text::kNoLoadedPiece));
+				return;
+			}
+			if (unloaded) {
+				Assignments::ChangeAway(*target, { .outfit = outfit, .assign = { RowSituation(row) }, .excluded = excluded });
+				CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 				return;
 			}
 			auto dressed = ApplyOutfit(*target, outfit, row, excluded, armors, offered, pieces);
@@ -1803,20 +1854,28 @@ namespace
 	// situations.json first; a refused or failed write changes no row and redresses no one
 	// (CLAUDE.md §2.1). Then the captured actor's rows change and the actors are redressed
 	// (RedressCaptured, QueueRedress), and the window, still open, shows the situations and
-	// the rows as they are now.
+	// the rows as they are now. For an actor whose 3D is not loaded (`unloaded`) their rows
+	// change without a dressing (Assignments::MarkPending), the places and spells offered are
+	// the player's, and nothing reads what applies to them (docs/target-switching.md §7).
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachSituations(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered)
+		const std::vector<RE::TESObjectARMO*>& offered, bool unloaded)
 	{
 		const auto handle = actor.GetHandle();
 		const auto actorID = actor.GetFormID();
 		request.restoreChanges = SituationStore::RestoreChanges();
 		request.customSituations = Settings::CustomSituations();
 		request.actorIsPlayer = actor.IsPlayerRef();
-		if (request.customSituations) {
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (request.customSituations && unloaded && player) {
+			request.places = Situations::PlacesAround(*player);
+			request.spells = Situations::SpellsAround(*player);
+			request.spellsWithPlayer = request.spells;
+			request.allSpells = Situations::AllSpells();
+		} else if (request.customSituations) {
 			request.places = Situations::PlacesAround(actor);
 			request.spells = Situations::SpellsAround(actor);
-			if (auto* player = RE::PlayerCharacter::GetSingleton(); player && !request.actorIsPlayer) {
+			if (player && !request.actorIsPlayer) {
 				request.spellsWithPlayer = request.spells;
 				std::ranges::move(Situations::SpellsAround(*player), std::back_inserter(request.spellsWithPlayer));
 				SituationRules::MergeSameSpells(request.spellsWithPlayer);
@@ -1829,7 +1888,7 @@ namespace
 		// outfit whose details show, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
 		// random.
-		request.onSituationsSave = [handle, actorID, armors, offered](const CaptureWindow::SituationSave& save) {
+		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {
 			const bool written = !save.edits.empty() || !save.order.empty();
 			if (written) {
 				std::vector<SituationStore::Edit> edits;
@@ -1850,7 +1909,12 @@ namespace
 			const auto                                target = handle.get();
 			const auto                                shown = save.previewPieces ? PickPieces(armors, *save.previewPieces) : std::vector<RE::TESObjectARMO*>{};
 			std::optional<CaptureWindow::ActorPieces> redressed;
-			if (target && (!save.rows.empty() || save.reroll)) {
+			if (target && unloaded) {
+				// No die is a button for them (Request::wornOutfit 0), so `reroll` is unset.
+				if (!save.rows.empty() && Assignments::SetRows(*target, RowsWith(actorID, save.rows), save.dropDefaultPieces)) {
+					Assignments::MarkPending(actorID);
+				}
+			} else if (target && (!save.rows.empty() || save.reroll)) {
 				auto picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
 				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows), save.dropDefaultPieces);
 				if (picks && save.reroll) {
@@ -1864,7 +1928,7 @@ namespace
 			// Changed conditions or order with no row dressed for above: what applies to them now
 			// goes on at once, as the poll would put it on. When it is what they wear, nothing
 			// runs, so the preview and the Dress page's ticks stay as they are.
-			if (written && !redressed && target && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
+			if (written && !redressed && target && !unloaded && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				redressed = RedressCaptured(*target, {}, armors, offered, save.previewPieces ? &shown : nullptr);
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the rows changed
@@ -1898,7 +1962,7 @@ namespace
 		};
 		// Every row of the situation goes (Assignments::ForgetSituation), and those wearing it
 		// are taken out of it as Remove takes them out of a removed outfit.
-		request.onSituationRemove = [handle, actorID, armors, offered](Situations::Situation situation) {
+		request.onSituationRemove = [handle, actorID, armors, offered, unloaded](Situations::Situation situation) {
 			const auto name = SituationStore::Name(situation);
 			const auto holders = Assignments::HoldersOf(situation).size();
 			if (const auto error = SituationStore::Remove(situation)) {
@@ -1910,7 +1974,7 @@ namespace
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			for (const auto id : wearing) {
-				if (id == actorID && target) {
+				if (id == actorID && target && !unloaded) {
 					redressed = RedressCaptured(*target, {}, armors, offered, nullptr);
 				} else {
 					QueueRedress(id);
@@ -1930,6 +1994,9 @@ namespace
 			g_situationsEdited = true;
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
+		if (unloaded) {
+			return;  // no check reads them
+		}
 		// The Edit situation popup's conditions, as edited, read for the actor now: nothing is
 		// written and nobody is redressed.
 		request.onCheckConditions = [handle](std::uint32_t ask, const std::vector<SituationRules::Row>& rows) {
@@ -2115,7 +2182,9 @@ namespace
 	// but the target dropdown.
 	// With `opening.switched` the open window turns to `actor` (CaptureWindow::Switch), after
 	// LeaveTarget left the actor before: the camera is carried over, or stays for a far actor,
-	// and saving stays blocked.
+	// and saving stays blocked. For a far actor Live Preview shows the actor in view (§6); for one
+	// whose 3D is not loaded the window names no outfit they wear, so nothing in `inventory` is
+	// grouped as Livery's (§7).
 	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
 		CaptureWindow::Request request;
@@ -2123,30 +2192,41 @@ namespace
 		if (const auto* player = RE::PlayerCharacter::GetSingleton(); player && player->GetName()) {
 			request.playerName = player->GetName();
 		}
+		if (!opening.away) {
+			g_inView = actor.GetHandle();
+		}
+		const auto inView = opening.away && !saveOnly ? g_inView.get() : RE::NiPointer<RE::Actor>{};
+		if (inView) {
+			const char* name = inView->GetName();
+			request.inViewName = name && *name ? name : Strings::Get(Strings::Text::kNpc);
+		}
 		request.suggestedName = NextAutomaticName();
 		request.categories = CategoryOptions();
-		const auto  choices = Assignments::ChoicesOf(actor.GetFormID());
-		const auto* livery = WornLibraryOutfit(choices);
+		const auto choices = Assignments::ChoicesOf(actor.GetFormID());
+		// What the list shows of what Livery has on them: nothing for an actor without 3D.
+		const auto  listed = opening.unloaded ? std::optional<Assignments::Choices>{} : choices;
+		const auto* livery = WornLibraryOutfit(listed);
 		if (livery) {
 			request.outfitName = livery->name;
 			request.wornOutfit = livery->id;
-			request.wornFor = choices->worn;
-			if (choices->worn != Situations::Situation::kDefault) {
-				request.wornSituation = SituationStore::Name(choices->worn);
+			request.wornFor = listed->worn;
+			if (listed->worn != Situations::Situation::kDefault) {
+				request.wornSituation = SituationStore::Name(listed->worn);
 			}
 		}
-		if (const auto* layer = WornLibraryLayer(choices)) {
+		if (const auto* layer = WornLibraryLayer(listed)) {
 			request.wornLayer = layer->id;
 			request.layerName = layer->name;
 		}
-		if (choices && choices->dressed) {
-			request.wornLayerFor = choices->layerRow;
+		if (listed && listed->dressed) {
+			request.wornLayerFor = listed->layerRow;
 		}
-		g_capturedGaps = GapsOf(choices, inventory);  // read before the preview begins
+		g_capturedGaps = GapsOf(listed, inventory);  // read before the preview begins
 		std::vector<RE::TESObjectARMO*> armors;
 		armors.reserve(inventory.size());
 		for (const auto& piece : inventory) {
-			request.pieces.push_back(MakePiece(*piece.armor, OwnPieceGroup(piece, choices, livery, WornLibraryLayer(choices)), piece.worn, piece.marks));
+			const auto group = opening.unloaded ? CaptureWindow::PieceGroup::kCarried : OwnPieceGroup(piece, listed, livery, WornLibraryLayer(listed));
+			request.pieces.push_back(MakePiece(*piece.armor, group, piece.worn, piece.marks));
 			armors.push_back(piece.armor);
 		}
 		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces);
@@ -2160,17 +2240,17 @@ namespace
 		}
 		g_groupsOffered = !saveOnly && Settings::NpcGroups();
 		request.offersGroups = g_groupsOffered;
-		AttachSave(request, actor, armors, offered, choices);
+		AttachSave(request, actor, armors, offered, choices, opening.unloaded);
 		if (saveOnly) {
 			request.saveOnly = true;
 			request.offersWardrobe = false;
 			request.actorSummary.lead = Strings::Format(Strings::Text::kSummarySaveOnly, request.actorName);
 			AttachSaveOnlyPreview(request, opening);
 		} else {
-			AttachAssignment(request, actor, armors, offered, choices);
-			AttachPreview(request, actor, armors, opening);
-			AttachManage(request, actor, armors, offered);
-			AttachSituations(request, actor, armors, offered);
+			AttachAssignment(request, actor, armors, offered, choices, opening.unloaded);
+			AttachPreview(request, inView ? *inView : actor, armors, opening);
+			AttachManage(request, actor, armors, offered, opening.unloaded);
+			AttachSituations(request, actor, armors, offered, opening.unloaded);
 			if (request.offersChests) {
 				AttachChests(request, actor, armors);
 			}
@@ -2188,8 +2268,9 @@ namespace
 			BeginCamera(request, actor);
 		}
 		// A Save only window lists what they wear as it opened: its game runs, and a refresh at each
-		// pass would undo the ticks the player is choosing.
-		if (!saveOnly) {
+		// pass would undo the ticks the player is choosing. An actor without 3D is never dressed
+		// with the window open.
+		if (!saveOnly && !opening.unloaded) {
 			g_capturedActor = actor.GetFormID();
 			g_refreshCapturedWorn = [handle = actor.GetHandle(), actorID = actor.GetFormID(), armors, offered] {
 				const auto target = handle.get();
@@ -2214,6 +2295,7 @@ namespace
 			LeaveTarget();
 			MovementHold::End();
 			g_openedOn = 0;
+			g_inView = {};
 			AllowSaving();
 			Settings::SaveSorts();
 		};
@@ -2236,6 +2318,8 @@ namespace
 
 	// Opens the window on `actor` with what `access` allows, or turns the open window to them
 	// (`opening`): Save only lists only what they wear.
+	// One whose 3D is not loaded is listed too: their inventory and worn items read as they are
+	// (docs/target-switching.md §7).
 	// Contract: game thread; `access` is AccessFor's for them.
 	void OpenOn(RE::Actor& actor, Settings::NpcAccess access, const Opening& opening)
 	{
@@ -2276,8 +2360,10 @@ namespace
 	// The actors the target dropdown offers now, in its order (docs/target-switching.md §3,
 	// TargetOrder): the player, the actor the window opened on, then the NPCs near the player
 	// whom the hotkey would take, alive and not disabled, then the far ones with 3D whom Livery
-	// dresses; `current`, the window's actor, is marked and always listed. Livery dresses an
-	// NPC when the user assigned them, not when a group does.
+	// dresses, then those in memory without 3D whom Livery dresses and the hotkey gives Full
+	// management (Save only reads what they wear, which is not listed for them, §7); `current`,
+	// the window's actor, is marked and always listed. Livery dresses an NPC when the user
+	// assigned them, not when a group does.
 	// Contract: game thread, as the dropdown opens: it reads every actor in high process and
 	// every actor assigned by hand.
 	std::vector<CaptureWindow::TargetChoice> Targets(RE::FormID current)
@@ -2295,10 +2381,11 @@ namespace
 				return;
 			}
 			const auto id = actor->GetFormID();
-			if ((!actor->Is3DLoaded() && id != current) || std::ranges::find(actors, actor) != actors.end()) {
+			if (std::ranges::find(actors, actor) != actors.end()) {
 				return;
 			}
-			const float distance = from.GetDistance(actor->GetPosition());
+			const bool  loaded = actor->Is3DLoaded();
+			const float distance = loaded ? from.GetDistance(actor->GetPosition()) : 0.0f;
 			const bool  nearby = IsNear(*actor, distance);
 			const auto  groups = Assignments::MemberGroups(id);
 			const bool  dressed = groups && groups->empty();
@@ -2307,11 +2394,13 @@ namespace
 			}
 			const auto tier = TierOf(*actor, false);
 			const auto access = Settings::AccessOf(tier);
-			if (access == Settings::NpcAccess::kDisabled && id != current) {
+			if ((access == Settings::NpcAccess::kDisabled || (!loaded && access != Settings::NpcAccess::kFull)) && id != current) {
 				return;
 			}
 			auto rank = access == Settings::NpcAccess::kFull ? TargetOrder::Rank::kFull : TargetOrder::Rank::kSaveOnly;
-			if (!nearby) {
+			if (!loaded) {
+				rank = TargetOrder::Rank::kAway;
+			} else if (!nearby) {
 				rank = TargetOrder::Rank::kFar;
 			} else if (id == g_openedOn) {
 				rank = TargetOrder::Rank::kOpenedOn;
@@ -2322,7 +2411,7 @@ namespace
 		for (const auto& handle : lists->highActorHandles) {
 			consider(handle.get().get());
 		}
-		// An actor away from the player may be in a lower process with their 3D loaded.
+		// An actor away from the player may be in a lower process, their 3D loaded or not.
 		for (const auto id : Assignments::ActorsAssignedByHand()) {
 			consider(RE::TESForm::LookupByID<RE::Actor>(id));
 		}
@@ -2344,8 +2433,10 @@ namespace
 	// Turns the open window to `target` (docs/target-switching.md §4): the actor before is left as
 	// the window's close leaves them (LeaveTarget), then the window is built for the new one as
 	// the hotkey builds it, Live Preview on with `previewOn` for a near one. A near one takes the
-	// movement hold; a far one leaves it, and the camera, on the actor they are on. When the
-	// hotkey would refuse them now, or they are gone, nothing changes and the window says why.
+	// movement hold; a far one leaves it, and the camera, on the actor they are on. One without 3D
+	// is taken only while Livery dresses them by the user's assignment and the hotkey gives Full
+	// management (§7). When the hotkey would refuse them now, or they are gone, nothing changes
+	// and the window says why.
 	// Contract: game thread (SKSE task queued by the window), the window open.
 	void SwitchTarget(RE::FormID target, bool previewOn)
 	{
@@ -2354,11 +2445,14 @@ namespace
 		if (!CaptureWindow::IsOpen()) {
 			return;
 		}
-		auto* player = RE::PlayerCharacter::GetSingleton();
-		auto* actor = RE::TESForm::LookupByID<RE::Actor>(target);
-		if (!player || !actor || !actor->Is3DLoaded() || actor->IsDisabled()) {
-			const char* name = actor ? actor->GetName() : nullptr;
-			CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name && *name ? name : Strings::Get(Strings::Text::kNpc)));
+		auto*       player = RE::PlayerCharacter::GetSingleton();
+		auto*       actor = RE::TESForm::LookupByID<RE::Actor>(target);
+		const auto  groups = actor ? Assignments::MemberGroups(target) : std::optional<std::vector<std::string>>{};
+		const bool  unloaded = actor && !actor->Is3DLoaded();
+		const char* name = actor ? actor->GetName() : nullptr;
+		const auto  gone = Strings::Format(Strings::Text::kNoLongerHere, name && *name ? name : Strings::Get(Strings::Text::kNpc));
+		if (!player || !actor || actor->IsDisabled() || (unloaded && !(groups && groups->empty()))) {
+			CaptureWindow::SetError(gone);
 			return;
 		}
 		const auto access = AccessFor(*actor, true);
@@ -2366,14 +2460,18 @@ namespace
 			CaptureWindow::SetError(RefusalText(*actor));
 			return;
 		}
+		if (unloaded && *access != Settings::NpcAccess::kFull) {
+			CaptureWindow::SetError(gone);  // Targets no longer offers them
+			return;
+		}
 		g_previewTick = previewOn;
-		const bool nearby = IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
-		logger::info("The window switches to {:08X}{}", target, nearby ? "" : ", far from the player");
+		const bool nearby = !unloaded && IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
+		logger::info("The window switches to {:08X}{}", target, unloaded ? ", whose 3D is not loaded" : (nearby ? "" : ", far from the player"));
 		LeaveTarget();
 		if (nearby) {
 			MovementHold::End();
 		}
-		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby });
+		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby, .unloaded = unloaded });
 	}
 
 	// The target dropdown's handlers, for every window. Live Preview is greyed on a far actor,

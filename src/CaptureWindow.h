@@ -287,6 +287,15 @@ namespace CaptureWindow
 		bool               previewOn = false;  // Live Preview is on as the window opens; off, the window freezes the game
 		std::string        previewNote;        // why Live Preview cannot be on, shown over its greyed tick; "" when it can
 		std::string        suggestedName;      // the Create tab's name as the window opens; after a Create, OutfitList::suggestedName
+		// A far target's (docs/target-switching.md §6): the actor in view's name for the tick
+		// under the greyed Live Preview, `Preview on #{Name}`, which turns the preview on and off
+		// through onPreviewOn and onPreviewOff as Live Preview's tick does; "" hides it. Off as the
+		// window opens or switches.
+		std::string inViewName;
+		// The name the Inventory heading (PieceGroup::kCarried) names, `#{Name}'s Inventory`, while
+		// the pieces under it are another actor's (a group as the target, docs/target-switching.md
+		// §7); "" for the target's own, `Inventory`.
+		std::string inventoryOwner;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
 		Situations::Situation wornFor = Situations::Situation::kDefault;

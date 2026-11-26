@@ -1349,7 +1349,8 @@ namespace CaptureWindow::Internal
 		headings[GroupIndex(Group::kLiveryLayer)] = Strings::Format(Text::kGroupWornLayer, request.layerName);
 		headings[GroupIndex(Group::kNotInLibrary)] = Strings::Get(Text::kGroupNotInWardrobe);
 		headings[GroupIndex(Group::kUnmanaged)] = Strings::Get(Text::kGroupUnmanaged);
-		headings[GroupIndex(Group::kCarried)] = Strings::Get(Text::kGroupInventory);
+		headings[GroupIndex(Group::kCarried)] = request.inventoryOwner.empty() ? std::string{ Strings::Get(Text::kGroupInventory) } :
+		                                                                         Strings::Format(Text::kGroupPlayerInventory, request.inventoryOwner);
 		// Theme::ListHeadingHelp adds its "(?)".
 		const std::string player = request.playerName.empty() ? Strings::Get(Text::kPlayer) : request.playerName;
 		headings[GroupIndex(Group::kPlayer)] = Strings::Format(Text::kGroupPlayerInventory, player);
@@ -1585,7 +1586,8 @@ namespace CaptureWindow::Internal
 	// Contract: called with the list's row spacing pushed.
 	float PieceListHeight(const State& a_state, const PieceList& a_list)
 	{
-		const float linesUnder = a_state.page == Page::kEdit ? 4.0f : 3.0f;
+		// And on a far target the Preview on #{Name} line (DrawInViewToggle).
+		const float linesUnder = (a_state.page == Page::kEdit ? 4.0f : 3.0f) + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
 
 		const float spacing = ImGui::GetStyle().ItemSpacing.y;
 		const float rowsHeight = static_cast<float>(CountListedPieces(a_state, a_list)) * (ImGui::GetFrameHeight() + spacing) +
@@ -1730,9 +1732,17 @@ namespace CaptureWindow::Internal
 		return restore;
 	}
 
+	// Where a refusal of the preview is told: over the greyed Live Preview tick, or on a far
+	// target over the greyed Preview on #{Name} tick, Live Preview keeping its own reason.
+	// Contract: under the window state's mutex.
+	std::string& PreviewNoteOf(State& a_state)
+	{
+		return a_state.request.inViewName.empty() ? a_state.request.previewNote : a_state.inViewNote;
+	}
+
 	// Turns the live preview on or off and the game's freeze the other way; the
 	// camera and the window's place stay. A refusal greys the tick with the reason.
-	// Contract: game thread (SKSE task queued by DrawPreviewToggle). Open and
+	// Contract: game thread (SKSE task queued by DrawPreviewToggle or DrawInViewToggle). Open and
 	// Close run only there too, so the session cannot change between the two
 	// locks; the handlers run outside the lock, as they dress the actor.
 	void ApplyPreviewToggle(unsigned a_session, bool a_on, const std::vector<std::size_t>& a_pieces)
@@ -1759,7 +1769,7 @@ namespace CaptureWindow::Internal
 			const std::scoped_lock lock(state.mutex);
 			state.previewBusy = false;
 			state.previewOn = on;
-			state.request.previewNote = std::move(reason);
+			PreviewNoteOf(state) = std::move(reason);
 			state.frozeGame = !on;
 		}
 		SetGameFrozen(!on);
@@ -1793,7 +1803,7 @@ namespace CaptureWindow::Internal
 	{
 		const auto& note = a_state.request.previewNote;
 		const bool  available = note.empty() && a_state.request.onPreviewOn && a_state.request.onPreviewOff;
-		bool        on = a_state.previewOn;
+		bool        on = a_state.previewOn && a_state.request.inViewName.empty();  // a far target's preview is DrawInViewToggle's
 		ImGui::BeginDisabled(!available || a_state.previewBusy);
 		Theme::SectionGap();  // a field of its own, with no label
 		const bool clicked = Theme::Checkbox(Strings::Get(Text::kLivePreview), &on);
@@ -1812,6 +1822,36 @@ namespace CaptureWindow::Internal
 		const bool helpHovered = ImGui::IsItemHovered();
 		if (FocusStandIn("##previewHelp") || helpHovered) {
 			DrawPreviewHelpTooltip();
+		}
+		if (clicked && available && !a_state.previewBusy) {
+			QueueMenuSound(kFocusSound);
+			a_state.previewBusy = true;
+			SKSE::GetTaskInterface()->AddTask(
+				[session = a_state.session, on, pieces = a_shown ? a_shown(a_state) : Ticked(a_state, a_list)] { ApplyPreviewToggle(session, on, pieces); });
+		}
+	}
+
+	// The far target's preview on the actor in view (docs/target-switching.md §6): the tick turns it
+	// on and off as Live Preview's does, the game running while it is on. Greyed, with the reason
+	// on hover, when it cannot be on; else its tooltip says what it does.
+	void DrawInViewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&))
+	{
+		if (a_state.request.inViewName.empty()) {
+			return;
+		}
+		const auto& note = a_state.inViewNote;
+		const bool  available = note.empty() && a_state.request.onPreviewOn && a_state.request.onPreviewOff;
+		bool        on = a_state.previewOn;
+		ImGui::BeginDisabled(!available || a_state.previewBusy);
+		const bool clicked = Theme::Checkbox(a_state.inViewLabel.c_str(), &on);
+		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		ImGui::EndDisabled();
+		if (!note.empty() && FocusStandIn("##inViewPreview")) {
+			hovered = true;
+		}
+		// After EndDisabled, so the tooltip is not drawn faded.
+		if (hovered) {
+			Theme::Tooltip(note.empty() ? a_state.inViewTip.c_str() : note.c_str());
 		}
 		if (clicked && available && !a_state.previewBusy) {
 			QueueMenuSound(kFocusSound);
@@ -2202,6 +2242,7 @@ namespace CaptureWindow::Internal
 		}
 		DrawPreviewToggle(a_state, list);
 		const bool restore = DrawRestoreLink(a_state);
+		DrawInViewToggle(a_state, list);
 		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore);
 		EndButtonRow();
 		ImGui::EndDisabled();
@@ -3040,6 +3081,9 @@ namespace CaptureWindow
 			++state.session;
 			state.previewOn = state.request.previewOn;
 			state.previewBusy = false;
+			state.inViewLabel = Strings::Format(Text::kPreviewOn, state.request.inViewName);
+			state.inViewTip = Strings::Format(Text::kPreviewOnTip, state.request.inViewName);
+			state.inViewNote.clear();
 			state.viewDragButton = -1;
 			state.viewDragX = 0.0f;
 			state.viewDragY = 0.0f;
@@ -3326,7 +3370,7 @@ namespace CaptureWindow
 			}
 			state.previewOn = false;
 			state.previewBusy = false;
-			state.request.previewNote = a_reason;
+			PreviewNoteOf(state) = a_reason;
 			state.frozeGame = true;
 		}
 		SetGameFrozen(true);
