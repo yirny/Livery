@@ -7,8 +7,8 @@
 #include <tuple>
 #include <vector>
 
-// The order the window's target dropdown offers the near actors in (docs/target-switching.md
-// §3). The rules need no game, so the unit tests reach them; Plugin.cpp finds the actors.
+// The order the window's target dropdown offers the actors in (docs/target-switching.md §3).
+// The rules need no game, so the unit tests reach them; Plugin.cpp finds the actors.
 namespace TargetOrder
 {
 	// Where an actor stands in the list, the first first.
@@ -16,8 +16,9 @@ namespace TargetOrder
 	{
 		kPlayer,
 		kOpenedOn,  // the actor the window opened on
-		kFull,      // an NPC with Full management
-		kSaveOnly   // an NPC with Save only
+		kFull,      // a near NPC with Full management
+		kSaveOnly,  // a near NPC with Save only
+		kFar        // a far NPC Livery dresses
 	};
 
 	// The hotkey access tiers (Settings::AccessTier), in their order.
@@ -37,20 +38,21 @@ namespace TargetOrder
 	};
 
 	// Indices into `a_candidates` in the order offered: by rank, then within kFull and kSaveOnly
-	// by tier, those Livery dresses first in each tier, then the nearest first; equal ones keep
-	// their order. Of the other NPCs Livery does not dress only the `a_othersOffered` nearest are
-	// kept, counted apart for kFull and for kSaveOnly.
+	// by tier, those Livery dresses first in each tier, then the nearest first; kFar the nearest
+	// first alone; equal ones keep their order. Of the other NPCs Livery does not dress only the
+	// `a_othersOffered` nearest are kept, counted apart for kFull and for kSaveOnly.
 	inline std::vector<std::size_t> Order(std::span<const Candidate> a_candidates, std::size_t a_othersOffered)
 	{
 		std::vector<std::size_t> sorted(a_candidates.size());
 		for (std::size_t i = 0; i < sorted.size(); ++i) {
 			sorted[i] = i;
 		}
-		std::ranges::stable_sort(sorted, [&](std::size_t a_left, std::size_t a_right) {
-			const auto& left = a_candidates[a_left];
-			const auto& right = a_candidates[a_right];
-			return std::tuple(left.rank, left.tier, !left.dressed, left.distance) < std::tuple(right.rank, right.tier, !right.dressed, right.distance);
-		});
+		const auto key = [&](std::size_t a_index) {
+			const auto& candidate = a_candidates[a_index];
+			const bool  tiered = candidate.rank == Rank::kFull || candidate.rank == Rank::kSaveOnly;
+			return std::tuple(candidate.rank, tiered ? candidate.tier : Tier::kFollowersAndSpouse, tiered && !candidate.dressed, candidate.distance);
+		};
+		std::ranges::stable_sort(sorted, [&](std::size_t a_left, std::size_t a_right) { return key(a_left) < key(a_right); });
 
 		std::vector<std::size_t> offered;
 		offered.reserve(sorted.size());

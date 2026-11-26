@@ -4,9 +4,9 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Step 1 (§10) is built and checked in game; the rest is not built. NPC groups
-(docs/npc-groups.md) have their Groups tab; a group as a target is their step 7 and this
-spec's step 5, and the steps that need none come first (§10).
+Step 1 (§10) is built and checked in game, step 2 is built and waits for its check in game; the
+rest is not built. NPC groups (docs/npc-groups.md) have their Groups tab; a group as a target
+is their step 7 and this spec's step 5, and the steps that need none come first (§10).
 
 ## 1. Scope
 
@@ -53,9 +53,9 @@ spec's step 5, and the steps that need none come first (§10).
   `src/Plugin.cpp`) nearest are offered, counted apart for 3 and for 4. Nobody else is cut.
 - Not offered: an NPC whose access is none, anyone the hotkey refuses (a child, a creature),
   and the dead and disabled. The target now is always listed.
-- Far actors offered, after the near ones: those Livery dresses in this save (an assignment in
-  the co-save), named as the co-save names them. Nobody else far can be listed: an actor not
-  in memory cannot be found.
+- Far actors offered, after the near ones, the nearest first: those Livery dresses in this save
+  (an assignment in the co-save, `Assignments::ActorsAssignedByHand`), named as the co-save
+  names them. Nobody else far can be listed: an actor not in memory cannot be found.
 
 ## 4. Switching
 
@@ -183,7 +183,10 @@ Each step is a branch from `main`, built, checked and merged before the next.
    only saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
    `kOthersOffered`. Checked: the dropdown's list, switches among NPCs and to and from the
    player, the camera carried over.
-2. The Situations page's dropdown; far actors with 3D.
+2. Built: the Situations page's dropdown (a pick saves the page's edits first, as a tab does);
+   far actors with 3D, Live Preview greyed on them (`{0} is too far away to preview.`) and its
+   tick taken back at the next near actor. To check: the list's far rows, a switch to and from
+   one, Apply on one, a switch from the Situations page to an NPC with Save only.
 3. Far actors without 3D and not in memory (§7), after §9's check.
 4. Preview on the actor in view (§6).
 5. Groups as targets (§6, §7), once docs/npc-groups.md's steps reach its window.

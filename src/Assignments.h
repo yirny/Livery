@@ -174,6 +174,10 @@ namespace Assignments
 	// takes out of it. Contract: game thread.
 	std::vector<RE::FormID> ActorsWithSituations();
 
+	// The actors assigned by hand (no group's members), the player's record included, for the
+	// window's target dropdown (docs/target-switching.md §3). Contract: game thread.
+	std::vector<RE::FormID> ActorsAssignedByHand();
+
 	// Who has library outfit `a_outfit`, for the capture window's Remove: each actor with
 	// the rows that hold it (OutfitRows::Holds), Default first, then the situations in
 	// Situations::Order(). Contract: game thread.

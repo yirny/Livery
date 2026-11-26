@@ -16,8 +16,9 @@
 //                  Appearance) and its rule beside those pages; leaving a
 //                  page with unsaved edits through the unsaved-changes alert (Save Changes,
 //                  Discard Changes, Back); mouse and key input over the game goes to onViewInput
-//   Capture page - the Dress page: its title, the target dropdown, which turns the window to
-//                  another actor (onListTargets, onSwitchTarget); the actor's pieces under a heading per group (their
+//   Capture page - the Dress page: its title, the target dropdown (the Situations page's too),
+//                  which turns the window to another actor once the page is left (onListTargets,
+//                  onSwitchTarget); the actor's pieces under a heading per group (their
 //                  Livery outfit, other worn, carried, the player's, the loaded outfit's or
 //                  chest's), in Name / Type / Slot (Settings) columns sorted by a click on a
 //                  column label (the piece list the Edit page shows too, PieceList), each tick
@@ -917,6 +918,16 @@ namespace CaptureWindow::Internal
 		return focusOnTab;
 	}
 
+	// A pick in the target dropdown, once the page it was made on is left: the page waits,
+	// greyed, while onSwitchTarget leaves the actor and builds the window for `a_actor` (Switch),
+	// or says why it cannot (SetError).
+	void RequestSwitch(State& a_state, std::uint32_t a_actor)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		SKSE::GetTaskInterface()->AddTask([onSwitch = a_state.request.onSwitchTarget, a_actor, previewOn = a_state.previewOn] { onSwitch(a_actor, previewOn); });
+	}
+
 	void RequestLeave(State& a_state, PendingLeave a_leave)
 	{
 		if (a_state.page == Page::kManage && HasManageEdits(a_state)) {
@@ -969,6 +980,10 @@ namespace CaptureWindow::Internal
 	{
 		if (a_leave.exit) {
 			RequestCancel();
+			return;
+		}
+		if (a_leave.switchTo != 0) {
+			RequestSwitch(a_state, a_leave.switchTo);  // Switch builds every page anew
 			return;
 		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
@@ -1075,25 +1090,33 @@ namespace CaptureWindow::Internal
 	// to an ask made before a switch or a close is never taken for a later one.
 	std::uint32_t g_targetAsks = 0;
 
-	// A pick in the target dropdown: the page waits, greyed, while onSwitchTarget leaves the
-	// actor and builds the window for `a_actor` (Switch), or says why it cannot (SetError).
-	void RequestSwitch(State& a_state, std::uint32_t a_actor)
+	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
+	// the Situations page's alone. With `a_dropdownId` as DrawSummaryHeading.
+	bool DrawTargetHeading(const State& a_state, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
 	{
-		a_state.status = Status::kSaving;
-		a_state.error.clear();
-		QueueMenuSound(kOkSound);
-		SKSE::GetTaskInterface()->AddTask([onSwitch = a_state.request.onSwitchTarget, a_actor, previewOn = a_state.previewOn] { onSwitch(a_actor, previewOn); });
+		const auto& request = a_state.request;
+		if (a_state.page != Page::kSituations) {
+			return DrawSummaryHeading(request.actorName.c_str(), request.actorSummary, a_dropdownId, a_rowsWidth);
+		}
+		constexpr auto kIcon = Theme::HeadingIcon::kStar;
+		if (a_dropdownId) {
+			return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_state.situationsTitle.c_str(), nullptr, a_rowsWidth);
+		}
+		Theme::HeadingText(kIcon, a_state.situationsTitle.c_str());
+		return false;
 	}
 
-	// The Dress page's title as the target dropdown (docs/target-switching.md §3): each time it
-	// opens it asks Request::onListTargets for the actors, listing the window's actor alone until
-	// the answer comes; a pick of another goes to RequestSwitch. Greyed while a change or a Live
-	// Preview tick runs. Plain without the handlers.
+	// The title of the Dress page and of the Situations page as the target dropdown
+	// (docs/target-switching.md §3): each time it opens it asks Request::onListTargets for the
+	// actors, listing the window's actor alone until the answer comes; a pick of another leaves
+	// the page as a tab does (RequestLeave), so the Situations page's edits are saved first, then
+	// goes to RequestSwitch. Greyed while a write or a Live Preview tick runs; a save made as the
+	// Situations page is edited keeps its look (BeginPageDisabled). Plain without the handlers.
 	void DrawTargetTitle(State& a_state)
 	{
 		const auto& request = a_state.request;
 		if (!request.onListTargets || !request.onSwitchTarget) {
-			DrawSummaryHeading(request.actorName.c_str(), request.actorSummary);
+			DrawTargetHeading(a_state);
 			return;
 		}
 		const CaptureWindow::TargetChoice                  own{ .name = request.actorName, .current = true };
@@ -1103,8 +1126,9 @@ namespace CaptureWindow::Internal
 			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false));
 		}
 
-		ImGui::BeginDisabled(a_state.status != Status::kEditing || a_state.previewBusy);
-		const bool                   open = DrawSummaryHeading(request.actorName.c_str(), request.actorSummary, "##target", rowsWidth);
+		BeginPageDisabled(a_state);
+		BeginItemDisabled(a_state, a_state.previewBusy);
+		const bool                   open = DrawTargetHeading(a_state, "##target", rowsWidth);
 		std::optional<std::uint32_t> picked;
 		if (open) {
 			if (!a_state.targetsOpen) {
@@ -1124,27 +1148,27 @@ namespace CaptureWindow::Internal
 		}
 		a_state.targetsOpen = open;
 		Theme::EndHeadingDropdown(open);
-		ImGui::EndDisabled();
+		EndItemDisabled();
+		EndPageDisabled();
 		if (picked) {
-			RequestSwitch(a_state, *picked);
+			QueueMenuSound(kOkSound);
+			RequestLeave(a_state, { .switchTo = *picked });
 		}
 	}
 
-	// The page's heading: the Dress page's own title, the target dropdown (DrawTargetTitle), over
-	// the summary line; Manage Wardrobe's, the Situations page's and the Edit page's with no
-	// summary line; the Load page's the actor's name over the summary line; Appearance's over
-	// where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
+	// The page's heading: the Dress page's own title over the summary line and the Situations
+	// page's, each the target dropdown (DrawTargetTitle); Manage Wardrobe's and the Edit page's
+	// with no summary line; the Load page's the actor's name over the summary line; Appearance's
+	// over where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
 	void DrawTitle(State& a_state)
 	{
 		switch (a_state.page) {
 		case Page::kCapture:
+		case Page::kSituations:
 			DrawTargetTitle(a_state);
 			break;
 		case Page::kManage:
 			Theme::HeadingText(Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kPageWardrobe));
-			break;
-		case Page::kSituations:
-			Theme::HeadingText(Theme::HeadingIcon::kStar, a_state.situationsTitle.c_str());
 			break;
 		case Page::kEdit:
 			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { OutfitRun(a_state.editTitle, a_state.manage.icon, a_state.manage.layer) }).Parts());
@@ -3070,6 +3094,10 @@ namespace CaptureWindow
 				return;  // onSwitchTarget checks IsOpen first
 			}
 			StartRequest(state, std::move(a_request));
+			// A window that only saves has no Situations page.
+			if (state.request.saveOnly) {
+				state.page = Page::kCapture;
+			}
 			HoldCentre(state);
 			// As Open: a live preview needs the game running.
 			freeze = !state.previewOn;

@@ -55,6 +55,19 @@ TEST_CASE("TargetOrder: only the nearest other NPCs not dressed, counted for eac
 	CHECK(TargetOrder::Order(candidates, 2) == std::vector<std::size_t>{ 5, 4, 3, 2, 6, 7 });
 }
 
+TEST_CASE("TargetOrder: far NPCs after the near ones, the nearest first, never cut", "[target-order]")
+{
+	const std::vector<Candidate> candidates{
+		Npc(Rank::kFar, Tier::kFollowersAndSpouse, 9000.0f, true),  // 0
+		Npc(Rank::kSaveOnly, Tier::kOtherNpcs, 3000.0f),            // 1
+		Npc(Rank::kFar, Tier::kOtherNpcs, 5000.0f),                 // 2: not dressed, not cut
+		Npc(Rank::kFar, Tier::kFriends, 7000.0f, true),             // 3
+		Npc(Rank::kFull, Tier::kOtherNpcs, 4000.0f),                // 4
+	};
+	CHECK(TargetOrder::Order(candidates, 0) == std::vector<std::size_t>{ 2, 3, 0 });
+	CHECK(TargetOrder::Order(candidates, 1) == std::vector<std::size_t>{ 4, 1, 2, 3, 0 });
+}
+
 TEST_CASE("TargetOrder: equal ones keep their order", "[target-order]")
 {
 	const std::vector<Candidate> candidates{

@@ -35,8 +35,8 @@ namespace RE
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
 // order, Edit group popup, Remove and Restore Presets to onGroupCreate, onGroupsOrder,
-// onGroupEdit, onGroupRemove and onGroupRestorePresets, the Dress page's title dropdown to
-// onListTargets and onSwitchTarget,
+// onGroupEdit, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
+// page's title dropdown to onListTargets and onSwitchTarget,
 // Apply and Restore go to
 // Request::onApply and Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
@@ -141,7 +141,7 @@ namespace CaptureWindow
 		bool        offered = true;  // the picker lists it: loaded, and not a shipped hostile faction while the hostile setting is off
 	};
 
-	// An actor the Dress page's title offers as the window's target (docs/target-switching.md §3).
+	// An actor the target dropdown offers as the window's target (docs/target-switching.md §3).
 	struct TargetChoice
 	{
 		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget
@@ -462,12 +462,12 @@ namespace CaptureWindow
 		std::function<void(const std::string& key)> onGroupRemove;
 		std::function<void()>                       onGroupRestorePresets;
 
-		// Run on the game thread from the Dress page's title, the target dropdown
-		// (docs/target-switching.md §3, §4): onListTargets each time it opens, which hands the
-		// actors it offers back to SetTargets with `ask`; onSwitchTarget with the actor picked
-		// and Live Preview's tick now, which leaves the actor before as the window's close does
-		// and must end by calling Switch() with the new actor's Request, or SetError(). Both
-		// empty leave the title plain.
+		// Run on the game thread from the title of the Dress page and of the Situations page, the
+		// target dropdown (docs/target-switching.md §3, §4): onListTargets each time it opens,
+		// which hands the actors it offers back to SetTargets with `ask`; onSwitchTarget with the
+		// actor picked and Live Preview's tick now, once the Situations page's edits are saved,
+		// which leaves the actor before as the window's close does and must end by calling
+		// Switch() with the new actor's Request, or SetError(). Both empty leave the titles plain.
 		std::function<void(std::uint32_t ask)>                   onListTargets;
 		std::function<void(std::uint32_t actor, bool previewOn)> onSwitchTarget;
 
@@ -556,8 +556,9 @@ namespace CaptureWindow
 	void SetError(const std::string& message);
 
 	// Ends onSwitchTarget: the open window turns to the actor `request` is for, as Open would
-	// build it, on the page it shows (docs/target-switching.md §4), where it stands on the
-	// screen. The old Request's onClose is dropped unrun: the handler left that actor already.
+	// build it, on the page it shows (the Dress page for a window that only saves;
+	// docs/target-switching.md §4), where it stands on the screen. The old Request's onClose is
+	// dropped unrun: the handler left that actor already.
 	// The game freezes or runs as `request.previewOn` says.
 	void Switch(Request request);
 
