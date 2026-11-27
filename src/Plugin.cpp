@@ -1365,23 +1365,6 @@ namespace
 		return std::nullopt;
 	}
 
-	// Why group `key`'s rows cannot be written now (GroupStore::SetRows would refuse), or nullopt.
-	// Asked before a library write that is to give the group the outfit, so nothing is saved for
-	// a request refused.
-	// Contract: game thread.
-	std::optional<std::string> GroupRowsRefusal(const std::string& key)
-	{
-		if (!GroupStore::WasLoaded()) {
-			return Strings::Format(Strings::Text::kFileUnreadable, "groups.json");
-		}
-		const auto& entries = GroupStore::Table().entries;
-		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
-		if (found == entries.end() || found->removed) {
-			return Strings::Get(Strings::Text::kGroupNoLongerExists);
-		}
-		return std::nullopt;
-	}
-
 	// Gives group `key`'s Default library outfit `outfit` (docs/target-switching.md §7) as the
 	// Wardrobe page's Apply gives an actor's (OutfitRows::Give), to the row as the window shows it:
 	// random off, in the place of the outfit of its kind, which the Apply popup named; random on,
@@ -1401,6 +1384,16 @@ namespace
 		}
 		logger::info("Gave outfit {} to the Default of the group {} in groups.json.", outfit, key);
 		return std::nullopt;
+	}
+
+	// The group's name as the window shows it (GroupTable::DisplayName), or "" when the list no
+	// longer holds it.
+	// Contract: game thread.
+	std::string GroupName(const std::string& key)
+	{
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+		return found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};
 	}
 
 	// The line under a group's name: why it dresses no one (UnableNote), or none.
@@ -1619,7 +1612,8 @@ namespace
 				.chests = RebuiltChests(armors),
 				.groups = GroupInfos(),
 				.groupRestoreChanges = GroupRestoreChanges(),
-				.actorSummary = GroupSummary(g_groupTarget) };
+				.actorSummary = GroupSummary(g_groupTarget),
+				.targetName = GroupName(g_groupTarget) };  // renamed on the Groups page or by Restore Presets
 		}
 		const auto                choices = Assignments::ChoicesOf(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
@@ -1667,7 +1661,7 @@ namespace
 				return;
 			}
 			if (save.applyRow && !group.empty()) {
-				if (const auto refusal = GroupRowsRefusal(group)) {
+				if (const auto refusal = GroupStore::CheckRows(group)) {
 					CaptureWindow::SetError(*refusal);
 					return;
 				}
@@ -1854,7 +1848,7 @@ namespace
 			const bool toGroup = apply && edit.applyRow && !group.empty();
 			if (toGroup) {
 				// Before the write, so nothing is saved for a Save and Apply the group cannot take.
-				if (const auto refusal = GroupRowsRefusal(group)) {
+				if (const auto refusal = GroupStore::CheckRows(group)) {
 					CaptureWindow::SetError(*refusal);
 					return;
 				}
@@ -2266,10 +2260,13 @@ namespace
 		};
 	}
 
+	void SwitchToOpenedOn();
+
 	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first and changes
 	// nothing on a refused or failed write; one that took has the NPCs loaded now judged again
 	// (GroupMembers::OnGroupsChanged), who wait while the window is open. The window, still open,
-	// shows the groups as written.
+	// shows the groups as written, the window's group target by its name now; with that group
+	// removed it turns back to the actor it opened on (SwitchToOpenedOn).
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachGroups(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
 	{
@@ -2306,15 +2303,21 @@ namespace
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRemove = [actorID, armors](const std::string& key) {
-			const auto& entries = GroupStore::Table().entries;
-			const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
-			const auto  name = found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};  // read before Remove, which replaces the table
+			const auto name = GroupName(key);  // read before Remove, which replaces the table
 			if (const auto error = GroupStore::Remove(key)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Format(Strings::Text::kHudRemovedGroup, name));
+			if (key == g_groupTarget) {
+				// LeaveTarget clears g_groupTarget once the switch is made; a refused one leaves
+				// the window on the group, saying why, with the lists as written.
+				SwitchToOpenedOn();
+				if (g_groupTarget.empty()) {
+					return;
+				}
+			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRestorePresets = [actorID, armors] {
@@ -2759,6 +2762,14 @@ namespace
 			MovementHold::End();
 		}
 		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby, .unloaded = unloaded });
+	}
+
+	// Turns the open window back to the actor it opened on, as the target dropdown would, after
+	// the group it showed was removed.
+	// Contract: game thread, the window open.
+	void SwitchToOpenedOn()
+	{
+		SwitchTarget(g_openedOn, g_previewTick);  // a group greys Live Preview, so the tick is the last near actor's
 	}
 
 	// Turns the open window to group `key` (docs/target-switching.md §4, §7): the target before is

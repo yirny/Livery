@@ -3084,6 +3084,24 @@ namespace CaptureWindow
 
 	namespace
 	{
+		// The texts that name the window's target (Request::actorName), set as a request starts and
+		// again when a group target is renamed (OutfitList::targetName).
+		// Contract: State::mutex held.
+		void SetTargetTexts(State& state)
+		{
+			const auto& name = state.request.actorName;
+			state.situationsLabel = Strings::Format(Text::kSituationsLabel, name);
+			if (state.request.groupTarget) {
+				state.applyTooltip = Strings::Get(Text::kApplyTooltipGroup);  // nothing moves to a group (BeginGroupApply)
+				state.applyFromPlayerTooltip = state.applyTooltip;
+			} else {
+				state.applyTooltip = Strings::Format(Text::kApplyTooltip, name);
+				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, name);
+			}
+			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
+			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, name);
+		}
+
 		// What Open and Switch set alike: the window shows `a_request`, its pages' ticks, edits,
 		// lists and Live Preview built anew. Open and Switch set the page, the place, the input
 		// and the game's freeze.
@@ -3104,17 +3122,10 @@ namespace CaptureWindow
 			state.updateName.fill('\0');
 			state.updateTab = false;
 			state.chosenOutfit = -1;
-			state.situationsLabel = Strings::Format(Text::kSituationsLabel, state.request.actorName);
 			state.error.clear();
 			state.focusNameField = false;
 			state.status = Status::kEditing;
-			if (state.request.groupTarget) {
-				state.applyTooltip = Strings::Get(Text::kApplyTooltipGroup);  // nothing moves to a group (BeginGroupApply)
-				state.applyFromPlayerTooltip = state.applyTooltip;
-			} else {
-				state.applyTooltip = Strings::Format(Text::kApplyTooltip, state.request.actorName);
-				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, state.request.actorName);
-			}
+			SetTargetTexts(state);
 			SetGroupHeadings(state);
 			// The item lists open in the sort the player last chose on one of them; a list without
 			// the Slot column sorts by Name ascending instead of Slot.
@@ -3150,8 +3161,6 @@ namespace CaptureWindow
 			FillSituationForm(state, state.request.situations);
 			state.groupForm = {};
 			FillGroupForm(state, {});
-			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, state.request.actorName);
-			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, state.request.actorName);
 			state.manageApplyTip.clear();
 			state.editTicked = std::make_unique<bool[]>(state.request.pieces.size());
 			state.editShown.clear();
@@ -3358,6 +3367,10 @@ namespace CaptureWindow
 		request.categories = std::move(a_list.categories);
 		if (!request.saveOnly) {  // a Save only window keeps its line: they dress as they please
 			request.actorSummary = std::move(a_list.actorSummary);
+		}
+		if (!a_list.targetName.empty() && a_list.targetName != request.actorName) {
+			request.actorName = std::move(a_list.targetName);
+			SetTargetTexts(state);
 		}
 		request.dressed = a_list.dressed;
 		request.piecesNotWorn = a_list.piecesNotWorn;
