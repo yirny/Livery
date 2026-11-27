@@ -5,7 +5,8 @@ the decisions below were settled with the user and verified where marked. The pr
 is Livery - Outfit Manager (`livery.dll`, `Livery.ini`, `Livery.log`,
 `Data/SKSE/Plugins/Livery/`). The dressing core is `src/Dressing.cpp`, the
 assignments and co-save `src/Assignments.cpp`, the library `src/Library.cpp`, the trade-menu
-filter `src/TradeFilter.cpp`, the situations and their poll `src/Situations.cpp`.
+filter `src/TradeFilter.cpp`, the situations and their poll `src/Situations.cpp`, the NPC
+groups `src/GroupStore.cpp` and `src/GroupMembers.cpp` (docs/npc-groups.md).
 
 ## 1. Goals, in priority order
 
@@ -449,6 +450,13 @@ would have to be kept in step).
   load and write rules; loaded at `kDataLoaded` after the library, whether or not the
   `[Window] ItemChests` setting (off by default) shows the window's Chests tab. Never named by
   the co-save.
+- NPC groups (docs/npc-groups.md): `groups.json` beside the library (`src/GroupStore.cpp`;
+  the format in `src/GroupTable.h`): every group's name, removed flag and conditions, the
+  presets' and the user's, in the window's order, and the groups' outfit rows by group key
+  then situation key (§4 there). The same load and write rules as the library, each write
+  read back before it is made; loaded at `kDataLoaded` after `SituationStore::Load`, whether
+  or not the `[Window] NpcGroups` setting (off by default) shows the Groups tab and lets
+  groups dress. The co-save names a member's group keys (`GRPM`, §5), never a group's rows.
 - Settings: `Data/SKSE/Plugins/Livery.ini`, written with defaults at first start; keys a newer
   version adds are appended to an existing file, so an update never resets it. Read once at
   start through the profile API; written only by Livery's own file I/O, which edits the file as
@@ -829,7 +837,9 @@ the player (§7), the window's pages (docs/ui-redesign.md, docs/outfit-managemen
 docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable chests`
 setting, off by default) and the user-defined situations (docs/custom-situations.md: the
 conditions, one order for the presets and the user's, the presets' rules editable, behind the
-`Enable custom situations` setting, off by default). Open:
+`Enable custom situations` setting, off by default) and the NPC groups (docs/npc-groups.md:
+the NPCs who fit a group's conditions wear its rows, the Groups tab, a group as the window's
+target, behind the `Enable NPC groups` setting, off by default). Open:
 
 1. Layer outfits (§7 Layers): in `main` since 2026-11-24 (pushed); checked in
    game: an existing save, a situation's layer and `B over A`, its end, the draws and

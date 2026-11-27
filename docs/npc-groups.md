@@ -6,9 +6,9 @@ wears the outfit rows (the Default and the situations) of the groups they fit, m
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Partly built (§11 steps 0 to 6c done): groups dress the NPCs who fit and release them (§6);
-the Groups tab lists, orders, creates, edits, removes and restores them; a group as the
-window's target (7) is not built. What it
+Built and checked in game (§11): groups dress the NPCs who fit and release them (§6); the
+Groups tab lists, orders, creates, edits, removes and restores them; a group is offered as
+the window's target (§9). What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
 situation registry) and layer outfits (docs/design.md §7 Layers).
 
@@ -430,7 +430,8 @@ Each step is a branch from `main`, built, checked and merged before the next.
      (docs/target-switching.md §7); the Wardrobe page's items have no ticks on a group.
      Checked: the Wardrobe page's Apply, the Dress page's Apply (a matching outfit, its popup,
      the Save page for no match), Create and Apply, the members dressed after the close.
-8. docs/design.md, the README and the Nexus page; CLAUDE.md §2.1 gains the `groups.json` rules.
+8. Done: docs/design.md and CLAUDE.md §2.1's `groups.json` rules. The README and the Nexus
+   page are written with the release that ships groups.
 
 To check while building step 4:
 

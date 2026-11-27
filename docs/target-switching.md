@@ -215,5 +215,5 @@ stacked branches, checked in one session.
 5. Done: groups as targets (§6, §7), docs/npc-groups.md's step 7, checked in game.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
-   the README and the Nexus page; CLAUDE.md §2.1 gains the Dress page's write to
-   `groups.json`.
+   the README and the Nexus page. CLAUDE.md §2.1 holds the Dress page's write to
+   `groups.json` (docs/npc-groups.md step 8).
