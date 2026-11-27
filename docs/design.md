@@ -586,6 +586,11 @@ can come later if sharing across characters is wanted.
 - The worn-gear pass's thread (same build): the hook ran once on another thread than the SKSE
   task it queued (likely a door's load), and afterwards on the same thread as its tasks. The
   hook cannot count on the game thread.
+- SKSE tasks' threads (2026-11-28, a debug build): Livery's tasks ran on seven thread IDs that
+  changed almost every second in normal play, the tasks of one frame on the same one, and no
+  two of about 450 ran at once. SKSE runs its queue outside its lock, from two call sites
+  (skse64 `Hooks_Threads.cpp`). "Game thread" in Livery's contracts means one task at a
+  time, never one OS thread: nothing may rely on a thread ID or `thread_local`.
 - A follower going through load doors with the player (2026-11-10, same build and the
   locks' build): three door changes showed no worn-gear pass on the follower, and with their
   only piece removed by console the 3D-load check did not run until the window's close; they

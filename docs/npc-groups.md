@@ -202,7 +202,9 @@ message tells of a member's dressings; the log does.
   Every member whose cell detached is released in that one task, not one per second: their 3D
   goes some seconds later (bandits ~16 s in step 0), and one left waiting could be out of reach
   by then. A member the task cannot find keeps the items until met again, with a warning in
-  the log.
+  the log. A dynamic member (below) in an interior can be missed by that task (§11): they keep
+  the items while out of reach, and after a save no record names them, so Release everyone
+  cannot reach them either.
 - A member who is the player's teammate at the detach's task (`Actor::IsPlayerTeammate`: a
   follower) is not released then: every door detaches their cell, and they load in the next
   one. They are released at the first detach after they stop being one. A follower who stops
@@ -436,14 +438,24 @@ Each step is a branch from `main`, built, checked and merged before the next.
 8. Done: docs/design.md and CLAUDE.md §2.1's `groups.json` rules. The README and the Nexus
    page are written with the release that ships groups.
 
-To check while building step 4:
+Checked in game 2026-11-28, from a debug log on a branch that is not merged
+(`debug/group-checks`):
 
-- A dynamic member met again after a load wears locked copies and has no record: dressing
-  them must not add copies.
+- A dynamic member met again after a load (a `PlaceAtMe` NPC) was dressed with no copy added.
+- A task queued at the detach found the dynamic members outdoors (an encounter's, `PlaceAtMe`
+  ones after a load), but twice not a `PlaceAtMe` one in Dragonsreach after a load:
+  `LookupByID` gave nothing. Met again seconds later, the same FormID was dressed with no new
+  lock: the same NPC, still wearing Livery's items (§6).
+- Leveled guards fit `IsGuardFaction`; unique NPCs fit `CrimeFactionWhiterun`; a leveled NPC's
+  `GetActorBase()->GetSex()` seemed to match the sex shown (bandits of both sexes, by eye).
+- The pending list costs little: the largest attach (Whiterun, 164 events) spent 30 µs in the
+  sinks and 7 µs sorting the lists; judging and dressing one NPC take 0.1–0.2 ms.
+- No two SKSE tasks ran at once in about 450 (docs/design.md §6).
+
+Still to check:
+
 - Whether a respawned leveled NPC keeps its reference with another sex or race.
-- Whether leveled guards are in their hold's crime faction for `Actor::IsInFaction`.
-- Whether `GetActorBase()->GetSex()` is the sex shown for a leveled NPC.
-- The cost of the pending list while a cell attaches (every reference raises both events).
-- Whether a task queued at the detach still finds a dynamic member.
-- Whether two SKSE tasks can run at once: in step 0 they ran on several thread IDs, around
-  loading screens too, while every game-thread contract assumes one at a time.
+- Whether leveled guards are in their hold's crime faction for `Actor::IsInFaction` (a row
+  of that faction alone).
+- Whether a dynamic member in an interior can be released at the detach through the event's
+  own reference, kept until the task runs, where `LookupByID` gives nothing.
