@@ -1365,23 +1365,6 @@ namespace
 		return std::nullopt;
 	}
 
-	// Why group `key`'s rows cannot be written now (GroupStore::SetRows would refuse), or nullopt.
-	// Asked before a library write that is to give the group the outfit, so nothing is saved for
-	// a request refused.
-	// Contract: game thread.
-	std::optional<std::string> GroupRowsRefusal(const std::string& key)
-	{
-		if (!GroupStore::WasLoaded()) {
-			return Strings::Format(Strings::Text::kFileUnreadable, "groups.json");
-		}
-		const auto& entries = GroupStore::Table().entries;
-		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
-		if (found == entries.end() || found->removed) {
-			return Strings::Get(Strings::Text::kGroupNoLongerExists);
-		}
-		return std::nullopt;
-	}
-
 	// Gives group `key`'s Default library outfit `outfit` (docs/target-switching.md §7) as the
 	// Wardrobe page's Apply gives an actor's (OutfitRows::Give), to the row as the window shows it:
 	// random off, in the place of the outfit of its kind, which the Apply popup named; random on,
@@ -1667,7 +1650,7 @@ namespace
 				return;
 			}
 			if (save.applyRow && !group.empty()) {
-				if (const auto refusal = GroupRowsRefusal(group)) {
+				if (const auto refusal = GroupStore::CheckRows(group)) {
 					CaptureWindow::SetError(*refusal);
 					return;
 				}
@@ -1854,7 +1837,7 @@ namespace
 			const bool toGroup = apply && edit.applyRow && !group.empty();
 			if (toGroup) {
 				// Before the write, so nothing is saved for a Save and Apply the group cannot take.
-				if (const auto refusal = GroupRowsRefusal(group)) {
+				if (const auto refusal = GroupStore::CheckRows(group)) {
 					CaptureWindow::SetError(*refusal);
 					return;
 				}

@@ -6,7 +6,7 @@
 //   Forms     - the FormIDs of the groups' factions and races in this game's load order
 //   File      - the checked write that every change goes through
 //   API       - Load / WasLoaded / Table / HostileFactions; Create / Apply / Remove /
-//               RestorePresets / SetRows / ForgetOutfit
+//               RestorePresets / CheckRows / SetRows / ForgetOutfit
 //
 // The file's format and rules are in GroupTable.h.
 #include "PCH.h"
@@ -215,12 +215,25 @@ namespace GroupStore
 		return Commit(GroupTable::RestorePresets(g_table));
 	}
 
-	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows)
+	std::optional<std::string> CheckRows(const std::string& a_key)
 	{
-		auto table = g_table;
-		if (!GroupTable::SetRows(table, a_key, a_rows)) {
+		if (!g_writable) {
+			return Unreadable();
+		}
+		const auto* entry = GroupTable::Find(g_table, a_key);
+		if (!entry || entry->removed) {
 			return Strings::Get(Strings::Text::kGroupNoLongerExists);
 		}
+		return std::nullopt;
+	}
+
+	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows)
+	{
+		if (auto refusal = CheckRows(a_key)) {
+			return refusal;
+		}
+		auto table = g_table;
+		GroupTable::SetRows(table, a_key, a_rows);  // cannot refuse: CheckRows found the group
 		return Commit(std::move(table));
 	}
 

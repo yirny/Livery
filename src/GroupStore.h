@@ -66,6 +66,11 @@ namespace GroupStore
 	// Every preset as installed (GroupTable::RestorePresets).
 	std::optional<std::string> RestorePresets();
 
+	// Why SetRows would refuse group `a_key`'s rows now (the file could not be read at Load, the
+	// group gone or removed), or nullopt. Writes nothing: asked before a library write that is to
+	// give the group an outfit, so nothing is saved for a request refused.
+	std::optional<std::string> CheckRows(const std::string& a_key);
+
 	// Group `a_key`'s rows by the Situations page while the group is the window's target
 	// (docs/target-switching.md §7), each in place of its row for that situation, in the form the
 	// file keeps (GroupTable::StoredForm, with the outfits gone from the library kept before).
