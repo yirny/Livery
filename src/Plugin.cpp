@@ -1386,6 +1386,16 @@ namespace
 		return std::nullopt;
 	}
 
+	// The group's name as the window shows it (GroupTable::DisplayName), or "" when the list no
+	// longer holds it.
+	// Contract: game thread.
+	std::string GroupName(const std::string& key)
+	{
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+		return found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};
+	}
+
 	// The line under a group's name: why it dresses no one (UnableNote), or none.
 	// Contract: game thread.
 	CaptureWindow::ActorSummary GroupSummary(const std::string& key)
@@ -1602,7 +1612,8 @@ namespace
 				.chests = RebuiltChests(armors),
 				.groups = GroupInfos(),
 				.groupRestoreChanges = GroupRestoreChanges(),
-				.actorSummary = GroupSummary(g_groupTarget) };
+				.actorSummary = GroupSummary(g_groupTarget),
+				.targetName = GroupName(g_groupTarget) };  // renamed on the Groups page or by Restore Presets
 		}
 		const auto                choices = Assignments::ChoicesOf(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
@@ -2249,10 +2260,13 @@ namespace
 		};
 	}
 
+	void SwitchToOpenedOn();
+
 	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first and changes
 	// nothing on a refused or failed write; one that took has the NPCs loaded now judged again
 	// (GroupMembers::OnGroupsChanged), who wait while the window is open. The window, still open,
-	// shows the groups as written.
+	// shows the groups as written, the window's group target by its name now; with that group
+	// removed it turns back to the actor it opened on (SwitchToOpenedOn).
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachGroups(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
 	{
@@ -2289,15 +2303,21 @@ namespace
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRemove = [actorID, armors](const std::string& key) {
-			const auto& entries = GroupStore::Table().entries;
-			const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
-			const auto  name = found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};  // read before Remove, which replaces the table
+			const auto name = GroupName(key);  // read before Remove, which replaces the table
 			if (const auto error = GroupStore::Remove(key)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Format(Strings::Text::kHudRemovedGroup, name));
+			if (key == g_groupTarget) {
+				// LeaveTarget clears g_groupTarget once the switch is made; a refused one leaves
+				// the window on the group, saying why, with the lists as written.
+				SwitchToOpenedOn();
+				if (g_groupTarget.empty()) {
+					return;
+				}
+			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRestorePresets = [actorID, armors] {
@@ -2742,6 +2762,14 @@ namespace
 			MovementHold::End();
 		}
 		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby, .unloaded = unloaded });
+	}
+
+	// Turns the open window back to the actor it opened on, as the target dropdown would, after
+	// the group it showed was removed.
+	// Contract: game thread, the window open.
+	void SwitchToOpenedOn()
+	{
+		SwitchTarget(g_openedOn, g_previewTick);  // a group greys Live Preview, so the tick is the last near actor's
 	}
 
 	// Turns the open window to group `key` (docs/target-switching.md §4, §7): the target before is

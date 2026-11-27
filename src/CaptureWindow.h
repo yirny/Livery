@@ -568,6 +568,9 @@ namespace CaptureWindow
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;
+		// The target's name (Request::actorName) when a group target was renamed since, on the
+		// Groups page or by Restore Presets; "" leaves it as it is.
+		std::string targetName;
 	};
 
 	void Open(Request request);

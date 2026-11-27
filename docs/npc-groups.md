@@ -291,6 +291,9 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   the group (the Apply popup's question says `this group`). Apply, Create and Apply and the
   Wardrobe page's Apply give the group's Default (§4). Live Preview shows a group only on the
   actor in view, and the Dress page lists that actor's items (docs/target-switching.md §6, §7).
+  The target group renamed on the Groups tab, by the Edit group popup or Restore Presets, is
+  named anew at once (`OutfitList::targetName`); removed there, the window turns back to the
+  actor it opened on, as the dropdown would, or says why when it cannot take them.
 
 ## 10. Shipped factions and presets
 
