@@ -571,6 +571,9 @@ namespace CaptureWindow
 		// The target's name (Request::actorName) when a group target was renamed since, on the
 		// Groups page or by Restore Presets; "" leaves it as it is.
 		std::string targetName;
+		// A refusal the window shows with the list (the Groups page's Remove of the target group,
+		// when the window cannot turn back to the actor it opened on); "" shows none.
+		std::string error;
 	};
 
 	void Open(Request request);
