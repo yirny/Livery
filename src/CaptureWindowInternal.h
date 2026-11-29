@@ -1006,6 +1006,9 @@ namespace CaptureWindow::Internal
 		// Whether its entries have icons (PickerRow::icon): their names then start past an
 		// icon's room, those without one too, so the names line up.
 		virtual bool HasIcons() const { return false; }
+		// Whether the entry is one of those listed first, a line under the last of them shown.
+		// Contract: those entries come before every other.
+		virtual bool ListedFirst(std::size_t) const { return false; }
 	};
 
 	// The texts of a picker: its popup's ID, the line over the search, the count line's wording

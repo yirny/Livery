@@ -45,6 +45,12 @@ polled.
 
 - Faction rows may repeat (a Whiterun guard: `IsGuardFaction` AND `CrimeFactionWhiterun`, two
   rows); Sex and Race once each.
+- Current Follower (`GroupFactions::kCurrentFollower`, stored as Skyrim.esm's
+  CurrentFollowerFaction) holds while the NPC is the player's teammate
+  (`Actor::IsPlayerTeammate`, as the hotkey's access tiers tell followers), not by the faction:
+  follower mods may not use it. Read as any
+  condition, so a follower taken on or dismissed is judged again at their next attach or 3D
+  load (§5); a follower assigned by hand fits no group.
 - A form whose plugin is not loaded stays in the file and never holds, as a situation's.
 - A group with no row fits no one. A group for everyone holds `Sex is any of male, female`.
 - Evaluation takes the sex, the race and a faction predicate as plain values, so the tests need
@@ -274,13 +280,19 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - **Pickers**: a picker popup (`src/FormPicker.cpp`, `DrawFormPicker` over a
   `FormPickerSource`: search, options, tick rows, the count line, Clear All, Add) is the Add
   spell popup's structure; a faction and a race source join the spells'.
-  - Factions: the shipped list (`GroupFactions::kShipped`: §10's picker factions, the hostile
-    ones, offered only with the setting, and Commoners' DLC soldiers, each under a label in the
-    chosen language), the factions the window's NPC is a member of (`Actor::VisitFactions`,
-    the last rank 0 or above) by their `TESFullName`, and the factions the existing groups hold.
-    A faction with no name, or on `GroupFactions::kNotOffered` (the game's own, such as Charm
-    Faction), is not offered; one a group holds is still shown there, nameless as its plugin
-    and FormID. Read at Open. No history is kept.
+  - Factions: the shipped list (`GroupFactions::kShipped`: Current Follower, §10's picker
+    factions, the hostile ones, offered only with the setting, and Commoners' DLC soldiers,
+    each under a label in the chosen language), the factions the window's NPC is a member of
+    (`Actor::VisitFactions`, the last rank 0 or above) by their `TESFullName`, and the
+    factions the existing groups hold. A faction with no name, or on
+    `GroupFactions::kNotOffered` (the game's own, such as Charm Faction), is not offered; one
+    a group holds is still shown there, nameless as its plugin and FormID. Read at Open. No
+    history is kept.
+  - When the window's NPC (the actor in view for a group target) is not the player, the
+    factions offered that they are in come first, a line under them: the shipped ones under
+    their labels, Current Follower while they are the player's teammate, then the others
+    (`GroupFormChoice::npc`, `FormPickerSource::ListedFirst`). For the player, none comes
+    first.
   - Races: the playable races (`TESRace` `kPlayable`) and the races the existing groups hold,
     read at Open.
   - A hover gives the form's editor ID when the game keeps one, and its plugin and FormID.
@@ -299,8 +311,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 
 ## 10. Shipped factions and presets
 
-`src/GroupFactions.h`, read from the plugins on 2026-11-20 and 2026-11-24 (editor ID, local
-FormID).
+`src/GroupFactions.h`, read from the plugins on 2026-11-20, 2026-11-24 and 2026-11-29 (editor
+ID, local FormID).
 
 The hostile factions (§7):
 
@@ -353,6 +365,7 @@ Skyrim.esm factions:
 
 | Faction                    | FormID |
 | -------------------------- | ------ |
+| CurrentFollowerFaction     | 05C84E |
 | IsGuardFaction             | 086EEE |
 | ThalmorFaction             | 039F26 |
 | PenitusOculatusFaction     | 02584B |

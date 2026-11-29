@@ -92,6 +92,11 @@ namespace GroupFactions
 		{ "Forsworn", Rule::kFaction, { "Skyrim.esm", 0x043599, "ForswornFaction" } },
 	} };
 
+	// The faction the picker names Current Follower (§3): an NPC is in it while they are the
+	// player's teammate (Actor::IsPlayerTeammate, as the hotkey's access tiers tell followers),
+	// not by the faction itself, which follower mods may not use.
+	inline constexpr FactionRef kCurrentFollower{ "Skyrim.esm", 0x05C84E, "CurrentFollowerFaction" };
+
 	// A faction Livery names by a label of its own, in the chosen language: the plugins name few.
 	struct ShippedFaction
 	{
@@ -99,11 +104,12 @@ namespace GroupFactions
 		Strings::Text label;
 	};
 
-	// Every faction Livery names (§9, §10), in the faction picker's order: soldiers, guilds, the
-	// court, trades, holds, then the hostile ones, which the picker offers only with the hostile
-	// setting. It holds every faction of kHostile, kNotCommoners and kPresets, so the conditions
-	// of every preset show labels.
-	inline constexpr std::array<ShippedFaction, 40> kShipped{ {
+	// Every faction Livery names (§9, §10), in the faction picker's order: followers, soldiers,
+	// guilds, the court, trades, holds, then the hostile ones, which the picker offers only with
+	// the hostile setting. It holds every faction of kHostile, kNotCommoners and kPresets, so the
+	// conditions of every preset show labels.
+	inline constexpr std::array<ShippedFaction, 41> kShipped{ {
+		{ kCurrentFollower, Strings::Text::kFactionCurrentFollower },
 		{ { "Skyrim.esm", 0x086EEE, "IsGuardFaction" }, Strings::Text::kFactionGuards },
 		{ { "Skyrim.esm", 0x02BF9A, "CWImperialFaction" }, Strings::Text::kFactionImperialLegion },
 		{ { "Skyrim.esm", 0x02BF9B, "CWSonsFaction" }, Strings::Text::kFactionStormcloaks },

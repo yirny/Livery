@@ -578,6 +578,7 @@
 	X(kRacesSelected, "{0} races selected")                                                                                                                                    \
 	X(kSelectFaction, "Select at least one faction.")                                                                                                                          \
 	X(kSelectRace, "Select at least one race.")                                                                                                                                \
+	X(kFactionCurrentFollower, "Current Follower")                                                                                                                             \
 	X(kFactionGuards, "Guards")                                                                                                                                                \
 	X(kFactionImperialLegion, "Imperial Legion")                                                                                                                               \
 	X(kFactionStormcloaks, "Stormcloaks")                                                                                                                                      \

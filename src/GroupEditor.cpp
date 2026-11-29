@@ -362,7 +362,8 @@ namespace CaptureWindow::Internal
 
 		// The Add faction or Add race popup's entries (FormPickerSource): the choices of the
 		// condition's kind that are offered (GroupForm::pickerEntries); one the condition lists
-		// already is held, those ticked in GroupForm::picks. A hover gives the choice's tip.
+		// already is held, those ticked in GroupForm::picks. A hover gives the choice's tip. The
+		// factions the window's NPC is in come first in the request, and are listed first.
 		class ChoiceSource final : public FormPickerSource
 		{
 		public:
@@ -400,6 +401,8 @@ namespace CaptureWindow::Internal
 			std::size_t Picked() const override { return state.groupForm.picks.size(); }
 
 			void ClearPicks() override { state.groupForm.picks.clear(); }
+
+			bool ListedFirst(std::size_t a_entry) const override { return ChoiceAt(a_entry).npc; }
 
 		private:
 			const CaptureWindow::GroupFormChoice& ChoiceAt(std::size_t a_entry) const { return choices[state.groupForm.pickerEntries[a_entry]]; }

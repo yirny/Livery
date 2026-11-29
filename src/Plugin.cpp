@@ -1064,23 +1064,10 @@ namespace
 		}
 	}
 
-	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
-	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
-	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold.
-	// Contract: game thread, after kDataLoaded.
-	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
+	// The factions `a_actor` is a member of now. A faction's last rank counts: a change after the
+	// base's (a rank below 0 leaves it).
+	std::vector<RE::TESFaction*> FactionsOf(RE::Actor& a_actor)
 	{
-		const bool                                  hostileAllowed = Settings::HostileGroups();
-		std::vector<CaptureWindow::GroupFormChoice> choices;
-		for (const auto& shipped : GroupFactions::kShipped) {
-			auto form = GroupFactions::FormOf(shipped.faction);
-			form.formID = PieceFile::FormIDOf(form.ref);
-			choices.push_back({ .form = form,
-				.label = Strings::Get(shipped.label),
-				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
-				.offered = form.formID != 0 && (hostileAllowed || !GroupFactions::IsHostile(shipped.faction)) });
-		}
-		// A faction's last rank counts: a change after the base's (a rank below 0 leaves it).
 		std::vector<std::pair<RE::TESFaction*, std::int8_t>> ranks;
 		a_actor.VisitFactions([&ranks](RE::TESFaction* a_faction, std::int8_t a_rank) {
 			if (a_faction) {
@@ -1093,12 +1080,49 @@ namespace
 			}
 			return false;  // every faction
 		});
+		std::vector<RE::TESFaction*> factions;
 		for (const auto& [faction, rank] : ranks) {
-			auto choice = rank >= 0 ? GroupChoiceOf(*faction) : std::nullopt;
+			if (rank >= 0) {
+				factions.push_back(faction);
+			}
+		}
+		return factions;
+	}
+
+	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
+	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
+	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold. When
+	// `a_actor` is an NPC, the offered factions they are in come first, marked
+	// (GroupFormChoice::npc): the shipped ones, Current Follower while they are the player's
+	// teammate (GroupFactions::kCurrentFollower), then the others.
+	// Contract: game thread, after kDataLoaded.
+	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
+	{
+		const bool                                  hostileAllowed = Settings::HostileGroups();
+		const bool                                  npc = !a_actor.IsPlayerRef();
+		const auto                                  factions = FactionsOf(a_actor);
+		std::vector<CaptureWindow::GroupFormChoice> choices;
+		for (const auto& shipped : GroupFactions::kShipped) {
+			auto form = GroupFactions::FormOf(shipped.faction);
+			form.formID = PieceFile::FormIDOf(form.ref);
+			const bool offered = form.formID != 0 && (hostileAllowed || !GroupFactions::IsHostile(shipped.faction));
+			const bool member = GroupFactions::SameFaction(shipped.faction, GroupFactions::kCurrentFollower) ?
+			                        a_actor.IsPlayerTeammate() :
+			                        std::ranges::any_of(factions, [&form](const RE::TESFaction* a_faction) { return a_faction->GetFormID() == form.formID; });
+			choices.push_back({ .form = form,
+				.label = Strings::Get(shipped.label),
+				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
+				.offered = offered,
+				.npc = npc && offered && member });
+		}
+		for (auto* faction : factions) {
+			auto choice = GroupChoiceOf(*faction);
 			if (choice && choice->offered) {  // one not offered needs no label unless a group holds it, added below
+				choice->npc = npc;
 				AddGroupChoice(choices, std::move(*choice));
 			}
 		}
+		std::ranges::stable_partition(choices, [](const CaptureWindow::GroupFormChoice& a_choice) { return a_choice.npc; });
 		AddGroupsForms(choices, GroupRules::Kind::kFaction);
 		return choices;
 	}

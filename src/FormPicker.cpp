@@ -122,9 +122,10 @@ namespace CaptureWindow::Internal
 			ImGui::EndDisabled();
 		}
 
-		// The list: the entries FormPickerState::shown names, a tick row each (DrawPickerRow);
-		// under it the count line (DrawPickerCount), then past the most it lists, a line saying
-		// how many more.
+		// The list: the entries FormPickerState::shown names, a tick row each (DrawPickerRow), a
+		// line under those listed first (FormPickerSource::ListedFirst) when others follow; under
+		// it the count line (DrawPickerCount), then past the most it lists, a line saying how many
+		// more.
 		void DrawPickerList(const FormPickerState& a_picker, FormPickerSource& a_source, const FormPickerTexts& a_texts)
 		{
 			constexpr std::size_t kMaxListed = 100;   // rows listed; more need a longer search
@@ -145,6 +146,9 @@ namespace CaptureWindow::Internal
 					// (SetOutfits) may read the source's list again while the popup is open.
 					if (a_picker.shown[i] >= a_source.Count()) {
 						continue;
+					}
+					if (i > 0 && a_source.ListedFirst(a_picker.shown[i - 1]) && !a_source.ListedFirst(a_picker.shown[i])) {
+						ImGui::Separator();
 					}
 					ImGui::PushID(static_cast<int>(i));
 					DrawPickerRow(a_source, a_picker.shown[i]);
