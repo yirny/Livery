@@ -608,6 +608,17 @@ namespace CaptureWindow::Internal
 		return TickedPieces(a_state).size();
 	}
 
+	// Whether Apply could give the Dress page's ticks and they are not those last dressed or given
+	// (State::appliedTicks): Exit or a pick in the target dropdown asks first then.
+	bool HasUnappliedTicks(const State& a_state)
+	{
+		if (a_state.request.saveOnly || !a_state.request.onApply) {
+			return false;
+		}
+		const auto ticked = TickedPieces(a_state);
+		return !ticked.empty() && ticked != a_state.appliedTicks;
+	}
+
 	// Pieces someone carries, and the list's other ones.
 	bool IsListed(const State& a_state, const PieceList& a_list, std::size_t a_piece)
 	{
@@ -934,7 +945,8 @@ namespace CaptureWindow::Internal
 
 	void RequestLeave(State& a_state, PendingLeave a_leave)
 	{
-		if (a_state.page == Page::kManage && HasManageEdits(a_state)) {
+		const bool unapplied = a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
+		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || unapplied) {
 			a_state.leave = a_leave;
 			a_state.openLeave = true;  // the page opens the alert in its own ID scope
 			return;
@@ -2106,6 +2118,11 @@ namespace CaptureWindow::Internal
 	{
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
+		a_state.applying = true;
+		// Started by the alert's Apply: its leave follows once this took (FinishLeave).
+		if (std::exchange(a_state.applyThenLeave, false) && a_state.leave) {
+			a_state.leaveAfterSave = true;
+		}
 		auto pieces = BaseTicks(a_state);
 		auto fromPlayer = TickedFromPlayer(a_state);
 		auto layer = LayerApplyOf(a_state);
@@ -2309,8 +2326,54 @@ namespace CaptureWindow::Internal
 		return row ? outfit.id : 0;
 	}
 
+	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, then Apply
+	// (LeaveChoice::kSave), Exit (Discard Changes for a pick in the target dropdown) and Back.
+	// Back and Escape forget the leave; the page acts on the other two. Apply plays no sound:
+	// the page's Apply it starts plays its own.
+	LeaveChoice DrawApplyChangesPopup(State& a_state)
+	{
+		if (!BeginModal(kApplyChangesPopup)) {
+			return LeaveChoice::kNone;
+		}
+		if (!a_state.leave) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return LeaveChoice::kNone;
+		}
+		const char* applyLabel = Strings::Get(Text::kApply);
+		const char* leaveLabel = Strings::Get(a_state.leave->exit ? Text::kExit : Text::kDiscardChanges);
+		const char* backLabel = Strings::Get(Text::kBack);
+		ImGui::TextUnformatted(Strings::Get(Text::kApplyYourChanges));
+		BeginButtonRow({ applyLabel, leaveLabel, backLabel });
+		const bool apply = Theme::Button(applyLabel);
+		ImGui::SameLine();
+		const bool leave = Theme::Button(leaveLabel);
+		ImGui::SameLine();
+		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		auto choice = LeaveChoice::kNone;
+		if (apply) {
+			choice = LeaveChoice::kSave;
+		} else if (leave) {
+			choice = LeaveChoice::kDiscard;
+			QueueMenuSound(kOkSound);
+		} else if (back) {
+			choice = LeaveChoice::kBack;
+			QueueMenuSound(kCancelSound);
+			a_state.leave.reset();
+		}
+		if (choice != LeaveChoice::kNone) {
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return choice;
+	}
+
 	void DrawCapturePage(State& a_state)
 	{
+		if (std::exchange(a_state.openLeave, false)) {
+			ImGui::OpenPopup(kApplyChangesPopup);
+		}
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		const auto list = InventoryPieces(a_state);
 		DrawPieceRows(a_state, list);
@@ -2321,7 +2384,7 @@ namespace CaptureWindow::Internal
 		DrawPreviewToggle(a_state, list);
 		const bool restore = DrawRestoreLink(a_state);
 		DrawInViewToggle(a_state, list);
-		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore);
+		auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore);
 		EndButtonRow();
 		ImGui::EndDisabled();
 
@@ -2341,6 +2404,18 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
+		}
+		switch (DrawApplyChangesPopup(a_state)) {
+		case LeaveChoice::kSave:
+			a_state.applyThenLeave = true;
+			action = CaptureAction::kApply;
+			break;
+		case LeaveChoice::kDiscard:
+			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
+			break;
+		case LeaveChoice::kBack:
+		case LeaveChoice::kNone:
+			break;
 		}
 
 		switch (action) {
@@ -2373,11 +2448,17 @@ namespace CaptureWindow::Internal
 			ImGui::OpenPopup(kRestorePopup);
 			break;
 		case CaptureAction::kExit:
-			QueueMenuSound(kCancelSound);
-			RequestCancel();
+			RequestLeave(a_state, { .exit = true });
 			break;
 		case CaptureAction::kNone:
 			break;
+		}
+		// An Apply the alert started takes its leave (RequestApply) at once or from its popup
+		// (DrawApplyPopup, DrawGroupApplyPopup); cancelled there, or gone to the Save page instead
+		// (BeginGroupApply), it leaves nothing to follow.
+		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup)) {
+			a_state.applyThenLeave = false;
+			a_state.leave.reset();
 		}
 	}
 
@@ -3131,6 +3212,8 @@ namespace CaptureWindow
 					state.wornPieces.push_back(i);
 				}
 			}
+			state.appliedTicks = state.wornPieces;  // the ticks just set
+			state.applying = false;
 			// The Update tab's name is filled when an outfit is chosen (ChooseOutfit).
 			RestartCreateTab(state);
 			state.updateName.fill('\0');
@@ -3168,6 +3251,7 @@ namespace CaptureWindow
 			state.leave.reset();
 			state.leaveAfterSave = false;
 			state.openLeave = false;
+			state.applyThenLeave = false;
 			state.autosaveAt = 0.0;
 			state.quietSave = false;
 			state.popupAfterSave = nullptr;
@@ -3316,6 +3400,7 @@ namespace CaptureWindow
 		if (state.status == Status::kSaving) {
 			state.status = Status::kEditing;
 			state.quietSave = false;
+			state.applying = false;
 			state.error = a_message;
 			state.focusNameField = true;
 		}
@@ -3435,6 +3520,12 @@ namespace CaptureWindow
 				inventory.ticked[i] = false;
 				dropped = true;
 			}
+		}
+		// After a redress, or an Apply that took (one that dresses nobody now included: a far
+		// actor's, a group's), the ticks as they stand are applied (HasUnappliedTicks).
+		const bool applied = std::exchange(state.applying, false) && a_list.error.empty();
+		if (redressed || applied) {
+			state.appliedTicks = TickedPieces(state);
 		}
 		FillManageForm(state, IndexOfOutfit(state, managed));
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it

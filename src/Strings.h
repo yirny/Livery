@@ -132,6 +132,7 @@
 	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
 	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
+	X(kApplyYourChanges, "Apply your changes?")                                                                                                          \
 	X(kApplyToActor, "Apply to {0}")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
