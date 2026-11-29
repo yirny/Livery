@@ -271,7 +271,9 @@
 	X(kSituationListHelpDrag, "Drag a situation by its grip to reorder it.")                                                                                                                                         \
 	X(kDefaultConditions, "Worn where no situation applies,\nand in combat.")                                                                                                                                        \
 	X(kItemsNotInWardrobe, "Items not in the Wardrobe")                                                                                                                                                              \
+	X(kOutfitAllCarriedHint, "All items in this outfit are in your inventory.")                                                                                                                                      \
 	X(kOutfitNotCarriedHint, "Some items in this outfit aren't in your inventory.\nWith \"Dress yourself from inventory only\" on, they won't be equipped.")                                                         \
+	X(kOutfitNoneCarriedHint, "None of this outfit's items are in your inventory.\nWith \"Dress yourself from inventory only\" on, nothing will be equipped.")                                                       \
 	X(kRandomLine, "One of these outfits is picked at random each time this situation begins.")                                                                                                                      \
 	X(kRandomNotWearing, "{0} is not wearing one of them now.")                                                                                                                                                      \
 	X(kRandomAddAnother, "Add another to pick from.")                                                                                                                                                                \

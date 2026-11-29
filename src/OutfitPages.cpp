@@ -199,23 +199,51 @@ namespace CaptureWindow::Internal
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
 	}
 
-	// Whether the player, dressing from their inventory only, would go without one of the items
-	// `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing leaves them off
-	// (FadesNotCarried).
-	bool MissesCarried(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
+	// How many of the items `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing
+	// leaves them off, the player has while dressing from their inventory only (FadesNotCarried):
+	// kGood for all, kCaution for some, kOff for none; kNone when they dress otherwise or nothing
+	// would go on.
+	Theme::MarkDot CarriedDot(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
 	{
 		if (!a_state.request.carriedOnly) {
-			return false;
+			return Theme::MarkDot::kNone;
 		}
-		const auto misses = [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); };
-		return a_excluded && !a_excluded->empty() ? std::ranges::any_of(WornOf(a_state, a_pieces, *a_excluded), misses) : std::ranges::any_of(a_pieces, misses);
+		std::vector<std::size_t>        kept;
+		const std::vector<std::size_t>* worn = &a_pieces;
+		if (a_excluded && !a_excluded->empty()) {
+			kept = WornOf(a_state, a_pieces, *a_excluded);
+			worn = &kept;
+		}
+		if (worn->empty()) {
+			return Theme::MarkDot::kNone;
+		}
+		const auto missing = std::ranges::count_if(*worn, [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); });
+		if (missing == 0) {
+			return Theme::MarkDot::kGood;
+		}
+		return static_cast<std::size_t>(missing) == worn->size() ? Theme::MarkDot::kOff : Theme::MarkDot::kCaution;
+	}
+
+	// The tooltip of a CarriedDot.
+	const char* CarriedDotTooltip(Theme::MarkDot a_dot)
+	{
+		switch (a_dot) {
+		case Theme::MarkDot::kGood:
+			return Strings::Get(Text::kOutfitAllCarriedHint);
+		case Theme::MarkDot::kCaution:
+			return Strings::Get(Text::kOutfitNotCarriedHint);
+		case Theme::MarkDot::kOff:
+			return Strings::Get(Text::kOutfitNoneCarriedHint);
+		default:
+			return nullptr;
+		}
 	}
 
 	// One outfit of the list: its name, and at its right end the marks of the outfit the actor
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
 	// `a_striped` for every second row; with none of its items loaded, kNoLoadedPiece on hover.
-	// On the Situations page, a warning mark while the player would go without one of its items
-	// (MissesCarried, less `a_excluded`).
+	// On the Situations page, a dot for how many of its items the player has (CarriedDot, less
+	// `a_excluded`).
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
 		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
 	{
@@ -230,10 +258,12 @@ namespace CaptureWindow::Internal
 			editedSituations = EditedSituationsText(a_state, outfit.id);
 			situations = &editedSituations;
 		}
+		const auto               dot = a_state.page == Page::kSituations ? CarriedDot(a_state, outfit.pieces, a_excluded) : Theme::MarkDot::kNone;
 		const Theme::OutfitMarks marks{ .current = outfit.id != 0 && (outfit.id == a_state.request.wornOutfit || outfit.id == a_state.request.wornLayer),
 			.defaultOutfit = edited ? OutfitRows::Holds(entries[0].row, outfit.id) : HoldsOutfit(a_state, 0, outfit.id),
 			.situations = a_situationMark && !situations->empty() ? situations->c_str() : nullptr,
-			.warning = ReasonIf(a_state.page == Page::kSituations && MissesCarried(a_state, outfit.pieces, a_excluded), Strings::Get(Text::kOutfitNotCarriedHint)) };
+			.dot = dot,
+			.dotTooltip = CarriedDotTooltip(dot) };
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
