@@ -73,6 +73,7 @@
 #include "Strings.h"
 #include "TargetOrder.h"
 #include "TradeFilter.h"
+#include "Utils.h"
 #include "sarrai/FreeCamera.h"
 #include "sarrai/Overlay.h"
 #include "sarrai/Theme.h"
@@ -1005,10 +1006,13 @@ namespace
 		return a_editorID.empty() ? head : std::format("{}\n{}", a_editorID, head);
 	}
 
-	// Whether the picker never offers `a_form` (GroupFactions::kNotOffered).
+	// Whether the picker never offers `a_form` (GroupFactions::kNotOffered), compared as
+	// GroupRules::Form compares.
 	bool NotOffered(const GroupRules::Form& a_form)
 	{
-		return std::ranges::any_of(GroupFactions::kNotOffered, [&a_form](const GroupFactions::FactionRef& a_faction) { return GroupFactions::FormOf(a_faction) == a_form; });
+		return std::ranges::any_of(GroupFactions::kNotOffered, [&a_form](const GroupFactions::FactionRef& a_faction) {
+			return a_faction.localID == a_form.ref.localID && ExampleMod::CaseInsensitiveEqual(a_faction.plugin, a_form.ref.plugin);
+		});
 	}
 
 	// A faction or race as the Edit group popup names it (CaptureWindow::GroupFormChoice): its

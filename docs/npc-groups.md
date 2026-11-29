@@ -285,9 +285,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
     each under a label in the chosen language), the factions the window's NPC is a member of
     (`Actor::VisitFactions`, the last rank 0 or above) by their `TESFullName`, and the
     factions the existing groups hold. A faction with no name, or on
-    `GroupFactions::kNotOffered` (the game's own, such as Charm Faction), is not offered; one
-    a group holds is still shown there, nameless as its plugin and FormID. Read at Open. No
-    history is kept.
+    `GroupFactions::kNotOffered` (§10), is not offered; one a group holds is still shown
+    there, nameless as its plugin and FormID. Read at Open. No history is kept.
   - When the window's NPC (the actor in view for a group target) is not the player, the
     factions offered that they are in come first, a line under them: the shipped ones under
     their labels, Current Follower while they are the player's teammate, then the others
@@ -333,21 +332,12 @@ The hostile factions (§7):
 The presets, in the installed order, top to bottom (the lowest that fits gives a row, §5). Each
 key is the preset's name in English until the user renames it; each condition is one row:
 
-| Key             | Condition                   |
-| --------------- | --------------------------- |
-| Everyone        | Sex is any of male, female  |
-| Commoners       | Faction is none of (below)  |
-| Farmers         | JobFarmerFaction            |
-| Miners          | JobMinerFaction             |
-| Merchants       | JobMerchantFaction          |
-| Innkeepers      | JobInnkeeperFaction         |
-| Blacksmiths     | JobBlacksmithFaction        |
-| Guards          | IsGuardFaction              |
-| Imperial Legion | CWImperialFaction           |
-| Stormcloaks     | CWSonsFaction               |
-| Thalmor         | ThalmorFaction              |
-| Bandits         | BanditFaction (hostile)     |
-| Forsworn        | ForswornFaction (hostile)   |
+| Key       | Condition                  |
+| --------- | -------------------------- |
+| Everyone  | Sex is any of male, female |
+| Commoners | Faction is none of (below) |
+| Guards    | IsGuardFaction             |
+| Bandits   | BanditFaction (hostile)    |
 
 - Commoners: the friendly NPCs who are neither soldiers nor nobles, for rain and cold layers over
   town folk. Its row lists the hostile factions; the soldiers' IsGuardFaction,
@@ -356,8 +346,18 @@ key is the preset's name in English until the user renames it; each condition is
   (0195AD); and the court's JobJarlFaction, JobStewardFaction, JobCourtWizardFaction and
   JobHousecarlFaction, as no faction marks the nobility.
 - Everyone wins over none, for rain and cold layers over every NPC; Commoners over Everyone
-  alone; a trade wins over Merchants, which most shopkeepers are in too.
+  alone.
 - A preset has no outfit, so it dresses no one until the user gives it one.
+
+The factions the picker never offers (§9, `GroupFactions::kNotOffered`), read from the plugins'
+English names on 2026-11-29: those named by the developers' notes or quest codes, which say
+nothing of who an NPC is. They are spell effects (Charm Faction), dialogue factions (`Guard
+Faction (for dialogue)`, the `Dialogue Faction for ... Guards` of seven holds' guards, two of them
+named Falkreath's), switches for the AI and scripts (`Put in this faction to get WI follower
+comments`), the civil war's machinery (`NPC faction (creates hostility to enemy)`,
+`Whiterun Guard Neutral Faction`, forts, allies, field commanders), relations to a party or the
+player, and a quest's own (MQ101, TG02, the Dark Brotherhood's contracts). Factions only
+creatures are in are left out.
 
 The picker's shipped factions (§9, `GroupFactions::kShipped`, each with a label among the
 `LIVERY_STRINGS` texts), besides the hostile ones and Commoners' DLC soldiers, are these

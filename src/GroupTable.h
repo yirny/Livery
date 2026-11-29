@@ -118,10 +118,7 @@ namespace GroupTable
 
 	// The presets' names as installed, in GroupFactions::kPresets' order; in English, its key.
 	inline constexpr std::array<Strings::Text, GroupFactions::kPresets.size()> kPresetNames{ Strings::Text::kGroupPresetEveryone,
-		Strings::Text::kGroupPresetCommoners, Strings::Text::kGroupPresetFarmers, Strings::Text::kGroupPresetMiners, Strings::Text::kGroupPresetMerchants,
-		Strings::Text::kGroupPresetInnkeepers, Strings::Text::kGroupPresetBlacksmiths, Strings::Text::kGroupPresetGuards,
-		Strings::Text::kGroupPresetImperialLegion, Strings::Text::kGroupPresetStormcloaks, Strings::Text::kGroupPresetThalmor,
-		Strings::Text::kGroupPresetBandits, Strings::Text::kGroupPresetForsworn };
+		Strings::Text::kGroupPresetCommoners, Strings::Text::kGroupPresetGuards, Strings::Text::kGroupPresetBandits };
 
 	// The place of the installed preset with key `a_key` in GroupFactions::kPresets, or nullopt.
 	inline std::optional<std::size_t> PresetIndex(std::string_view a_key)

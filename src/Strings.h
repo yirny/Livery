@@ -541,17 +541,8 @@
 	X(kGroupPresetNameReserved, "The name \"{0}\" is reserved for a preset group.")                                                                                            \
 	X(kGroupPresetEveryone, "Everyone")                                                                                                                                        \
 	X(kGroupPresetCommoners, "Commoners")                                                                                                                                      \
-	X(kGroupPresetFarmers, "Farmers")                                                                                                                                          \
-	X(kGroupPresetMiners, "Miners")                                                                                                                                            \
-	X(kGroupPresetMerchants, "Merchants")                                                                                                                                      \
-	X(kGroupPresetInnkeepers, "Innkeepers")                                                                                                                                    \
-	X(kGroupPresetBlacksmiths, "Blacksmiths")                                                                                                                                  \
 	X(kGroupPresetGuards, "Guards")                                                                                                                                            \
-	X(kGroupPresetImperialLegion, "Imperial Legion")                                                                                                                           \
-	X(kGroupPresetStormcloaks, "Stormcloaks")                                                                                                                                  \
-	X(kGroupPresetThalmor, "Thalmor")                                                                                                                                          \
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
-	X(kGroupPresetForsworn, "Forsworn")                                                                                                                                        \
 	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
 	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
 	X(kKindFaction, "Faction")                                                                                                                                                 \
