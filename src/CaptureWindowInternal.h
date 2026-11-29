@@ -50,6 +50,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kRestorePopup = "Restore original outfit?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
+	// The Dress page's alert when Exit or a switch would leave its ticks unapplied (HasUnappliedTicks).
+	constexpr const char* kApplyChangesPopup = "Apply changes?";
 	// Reasons a button is greyed out, shown on hover (and in the empty name field).
 	constexpr Strings::Ref kNeedName{ Strings::Text::kNeedName };
 	constexpr Strings::Ref kNeedPiece{ Strings::Text::kNeedPiece };
@@ -408,8 +410,12 @@ namespace CaptureWindow::Internal
 		std::mutex               mutex;
 		Status                   status = Status::kClosed;
 		CaptureWindow::Request   request;
-		std::unique_ptr<bool[]>  pieceTicked;        // one per request.pieces; bool[] because Theme::TickRow needs bool*
-		std::vector<std::size_t> wornPieces;         // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
+		std::unique_ptr<bool[]>  pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
+		std::vector<std::size_t> wornPieces;   // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
+		// The Dress page's ticks as the window opened, as their last dressing left them, or as an
+		// Apply that took left them (indices, ascending): HasUnappliedTicks compares with them.
+		std::vector<std::size_t> appliedTicks;
+		bool                     applying = false;   // a Dress page Apply runs: its ticks become appliedTicks once it took
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
 		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details
@@ -458,10 +464,12 @@ namespace CaptureWindow::Internal
 		SituationForm            situationForm;
 		std::string              situationsTitle;  // "Situational Outfits for #{Name}"
 		std::string              dressTitle;       // "Dress for #{Name}"
-		// Set while the Wardrobe page's unsaved-changes alert is open, and while a save a leave waits for runs.
+		// Set while the Wardrobe page's unsaved-changes alert or the Dress page's alert is open, and
+		// while a save or an Apply a leave waits for runs.
 		std::optional<PendingLeave> leave;
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
+		bool                        applyThenLeave = false;    // the Dress page's alert chose Apply: the Apply it starts takes the leave (RequestApply)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page or the chest editor saves its edits; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
@@ -627,10 +635,11 @@ namespace CaptureWindow::Internal
 	std::string              QuotedOutfitName(const State& a_state, std::uint32_t a_outfit);
 
 	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
-	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup). The Situations page
-	// and the chest editor save theirs and go once the write took; after a refused write
-	// (State::error) they drop them and go, so a write that keeps failing cannot hold the window
-	// open. Else it goes.
+	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a pick
+	// with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
+	// (kApplyChangesPopup). The Situations page and the chest editor save theirs and go once the
+	// write took; after a refused write (State::error) they drop them and go, so a write that
+	// keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
 	// Goes without asking: closes the window, turns it to `switchTo` (RequestSwitch), or switches
 	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
