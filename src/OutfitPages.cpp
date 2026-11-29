@@ -243,7 +243,8 @@ namespace CaptureWindow::Internal
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
 	// `a_striped` for every second row; with none of its items loaded, kNoLoadedPiece on hover.
 	// On the Situations page, a dot for how many of its items the player has (CarriedDot, less
-	// `a_excluded`).
+	// `a_excluded`); with none of them, the row faded as a piece list's rows not carried, its
+	// reason on hover anywhere but over another mark.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
 		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
 	{
@@ -259,11 +260,14 @@ namespace CaptureWindow::Internal
 			situations = &editedSituations;
 		}
 		const auto               dot = a_state.page == Page::kSituations ? CarriedDot(a_state, outfit.pieces, a_excluded) : Theme::MarkDot::kNone;
+		const bool               faded = dot == Theme::MarkDot::kOff;
 		const Theme::OutfitMarks marks{ .current = outfit.id != 0 && (outfit.id == a_state.request.wornOutfit || outfit.id == a_state.request.wornLayer),
 			.defaultOutfit = edited ? OutfitRows::Holds(entries[0].row, outfit.id) : HoldsOutfit(a_state, 0, outfit.id),
 			.situations = a_situationMark && !situations->empty() ? situations->c_str() : nullptr,
 			.dot = dot,
-			.dotTooltip = CarriedDotTooltip(dot) };
+			.dotTooltip = CarriedDotTooltip(dot),
+			.rowTooltip = faded ? CarriedDotTooltip(dot) : nullptr,
+			.alpha = faded ? kNotCarriedAlpha : 1.0f };
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its

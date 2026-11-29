@@ -247,7 +247,10 @@ outfit for Town any more`.
   `Caution`, tooltip `Some items in this outfit aren't in your inventory.` and `With "Dress
   yourself from inventory only" on, they won't be equipped.`. None: the marks' grey, tooltip
   `None of this outfit's items are in your inventory.` and `With "Dress yourself from
-  inventory only" on, nothing will be equipped.`. Each tooltip's sentences a line each.
+  inventory only" on, nothing will be equipped.`, and the whole row faded as an item list's
+  rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown anywhere on
+  the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and drags as any
+  other. Each tooltip's sentences a line each.
 - A click on an outfit row, here or in the right pane's outfit list, shows the outfit's
   details in the right pane (§5) and puts it on the preview; a click on the outfit whose
   details show goes back, as Back does. Its rows in both panes show as selected meanwhile
