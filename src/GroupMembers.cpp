@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // FILE MAP
-//   Constants   - the player's reference
+//   Constants   - the player's reference, Current Follower's faction
 //   State       - the hold, whether any group can dress, the NPCs the events queued (any
 //                 thread) and those waiting for their turn (game thread)
 //   Judging     - who can be a member, the groups they fit, their merged rows; dressing or
@@ -17,6 +17,7 @@
 
 #include "Assignments.h"
 #include "CaptureWindow.h"
+#include "GroupFactions.h"
 #include "GroupMerge.h"
 #include "GroupRules.h"
 #include "GroupStore.h"
@@ -45,6 +46,10 @@ namespace
 
 	// Skyrim.esm always loads at index 00, so the player's reference is always 0x14.
 	constexpr RE::FormID kPlayerRef = 0x14;
+
+	// Current Follower's FormID (GroupFactions::kCurrentFollower), a Skyrim.esm faction as well.
+	static_assert(GroupFactions::kCurrentFollower.plugin == "Skyrim.esm");
+	constexpr RE::FormID kCurrentFollower = GroupFactions::kCurrentFollower.localID;
 
 	// --- State ----------------------------------------------------------------
 
@@ -104,10 +109,14 @@ namespace
 	}
 
 	// The keys of the groups that can dress and fit them, in the list's order; none for a member
-	// of a hostile faction while the hostile setting is off, whatever else they fit.
+	// of a hostile faction while the hostile setting is off, whatever else they fit. Current
+	// Follower holds for the player's teammate, not by the faction (GroupFactions::kCurrentFollower).
 	std::vector<std::string> FittingGroups(RE::Actor& a_actor)
 	{
 		const auto inFaction = [&a_actor](std::uint32_t a_faction) {
+			if (a_faction == kCurrentFollower) {
+				return a_actor.IsPlayerTeammate();
+			}
 			const auto* faction = RE::TESForm::LookupByID<RE::TESFaction>(a_faction);
 			return faction && a_actor.IsInFaction(faction);
 		};

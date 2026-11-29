@@ -167,7 +167,7 @@ outfit for Town any more`.
 
 - The third tab of the tab column (docs/outfit-management-ui.md §3): the star, point down,
   that marks a situational outfit in the outfit list, tooltip `Situations`.
-- Title `Situational Outfits (#{Name})` after the star, no summary line. Two panes as on the Wardrobe page:
+- Title `Situational Outfits for #{Name}` after the star, no summary line. Two panes as on the Wardrobe page:
   the Situation List (§4) on the left, the outfit list or an outfit's details (§5) on the
   right. A situation's settings are in its Edit situation popup (§5), opened by its heading's
   Edit.

@@ -32,12 +32,14 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
 
 ## 3. Target dropdown
 
-- The title of the Dress page and of the Situations page (`#{Name}`) is a dropdown, same font
+- The title of the Dress page and of the Situations page (`Dress for #{Name}`,
+  `Situational Outfits for #{Name}`) is a dropdown, its rows the names alone, same font
   and size as the title today (`Theme::BeginHeadingDropdown`: the title, then the skin's
   dropdown arrow). No other page has one. A window that only saves (`Request::saveOnly`) has
-  it on its Dress page.
+  it on its Dress page. A group's name in the title follows the Groups tab's icon
+  (`HeadingIcon::kPeople`), in the palette's emphasis as the Edit group popup's heading.
 - Its list: actors first, then a separator line, then the groups not removed (only with
-  `Request::offersGroups`). The target now is marked. The list is built once, as the dropdown
+  `Request::offersGroups`), each after the Groups tab's icon. The target now is marked. The list is built once, as the dropdown
   opens (`Request::onListTargets`, answered through `CaptureWindow::SetTargets`); taller than
   the screen allows, it scrolls. The order is `src/TargetOrder.h`'s.
 - Near actors offered, in this order, nobody twice:

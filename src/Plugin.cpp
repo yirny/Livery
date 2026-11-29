@@ -73,6 +73,7 @@
 #include "Strings.h"
 #include "TargetOrder.h"
 #include "TradeFilter.h"
+#include "Utils.h"
 #include "sarrai/FreeCamera.h"
 #include "sarrai/Overlay.h"
 #include "sarrai/Theme.h"
@@ -1005,10 +1006,13 @@ namespace
 		return a_editorID.empty() ? head : std::format("{}\n{}", a_editorID, head);
 	}
 
-	// Whether the picker never offers `a_form` (GroupFactions::kNotOffered).
+	// Whether the picker never offers `a_form` (GroupFactions::kNotOffered), compared as
+	// GroupRules::Form compares.
 	bool NotOffered(const GroupRules::Form& a_form)
 	{
-		return std::ranges::any_of(GroupFactions::kNotOffered, [&a_form](const GroupFactions::FactionRef& a_faction) { return GroupFactions::FormOf(a_faction) == a_form; });
+		return std::ranges::any_of(GroupFactions::kNotOffered, [&a_form](const GroupFactions::FactionRef& a_faction) {
+			return a_faction.localID == a_form.ref.localID && ExampleMod::CaseInsensitiveEqual(a_faction.plugin, a_form.ref.plugin);
+		});
 	}
 
 	// A faction or race as the Edit group popup names it (CaptureWindow::GroupFormChoice): its
@@ -1064,23 +1068,10 @@ namespace
 		}
 	}
 
-	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
-	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
-	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold.
-	// Contract: game thread, after kDataLoaded.
-	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
+	// The factions `a_actor` is a member of now. A faction's last rank counts: a change after the
+	// base's (a rank below 0 leaves it).
+	std::vector<RE::TESFaction*> FactionsOf(RE::Actor& a_actor)
 	{
-		const bool                                  hostileAllowed = Settings::HostileGroups();
-		std::vector<CaptureWindow::GroupFormChoice> choices;
-		for (const auto& shipped : GroupFactions::kShipped) {
-			auto form = GroupFactions::FormOf(shipped.faction);
-			form.formID = PieceFile::FormIDOf(form.ref);
-			choices.push_back({ .form = form,
-				.label = Strings::Get(shipped.label),
-				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
-				.offered = form.formID != 0 && (hostileAllowed || !GroupFactions::IsHostile(shipped.faction)) });
-		}
-		// A faction's last rank counts: a change after the base's (a rank below 0 leaves it).
 		std::vector<std::pair<RE::TESFaction*, std::int8_t>> ranks;
 		a_actor.VisitFactions([&ranks](RE::TESFaction* a_faction, std::int8_t a_rank) {
 			if (a_faction) {
@@ -1093,12 +1084,49 @@ namespace
 			}
 			return false;  // every faction
 		});
+		std::vector<RE::TESFaction*> factions;
 		for (const auto& [faction, rank] : ranks) {
-			auto choice = rank >= 0 ? GroupChoiceOf(*faction) : std::nullopt;
+			if (rank >= 0) {
+				factions.push_back(faction);
+			}
+		}
+		return factions;
+	}
+
+	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
+	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
+	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold. When
+	// `a_actor` is an NPC, the offered factions they are in come first, marked
+	// (GroupFormChoice::npc): the shipped ones, Current Follower while they are the player's
+	// teammate (GroupFactions::kCurrentFollower), then the others.
+	// Contract: game thread, after kDataLoaded.
+	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
+	{
+		const bool                                  hostileAllowed = Settings::HostileGroups();
+		const bool                                  npc = !a_actor.IsPlayerRef();
+		const auto                                  factions = FactionsOf(a_actor);
+		std::vector<CaptureWindow::GroupFormChoice> choices;
+		for (const auto& shipped : GroupFactions::kShipped) {
+			auto form = GroupFactions::FormOf(shipped.faction);
+			form.formID = PieceFile::FormIDOf(form.ref);
+			const bool offered = form.formID != 0 && (hostileAllowed || !GroupFactions::IsHostile(shipped.faction));
+			const bool member = GroupFactions::SameFaction(shipped.faction, GroupFactions::kCurrentFollower) ?
+			                        a_actor.IsPlayerTeammate() :
+			                        std::ranges::any_of(factions, [&form](const RE::TESFaction* a_faction) { return a_faction->GetFormID() == form.formID; });
+			choices.push_back({ .form = form,
+				.label = Strings::Get(shipped.label),
+				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
+				.offered = offered,
+				.npc = npc && offered && member });
+		}
+		for (auto* faction : factions) {
+			auto choice = GroupChoiceOf(*faction);
 			if (choice && choice->offered) {  // one not offered needs no label unless a group holds it, added below
+				choice->npc = npc;
 				AddGroupChoice(choices, std::move(*choice));
 			}
 		}
+		std::ranges::stable_partition(choices, [](const CaptureWindow::GroupFormChoice& a_choice) { return a_choice.npc; });
 		AddGroupsForms(choices, GroupRules::Kind::kFaction);
 		return choices;
 	}
@@ -1201,16 +1229,24 @@ namespace
 	// While their rows wait for a dressing at their 3D load (Choices::pending) the line says so,
 	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
 	// on them shows the change.
-	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps)
+	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
+	// you wear tells you nothing, as you change it yourself.
+	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps, bool player)
 	{
 		using Strings::Text;
 		if (!choices.dressed) {
+			if (player) {
+				return {};
+			}
 			return { .lead = Strings::Get(choices.pending ? Text::kSummaryNotDressedUntilNearby : Text::kSummaryNotDressed) };
 		}
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
 		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
 		if (!stored && !layer) {
+			if (player) {
+				return {};
+			}
 			return { .lead = Strings::Format(Text::kSummaryDressed, notes) };
 		}
 		const auto row = stored ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
@@ -1625,7 +1661,8 @@ namespace
 			.groups = GroupInfos(),
 			.groupRestoreChanges = GroupRestoreChanges() };
 		if (choices) {
-			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
+			const auto* player = RE::PlayerCharacter::GetSingleton();
+			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps, player && player->GetFormID() == actorID);
 			list.dressed = choices->dressed;
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
@@ -1817,7 +1854,7 @@ namespace
 			};
 		}
 		if (choices) {
-			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
+			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps, actor.IsPlayerRef());
 			request.dressed = choices->dressed;
 			request.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			request.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;

@@ -139,6 +139,7 @@ namespace CaptureWindow
 		std::string label;
 		std::string tip;             // on hover: its editor ID when known, then its plugin and FormID
 		bool        offered = true;  // the picker lists it: loaded, and not a shipped hostile faction while the hostile setting is off
+		bool        npc = false;     // a faction the window's NPC is in: the picker lists these first, a line under them
 	};
 
 	// An actor or an NPC group the target dropdown offers as the window's target

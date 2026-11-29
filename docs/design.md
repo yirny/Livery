@@ -798,8 +798,8 @@ layer comes off when its situation ends, and a layer never goes over a layer.
   that held it does not get its pieces. Update redresses the actor when they wear it as the
   layer too.
 - The window: the flags are ticked on the Save page's Create tab, the Wardrobe page and its
-  Edit page (`Layered outfit`, then `Keep items beneath` under its label, greyed while the
-  first is off; docs/ui-redesign.md §4, docs/outfit-management-ui.md §4) and written by Create and the
+  Edit page (`Layered outfit`, then `Keep items beneath` under its label, shown only while
+  the first is on; docs/ui-redesign.md §4, docs/outfit-management-ui.md §4) and written by Create and the
   Wardrobe page's Save; a flag changed on an outfit the captured actor has redresses them at
   once when another outfit is due, the others at their next dressing. The `Keep items beneath`
   tooltip leaves the body armor rule above unsaid. A layer's icon carries a

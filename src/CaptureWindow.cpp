@@ -1068,26 +1068,23 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// `a_title` over the actor's summary line. With `a_dropdownId` the title is a dropdown
-	// (Theme::BeginHeadingDropdown, its rows `a_rowsWidth` wide): returns whether its popup is
-	// open, which the caller fills and ends (Theme::EndHeadingDropdown).
-	bool DrawSummaryHeading(const char* a_title, const CaptureWindow::ActorSummary& a_summary, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
+	// Calls `a_draw` with the actor's summary line as a heading's subtitle: its plain lead, or
+	// the parts naming the outfit and the situation. Returns what `a_draw` returns.
+	template <class Draw>
+	auto WithSummary(const CaptureWindow::ActorSummary& a_summary, Draw&& a_draw)
 	{
-		constexpr auto kIcon = Theme::HeadingIcon::kBareForm;
 		if (a_summary.outfit.empty()) {
-			if (a_dropdownId) {
-				return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_title, a_summary.lead.c_str(), a_rowsWidth);
-			}
-			Theme::HeadingText(kIcon, a_title, a_summary.lead.c_str());
-			return false;
+			return a_draw(a_summary.lead.c_str());
 		}
 		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr };
 		const auto               runs = RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
-		if (a_dropdownId) {
-			return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_title, runs.Parts(), a_rowsWidth);
-		}
-		Theme::HeadingText(kIcon, a_title, runs.Parts());
-		return false;
+		return a_draw(runs.Parts());
+	}
+
+	// `a_title` over the actor's summary line.
+	void DrawSummaryHeading(const char* a_title, const CaptureWindow::ActorSummary& a_summary)
+	{
+		WithSummary(a_summary, [a_title](auto a_subtitle) { Theme::HeadingText(Theme::HeadingIcon::kBareForm, a_title, a_subtitle); });
 	}
 
 	// The number of the last ask handed to Request::onListTargets, never reset, so an answer
@@ -1095,19 +1092,31 @@ namespace CaptureWindow::Internal
 	std::uint32_t g_targetAsks = 0;
 
 	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
-	// the Situations page's alone. With `a_dropdownId` as DrawSummaryHeading.
+	// the Situations page's alone; a group's name after the Groups tab's icon. With
+	// `a_dropdownId` the title is a dropdown (Theme::BeginHeadingDropdown, its rows `a_rowsWidth`
+	// wide): returns whether its popup is open, which the caller fills and ends
+	// (Theme::EndHeadingDropdown).
 	bool DrawTargetHeading(const State& a_state, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
 	{
 		const auto& request = a_state.request;
-		if (a_state.page != Page::kSituations) {
-			return DrawSummaryHeading(request.actorName.c_str(), request.actorSummary, a_dropdownId, a_rowsWidth);
+		const bool  situations = a_state.page == Page::kSituations;
+		const auto  icon = situations ? Theme::HeadingIcon::kStar : Theme::HeadingIcon::kBareForm;
+		if (!a_dropdownId) {
+			// A group target always has the dropdown (OpenGroupWindow attaches its handlers), so
+			// the plain title names an actor.
+			if (situations) {
+				Theme::HeadingText(icon, a_state.situationsTitle.c_str());
+			} else {
+				DrawSummaryHeading(a_state.dressTitle.c_str(), request.actorSummary);
+			}
+			return false;
 		}
-		constexpr auto kIcon = Theme::HeadingIcon::kStar;
-		if (a_dropdownId) {
-			return Theme::BeginHeadingDropdown(a_dropdownId, kIcon, a_state.situationsTitle.c_str(), nullptr, a_rowsWidth);
+		const auto name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
+		const auto title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
+		if (situations) {
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
 		}
-		Theme::HeadingText(kIcon, a_state.situationsTitle.c_str());
-		return false;
+		return WithSummary(request.actorSummary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
 	}
 
 	// The title of the Dress page and of the Situations page as the target dropdown
@@ -1126,9 +1135,13 @@ namespace CaptureWindow::Internal
 		}
 		const CaptureWindow::TargetChoice                  own{ .name = request.actorName, .current = true };
 		const std::span<const CaptureWindow::TargetChoice> rows = a_state.targetsAnswered ? std::span(a_state.targets) : std::span(&own, 1);
-		float                                              rowsWidth = 0.0f;
+		// A group's row has the Groups tab's icon; the window's target is a group with groupTarget.
+		const auto iconOf = [&request](const CaptureWindow::TargetChoice& a_row) {
+			return !a_row.group.empty() || (a_row.current && request.groupTarget) ? Theme::HeadingIcon::kPeople : Theme::HeadingIcon::kNone;
+		};
+		float rowsWidth = 0.0f;
 		for (const auto& row : rows) {
-			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false));
+			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false, iconOf(row)));
 		}
 
 		BeginPageDisabled(a_state);
@@ -1147,7 +1160,7 @@ namespace CaptureWindow::Internal
 				}
 				ImGui::PushID(static_cast<int>(i));
 				bool chosen = rows[i].current;
-				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false) && !rows[i].current) {
+				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false, iconOf(rows[i])) && !rows[i].current) {
 					picked = rows[i];
 					ImGui::CloseCurrentPopup();
 				}
@@ -3099,6 +3112,7 @@ namespace CaptureWindow
 				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, name);
 			}
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
+			state.dressTitle = Strings::Format(Text::kDressFor, name);
 			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, name);
 		}
 

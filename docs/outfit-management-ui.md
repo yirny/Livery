@@ -6,7 +6,7 @@ the Wardrobe page with Save and Remove, and the redress while the window is open
 Dress page's piece list and the Save page are in docs/ui-redesign.md, the Situations page in
 docs/situation-management-ui.md, the chests in docs/chest-ui.md.
 
-The Dress page is `Page::kCapture` in code, titled `#{Name}`. Docs call it the Dress page;
+The Dress page is `Page::kCapture` in code, titled `Dress for #{Name}`. Docs call it the Dress page;
 code identifiers stay.
 
 Window-wide look: field labels, list headings (folding ones included) and column labels
@@ -269,7 +269,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     (Save's popup lists it as `Layered outfit: on` or `Layered outfit: off`). Apply and its
     popup treat the outfit as what the tick says, since the edits are saved first.
   - `Keep items beneath (?)` under it, its box under the `Layered outfit` label
-    (`DrawKeepBeneathTick`), greyed while `Layered outfit` is off; its help `When items occupy the same body slots:` / `On: Keep the items beneath and
+    (`DrawKeepBeneathTick`), shown only while `Layered outfit` is on (the lines below move
+    up while it is hidden); its help `When items occupy the same body slots:` / `On: Keep the items beneath and
     skip those in this outfit.` / `Off: Equip the items in this outfit, replacing those
     beneath.`): the outfit's `keepBeneath` as edited (design.md §7 Layers), an edit while
     `Layered outfit` is on (Save's popup lists it as `Keep items beneath: on` or `off`, unless

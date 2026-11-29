@@ -9,7 +9,9 @@ dressing itself.
 
 ## 1. Dress page
 
-- Title: `#{Name}`, the actor's name. The summary line under it stays.
+- Title: `Dress for #{Name}`, the actor's name. The summary line under it stays; for the
+  player it names an outfit or is left out (no `Not dressed by Livery right now.` or
+  `Dressed by Livery, 1 extra item worn.`).
 - The piece list is grouped under headings, in this fixed order, a heading with no piece hidden:
   1. `Outfit ("#{Outfit}")`: worn pieces Livery put on from a library outfit,
      named by the outfit worn now (the default's or the worn situation's).

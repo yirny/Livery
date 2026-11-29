@@ -87,8 +87,9 @@
 	X(kEdit, "Edit")                                                                                                                \
 	X(kListSeparator, ", ")
 
-// The Dress page: its item list, Live Preview and its buttons and popups.
+// The Dress page: its title, item list, Live Preview and its buttons and popups.
 #define LIVERY_STRINGS_DRESS(X)                                                                                                                          \
+	X(kDressFor, "Dress for {0}")                                                                                                                        \
 	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                              \
 	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                       \
 	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                   \
@@ -264,7 +265,7 @@
 // in LIVERY_STRINGS_CONDITIONS.
 #define LIVERY_STRINGS_SITUATIONS(X)                                                                                                                                                                                 \
 	X(kSituationsLabel, "SITUATIONS ({0})")                                                                                                                                                                          \
-	X(kSituationalOutfits, "Situational Outfits ({0})")                                                                                                                                                              \
+	X(kSituationalOutfits, "Situational Outfits for {0}")                                                                                                                                                            \
 	X(kNewSituation, "New Situation...")                                                                                                                                                                             \
 	X(kSituationList, "Situation List")                                                                                                                                                                              \
 	X(kSituationListHelp, "Each situation lists the outfits {0} can wear in it.\nThe lowest applicable situation takes priority. Otherwise, the default outfit is worn.")                                            \
@@ -540,17 +541,8 @@
 	X(kGroupPresetNameReserved, "The name \"{0}\" is reserved for a preset group.")                                                                                            \
 	X(kGroupPresetEveryone, "Everyone")                                                                                                                                        \
 	X(kGroupPresetCommoners, "Commoners")                                                                                                                                      \
-	X(kGroupPresetFarmers, "Farmers")                                                                                                                                          \
-	X(kGroupPresetMiners, "Miners")                                                                                                                                            \
-	X(kGroupPresetMerchants, "Merchants")                                                                                                                                      \
-	X(kGroupPresetInnkeepers, "Innkeepers")                                                                                                                                    \
-	X(kGroupPresetBlacksmiths, "Blacksmiths")                                                                                                                                  \
 	X(kGroupPresetGuards, "Guards")                                                                                                                                            \
-	X(kGroupPresetImperialLegion, "Imperial Legion")                                                                                                                           \
-	X(kGroupPresetStormcloaks, "Stormcloaks")                                                                                                                                  \
-	X(kGroupPresetThalmor, "Thalmor")                                                                                                                                          \
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
-	X(kGroupPresetForsworn, "Forsworn")                                                                                                                                        \
 	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
 	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
 	X(kKindFaction, "Faction")                                                                                                                                                 \
@@ -577,6 +569,7 @@
 	X(kRacesSelected, "{0} races selected")                                                                                                                                    \
 	X(kSelectFaction, "Select at least one faction.")                                                                                                                          \
 	X(kSelectRace, "Select at least one race.")                                                                                                                                \
+	X(kFactionCurrentFollower, "Current Follower")                                                                                                                             \
 	X(kFactionGuards, "Guards")                                                                                                                                                \
 	X(kFactionImperialLegion, "Imperial Legion")                                                                                                                               \
 	X(kFactionStormcloaks, "Stormcloaks")                                                                                                                                      \

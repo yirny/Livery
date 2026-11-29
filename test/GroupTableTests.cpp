@@ -18,13 +18,13 @@ namespace
 	using GroupTable::Table;
 
 	// A file with a user's group (its rows for Default, Town and a situation this version does
-	// not know), Bandits renamed and Thalmor removed; the other presets left out.
+	// not know), Bandits renamed and Commoners removed; the other presets left out.
 	constexpr std::string_view kFile = R"({
   "version": 1,
   "nextKey": 3,
   "groups": [
     { "key": "Bandits", "name": "Highwaymen", "removed": false },
-    { "key": "Thalmor", "removed": true },
+    { "key": "Commoners", "removed": true },
     { "key": "user:2", "name": "Whiterun guards", "conditions": [
       { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x086EEE", "name": "Guards" }] },
       { "kind": "sex", "not": false, "values": ["female"] } ] }
@@ -110,7 +110,7 @@ TEST_CASE("A preset's name as installed is reserved for it, as its key or as sho
 {
 	CHECK(GroupTable::IsReservedName("", "guards", French));
 	CHECK(GroupTable::IsReservedName("", "GARDES", French));
-	CHECK(GroupTable::IsReservedName("user:2", "Thalmor", French));  // a removed preset's too
+	CHECK(GroupTable::IsReservedName("user:2", "Commoners", French));  // a removed preset's too
 	CHECK_FALSE(GroupTable::IsReservedName("Guards", "Gardes", French));
 	CHECK_FALSE(GroupTable::IsReservedName("", "Whiterun guards", French));
 }
@@ -132,9 +132,9 @@ TEST_CASE("Restore Presets' lines name each preset that differs, in the list's o
 
 	Find(table, "Guards")->conditions.clear();
 	Find(table, "Guards")->name = "Watch";
-	Find(table, "Miners")->conditions.clear();
+	Find(table, "Everyone")->conditions.clear();
 	const auto lines = GroupTable::RestoreChanges(table);
-	CHECK(lines == std::vector<std::string>{ "Miners: conditions reset", "Watch: name and conditions reset", "Highwaymen: name reset", "Thalmor: restored" });
+	CHECK(lines == std::vector<std::string>{ "Everyone: conditions reset", "Watch: name and conditions reset", "Highwaymen: name reset", "Commoners: restored" });
 }
 
 TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
@@ -207,6 +207,20 @@ TEST_CASE("Every faction the presets hold is shipped with a label, each once", "
 		  static_cast<std::ptrdiff_t>(GroupFactions::kHostile.size()));
 }
 
+TEST_CASE("A faction the picker never offers is listed once and never shipped", "[groups]")
+{
+	using GroupFactions::kNotOffered;
+	for (std::size_t i = 0; i < kNotOffered.size(); ++i) {
+		CHECK_FALSE(kNotOffered[i].plugin.empty());
+		CHECK_FALSE(kNotOffered[i].editorID.empty());
+		for (std::size_t j = i + 1; j < kNotOffered.size(); ++j) {
+			CHECK_FALSE(GroupFactions::SameFaction(kNotOffered[i], kNotOffered[j]));
+		}
+		CHECK_FALSE(std::ranges::any_of(GroupFactions::kShipped,
+			[&](const GroupFactions::ShippedFaction& a_shipped) { return GroupFactions::SameFaction(a_shipped.faction, kNotOffered[i]); }));
+	}
+}
+
 TEST_CASE("An empty file is no file: the presets", "[groups]")
 {
 	Table table;
@@ -222,14 +236,14 @@ TEST_CASE("A file is read with the presets it lacks at the top", "[groups]")
 	REQUIRE(keys.size() == GroupFactions::kPresets.size() + 1);
 	CHECK(keys.front() == "Everyone");
 	CHECK(keys[keys.size() - 3] == "Bandits");
-	CHECK(keys[keys.size() - 2] == "Thalmor");
+	CHECK(keys[keys.size() - 2] == "Commoners");
 	CHECK(keys.back() == "user:2");
-	CHECK(std::ranges::find(keys, "Forsworn") < std::ranges::find(keys, "Bandits"));
+	CHECK(std::ranges::find(keys, "Guards") < std::ranges::find(keys, "Bandits"));
 
 	CHECK(Find(table, "Bandits")->name == "Highwaymen");
 	CHECK(Find(table, "Bandits")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Bandits")).conditions);
-	CHECK(Find(table, "Thalmor")->removed);
-	CHECK(Find(table, "Thalmor")->name == "Thalmor");
+	CHECK(Find(table, "Commoners")->removed);
+	CHECK(Find(table, "Commoners")->name == "Commoners");
 	CHECK(table.nextKey == 3);
 
 	const auto* user = Find(table, "user:2");
@@ -296,7 +310,7 @@ TEST_CASE("Parse refuses the whole file for what it cannot read", "[groups]")
 	CHECK(Refuses(Edited(R"("version": 1)", R"("version": 2)")));
 	CHECK(Refuses(Edited(R"("nextKey": 3,)", "")));
 	CHECK(Refuses(Edited(R"("key": "Bandits")", R"("key": "Pirates")")));
-	CHECK(Refuses(Edited(R"("key": "Thalmor")", R"("key": "Bandits")")));
+	CHECK(Refuses(Edited(R"("key": "Commoners")", R"("key": "Bandits")")));
 	CHECK(Refuses(Edited(R"("nextKey": 3)", R"("nextKey": 2)")));
 	CHECK(Refuses(Edited(R"("name": "Whiterun guards")", R"("name": "highwaymen")")));
 	CHECK(Refuses(Edited(R"("name": "Whiterun guards", )", "")));
@@ -313,8 +327,8 @@ TEST_CASE("Parse refuses the whole file for what it cannot read", "[groups]")
 TEST_CASE("A removed group's name may be another's", "[groups]")
 {
 	Table table;
-	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "thalmor")"), table));
-	CHECK(Find(table, "user:2")->name == "thalmor");
+	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "commoners")"), table));
+	CHECK(Find(table, "user:2")->name == "commoners");
 	CHECK(Refuses(Edited(R"("name": "Whiterun guards")", R"("name": "GUARDS")")));
 }
 
@@ -337,8 +351,8 @@ TEST_CASE("A group can dress with an outfit, while not removed, and hostile only
 	CHECK(GroupTable::CanDress(table, *bandits, true));
 	CHECK_FALSE(GroupTable::CanDress(table, *guards, true));  // no outfit
 
-	table.rows.push_back({ .group = "Thalmor", .situation = "Default", .row = { .outfits = { 2 } } });
-	CHECK_FALSE(GroupTable::CanDress(table, *Find(table, "Thalmor"), true));  // removed
+	table.rows.push_back({ .group = "Commoners", .situation = "Default", .row = { .outfits = { 2 } } });
+	CHECK_FALSE(GroupTable::CanDress(table, *commoners, true));  // removed
 	table.rows.push_back({ .group = "Guards", .situation = "Town", .row = {} });
 	CHECK_FALSE(GroupTable::HasOutfit(table, "Guards"));
 }
@@ -354,7 +368,7 @@ TEST_CASE("A new group goes at the bottom under the next key, its name another's
 
 	GroupTable::AddUser(table, "highwaymen");
 	CHECK(GroupTable::CheckNames(table) == "A group named \"highwaymen\" already exists.");
-	table.entries.back().name = "thalmor";  // a removed preset's
+	table.entries.back().name = "commoners";  // a removed preset's
 	CHECK_FALSE(GroupTable::CheckNames(table));
 	table.entries.back().name = " ";
 	CHECK(GroupTable::CheckNames(table) == "Enter a name.");
@@ -365,13 +379,13 @@ TEST_CASE("Reorder puts the shown groups in order, a removed preset keeping its 
 	Table table;
 	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
 	auto shown = Keys(table);
-	std::erase(shown, "Thalmor");
+	std::erase(shown, "Commoners");
 	std::ranges::reverse(shown);
 	REQUIRE(GroupTable::Reorder(table, shown));
 
 	const auto keys = Keys(table);
 	CHECK(keys.front() == "user:2");
-	CHECK(keys[keys.size() - 2] == "Thalmor");
+	CHECK(keys[keys.size() - 2] == "Commoners");
 	CHECK(keys.back() == "Everyone");
 	CHECK(table.rows.front().group == "user:2");  // the rows follow the list
 	CHECK(table.rows.back().group == "Bandits");
@@ -383,7 +397,7 @@ TEST_CASE("Reorder refuses a list that is not every group not removed", "[groups
 	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
 	const auto before = table;
 	auto       shown = Keys(table);
-	std::erase(shown, "Thalmor");
+	std::erase(shown, "Commoners");
 
 	auto missing = shown;
 	missing.pop_back();
@@ -392,7 +406,7 @@ TEST_CASE("Reorder refuses a list that is not every group not removed", "[groups
 	twice.back() = twice.front();
 	CHECK_FALSE(GroupTable::Reorder(table, twice));
 	auto removed = shown;
-	removed.push_back("Thalmor");
+	removed.push_back("Commoners");
 	CHECK_FALSE(GroupTable::Reorder(table, removed));
 	auto unknown = shown;
 	unknown.back() = "user:9";
@@ -428,7 +442,7 @@ TEST_CASE("Restore Presets brings the presets back as installed, in their places
 
 	CHECK(Keys(restored) == keys);
 	CHECK(Find(restored, "Bandits")->name == "Bandits");
-	CHECK_FALSE(Find(restored, "Thalmor")->removed);
+	CHECK_FALSE(Find(restored, "Commoners")->removed);
 	CHECK(Find(restored, "Guards")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Guards")).conditions);
 	CHECK(Find(restored, "user:2")->name == "Whiterun guards");
 	CHECK(restored.rows == table.rows);
@@ -493,8 +507,8 @@ TEST_CASE("SetRows replaces a group's rows by situation, adds new ones and drops
 	CHECK(table.rows.front().group == "Bandits");
 
 	Table copy = table;
-	CHECK_FALSE(GroupTable::SetRows(table, "Thalmor", rows));  // removed
-	CHECK_FALSE(GroupTable::SetRows(table, "user:7", rows));   // not on the list
+	CHECK_FALSE(GroupTable::SetRows(table, "Commoners", rows));  // removed
+	CHECK_FALSE(GroupTable::SetRows(table, "user:7", rows));     // not on the list
 	CHECK(table == copy);
 
 	Table readBack;

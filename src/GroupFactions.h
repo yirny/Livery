@@ -74,23 +74,18 @@ namespace GroupFactions
 	};
 
 	// The installed order, top to bottom: the lowest that fits gives a row (§5), so Everyone wins
-	// over none, Commoners over Everyone alone, and a trade over Merchants, which most
-	// shopkeepers are in too.
-	inline constexpr std::array<Preset, 13> kPresets{ {
+	// over none and Commoners over Everyone alone.
+	inline constexpr std::array<Preset, 4> kPresets{ {
 		{ "Everyone", Rule::kEveryone },
 		{ "Commoners", Rule::kCommoners },
-		{ "Farmers", Rule::kFaction, { "Skyrim.esm", 0x051591, "JobFarmerFaction" } },
-		{ "Miners", Rule::kFaction, { "Skyrim.esm", 0x051597, "JobMinerFaction" } },
-		{ "Merchants", Rule::kFaction, { "Skyrim.esm", 0x051596, "JobMerchantFaction" } },
-		{ "Innkeepers", Rule::kFaction, { "Skyrim.esm", 0x05091B, "JobInnkeeperFaction" } },
-		{ "Blacksmiths", Rule::kFaction, { "Skyrim.esm", 0x05091D, "JobBlacksmithFaction" } },
 		{ "Guards", Rule::kFaction, { "Skyrim.esm", 0x086EEE, "IsGuardFaction" } },
-		{ "Imperial Legion", Rule::kFaction, { "Skyrim.esm", 0x02BF9A, "CWImperialFaction" } },
-		{ "Stormcloaks", Rule::kFaction, { "Skyrim.esm", 0x02BF9B, "CWSonsFaction" } },
-		{ "Thalmor", Rule::kFaction, { "Skyrim.esm", 0x039F26, "ThalmorFaction" } },
 		{ "Bandits", Rule::kFaction, { "Skyrim.esm", 0x01BCC0, "BanditFaction" } },
-		{ "Forsworn", Rule::kFaction, { "Skyrim.esm", 0x043599, "ForswornFaction" } },
 	} };
+
+	// The faction the picker names Current Follower (§3): an NPC is in it while they are the
+	// player's teammate (Actor::IsPlayerTeammate, as the hotkey's access tiers tell followers),
+	// not by the faction itself, which follower mods may not use.
+	inline constexpr FactionRef kCurrentFollower{ "Skyrim.esm", 0x05C84E, "CurrentFollowerFaction" };
 
 	// A faction Livery names by a label of its own, in the chosen language: the plugins name few.
 	struct ShippedFaction
@@ -99,11 +94,12 @@ namespace GroupFactions
 		Strings::Text label;
 	};
 
-	// Every faction Livery names (§9, §10), in the faction picker's order: soldiers, guilds, the
-	// court, trades, holds, then the hostile ones, which the picker offers only with the hostile
-	// setting. It holds every faction of kHostile, kNotCommoners and kPresets, so the conditions
-	// of every preset show labels.
-	inline constexpr std::array<ShippedFaction, 40> kShipped{ {
+	// Every faction Livery names (§9, §10), in the faction picker's order: followers, soldiers,
+	// guilds, the court, trades, holds, then the hostile ones, which the picker offers only with
+	// the hostile setting. It holds every faction of kHostile, kNotCommoners and kPresets, so the
+	// conditions of every preset show labels.
+	inline constexpr std::array<ShippedFaction, 41> kShipped{ {
+		{ kCurrentFollower, Strings::Text::kFactionCurrentFollower },
 		{ { "Skyrim.esm", 0x086EEE, "IsGuardFaction" }, Strings::Text::kFactionGuards },
 		{ { "Skyrim.esm", 0x02BF9A, "CWImperialFaction" }, Strings::Text::kFactionImperialLegion },
 		{ { "Skyrim.esm", 0x02BF9B, "CWSonsFaction" }, Strings::Text::kFactionStormcloaks },
@@ -146,10 +142,163 @@ namespace GroupFactions
 		{ { "Dragonborn.esm", 0x034FBC, "DLC2CultistFaction" }, Strings::Text::kFactionCultists },
 	} };
 
-	// Factions the picker never offers though they have a name: the game's own, which say nothing
-	// of who an NPC is (Charm Faction, met on the player in game).
-	inline constexpr std::array<FactionRef, 1> kNotOffered{ {
+	// Factions the picker never offers though they have a name, read from the plugins'
+	// English names on 2026-11-29: those whose names are the developers' notes or quest codes,
+	// which say nothing of who an NPC is. Factions only creatures are in are left out, as the
+	// picker never meets them.
+	inline constexpr std::array<FactionRef, 144> kNotOffered{ {
+		// Spell effects (Charm Faction, met on the player in game).
 		{ "Skyrim.esm", 0x08F3E8, "MagicCharmFaction" },
+		{ "Skyrim.esm", 0x09E0C9, "MagicAllegianceFaction" },
+		{ "Dragonborn.esm", 0x01FF1D, "DLC2BendWillFollowerFaction" },
+		// Lines of dialogue: "Guard Faction (for dialogue)", "Dialogue Faction for ... Guards"
+		// (Solitude's and Dragon Bridge's named Falkreath's); a hold's guards are Guards and the hold.
+		{ "Skyrim.esm", 0x02BE3B, "GuardDialogueFaction" },
+		{ "Skyrim.esm", 0x0D27F3, "GuardFactionWindhelm" },
+		{ "Skyrim.esm", 0x0D27F2, "GuardFactionRiften" },
+		{ "Skyrim.esm", 0x03B693, "GuardFactionDawnstar" },
+		{ "Skyrim.esm", 0x0367BA, "GuardFactionHaafingar" },
+		{ "Skyrim.esm", 0x02EBEE, "GuardFactionSolitude" },
+		{ "Skyrim.esm", 0x02EBED, "GuardFactionDragonbridge" },
+		{ "Skyrim.esm", 0x02EBEC, "GuardFactionFalkreath" },
+		{ "Skyrim.esm", 0x0AB7B9, "CWSoldierNoGuardDialogueFaction" },
+		{ "Skyrim.esm", 0x0750B8, "WIFollowerCommentFaction" },
+		{ "Skyrim.esm", 0x071444, "WIKill04ThankFaction" },
+		{ "Skyrim.esm", 0x0F1AC9, "CWBuddies" },
+		{ "Skyrim.esm", 0x0A4A40, "MQ104SonsFaction" },
+		{ "Skyrim.esm", 0x0BA53B, "DialogueOrcHuntersFaction" },
+		{ "Skyrim.esm", 0x0F0A17, "MQSovngardeCombatDialogueFaction" },
+		{ "Skyrim.esm", 0x0BA0B2, "WEThalmorDialogueWithPrisonerFaction" },
+		{ "Skyrim.esm", 0x0B5E12, "WEThalmorDialogueSuspiciousFaction" },
+		{ "Skyrim.esm", 0x04CFA6, "DGIntimidateFaction" },
+		{ "Dawnguard.esm", 0x010EC1, "DLC1DawnguardExteriorGuardFaction" },
+		{ "Dawnguard.esm", 0x00C3CC, "DLC1RadiantQuestgiverTopicFaction" },
+		// Switches for the AI, scenes and scripts.
+		{ "Skyrim.esm", 0x10E4FE, "DummyFaction" },
+		{ "Skyrim.esm", 0x10A195, "NotIsCasualIdles" },
+		{ "Skyrim.esm", 0x01C1EE, "ProtectedFaction" },
+		{ "Skyrim.esm", 0x047A01, "MarriageExcludedFaction" },
+		{ "Skyrim.esm", 0x03692E, "RadiantQuestFaction" },
+		{ "Skyrim.esm", 0x0ABDAE, "WINeverFillAliasesFaction" },
+		{ "Skyrim.esm", 0x01365C, "WINoTavernFaction" },
+		{ "Skyrim.esm", 0x01365B, "WINoGreetingFaction" },
+		{ "Skyrim.esm", 0x038C72, "WICorpseWontTriggerScenes" },
+		{ "Skyrim.esm", 0x09653A, "WINoBodyCleanupFaction" },
+		{ "Skyrim.esm", 0x0D7534, "WIKill04ExclusionFaction" },
+		{ "Skyrim.esm", 0x07038B, "WISpectatorFaction" },
+		{ "Skyrim.esm", 0x0522B6, "WIGenericCrimeFaction" },
+		{ "Skyrim.esm", 0x108232, "dunPOIWitchAniseCrimeFaction" },
+		{ "Skyrim.esm", 0x0BFC5C, "MQWindhelmPalaceAvoidFaction" },
+		{ "Skyrim.esm", 0x091AE6, "DA07MehrunesRazorImmuneFaction" },
+		{ "Skyrim.esm", 0x10FD8E, "SolitudeOpeningPrisonerFaction" },
+		{ "Skyrim.esm", 0x0DAB6D, "SolitudeOpeningFaction" },
+		{ "Skyrim.esm", 0x0B80F9, "WEPrisonerFreedFaction" },
+		{ "Skyrim.esm", 0x0B80FE, "WEPrisonerFreedCombatPrisonerFaction" },
+		{ "Skyrim.esm", 0x0B80FD, "WEPrisonerFreedCombatCaptorFaction" },
+		{ "Dawnguard.esm", 0x01459E, "DLC1VampireSeductionBoostFaction" },
+		{ "Dawnguard.esm", 0x0142E6, "DLC1PotentialVampireFaction" },
+		{ "Dragonborn.esm", 0x0279EB, "DLC2BBReward3Exclude" },
+		{ "Dragonborn.esm", 0x0200E7, "DLC2BendWillImmuneFaction" },
+		// The civil war's machinery: "NPC faction (creates hostility to enemy)", forts, allies,
+		// sieges, field commanders.
+		{ "Skyrim.esm", 0x01C9FD, "CWSonsFactionNPC" },
+		{ "Skyrim.esm", 0x01C9FC, "CWImperialFactionNPC" },
+		{ "Skyrim.esm", 0x0D5EB3, "CWWhiterunGuardNeutralFaction" },
+		{ "Skyrim.esm", 0x04B58F, "CWSonsAlly" },
+		{ "Skyrim.esm", 0x04B58E, "CWImperialAlly" },
+		{ "Skyrim.esm", 0x06BB1E, "CWFortFaction" },
+		{ "Skyrim.esm", 0x0E8261, "CWCastleHideFaction" },
+		{ "Skyrim.esm", 0x08F3FF, "CWPotentialAllyFaction" },
+		{ "Skyrim.esm", 0x08F313, "CWAlliesRiftFaction" },
+		{ "Skyrim.esm", 0x08F312, "CWAlliesEastmarchFaction" },
+		{ "Skyrim.esm", 0x08F311, "CWAlliesWinterholdFaction" },
+		{ "Skyrim.esm", 0x08F310, "CWAlliesPaleFaction" },
+		{ "Skyrim.esm", 0x08F30F, "CWAlliesFalkreathFaction" },
+		{ "Skyrim.esm", 0x08F30E, "CWAlliesWhiterunFaction" },
+		{ "Skyrim.esm", 0x08F30D, "CWAlliesHjaalmarchFaction" },
+		{ "Skyrim.esm", 0x08F30C, "CWAlliesReachFaction" },
+		{ "Skyrim.esm", 0x08F30B, "CWAlliesHaafingarFaction" },
+		{ "Skyrim.esm", 0x0C7B42, "CWAlliesSonsOnlyFaction" },
+		{ "Skyrim.esm", 0x0C7B41, "CWAlliesImperialsOnlyFaction" },
+		{ "Skyrim.esm", 0x077D99, "CWMission07BlackMailedFaction" },
+		{ "Skyrim.esm", 0x0BECF3, "CWFieldCOSuccessfulMissionFaction" },
+		{ "Skyrim.esm", 0x0BECF2, "CWFieldCOFailedMissionFaction" },
+		{ "Skyrim.esm", 0x0BECF1, "CWFieldCOHooksAcceptedFaction" },
+		{ "Skyrim.esm", 0x0BECF0, "CWFieldCOActiveMissionFaction" },
+		{ "Skyrim.esm", 0x0BECEF, "CWFieldCOPotentialMission2Faction" },
+		{ "Skyrim.esm", 0x0BECEE, "CWFieldCOPotentialMission1Faction" },
+		// Whom an NPC is friendly or hostile to, or what the player did to them.
+		{ "Skyrim.esm", 0x0D263E, "PredatorFriendFaction" },
+		{ "Skyrim.esm", 0x0D25A6, "CreatureFriendFaction" },
+		{ "Skyrim.esm", 0x0E0CD9, "BanditAllyFaction" },
+		{ "Skyrim.esm", 0x0E0CDA, "WarlockAllyFaction" },
+		{ "Skyrim.esm", 0x0E0CDB, "DraugrAllyFaction" },
+		{ "Skyrim.esm", 0x05A1A4, "DunPlayerAllyFaction" },
+		{ "Skyrim.esm", 0x0C4DE0, "VampirePCFaction" },
+		{ "Skyrim.esm", 0x037FB2, "WIAssaultedFaction" },
+		{ "Skyrim.esm", 0x0B5E16, "WEThalmorPlayerEnemyFaction" },
+		{ "Skyrim.esm", 0x095FA8, "RiftenRatwayFactionEnemy" },
+		{ "Skyrim.esm", 0x095F80, "RiftenRatwayFactionNeutral" },
+		{ "Skyrim.esm", 0x094001, "RiftenEsbernVaultFaction" },
+		{ "Dawnguard.esm", 0x0142E7, "DLC1TurningIntoVampireFaction" },
+		{ "Dawnguard.esm", 0x00588D, "DLC1PlayerTurnedVampire" },
+		// A quest's own, named by its code or for its scene.
+		{ "Skyrim.esm", 0x10BEDB, "MQ101SoldierFaction" },
+		{ "Skyrim.esm", 0x0F3E6B, "MQ101TemporaryAlduinFaction" },
+		{ "Skyrim.esm", 0x0B4054, "MQ101TemporaryFriendsFaction" },
+		{ "Skyrim.esm", 0x05B4D5, "MQ101CaptiveFaction" },
+		{ "Skyrim.esm", 0x01BC9D, "MQ103SonsOfSkyrimSoldierFaction" },
+		{ "Skyrim.esm", 0x01BC97, "MQ103ImperialSoldierFaction" },
+		{ "Skyrim.esm", 0x054AEC, "MQ104SoldierFaction" },
+		{ "Skyrim.esm", 0x0423A5, "MQ201ExteriorGuardFaction" },
+		{ "Skyrim.esm", 0x042398, "MQ201PartyGuardFaction" },
+		{ "Skyrim.esm", 0x0665E6, "MQ201PartyGuestFaction" },
+		{ "Skyrim.esm", 0x069FAE, "MQ201PartyLoadDoorFaction" },
+		{ "Skyrim.esm", 0x06B2FC, "MQ201ThalmorFooledFaction" },
+		{ "Skyrim.esm", 0x039F27, "MQ201ThalmorCombatFaction" },
+		{ "Skyrim.esm", 0x0B18E2, "DA02GuardFaction" },
+		{ "Skyrim.esm", 0x0B3E60, "DA02EscortedFaction" },
+		{ "Skyrim.esm", 0x0E16CB, "DA16PriestFaction" },
+		{ "Skyrim.esm", 0x07A509, "DA16VaerminaDreamFaction" },
+		{ "Skyrim.esm", 0x07A50A, "DA16VaerminaHostileFaction" },
+		{ "Skyrim.esm", 0x0BA1E9, "DA16OrcDreamFaction" },
+		{ "Skyrim.esm", 0x04D251, "MG03CallerFaction" },
+		{ "Skyrim.esm", 0x0F7F44, "MS08SaadiaFaction" },
+		{ "Skyrim.esm", 0x05633F, "TG02AringothPlayerNeutralFaction" },
+		{ "Skyrim.esm", 0x056340, "TG02AringothPlayerEnemyFaction" },
+		{ "Skyrim.esm", 0x0CAB94, "TG04GulumEiPlayerFriendFaction" },
+		{ "Skyrim.esm", 0x075929, "TG07ValdFactionHatesPlayer" },
+		{ "Skyrim.esm", 0x0DEED6, "TG09NightingaleNeutralFaction" },
+		{ "Skyrim.esm", 0x0DEED5, "TG09NightingaleEnemyFaction" },
+		{ "Skyrim.esm", 0x0F4FDF, "TGTQ04NiranyeAttacksFaction" },
+		{ "Skyrim.esm", 0x03D4D3, "dunRavenscarFaction" },
+		{ "Skyrim.esm", 0x0D059E, "DBGiannaFaction" },
+		{ "Skyrim.esm", 0x0D059D, "DBAttackGiannaFaction" },
+		{ "Skyrim.esm", 0x0C4EB3, "DBAttackPlayerFaction" },
+		{ "Skyrim.esm", 0x0E7C27, "DBCrimeFactionMaro" },
+		{ "Skyrim.esm", 0x0E7B9E, "DBRecuringTarget1CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7B9F, "DBRecuringTarget2CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA0, "DBRecuringTarget3CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA1, "DBRecuringTarget4CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA2, "DBRecuringTarget5CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA3, "DBRecuringTarget6CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA4, "DBRecuringTarget7CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA5, "DBRecuringTarget8CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7BA6, "DBRecuringTarget9CrimeFaction" },
+		{ "Skyrim.esm", 0x0E7B9D, "DBRecuringTarget10CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDE, "DBRecuringContact1CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDD, "DBRecuringContact2CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDC, "DBRecuringContact3CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDB, "DBRecuringContact4CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDA, "DBRecuringContact5CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDD9, "DBRecuringContact6CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDD8, "DBRecuringContact7CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDD7, "DBRecuringContact8CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDD6, "DBRecuringContact9CrimeFaction" },
+		{ "Skyrim.esm", 0x0EDDDF, "DBRecuringContact10CrimeFaction" },
+		{ "Dawnguard.esm", 0x005E37, "DLC1VampireIntroEnemyFaction" },
+		{ "Dragonborn.esm", 0x03D3AE, "DLC2RR01VelethAllyFaction" },
+		{ "Dragonborn.esm", 0x02BC5D, "DLC2MiraakFaction" },
 	} };
 
 	// The same faction: the same plugin and FormID within it.
