@@ -199,23 +199,59 @@ namespace CaptureWindow::Internal
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
 	}
 
-	// Whether the player, dressing from their inventory only, would go without one of the items
-	// `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing leaves them off
-	// (FadesNotCarried).
-	bool MissesCarried(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
+	// How many of an outfit's items the player has while dressing from their inventory only.
+	enum class Carried
+	{
+		kNotShown,  // they dress otherwise, or nothing would go on
+		kAll,
+		kSome,
+		kNone,
+	};
+
+	// How many of the items `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing
+	// leaves them off, the player has (FadesNotCarried).
+	Carried CarriedOf(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
 	{
 		if (!a_state.request.carriedOnly) {
-			return false;
+			return Carried::kNotShown;
 		}
-		const auto misses = [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); };
-		return a_excluded && !a_excluded->empty() ? std::ranges::any_of(WornOf(a_state, a_pieces, *a_excluded), misses) : std::ranges::any_of(a_pieces, misses);
+		std::vector<std::size_t>        kept;
+		const std::vector<std::size_t>* worn = &a_pieces;
+		if (a_excluded && !a_excluded->empty()) {
+			kept = WornOf(a_state, a_pieces, *a_excluded);
+			worn = &kept;
+		}
+		if (worn->empty()) {
+			return Carried::kNotShown;
+		}
+		const auto missing = std::ranges::count_if(*worn, [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); });
+		if (missing == 0) {
+			return Carried::kAll;
+		}
+		return static_cast<std::size_t>(missing) == worn->size() ? Carried::kNone : Carried::kSome;
+	}
+
+	// The tooltip that says how many of an outfit's items the player has (CarriedOf).
+	const char* CarriedTooltip(Carried a_carried)
+	{
+		switch (a_carried) {
+		case Carried::kAll:
+			return Strings::Get(Text::kOutfitAllCarriedHint);
+		case Carried::kSome:
+			return Strings::Get(Text::kOutfitNotCarriedHint);
+		case Carried::kNone:
+			return Strings::Get(Text::kOutfitNoneCarriedHint);
+		default:
+			return nullptr;
+		}
 	}
 
 	// One outfit of the list: its name, and at its right end the marks of the outfit the actor
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
 	// `a_striped` for every second row; with none of its items loaded, kNoLoadedPiece on hover.
-	// On the Situations page, a warning mark while the player would go without one of its items
-	// (MissesCarried, less `a_excluded`).
+	// On the Situations page, how many of its items the player has (CarriedOf, less `a_excluded`):
+	// a green dot for all, a yellow one for some; with none, the row faded as a piece list's rows
+	// not carried, its reason on hover anywhere but over another mark.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
 		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
 	{
@@ -230,10 +266,17 @@ namespace CaptureWindow::Internal
 			editedSituations = EditedSituationsText(a_state, outfit.id);
 			situations = &editedSituations;
 		}
+		const auto               carried = a_state.page == Page::kSituations ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
+		const bool               faded = carried == Carried::kNone;
+		const char*              carriedTooltip = CarriedTooltip(carried);
 		const Theme::OutfitMarks marks{ .current = outfit.id != 0 && (outfit.id == a_state.request.wornOutfit || outfit.id == a_state.request.wornLayer),
 			.defaultOutfit = edited ? OutfitRows::Holds(entries[0].row, outfit.id) : HoldsOutfit(a_state, 0, outfit.id),
 			.situations = a_situationMark && !situations->empty() ? situations->c_str() : nullptr,
-			.warning = ReasonIf(a_state.page == Page::kSituations && MissesCarried(a_state, outfit.pieces, a_excluded), Strings::Get(Text::kOutfitNotCarriedHint)) };
+			.dot = carried == Carried::kAll ? Theme::MarkDot::kGood : carried == Carried::kSome ? Theme::MarkDot::kCaution :
+			                                                                                      Theme::MarkDot::kNone,
+			.dotTooltip = faded ? nullptr : carriedTooltip,
+			.rowTooltip = faded ? carriedTooltip : nullptr,
+			.alpha = faded ? kNotCarriedAlpha : 1.0f };
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
