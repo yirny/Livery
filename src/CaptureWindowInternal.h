@@ -456,7 +456,8 @@ namespace CaptureWindow::Internal
 		std::string              editShownHeading;            // over those nobody carries: "\"#{Outfit}\", \"#{Loaded}\""
 		OutfitBrowser::State     situationBrowser;            // the Situations page's outfit list
 		SituationForm            situationForm;
-		std::string              situationsTitle;  // "Situational Outfits (#{Name})"
+		std::string              situationsTitle;  // "Situational Outfits for #{Name}"
+		std::string              dressTitle;       // "Dress for #{Name}"
 		// Set while the Wardrobe page's unsaved-changes alert is open, and while a save a leave waits for runs.
 		std::optional<PendingLeave> leave;
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
@@ -610,8 +611,8 @@ namespace CaptureWindow::Internal
 	// Returns whether `a_layer` changed; `a_labelX` gets the screen x its label starts at.
 	bool DrawLayerTick(bool& a_layer, float& a_labelX);
 	// The `Keep items beneath` tick with its "(?)", on the next line with its box at `a_x` (the
-	// Layer tick's label, DrawLayerTick), greyed while `a_layer` is off. Returns whether
-	// `a_keepBeneath` changed.
+	// Layer tick's label, DrawLayerTick), drawn only while `a_layer` is on; `a_keepBeneath` keeps
+	// its value while it is hidden. Returns whether `a_keepBeneath` changed.
 	bool DrawKeepBeneathTick(bool& a_keepBeneath, bool a_layer, float a_x);
 	// The pieces of layer `a_layer` and of `a_base` beneath it that are worn together
 	// (OutfitRows::LayerOver, indices into request.pieces), the layer keeping the items beneath

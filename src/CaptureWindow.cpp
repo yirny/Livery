@@ -1100,7 +1100,7 @@ namespace CaptureWindow::Internal
 	{
 		const auto& request = a_state.request;
 		if (a_state.page != Page::kSituations) {
-			return DrawSummaryHeading(request.actorName.c_str(), request.actorSummary, a_dropdownId, a_rowsWidth);
+			return DrawSummaryHeading(a_state.dressTitle.c_str(), request.actorSummary, a_dropdownId, a_rowsWidth);
 		}
 		constexpr auto kIcon = Theme::HeadingIcon::kStar;
 		if (a_dropdownId) {
@@ -3099,6 +3099,7 @@ namespace CaptureWindow
 				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, name);
 			}
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
+			state.dressTitle = Strings::Format(Text::kDressFor, name);
 			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, name);
 		}
 

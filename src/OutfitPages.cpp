@@ -784,14 +784,14 @@ namespace CaptureWindow::Internal
 
 	bool DrawKeepBeneathTick(bool& a_keepBeneath, bool a_layer, float a_x)
 	{
+		if (!a_layer) {
+			return false;
+		}
 		ImGui::SetCursorScreenPos(ImVec2(a_x, ImGui::GetCursorScreenPos().y));
-		ImGui::BeginDisabled(!a_layer);
 		const bool changed = Theme::Checkbox(Strings::Get(Text::kKeepBeneathTick), &a_keepBeneath);
-		ImGui::EndDisabled();
 		if (changed) {
 			QueueMenuSound(kFocusSound);
 		}
-		// Outside the greyed tick, so its help reads while the Layer tick is off too.
 		ImGui::SameLine();
 		ImGui::TextDisabled("(?)");
 		const bool helpHovered = ImGui::IsItemHovered();

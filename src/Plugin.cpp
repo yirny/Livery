@@ -1201,16 +1201,24 @@ namespace
 	// While their rows wait for a dressing at their 3D load (Choices::pending) the line says so,
 	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
 	// on them shows the change.
-	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps)
+	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
+	// you wear tells you nothing, as you change it yourself.
+	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps, bool player)
 	{
 		using Strings::Text;
 		if (!choices.dressed) {
+			if (player) {
+				return {};
+			}
 			return { .lead = Strings::Get(choices.pending ? Text::kSummaryNotDressedUntilNearby : Text::kSummaryNotDressed) };
 		}
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
 		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
 		if (!stored && !layer) {
+			if (player) {
+				return {};
+			}
 			return { .lead = Strings::Format(Text::kSummaryDressed, notes) };
 		}
 		const auto row = stored ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
@@ -1625,7 +1633,8 @@ namespace
 			.groups = GroupInfos(),
 			.groupRestoreChanges = GroupRestoreChanges() };
 		if (choices) {
-			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
+			const auto* player = RE::PlayerCharacter::GetSingleton();
+			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps, player && player->GetFormID() == actorID);
 			list.dressed = choices->dressed;
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
@@ -1817,7 +1826,7 @@ namespace
 			};
 		}
 		if (choices) {
-			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps);
+			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps, actor.IsPlayerRef());
 			request.dressed = choices->dressed;
 			request.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			request.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
