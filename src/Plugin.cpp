@@ -2260,7 +2260,7 @@ namespace
 		};
 	}
 
-	void SwitchToOpenedOn();
+	std::optional<std::string> SwitchToOpenedOn();
 
 	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first and changes
 	// nothing on a refused or failed write; one that took has the NPCs loaded now judged again
@@ -2310,15 +2310,18 @@ namespace
 			}
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Format(Strings::Text::kHudRemovedGroup, name));
+			std::optional<std::string> refusal;
 			if (key == g_groupTarget) {
-				// LeaveTarget clears g_groupTarget once the switch is made; a refused one leaves
-				// the window on the group, saying why, with the lists as written.
-				SwitchToOpenedOn();
-				if (g_groupTarget.empty()) {
+				// A refused switch leaves the window on the group, saying why, with the lists as
+				// written: SetError would not outlast SetOutfits, so the list carries it.
+				refusal = SwitchToOpenedOn();
+				if (!refusal) {
 					return;
 				}
 			}
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+			auto list = CurrentOutfitList(actorID, armors);
+			list.error = refusal.value_or(std::string{});
+			CaptureWindow::SetOutfits(std::move(list));
 		};
 		request.onGroupRestorePresets = [actorID, armors] {
 			if (const auto error = GroupStore::RestorePresets()) {
@@ -2726,14 +2729,14 @@ namespace
 	// movement hold; a far one leaves it, and the camera, on the actor they are on. One without 3D
 	// is taken only while Livery dresses them by the user's assignment and the hotkey gives Full
 	// management (§7). When the hotkey would refuse them now, or they are gone, nothing changes
-	// and the window says why.
+	// and it returns why, for the window to say; nullopt once switched, or with the window closed.
 	// Contract: game thread (SKSE task queued by the window), the window open.
-	void SwitchTarget(RE::FormID target, bool previewOn)
+	std::optional<std::string> SwitchTarget(RE::FormID target, bool previewOn)
 	{
 		// A load closes the window between the pick and this task; holding the new actor then
 		// would outlast the window.
 		if (!CaptureWindow::IsOpen()) {
-			return;
+			return std::nullopt;
 		}
 		auto*       player = RE::PlayerCharacter::GetSingleton();
 		auto*       actor = RE::TESForm::LookupByID<RE::Actor>(target);
@@ -2742,17 +2745,14 @@ namespace
 		const char* name = actor ? actor->GetName() : nullptr;
 		const auto  gone = Strings::Format(Strings::Text::kNoLongerHere, name && *name ? name : Strings::Get(Strings::Text::kNpc));
 		if (!player || !actor || actor->IsDisabled() || (unloaded && !(groups && groups->empty()))) {
-			CaptureWindow::SetError(gone);
-			return;
+			return gone;
 		}
 		const auto access = AccessFor(*actor, true);
 		if (!access) {
-			CaptureWindow::SetError(RefusalText(*actor));
-			return;
+			return RefusalText(*actor);
 		}
 		if (unloaded && *access != Settings::NpcAccess::kFull) {
-			CaptureWindow::SetError(gone);  // Targets no longer offers them
-			return;
+			return gone;  // Targets no longer offers them
 		}
 		g_previewTick = previewOn;
 		const bool nearby = !unloaded && IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
@@ -2762,14 +2762,15 @@ namespace
 			MovementHold::End();
 		}
 		OpenOn(*actor, *access, { .switched = true, .previewOn = nearby && previewOn, .away = !nearby, .unloaded = unloaded });
+		return std::nullopt;
 	}
 
 	// Turns the open window back to the actor it opened on, as the target dropdown would, after
-	// the group it showed was removed.
+	// the group it showed was removed; returns why it could not, as SwitchTarget.
 	// Contract: game thread, the window open.
-	void SwitchToOpenedOn()
+	std::optional<std::string> SwitchToOpenedOn()
 	{
-		SwitchTarget(g_openedOn, g_previewTick);  // a group greys Live Preview, so the tick is the last near actor's
+		return SwitchTarget(g_openedOn, g_previewTick);  // a group greys Live Preview, so the tick is the last near actor's
 	}
 
 	// Turns the open window to group `key` (docs/target-switching.md §4, §7): the target before is
@@ -2805,7 +2806,9 @@ namespace
 		request.onSwitchTarget = [away](std::uint32_t target, const std::string& pickedGroup, bool previewOn) {
 			const bool tick = away ? g_previewTick : previewOn;
 			if (pickedGroup.empty()) {
-				SwitchTarget(target, tick);
+				if (const auto refusal = SwitchTarget(target, tick)) {
+					CaptureWindow::SetError(*refusal);
+				}
 			} else {
 				SwitchToGroup(pickedGroup, tick);
 			}

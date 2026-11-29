@@ -3423,6 +3423,7 @@ namespace CaptureWindow
 			}
 		}
 		FillManageForm(state, IndexOfOutfit(state, managed));
+		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
 		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
 		// while one runs), so this ends its save: the window goes back to the Dress page, as
 		// Back does.

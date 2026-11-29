@@ -220,6 +220,9 @@ namespace GroupStore
 		if (!g_writable) {
 			return Unreadable();
 		}
+		if (auto problem = GroupTable::CheckNames(g_table)) {
+			return problem;  // as Commit refuses: SetRows changes no name
+		}
 		const auto* entry = GroupTable::Find(g_table, a_key);
 		if (!entry || entry->removed) {
 			return Strings::Get(Strings::Text::kGroupNoLongerExists);
