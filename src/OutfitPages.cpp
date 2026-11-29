@@ -199,14 +199,21 @@ namespace CaptureWindow::Internal
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
 	}
 
+	// How many of an outfit's items the player has while dressing from their inventory only.
+	enum class Carried
+	{
+		kNotShown,  // they dress otherwise, or nothing would go on
+		kAll,
+		kSome,
+		kNone,
+	};
+
 	// How many of the items `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing
-	// leaves them off, the player has while dressing from their inventory only (FadesNotCarried):
-	// kGood for all, kCaution for some, kOff for none; kNone when they dress otherwise or nothing
-	// would go on.
-	Theme::MarkDot CarriedDot(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
+	// leaves them off, the player has (FadesNotCarried).
+	Carried CarriedOf(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
 	{
 		if (!a_state.request.carriedOnly) {
-			return Theme::MarkDot::kNone;
+			return Carried::kNotShown;
 		}
 		std::vector<std::size_t>        kept;
 		const std::vector<std::size_t>* worn = &a_pieces;
@@ -215,24 +222,24 @@ namespace CaptureWindow::Internal
 			worn = &kept;
 		}
 		if (worn->empty()) {
-			return Theme::MarkDot::kNone;
+			return Carried::kNotShown;
 		}
 		const auto missing = std::ranges::count_if(*worn, [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); });
 		if (missing == 0) {
-			return Theme::MarkDot::kGood;
+			return Carried::kAll;
 		}
-		return static_cast<std::size_t>(missing) == worn->size() ? Theme::MarkDot::kOff : Theme::MarkDot::kCaution;
+		return static_cast<std::size_t>(missing) == worn->size() ? Carried::kNone : Carried::kSome;
 	}
 
-	// The tooltip of a CarriedDot.
-	const char* CarriedDotTooltip(Theme::MarkDot a_dot)
+	// The tooltip that says how many of an outfit's items the player has (CarriedOf).
+	const char* CarriedTooltip(Carried a_carried)
 	{
-		switch (a_dot) {
-		case Theme::MarkDot::kGood:
+		switch (a_carried) {
+		case Carried::kAll:
 			return Strings::Get(Text::kOutfitAllCarriedHint);
-		case Theme::MarkDot::kCaution:
+		case Carried::kSome:
 			return Strings::Get(Text::kOutfitNotCarriedHint);
-		case Theme::MarkDot::kOff:
+		case Carried::kNone:
 			return Strings::Get(Text::kOutfitNoneCarriedHint);
 		default:
 			return nullptr;
@@ -242,9 +249,9 @@ namespace CaptureWindow::Internal
 	// One outfit of the list: its name, and at its right end the marks of the outfit the actor
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
 	// `a_striped` for every second row; with none of its items loaded, kNoLoadedPiece on hover.
-	// On the Situations page, a dot for how many of its items the player has (CarriedDot, less
-	// `a_excluded`); with none of them, the row faded as a piece list's rows not carried, its
-	// reason on hover anywhere but over another mark.
+	// On the Situations page, how many of its items the player has (CarriedOf, less `a_excluded`):
+	// a green dot for all, a yellow one for some; with none, the row faded as a piece list's rows
+	// not carried, its reason on hover anywhere but over another mark.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
 		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
 	{
@@ -259,14 +266,16 @@ namespace CaptureWindow::Internal
 			editedSituations = EditedSituationsText(a_state, outfit.id);
 			situations = &editedSituations;
 		}
-		const auto               dot = a_state.page == Page::kSituations ? CarriedDot(a_state, outfit.pieces, a_excluded) : Theme::MarkDot::kNone;
-		const bool               faded = dot == Theme::MarkDot::kOff;
+		const auto               carried = a_state.page == Page::kSituations ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
+		const bool               faded = carried == Carried::kNone;
+		const char*              carriedTooltip = CarriedTooltip(carried);
 		const Theme::OutfitMarks marks{ .current = outfit.id != 0 && (outfit.id == a_state.request.wornOutfit || outfit.id == a_state.request.wornLayer),
 			.defaultOutfit = edited ? OutfitRows::Holds(entries[0].row, outfit.id) : HoldsOutfit(a_state, 0, outfit.id),
 			.situations = a_situationMark && !situations->empty() ? situations->c_str() : nullptr,
-			.dot = dot,
-			.dotTooltip = CarriedDotTooltip(dot),
-			.rowTooltip = faded ? CarriedDotTooltip(dot) : nullptr,
+			.dot = carried == Carried::kAll ? Theme::MarkDot::kGood : carried == Carried::kSome ? Theme::MarkDot::kCaution :
+			                                                                                      Theme::MarkDot::kNone,
+			.dotTooltip = faded ? nullptr : carriedTooltip,
+			.rowTooltip = faded ? carriedTooltip : nullptr,
 			.alpha = faded ? kNotCarriedAlpha : 1.0f };
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
