@@ -441,23 +441,26 @@ namespace
 	}
 
 	// Their own clothes beneath what Livery has on them: the armor they wear that is none of the
-	// pieces of `a_assignment` (all they wear without one), and their own copies it took off,
-	// which a dressing puts back on first.
+	// pieces of `a_assignment` (all they wear without one), their own copies it took off, which a
+	// dressing puts back on first, and while their 3D is not loaded their outfit items in the
+	// slots those leave free, which the engine puts on as it loads (Dressing::OutfitItemsBeside).
 	std::vector<RE::TESObjectARMO*> OwnClothes(RE::Actor& a_actor, const Assignment* a_assignment)
 	{
 		auto own = Dressing::WornArmor(a_actor);
-		if (!a_assignment) {
-			return own;
-		}
-		std::erase_if(own, [a_assignment](const RE::TESObjectARMO* a_armor) {
-			const auto id = a_armor->GetFormID();
-			return std::ranges::any_of(a_assignment->pieces, [id](const Dressing::Piece& a_piece) { return a_piece.key.armor == id; });
-		});
-		for (const auto& key : a_assignment->takenOff) {
-			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor);
-			if (armor && std::ranges::find(own, armor) == own.end()) {
-				own.push_back(armor);
+		if (a_assignment) {
+			std::erase_if(own, [a_assignment](const RE::TESObjectARMO* a_armor) {
+				const auto id = a_armor->GetFormID();
+				return std::ranges::any_of(a_assignment->pieces, [id](const Dressing::Piece& a_piece) { return a_piece.key.armor == id; });
+			});
+			for (const auto& key : a_assignment->takenOff) {
+				auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor);
+				if (armor && std::ranges::find(own, armor) == own.end()) {
+					own.push_back(armor);
+				}
 			}
+		}
+		if (!a_actor.Is3DLoaded()) {
+			std::ranges::copy(Dressing::OutfitItemsBeside(a_actor, own), std::back_inserter(own));
 		}
 		return own;
 	}

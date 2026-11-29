@@ -102,6 +102,11 @@ namespace Dressing
 	// went on.
 	std::size_t PutOnOutfitItems(RE::Actor& actor);
 
+	// The outfit items PutOnOutfitItems would put on beside `worn` (the armor they wear), by body
+	// slots, locked or not, each form once; nothing is equipped. The engine puts an NPC's outfit
+	// items on as their 3D loads, so while it is not loaded these are what they would wear.
+	std::vector<RE::TESObjectARMO*> OutfitItemsBeside(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& worn);
+
 	// Puts on again, locked, each piece that was theirs or the player's (not `added`) and
 	// that they no longer carry (taken from them in a menu): a copy of that armor they carry,
 	// else a new plain copy. The piece then names the copy worn. A copy this module added

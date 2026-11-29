@@ -1565,14 +1565,25 @@ namespace
 		return ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered);
 	}
 
-	// `inventory` (CollectArmor) as a dressing for the Default alone would leave it
-	// (Assignments::AtDefaultOf): worn the armor of `at.worn`, those they carry no copy of added
-	// as worn, and Livery's copies that dressing takes back gone. One of their own clothes added
-	// is an outfit copy of theirs Livery took off, which CollectArmor leaves out while unworn, so
-	// it is listed as an outfit item.
+	// `inventory` (CollectArmor), the armor of `actor`, whose 3D is not loaded, as a dressing for
+	// the Default alone would leave it (`at`, Assignments::AtDefaultOf): worn the armor of
+	// `at.worn`, those they carry no copy of added as worn, and Livery's copies that dressing takes
+	// back gone. With nothing of Livery's for them (nullopt) they wear their own clothes: their
+	// worn armor and their outfit items in the slots it leaves free, which the engine puts on as
+	// their 3D loads (Dressing::OutfitItemsBeside), as Assignments' own clothes are read. One of
+	// their own clothes added is an outfit copy of theirs, which CollectArmor leaves out while
+	// unworn, so it is listed as an outfit item. With `log`, a log line counts what they wear.
 	// Contract: game thread.
-	std::vector<InventoryArmor> AtDefaultInventory(std::vector<InventoryArmor> inventory, const Assignments::AtDefault& at)
+	std::vector<InventoryArmor> AtDefaultInventory(RE::Actor& actor, std::vector<InventoryArmor> inventory, std::optional<Assignments::AtDefault> at, bool log = false)
 	{
+		if (!at) {
+			auto own = Dressing::WornArmor(actor);
+			std::ranges::copy(Dressing::OutfitItemsBeside(actor, own), std::back_inserter(own));
+			at.emplace();
+			for (const auto* armor : own) {
+				at->worn.push_back(armor->GetFormID());
+			}
+		}
 		const auto pluginArmor = [](const std::vector<RE::FormID>& ids) {
 			std::vector<RE::TESObjectARMO*> armor;
 			for (const auto id : ids) {
@@ -1584,10 +1595,11 @@ namespace
 			}
 			return armor;
 		};
-		const auto worn = pluginArmor(at.worn);
-		const auto livery = pluginArmor(at.choices.wornArmor);
-		const auto takenBack = pluginArmor(at.takenBack);
-		const auto wears = [&worn](const RE::TESObjectARMO* armor) { return std::ranges::find(worn, armor) != worn.end(); };
+		const auto  worn = pluginArmor(at->worn);
+		const auto  livery = pluginArmor(at->choices.wornArmor);
+		const auto  takenBack = pluginArmor(at->takenBack);
+		const auto  wears = [&worn](const RE::TESObjectARMO* armor) { return std::ranges::find(worn, armor) != worn.end(); };
+		std::size_t outfitItems = 0;
 		std::erase_if(inventory, [&](const InventoryArmor& piece) { return !wears(piece.armor) && std::ranges::find(takenBack, piece.armor) != takenBack.end(); });
 		for (auto& piece : inventory) {
 			piece.worn = wears(piece.armor);
@@ -1597,7 +1609,11 @@ namespace
 			if (std::ranges::find(inventory, armor, &InventoryArmor::armor) == inventory.end()) {
 				const bool own = std::ranges::find(livery, armor) == livery.end();
 				inventory.push_back({ armor, true, CopyMarks{ armor->formEnchanting }, own });
+				outfitItems += own ? 1 : 0;
 			}
+		}
+		if (log) {
+			logger::info("Showing {:08X} as dressed for the Default: {} item(s) worn, {} of their outfit items", actor.GetFormID(), worn.size(), outfitItems);
 		}
 		return inventory;
 	}
@@ -1609,11 +1625,8 @@ namespace
 	{
 		std::size_t skipped = 0;
 		std::size_t substituted = 0;
-		auto        inventory = CollectArmor(actor, skipped, substituted);
 		const auto  at = Assignments::AtDefaultOf(actor);
-		if (at) {
-			inventory = AtDefaultInventory(std::move(inventory), *at);
-		}
+		const auto  inventory = AtDefaultInventory(actor, CollectArmor(actor, skipped, substituted), at);
 		return ActorPiecesOf(at ? std::optional{ at->choices } : std::nullopt, inventory, armors, offered);
 	}
 
@@ -2616,7 +2629,7 @@ namespace
 		// as a dressing for the Default alone would leave them.
 		const auto atDefault = opening.unloaded ? Assignments::AtDefaultOf(actor) : std::nullopt;
 		const auto listed = opening.unloaded ? (atDefault ? std::optional{ atDefault->choices } : std::nullopt) : choices;
-		const auto shownArmor = atDefault ? AtDefaultInventory(inventory, *atDefault) : inventory;
+		const auto shownArmor = opening.unloaded ? AtDefaultInventory(actor, inventory, atDefault, true) : inventory;
 		g_awayActor = opening.unloaded ? actor.GetFormID() : 0;
 		request.unloaded = opening.unloaded;
 		const auto* livery = WornLibraryOutfit(listed);

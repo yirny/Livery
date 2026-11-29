@@ -6,7 +6,7 @@
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
-//               UnlockOutfitCopies / PutOnOutfitItems / Replenish / Upgrade / Release / PutBack /
+//               UnlockOutfitCopies / PutOnOutfitItems / OutfitItemsBeside / Replenish / Upgrade / Release / PutBack /
 //               MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer
 //
 // The inventory helpers follow src/OutfitPreview.cpp, itself from Tailor 3.0's
@@ -638,6 +638,23 @@ namespace Dressing
 			}
 		});
 		return count;
+	}
+
+	std::vector<RE::TESObjectARMO*> OutfitItemsBeside(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& worn)
+	{
+		std::uint32_t taken = 0;  // the body slots of `worn`, then of each outfit item taken
+		for (const auto* armor : worn) {
+			taken |= armor->GetSlotMask().underlying();
+		}
+		std::vector<RE::TESObjectARMO*> items;
+		for (const auto& copy : Copies(actor)) {
+			const auto slots = copy.armor->GetSlotMask().underlying();
+			if (copy.extra->HasType<RE::ExtraOutfitItem>() && IsGear(*copy.armor) && (slots & taken) == 0) {
+				taken |= slots;
+				items.push_back(copy.armor);
+			}
+		}
+		return items;
 	}
 
 	std::size_t Replenish(RE::Actor& actor, std::vector<Piece>& pieces)

@@ -158,9 +158,10 @@ window gets no camera input, as at Open. Game thread.
   the Default alone, worked out without dressing them (`Assignments::AtDefaultOf`, read again
   after each change to their rows): the Default's outfit, its items the row leaves off
   unticked, and its layer under their headings, ticked, those they carry no copy of included;
-  the Default's items not in the wardrobe under `Not in Wardrobe`; with no Default, their own
-  clothes, those Livery took off for a situation's outfit included (`Outfit (Unmanaged)` for
-  outfit items). Livery's copies that dressing would take back are not listed. Under a base
+  the Default's items not in the wardrobe under `Not in Wardrobe`; with no Default, or nothing
+  of Livery's for them, their own clothes, those Livery took off for a situation's outfit
+  included, and their outfit items in the slots the rest leaves free, which the engine puts on
+  as their 3D loads (`Dressing::OutfitItemsBeside`; `Outfit (Unmanaged)` for outfit items). Livery's copies that dressing would take back are not listed. Under a base
   their own armor in slots it leaves free is not read: it shows unticked. A random Default
   shows what they wear for it, else its last pick, else the first on its list. The player's
   armor follows as usual.
