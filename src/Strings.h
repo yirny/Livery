@@ -687,6 +687,8 @@
 	X(kSummaryWearingFor, "Wearing {0} for {1}{2}.")                                                   \
 	X(kSummaryAssignedAs, "Assigned {0} as {1}{2}.")                                                   \
 	X(kSummaryAssignedFor, "Assigned {0} for {1}{2}.")                                                 \
+	X(kSummaryPreviewingAs, "Previewing {0} as {1}{2}.")                                               \
+	X(kSummaryPreviewingFor, "Previewing {0} for {1}{2}.")                                             \
 	X(kGapNotWornOne, ", {0} item not worn")                                                           \
 	X(kGapNotWornMany, ", {0} items not worn")                                                         \
 	X(kGapExtraOne, ", {0} extra item worn")                                                           \

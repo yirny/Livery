@@ -85,6 +85,14 @@ namespace Assignments
 	// Contract: game thread.
 	void MarkPending(RE::FormID a_actor);
 
+	// SetLayerExcluded and TakeOffLayer for layer `a_layer` on row `a_row`, the one AtDefaultOf
+	// shows, not the one they wear now. TakeOffLayerOn on a random row records a draw of none for
+	// that row, which their next dressing keeps while it stays their layer row.
+	// Contract: game thread; their 3D is not loaded. After true AssignAway, ChangeAway or
+	// MarkPending follows, so their next dressing runs even in what is due.
+	bool SetLayerExcludedOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer, const std::vector<RE::FormID>& a_excluded);
+	bool TakeOffLayerOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.
@@ -192,6 +200,24 @@ namespace Assignments
 	// Contract: game thread.
 	Situations::Applicable SituationsNow(RE::Actor& a_actor);
 
+	// What WearFor would put on someone with rows `a_rows` for the situations that apply to them
+	// now (Situations::Evaluate): the base's row and outfit, and the layer's. A random row draws
+	// here and the draw is recorded nowhere; a situation's base with no item loaded gives way to
+	// the Default's. No item is left off. Nothing is dressed or written: Live Preview on the actor
+	// in view as a group's member (docs/target-switching.md §6).
+	struct Wearing
+	{
+		Situations::Situation                row = Situations::Situation::kDefault;  // the base's row
+		std::uint32_t                        outfit = 0;                             // the base; 0 for none
+		std::optional<Situations::Situation> layerRow;                               // nullopt while no row has a layer
+		std::uint32_t                        layer = 0;                              // 0 for none
+		// What they would wear: the base's items the layer leaves uncovered and the layer's, or the
+		// layer over their own clothes; empty for their own clothes alone.
+		std::vector<RE::TESObjectARMO*> armor;
+	};
+	// Contract: game thread.
+	Wearing WouldWear(RE::Actor& a_actor, const OutfitRows::Rows& a_rows);
+
 	// The actors the situation poll watches: those with a situation row holding an outfit,
 	// those still wearing one whose row ForgetOutfit cleared, whom their next dressing takes
 	// out of it, and those waiting for a dressing (MarkPending). Contract: game thread.
@@ -268,6 +294,25 @@ namespace Assignments
 
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
+
+	// What a dressing for the Default alone would leave on them, worked out without dressing
+	// them: how the window shows an NPC whose 3D is not loaded (docs/target-switching.md §7). A
+	// random row wears what they wear for it, else its last pick, else the first on its list;
+	// nothing is drawn or recorded. Their own armor in the slots no piece of the Default takes is
+	// not read: under a base they wear its pieces alone.
+	struct AtDefault
+	{
+		// ChoicesOf as that dressing would leave it: `worn` the Default, `wornArmor` the pieces it
+		// puts on, `pending` as now.
+		Choices choices;
+		// The armor they would wear: `choices.wornArmor`, and their own clothes beside a layer over
+		// them or with nothing of Livery's on them (those Livery took off back on).
+		std::vector<RE::FormID> worn;
+		// The copies Livery added that are none of `worn`: that dressing takes them back.
+		std::vector<RE::FormID> takenBack;
+	};
+	// nullopt when Livery does not dress them. Contract: game thread.
+	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor);
 
 	// Takes Livery's locks off the pieces it put on an assigned NPC and off their outfit
 	// copies, and holds off putting them back on, so the preview can dress them freely; the

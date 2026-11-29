@@ -856,8 +856,8 @@ namespace CaptureWindow::Internal
 			const bool  wearsBase = request.wornOutfit != 0 && situation == request.wornFor && onList(request.wornOutfit);
 			const bool  wearsLayer = request.wornLayerFor == situation && (request.wornLayer == 0 || onList(request.wornLayer));
 			const char* line = Strings::Get(Text::kRandomLine);
-			if (request.groupTarget) {
-				return { .tip = line };  // each member picks their own
+			if (request.groupTarget || request.unloaded) {
+				return { .tip = line };  // each member picks their own; nothing changes on an NPC away until they are nearby
 			}
 			if (!wearsBase && !wearsLayer) {
 				return { .tip = std::format("{}\n{}", line, Strings::Format(Text::kRandomNotWearing, request.actorName)) };

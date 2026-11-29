@@ -23,9 +23,10 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
-//                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember /
-//                 ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
+//                 SetLayerExcludedOn / TakeOffLayerOn / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
+//                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
+//                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
+//                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
@@ -43,6 +44,7 @@
 #include <algorithm>
 #include <atomic>
 #include <format>
+#include <iterator>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -436,6 +438,41 @@ namespace
 	{
 		constexpr auto kBody = std::to_underlying(RE::BIPED_MODEL::BipedObjectSlot::kBody);
 		return OutfitRows::LayerOver(a_beneath, a_layer, KeepsBeneath(a_outfit), kBody, SlotsOf);
+	}
+
+	// Their own clothes beneath what Livery has on them: the armor they wear that is none of the
+	// pieces of `a_assignment` (all they wear without one), and their own copies it took off,
+	// which a dressing puts back on first.
+	std::vector<RE::TESObjectARMO*> OwnClothes(RE::Actor& a_actor, const Assignment* a_assignment)
+	{
+		auto own = Dressing::WornArmor(a_actor);
+		if (!a_assignment) {
+			return own;
+		}
+		std::erase_if(own, [a_assignment](const RE::TESObjectARMO* a_armor) {
+			const auto id = a_armor->GetFormID();
+			return std::ranges::any_of(a_assignment->pieces, [id](const Dressing::Piece& a_piece) { return a_piece.key.armor == id; });
+		});
+		for (const auto& key : a_assignment->takenOff) {
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor);
+			if (armor && std::ranges::find(own, armor) == own.end()) {
+				own.push_back(armor);
+			}
+		}
+		return own;
+	}
+
+	// What stays on them of `a_base` under layer `a_layer` (library outfit `a_layerOutfit`), and of
+	// the layer (LayerOver): with no base the layer goes over their own clothes `a_own`; with no
+	// layer, `base` is the base, or `a_own` with neither.
+	OutfitRows::Layered<RE::TESObjectARMO*> WornOver(const std::vector<RE::TESObjectARMO*>& a_base, const std::vector<RE::TESObjectARMO*>& a_layer, std::uint32_t a_layerOutfit,
+		const std::vector<RE::TESObjectARMO*>& a_own)
+	{
+		const auto& beneath = a_base.empty() ? a_own : a_base;
+		if (a_layer.empty()) {
+			return { .base = beneath };
+		}
+		return LayerOver(beneath, a_layer, a_layerOutfit);
 	}
 
 	// RedressOptions for outfit `a_outfit` just given to `a_rows`: as their base, or as their
@@ -2214,18 +2251,18 @@ namespace Assignments
 		return picks;
 	}
 
-	bool SetLayerExcluded(RE::FormID a_actor, const std::vector<RE::FormID>& a_excluded)
+	bool SetLayerExcludedOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer, const std::vector<RE::FormID>& a_excluded)
 	{
 		auto* assignment = FindAssignment(a_actor);
-		if (!assignment || assignment->layer == 0 || !assignment->layerRow || assignment->pieces.empty()) {
+		if (!assignment || a_layer == 0) {
 			return false;
 		}
-		auto& row = assignment->rows[RowOf(*assignment->layerRow)];
-		if (std::ranges::find(row.outfits, assignment->layer) == row.outfits.end()) {
+		auto& row = assignment->rows[RowOf(a_row)];
+		if (std::ranges::find(row.outfits, a_layer) == row.outfits.end()) {
 			return false;  // SetExcluded's contract: the outfit is on the row
 		}
 		const auto before = row.excluded;
-		OutfitRows::SetExcluded(row, assignment->layer, a_excluded);
+		OutfitRows::SetExcluded(row, a_layer, a_excluded);
 		if (row.excluded == before) {
 			return false;
 		}
@@ -2235,22 +2272,42 @@ namespace Assignments
 		return true;
 	}
 
-	bool TakeOffLayer(RE::FormID a_actor)
+	bool SetLayerExcluded(RE::FormID a_actor, const std::vector<RE::FormID>& a_excluded)
 	{
-		auto* assignment = FindAssignment(a_actor);
+		const auto* assignment = FindAssignment(a_actor);
 		if (!assignment || assignment->layer == 0 || !assignment->layerRow || assignment->pieces.empty()) {
 			return false;
 		}
-		auto& row = assignment->rows[RowOf(*assignment->layerRow)];
+		return SetLayerExcludedOn(a_actor, *assignment->layerRow, assignment->layer, a_excluded);
+	}
+
+	bool TakeOffLayerOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer)
+	{
+		auto* assignment = FindAssignment(a_actor);
+		if (!assignment || a_layer == 0) {
+			return false;
+		}
+		auto& row = assignment->rows[RowOf(a_row)];
 		if (row.random) {
-			assignment->layer = 0;  // the next dressing keeps it (LayerFor), as a draw of none
+			// The next dressing keeps it (LayerFor) while the row stays the layer row, as a draw of none.
+			assignment->layerRow = a_row;
+			assignment->layer = 0;
 		} else {
-			OutfitRows::Take(row, assignment->layer);
+			OutfitRows::Take(row, a_layer);
 		}
 		if (LeaveGroups(*assignment)) {
 			SyncManaged();
 		}
 		return true;
+	}
+
+	bool TakeOffLayer(RE::FormID a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor);
+		if (!assignment || assignment->layer == 0 || !assignment->layerRow || assignment->pieces.empty()) {
+			return false;
+		}
+		return TakeOffLayerOn(a_actor, *assignment->layerRow, assignment->layer);
 	}
 
 	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks)
@@ -2401,6 +2458,35 @@ namespace Assignments
 	{
 		const auto* assignment = FindAssignment(a_actor.GetFormID());
 		return assignment ? Situations::Evaluate(a_actor, assignment->rows) : Situations::Applicable{};
+	}
+
+	Wearing WouldWear(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
+	{
+		const auto now = Situations::Evaluate(a_actor, a_rows);
+		const auto piecesOf = [](std::uint32_t a_outfit) {
+			const auto* stored = a_outfit != 0 ? Library::Find(a_outfit) : nullptr;
+			return stored ? Library::LoadedPieces(*stored) : std::vector<RE::TESObjectARMO*>{};
+		};
+		Wearing wearing{ .row = OutfitRows::Resolve(a_rows, now, Library::IsLayer) };
+		wearing.outfit = OutfitRows::Wears(a_rows[RowOf(wearing.row)], 0, RandomBelow, Library::IsLayer);
+		auto base = piecesOf(wearing.outfit);
+		if (base.empty() && wearing.row != Situation::kDefault) {
+			wearing.row = Situation::kDefault;  // as Redress falls back
+			wearing.outfit = OutfitRows::Wears(a_rows[RowOf(Situation::kDefault)], 0, RandomBelow, Library::IsLayer);
+			base = piecesOf(wearing.outfit);
+		}
+		wearing.layerRow = OutfitRows::ResolveLayer(a_rows, now, Library::IsLayer, WearableLayer);
+		if (wearing.layerRow) {
+			wearing.layer = OutfitRows::WearsLayer(a_rows[RowOf(*wearing.layerRow)], std::nullopt, RandomBelow, Library::IsLayer, WearableLayer);
+		}
+		const auto layer = piecesOf(wearing.layer);
+		if (base.empty() && layer.empty()) {
+			return wearing;
+		}
+		const auto layered = WornOver(base, layer, wearing.layer, OwnClothes(a_actor, FindAssignment(a_actor.GetFormID())));
+		wearing.armor = layered.base;
+		wearing.armor.insert(wearing.armor.end(), layered.layer.begin(), layered.layer.end());
+		return wearing;
 	}
 
 	std::vector<RE::FormID> ActorsWithSituations()
@@ -2558,6 +2644,53 @@ namespace Assignments
 			.overOwn = assignment->overOwn,
 			.pending = assignment->pending,
 		};
+	}
+
+	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		if (!assignment) {
+			return std::nullopt;
+		}
+		const auto  rows = LiveRows(*assignment);
+		const auto& row = rows[RowOf(Situation::kDefault)];
+		// A random row's pick as Wear records it, else the first on its list: nothing is drawn.
+		const auto    first = [](std::size_t) -> std::size_t { return 0; };
+		const auto    outfit = OutfitRows::Wears(row, row.chosen, first, Library::IsLayer);
+		const auto    layerRow = OutfitRows::ResolveLayer(rows, Situations::Applicable{}, Library::IsLayer, WearableLayer);
+		std::uint32_t layer = 0;
+		if (layerRow) {
+			// What they wear for it, a draw of none too, else its last pick.
+			const auto kept = assignment->layerRow == layerRow ? std::optional{ assignment->layer } :
+			                  row.chosenLayer != 0             ? std::optional{ row.chosenLayer } :
+			                                                     std::nullopt;
+			layer = OutfitRows::WearsLayer(row, kept, first, Library::IsLayer, WearableLayer);
+		}
+		const auto base = ArmorFor(*assignment, Situation::kDefault, outfit);
+		const auto layerArmor = layer != 0 ? ArmorFor(*assignment, Situation::kDefault, layer) : std::vector<RE::TESObjectARMO*>{};
+		const auto layered = WornOver(base, layerArmor, layer, OwnClothes(a_actor, assignment));
+		auto       livery = base.empty() ? std::vector<RE::TESObjectARMO*>{} : layered.base;
+		livery.insert(livery.end(), layered.layer.begin(), layered.layer.end());
+		AtDefault at{ .choices = {
+						  .dressed = !livery.empty(),
+						  .wornArmor = FormIDsOf(livery),
+						  .rows = assignment->rows,
+						  .defaultPieces = !assignment->defaultPieces.empty(),
+						  .worn = Situation::kDefault,
+						  .wornOutfit = outfit,
+						  .layerRow = layerRow,
+						  .layer = layer,
+						  .overOwn = base.empty() && !livery.empty(),
+						  .pending = assignment->pending,
+					  } };
+		at.worn = FormIDsOf(layered.base);
+		std::ranges::copy(FormIDsOf(layered.layer), std::back_inserter(at.worn));
+		for (const auto& piece : assignment->pieces) {
+			if (piece.added && std::ranges::find(at.worn, piece.key.armor) == at.worn.end()) {
+				at.takenBack.push_back(piece.key.armor);
+			}
+		}
+		return at;
 	}
 
 	// Release without removing copies takes exactly Livery's locks off (another mod's stay);
