@@ -624,7 +624,8 @@
 	X(kGroupOrderMismatch, "The groups' order does not match the list. Open the window again.") \
 	X(kFileUnreadable, "Livery could not read {0}, so it changes nothing (see Livery.log).")    \
 	X(kFileNotWritten, "Livery could not write {0} (see Livery.log).")                          \
-	X(kCreatedInGame, "{0} was created in game and cannot be saved.")
+	X(kCreatedInGame, "{0} was created in game and cannot be saved.")                           \
+	X(kNpcOnlyItem, "{0} is an NPC-only item and cannot be saved.")
 
 // What the window lists: SkyUI's armor types (the Type column), the enchanted mark's fallback
 // and the outfit icon colours.

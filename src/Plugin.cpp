@@ -606,7 +606,9 @@ namespace
 	// is listed once, as worn.
 	// Non-playable armor is left out uncounted: body-mod parts such as the BHUNP /
 	// 3BA SMP objects (slot 48/50/51/60 per their MCM) are not clothing, and Dressing
-	// leaves non-playable armor on.
+	// leaves non-playable armor on. A worn outfit item is listed all the same: an NPC's outfit
+	// may be non-playable so it cannot be looted (the Thieves Guild's variant armor), and
+	// Dressing counts it as their clothes; no outfit or chest takes it (PieceFile::ToPieces).
 	// The actor's own outfit copies (OwnOutfitCopies) are left out while unworn, as the trade
 	// menu leaves them out, so the list shows what the trade menu shows; a worn one is listed
 	// as worn, and a plain copy of the same armor beside them is listed.
@@ -627,7 +629,7 @@ namespace
 				continue;
 			}
 			auto* armor = object->As<RE::TESObjectARMO>();
-			if (!armor || armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) {
+			if (!armor || ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) && !(entry && WornOutfitItem(*entry)))) {
 				continue;
 			}
 			const bool worn = entry && entry->IsWorn();
@@ -752,7 +754,8 @@ namespace
 			.iconColor = icon.color,
 			.armor = armor.GetFormID(),
 			.enchantment = EnchantmentText(marks.enchantment),
-			.temper = TemperText(armor, marks.health) };
+			.temper = TemperText(armor, marks.health),
+			.npcOnly = (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 };
 	}
 
 	// The group of a piece the actor carries: worn and put on by Livery from the library

@@ -32,7 +32,11 @@ dressing itself.
   6. `"#{Outfit}"`: pieces of the loaded outfit nobody carries, listed while
      it is loaded (`owned == false` rows); a loaded chest's items too (docs/chest-ui.md).
 - Listed: every playable armor from a plugin. Non-playable armor (body mods' physics objects)
-  is left out; player-enchanted armor stands for the plugin armor it was made from
+  is left out, but for a worn outfit item: an NPC's outfit may be non-playable so it cannot be
+  looted (the Thieves Guild's variant armor). Such a row (`Piece::npcOnly`) is the NPC's own
+  clothes: Apply may give it, but no outfit or chest takes it (`PieceFile::ToPieces` refuses
+  it, `{0} is an NPC-only item and cannot be saved.`; the chest editor does not list it).
+  Player-enchanted armor stands for the plugin armor it was made from
   (`templateArmor`, `PluginArmor` in `src/Plugin.cpp`), which is what the library stores; other
   runtime-created armor, with no plugin record, is left out.
 - Three columns: Name, Type, Slot; Slot only with `ShowSlotColumn` on (INI `[Window]`, SKSE

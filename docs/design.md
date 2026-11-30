@@ -42,7 +42,11 @@ An outfit is a list of armor base forms. Dressing an actor in it:
    on). A piece already worn gets the flag added directly (`ExtraDataList::Add(new
    RE::ExtraCannotWear())` + `AddChange(kInventory)`), Tailor's way for wigs.
 4. Take off worn armor that is not part of the outfit, except non-playable armor and
-   pieces another mod locked (a lock already on a worn piece is never claimed). Only
+   pieces another mod locked (a lock already on a worn piece is never claimed). A
+   non-playable outfit item counts as clothing here and in every step that reads what the
+   NPC wears (the tags below, the preview): an NPC's outfit may be non-playable so it
+   cannot be looted (the Thieves Guild's variant armor); a body-mod part stays unless it is
+   an outfit item. Only
    when at least one piece went on: otherwise nothing is assigned and the actor keeps
    what they wear. Every copy worn before step 1 is tagged (`ExtraUniqueID`) first; the
    ones that are off at the end, taken off here or by the engine for a slot a piece
@@ -177,7 +181,7 @@ says so), so a lock would be needed anyway.
   lock), equip it again with the lock. Pieces whose instance is gone are left alone. No
   copies are created here. Then worn armor that is none of the pieces and is an outfit item
   (in any slot), shares a body slot with a worn piece, or takes a slot no piece has, is taken
-  off (`Dressing::TakeOffExtras`; non-playable armor and another mod's locked pieces stay, and
+  off (`Dressing::TakeOffExtras`; non-playable armor that is no outfit item and another mod's locked pieces stay, and
   so does other armor only in the slots of pieces gone): fast travel can mark the NPC's own outfit
   items worn again beside the locked pieces (§6), and the best-gear pass fills a slot the
   outfit leaves empty. The sink only checks a mutex-guarded id list

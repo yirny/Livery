@@ -266,10 +266,12 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// Whether the left column lists the piece: someone carries it and it is not in the chest.
+	// Whether the left column lists the piece: someone carries it, it is not in the chest, and a
+	// chest may take it (not Piece::npcOnly, which the write would refuse).
 	bool IsOutside(const State& a_state, std::size_t a_piece)
 	{
-		return a_state.request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried && !std::ranges::binary_search(a_state.chest.pieces, a_piece);
+		const auto& piece = a_state.request.pieces[a_piece];
+		return piece.group != CaptureWindow::PieceGroup::kNotCarried && !piece.npcOnly && !std::ranges::binary_search(a_state.chest.pieces, a_piece);
 	}
 
 	// The rows and headings the left column lists: the pieces outside the chest under their
