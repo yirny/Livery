@@ -580,6 +580,7 @@
 	X(kFactionRavenRockGuards, "Raven Rock guards")                                                                                                                            \
 	X(kFactionCompanions, "Companions")                                                                                                                                        \
 	X(kFactionCollege, "College of Winterhold")                                                                                                                                \
+	X(kFactionThievesGuild, "Thieves Guild")                                                                                                                                   \
 	X(kFactionDarkBrotherhood, "Dark Brotherhood")                                                                                                                             \
 	X(kFactionKhajiitCaravans, "Khajiit caravans")                                                                                                                             \
 	X(kFactionJarls, "Jarls")                                                                                                                                                  \

@@ -1102,7 +1102,9 @@ namespace
 	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold. When
 	// `a_actor` is an NPC, the offered factions they are in come first, marked
 	// (GroupFormChoice::npc): the shipped ones, Current Follower while they are the player's
-	// teammate (GroupFactions::kCurrentFollower), then the others.
+	// teammate (GroupFactions::kCurrentFollower), then the others. Both parts go section by
+	// section (GroupFactions::Section), those not shipped last; the holds, the jobs, the hostile
+	// ones and those not shipped by their labels as shown, the rest in kShipped's order.
 	// Contract: game thread, after kDataLoaded.
 	std::vector<CaptureWindow::GroupFormChoice> GroupFactionChoices(RE::Actor& a_actor)
 	{
@@ -1121,7 +1123,8 @@ namespace
 				.label = Strings::Get(shipped.label),
 				.tip = GroupFormTip(shipped.faction.editorID, form.ref),
 				.offered = offered,
-				.npc = npc && offered && member });
+				.npc = npc && offered && member,
+				.section = static_cast<std::uint8_t>(shipped.section) });
 		}
 		for (auto* faction : factions) {
 			auto choice = GroupChoiceOf(*faction);
@@ -1130,8 +1133,19 @@ namespace
 				AddGroupChoice(choices, std::move(*choice));
 			}
 		}
-		std::ranges::stable_partition(choices, [](const CaptureWindow::GroupFormChoice& a_choice) { return a_choice.npc; });
 		AddGroupsForms(choices, GroupRules::Kind::kFaction);
+		for (std::size_t i = GroupFactions::kShipped.size(); i < choices.size(); ++i) {
+			choices[i].section = static_cast<std::uint8_t>(GroupFactions::Section::kOthers);
+		}
+		std::ranges::stable_sort(choices, [](const CaptureWindow::GroupFormChoice& a_left, const CaptureWindow::GroupFormChoice& a_right) {
+			if (a_left.npc != a_right.npc) {
+				return a_left.npc;
+			}
+			if (a_left.section != a_right.section) {
+				return a_left.section < a_right.section;
+			}
+			return GroupFactions::SortedByLabel(static_cast<GroupFactions::Section>(a_left.section)) && _stricmp(a_left.label.c_str(), a_right.label.c_str()) < 0;
+		});
 		return choices;
 	}
 

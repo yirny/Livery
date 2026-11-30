@@ -404,6 +404,8 @@ namespace CaptureWindow::Internal
 
 			bool ListedFirst(std::size_t a_entry) const override { return ChoiceAt(a_entry).npc; }
 
+			int Section(std::size_t a_entry) const override { return ChoiceAt(a_entry).section; }
+
 		private:
 			const CaptureWindow::GroupFormChoice& ChoiceAt(std::size_t a_entry) const { return choices[state.groupForm.pickerEntries[a_entry]]; }
 

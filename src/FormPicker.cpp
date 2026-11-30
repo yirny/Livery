@@ -123,14 +123,17 @@ namespace CaptureWindow::Internal
 		}
 
 		// The list: the entries FormPickerState::shown names, a tick row each (DrawPickerRow), a
-		// line under those listed first (FormPickerSource::ListedFirst) when others follow; under
-		// it the count line (DrawPickerCount), then past the most it lists, a line saying how many
-		// more.
+		// line under those listed first (FormPickerSource::ListedFirst) when others follow, and
+		// with nothing typed a gap between two sections of the others (FormPickerSource::Section);
+		// under it the count line (DrawPickerCount), then past the most it lists, a line saying
+		// how many more.
 		void DrawPickerList(const FormPickerState& a_picker, FormPickerSource& a_source, const FormPickerTexts& a_texts)
 		{
 			constexpr std::size_t kMaxListed = 100;   // rows listed; more need a longer search
 			constexpr float       kRowsTall = 10.0f;  // the list's height in rows, kept as the search narrows
+			constexpr float       kGapInRows = 0.5f;  // the gap between two sections, in rows
 
+			const bool  searching = a_picker.search[0] != '\0';
 			const auto  listed = (std::min)(a_picker.shown.size(), kMaxListed);
 			const char* hint = a_source.NeedsSearch() && a_picker.search[0] == '\0' ? Strings::Get(Text::kTypeToSearch) : Strings::Get(Text::kNothingFound);
 			PushListRowSpacing();
@@ -147,8 +150,13 @@ namespace CaptureWindow::Internal
 					if (a_picker.shown[i] >= a_source.Count()) {
 						continue;
 					}
-					if (i > 0 && a_source.ListedFirst(a_picker.shown[i - 1]) && !a_source.ListedFirst(a_picker.shown[i])) {
-						ImGui::Separator();
+					if (i > 0 && !a_source.ListedFirst(a_picker.shown[i])) {
+						if (a_source.ListedFirst(a_picker.shown[i - 1])) {
+							ImGui::Separator();
+						} else if (!searching && a_source.Section(a_picker.shown[i - 1]) != a_source.Section(a_picker.shown[i])) {
+							// The spacing after it makes up the half row.
+							ImGui::Dummy(ImVec2(0.0f, rowHeight * kGapInRows - ImGui::GetStyle().ItemSpacing.y));
+						}
 					}
 					ImGui::PushID(static_cast<int>(i));
 					DrawPickerRow(a_source, a_picker.shown[i]);

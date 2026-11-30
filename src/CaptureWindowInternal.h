@@ -1025,6 +1025,10 @@ namespace CaptureWindow::Internal
 		// Whether the entry is one of those listed first, a line under the last of them shown.
 		// Contract: those entries come before every other.
 		virtual bool ListedFirst(std::size_t) const { return false; }
+		// The entry's section: with nothing typed, a gap parts two sections among the entries not
+		// listed first.
+		// Contract: those entries come section by section.
+		virtual int Section(std::size_t) const { return 0; }
 	};
 
 	// The texts of a picker: its popup's ID, the line over the search, the count line's wording
