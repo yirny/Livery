@@ -1860,11 +1860,10 @@ namespace
 			const auto* saved = save.outfit ? Library::Find(save.outfit) : Library::FindByName(save.name);
 			const auto  outfit = saved ? saved->id : 0;
 			// A group's applyRow is its Default: no outfit is worn for it (Request::wornOutfit 0).
+			// The outfit is saved by then: a refusal here is shown with the lists as written.
+			std::string groupError;
 			if (outfit != 0 && save.applyRow && !group.empty()) {
-				if (const auto error = GiveGroupDefault(group, outfit)) {
-					CaptureWindow::SetError(*error);  // the outfit is saved; the lists show it at the next change
-					return;
-				}
+				groupError = GiveGroupDefault(group, outfit).value_or(std::string{});
 			}
 
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -1892,6 +1891,7 @@ namespace
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			list.actorPieces = std::move(redressed);
+			list.error = std::move(groupError);
 			if (save.outfit == 0) {
 				list.suggestedName = NextAutomaticName();
 				list.created = outfit;
@@ -2047,11 +2047,10 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
+			// The edits are saved by then: a refusal here is shown with the lists as written.
+			std::string groupError;
 			if (toGroup) {
-				if (const auto error = GiveGroupDefault(group, edit.outfit)) {
-					CaptureWindow::SetError(*error);  // the edits are saved; the lists show them at the next change
-					return;
-				}
+				groupError = GiveGroupDefault(group, edit.outfit).value_or(std::string{});
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -2077,6 +2076,7 @@ namespace
 			}
 			auto list = CurrentOutfitList(actorID, armors);
 			list.actorPieces = std::move(redressed);
+			list.error = std::move(groupError);
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its

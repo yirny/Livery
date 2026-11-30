@@ -3586,7 +3586,9 @@ namespace CaptureWindow
 		const bool saved = state.page == Page::kSave && state.status == Status::kSaving;
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {
+			auto error = std::move(state.error);
 			GoToPage(state, Page::kCapture);
+			state.error = std::move(error);  // the list's, shown on the Dress page
 		}
 		// The preview follows the ticks when the page shows them and a tick just went, or the
 		// Update tab's outfit leaves it.
