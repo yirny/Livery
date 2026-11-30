@@ -287,11 +287,19 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
     factions the existing groups hold. A faction with no name, or on
     `GroupFactions::kNotOffered` (§10), is not offered; one a group holds is still shown
     there, nameless as its plugin and FormID. Read at Open. No history is kept.
+  - The factions go section by section (`GroupFactions::Section`): Current Follower; the
+    soldiers (Guards, Raven Rock guards, Imperial Legion, Penitus Oculatus, Stormcloaks,
+    Thalmor); the guilds (Companions, College of Winterhold, Thieves Guild, Dark Brotherhood,
+    Khajiit caravans, Dawnguard); the holds; the jobs; the hostile ones; then those not
+    shipped. The holds, the jobs, the hostile ones and those not shipped are ordered by their
+    labels as shown (`_stricmp`, so by bytes past ASCII), the soldiers and the guilds as
+    listed here. With nothing typed in the search, a gap of a quarter of a row parts two sections
+    (`FormPickerSource::Section`).
   - When the window's NPC (the actor in view for a group target) is not the player, the
-    factions offered that they are in come first, a line under them: the shipped ones under
-    their labels, Current Follower while they are the player's teammate, then the others
-    (`GroupFormChoice::npc`, `FormPickerSource::ListedFirst`). For the player, none comes
-    first.
+    factions offered that they are in come first, a line under them and no gap among them,
+    in the same order: the shipped ones under their labels, Current Follower while they are
+    the player's teammate, then the others (`GroupFormChoice::npc`,
+    `FormPickerSource::ListedFirst`). For the player, none comes first.
   - Races: the playable races (`TESRace` `kPlayable`) and the races the existing groups hold,
     read at Open.
   - A hover gives the form's editor ID when the game keeps one, and its plugin and FormID.
@@ -355,8 +363,9 @@ nothing of who an NPC is. They are spell effects (Charm Faction), dialogue facti
 Faction (for dialogue)`, the `Dialogue Faction for ... Guards` of seven holds' guards, two of them
 named Falkreath's), switches for the AI and scripts (`Put in this faction to get WI follower
 comments`), the civil war's machinery (`NPC faction (creates hostility to enemy)`,
-`Whiterun Guard Neutral Faction`, forts, allies, field commanders, and the sides' crime
-factions, named as the shipped Imperial Legion and Stormcloaks), relations to a party or the
+`Whiterun Guard Neutral Faction`, forts, allies, field commanders), the crime factions of the
+sides and of the Thieves Guild (CrimeFactionThievesGuild, 10A794, added on 2026-11-30), whose
+members are in the shipped Imperial Legion, Stormcloaks and Thieves Guild, relations to a party or the
 player, and a quest's own (MQ101, TG02, the Dark Brotherhood's contracts). Factions only
 creatures are in are left out.
 
@@ -368,15 +377,15 @@ Skyrim.esm factions:
 | -------------------------- | ------ |
 | CurrentFollowerFaction     | 05C84E |
 | IsGuardFaction             | 086EEE |
-| ThalmorFaction             | 039F26 |
-| PenitusOculatusFaction     | 02584B |
 | CWImperialFaction          | 02BF9A |
+| PenitusOculatusFaction     | 02584B |
 | CWSonsFaction              | 02BF9B |
+| ThalmorFaction             | 039F26 |
 | CompanionsFaction          | 048362 |
 | CollegeofWinterholdFaction | 01F259 |
+| ThievesGuildFaction        | 029DA9 |
 | DarkBrotherhoodFaction     | 01BDB3 |
 | KhajiitCaravanFaction      | 0EB091 |
-| CrimeFactionWhiterun       | 0267EA |
 | CrimeFactionEastmarch      | 0267E3 |
 | CrimeFactionFalkreath      | 028170 |
 | CrimeFactionHaafingar      | 029DB0 |
@@ -384,20 +393,21 @@ Skyrim.esm factions:
 | CrimeFactionPale           | 02816E |
 | CrimeFactionReach          | 02816C |
 | CrimeFactionRift           | 02816B |
+| CrimeFactionWhiterun       | 0267EA |
 | CrimeFactionWinterhold     | 02816F |
-| JobBlacksmithFaction       | 05091D |
-| JobInnkeeperFaction        | 05091B |
-| JobMerchantFaction         | 051596 |
 | JobApothecaryFaction       | 05091C |
+| JobBardFaction             | 053514 |
+| JobBlacksmithFaction       | 05091D |
 | JobCourtWizardFaction      | 05091E |
-| JobHousecarlFaction        | 05091F |
-| JobJarlFaction             | 050920 |
-| JobStewardFaction          | 050922 |
 | JobFarmerFaction           | 051591 |
+| JobHousecarlFaction        | 05091F |
+| JobInnkeeperFaction        | 05091B |
+| JobJarlFaction             | 050920 |
 | JobLumberjackFaction       | 051595 |
+| JobMerchantFaction         | 051596 |
 | JobMinerFaction            | 051597 |
 | JobPriestFaction           | 05159A |
-| JobBardFaction             | 053514 |
+| JobStewardFaction          | 050922 |
 
 ## 11. Implementation order
 

@@ -207,6 +207,21 @@ TEST_CASE("Every faction the presets hold is shipped with a label, each once", "
 		  static_cast<std::ptrdiff_t>(GroupFactions::kHostile.size()));
 }
 
+TEST_CASE("The shipped factions go section by section, the hostile ones in their own", "[groups]")
+{
+	using GroupFactions::kShipped;
+	using GroupFactions::Section;
+	CHECK(std::ranges::is_sorted(kShipped, {}, &GroupFactions::ShippedFaction::section));
+	for (const auto& shipped : kShipped) {
+		CHECK((shipped.section == Section::kHostile) == GroupFactions::IsHostile(shipped.faction));
+		CHECK(shipped.section != Section::kOthers);
+	}
+	CHECK_FALSE(GroupFactions::SortedByLabel(Section::kSoldiers));
+	CHECK_FALSE(GroupFactions::SortedByLabel(Section::kGuilds));
+	CHECK(GroupFactions::SortedByLabel(Section::kHolds));
+	CHECK(GroupFactions::SortedByLabel(Section::kOthers));
+}
+
 TEST_CASE("A faction the picker never offers is listed once and never shipped", "[groups]")
 {
 	using GroupFactions::kNotOffered;
