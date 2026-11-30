@@ -169,7 +169,7 @@ namespace GroupFactions
 	// English names on 2026-11-29: those whose names are the developers' notes or quest codes,
 	// which say nothing of who an NPC is. Factions only creatures are in are left out, as the
 	// picker never meets them.
-	inline constexpr std::array<FactionRef, 146> kNotOffered{ {
+	inline constexpr std::array<FactionRef, 147> kNotOffered{ {
 		// Spell effects (Charm Faction, met on the player in game).
 		{ "Skyrim.esm", 0x08F3E8, "MagicCharmFaction" },
 		{ "Skyrim.esm", 0x09E0C9, "MagicAllegianceFaction" },
@@ -250,9 +250,11 @@ namespace GroupFactions
 		{ "Skyrim.esm", 0x0BECF0, "CWFieldCOActiveMissionFaction" },
 		{ "Skyrim.esm", 0x0BECEF, "CWFieldCOPotentialMission2Faction" },
 		{ "Skyrim.esm", 0x0BECEE, "CWFieldCOPotentialMission1Faction" },
-		// The sides' crime factions, named as the shipped Imperial Legion and Stormcloaks.
+		// The crime factions of the sides and of the Thieves Guild, whose members are in the
+		// shipped Imperial Legion, Stormcloaks and Thieves Guild.
 		{ "Skyrim.esm", 0x028848, "CrimeFactionImperial" },
 		{ "Skyrim.esm", 0x028849, "CrimeFactionSons" },
+		{ "Skyrim.esm", 0x10A794, "CrimeFactionThievesGuild" },
 		// Whom an NPC is friendly or hostile to, or what the player did to them.
 		{ "Skyrim.esm", 0x0D263E, "PredatorFriendFaction" },
 		{ "Skyrim.esm", 0x0D25A6, "CreatureFriendFaction" },

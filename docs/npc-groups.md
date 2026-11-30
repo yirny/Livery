@@ -363,8 +363,9 @@ nothing of who an NPC is. They are spell effects (Charm Faction), dialogue facti
 Faction (for dialogue)`, the `Dialogue Faction for ... Guards` of seven holds' guards, two of them
 named Falkreath's), switches for the AI and scripts (`Put in this faction to get WI follower
 comments`), the civil war's machinery (`NPC faction (creates hostility to enemy)`,
-`Whiterun Guard Neutral Faction`, forts, allies, field commanders, and the sides' crime
-factions, named as the shipped Imperial Legion and Stormcloaks), relations to a party or the
+`Whiterun Guard Neutral Faction`, forts, allies, field commanders), the crime factions of the
+sides and of the Thieves Guild (CrimeFactionThievesGuild, 10A794, added on 2026-11-30), whose
+members are in the shipped Imperial Legion, Stormcloaks and Thieves Guild, relations to a party or the
 player, and a quest's own (MQ101, TG02, the Dark Brotherhood's contracts). Factions only
 creatures are in are left out.
 
