@@ -77,6 +77,11 @@ namespace
 	std::vector<Pending> g_pending;              // queued by the sinks, not yet taken by a task
 	std::atomic<bool>    g_taskQueued{ false };  // a task that takes g_pending is on its way
 
+	// Whether an NPC may wait for Resume (g_waiting, g_leaving). Contract: written on the game
+	// thread, set as an NPC is added and read anew as Process ends; never false while one waits,
+	// since the situation poll's thread sleeps on it.
+	std::atomic<bool> g_anyWaiting{ false };
+
 	// Contract: game thread only.
 	std::uint32_t           g_seenEpoch = 0;
 	std::vector<RE::FormID> g_waiting;  // to judge, oldest first
@@ -230,7 +235,7 @@ namespace
 	// first NPC dressed or released, so a camp that loads at once is spread out; the rest wait
 	// for Resume. Nothing while the window is open or a preview is on: the lists wait too.
 	// Contract: game thread.
-	void Process()
+	void ProcessWaiting()
 	{
 		SyncEpoch();
 		if (g_waiting.empty() && g_leaving.empty()) {
@@ -254,12 +259,20 @@ namespace
 		g_waiting.erase(g_waiting.begin(), g_waiting.begin() + static_cast<std::ptrdiff_t>(judged));
 	}
 
+	// Contract: game thread.
+	void Process()
+	{
+		ProcessWaiting();
+		g_anyWaiting = !g_waiting.empty() || !g_leaving.empty();
+	}
+
 	// Contract: game thread, after SyncEpoch.
 	void Wait(RE::FormID a_id)
 	{
 		if (std::ranges::find(g_waiting, a_id) == g_waiting.end()) {
 			g_waiting.push_back(a_id);
 		}
+		g_anyWaiting = true;
 	}
 
 	// --- Tasks ----------------------------------------------------------------
@@ -282,6 +295,7 @@ namespace
 				if (std::ranges::find(g_leaving, id) == g_leaving.end()) {
 					g_leaving.push_back(id);
 				}
+				g_anyWaiting = true;
 			} else {
 				std::erase(g_leaving, id);
 				Wait(id);
@@ -436,5 +450,10 @@ namespace GroupMembers
 	void Resume()
 	{
 		Process();
+	}
+
+	bool AnyWaiting()
+	{
+		return g_anyWaiting;
 	}
 }

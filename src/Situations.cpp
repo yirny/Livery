@@ -893,6 +893,9 @@ namespace
 
 	std::atomic<bool> g_running{ false };  // between Start and Stop
 	std::atomic<bool> g_queued{ false };   // a poll task waits to run
+	// The last poll that ran found nobody to watch and left nothing remembered of anyone, so
+	// the polls may stop until someone is watched again (RunPoller).
+	std::atomic<bool> g_settled{ false };
 	std::jthread      g_poller;
 
 	// Contract: game thread only. What each polled actor was last seen in, so a change is
@@ -944,6 +947,7 @@ namespace
 		const auto* player = RE::PlayerCharacter::GetSingleton();
 		const auto  playerID = player ? player->GetFormID() : 0;
 		std::erase_if(g_inWater, [&actors, playerID](RE::FormID a_actor) { return a_actor != playerID && std::ranges::find(actors, a_actor) == actors.end(); });
+		g_settled = actors.empty();
 		const auto time = std::chrono::steady_clock::now();
 		bool       redressed = false;
 		for (const auto id : actors) {
@@ -967,12 +971,21 @@ namespace
 		}
 	}
 
-	// Contract: the poll thread. Only the two flags and the task queue are touched here.
+	// No task is queued while nobody is watched and no NPC waits for the groups, once a poll
+	// has run that found it so (g_settled): normal play with only Default outfits costs a wake-up
+	// of this thread per second and nothing on the game thread.
+	// Contract: the poll thread. Only atomics and the task queue are touched here.
 	void RunPoller(std::stop_token a_stop)
 	{
 		while (!a_stop.stop_requested()) {
 			std::this_thread::sleep_for(kPollInterval);
-			if (a_stop.stop_requested() || !g_running || g_queued.exchange(true)) {
+			if (a_stop.stop_requested() || !g_running) {
+				continue;
+			}
+			if (g_settled && !Assignments::AnyWatched() && !GroupMembers::AnyWaiting()) {
+				continue;
+			}
+			if (g_queued.exchange(true)) {
 				continue;
 			}
 			SKSE::GetTaskInterface()->AddTask([] {

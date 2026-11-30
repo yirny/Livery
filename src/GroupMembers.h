@@ -40,4 +40,8 @@ namespace GroupMembers
 	// dressed or released; returns at once when nobody waits.
 	// Contract: game thread; the situation poll calls it, so the game is not paused or loading.
 	void Resume();
+
+	// False only while no NPC waits for Resume: the situation poll's thread queues no task for
+	// them then. Any thread; no lock, allocation or log.
+	bool AnyWaiting();
 }
