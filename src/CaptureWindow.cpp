@@ -975,8 +975,10 @@ namespace CaptureWindow::Internal
 		const bool situations = a_state.page == Page::kSituations;
 		const bool chest = a_state.page == Page::kChestEdit;
 		const bool groups = a_state.page == Page::kGroups;
-		if (!a_state.error.empty()) {
-			// The last write was refused, and leaving again gives its edits up.
+		if (!a_state.error.empty() && a_state.autosaveAt <= 0.0) {
+			// The last write was refused, and leaving again gives its edits up. An edit made
+			// since (a save still waiting) is saved first: the error may be another's (a refused
+			// switch of the target).
 			if (situations) {
 				FillSituationForm(a_state, a_state.request.situations);
 			} else if (chest) {
