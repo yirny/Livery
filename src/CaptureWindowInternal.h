@@ -218,6 +218,8 @@ namespace CaptureWindow::Internal
 		// Why `name` cannot be saved (OutfitNameProblem), or empty: read anew as the Wardrobe page
 		// is drawn, for its field and every button that would save it.
 		std::string nameProblem;
+		// Why `pieces` cannot be saved (NpcOnlyProblem), or empty: read anew as nameProblem is.
+		std::string itemProblem;
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -566,6 +568,10 @@ namespace CaptureWindow::Internal
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
 	std::string OutfitNameProblem(const State& a_state, const std::array<char, kNameCapacity>& a_name, int a_self);
+	// Why `a_pieces` (indices into request.pieces) cannot be saved, for the buttons that save
+	// them: the first that is Piece::npcOnly, which PieceFile::ToPieces refuses, named in the
+	// refusal's words. Empty when none is. Such a row is drawn in Theme::ErrorColor.
+	std::string NpcOnlyProblem(const State& a_state, const std::vector<std::size_t>& a_pieces);
 	bool        BeginModal(const char* a_id, bool* a_centred = nullptr);
 	void        SetGroupHeadings(State& a_state);
 

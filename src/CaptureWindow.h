@@ -73,15 +73,16 @@ namespace CaptureWindow
 		bool          selected = false;  // initial state of its checkbox
 		std::uint32_t slots = 0;         // body slot mask; ticking the piece unticks others sharing a slot
 		PieceGroup    group = PieceGroup::kCarried;
-		std::string   type;           // the Type column (ArmorInfo::TypeOf); "" for none
-		int           typeOrder = 0;  // what the Type column sorts by
-		std::string   slotText;       // the Slot column: its body slots by number, lowest first ("32, 34")
-		int           slotOrder = 0;  // what the Slot column sorts by: its lowest slot
-		std::string   icon;           // PieceIcons' key of the icon left of its name; "" for none
-		std::uint32_t iconColor = 0;  // the icon's tint, 0xRRGGBB
-		std::uint32_t armor = 0;      // the armor's FormID, which the items a row's outfit leaves off name (OutfitRows::Exclusion)
-		std::string   enchantment;    // the hover text of the mark after an enchanted piece's name; "" for none (no mark)
-		std::string   temper;         // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
+		std::string   type;             // the Type column (ArmorInfo::TypeOf); "" for none
+		int           typeOrder = 0;    // what the Type column sorts by
+		std::string   slotText;         // the Slot column: its body slots by number, lowest first ("32, 34")
+		int           slotOrder = 0;    // what the Slot column sorts by: its lowest slot
+		std::string   icon;             // PieceIcons' key of the icon left of its name; "" for none
+		std::uint32_t iconColor = 0;    // the icon's tint, 0xRRGGBB
+		std::uint32_t armor = 0;        // the armor's FormID, which the items a row's outfit leaves off name (OutfitRows::Exclusion)
+		std::string   enchantment;      // the hover text of the mark after an enchanted piece's name; "" for none (no mark)
+		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
+		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
 	};
 
 	// One frame of mouse and key input over the game rather than the window,

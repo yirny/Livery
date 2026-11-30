@@ -478,14 +478,25 @@ namespace CaptureWindow::Internal
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
+				// A Piece::npcOnly one, which the Wardrobe page's edits alone can bring (an outfit never
+				// holds one), greys Save (ManageForm::itemProblem).
+				const bool refused = pieces[i].npcOnly;
+				if (refused) {
+					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
+				}
 				// TickRow flips `on`; the last ticked piece stays ticked.
 				const auto marks = PieceMarksOf(pieces[i]);
 				const bool toggled = Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
+				if (refused) {
+					ImGui::PopStyleColor();
+				}
 				if (faded) {
 					ImGui::PopStyleVar();
 				}
 				if (const auto* hint = HoveredMarkText(marks)) {
 					Theme::Tooltip(hint->c_str());
+				} else if (refused && ImGui::IsItemHovered(locked ? ImGuiHoveredFlags_AllowWhenDisabled : ImGuiHoveredFlags_None)) {
+					Theme::Tooltip(Strings::Format(Text::kNpcOnlyItem, pieces[i].name).c_str());
 				} else if (faded && ImGui::IsItemHovered(locked ? ImGuiHoveredFlags_AllowWhenDisabled : ImGuiHoveredFlags_None)) {
 					Theme::Tooltip(kNotCarriedHint);
 				}
@@ -945,7 +956,8 @@ namespace CaptureWindow::Internal
 		RunLine(Text::kUnsavedChangesTo, { OutfitRun(outfit) });
 	}
 
-	// Why Save is greyed, or nullptr: it needs something to write (HasSaveChanges) and a name.
+	// Why Save is greyed, or nullptr: it needs something to write (HasSaveChanges), items an outfit
+	// may hold and a name.
 	const char* SaveReason(const State& a_state)
 	{
 		if (a_state.manage.outfit < 0) {
@@ -953,6 +965,9 @@ namespace CaptureWindow::Internal
 		}
 		if (!HasSaveChanges(a_state)) {
 			return kNoChanges;
+		}
+		if (!a_state.manage.itemProblem.empty()) {
+			return a_state.manage.itemProblem.c_str();
 		}
 		if (!a_state.manage.nameProblem.empty()) {
 			return a_state.manage.nameProblem.c_str();
@@ -1121,7 +1136,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// Why Apply to #{Name} is greyed, or nullptr. It dresses the actor in the outfit as
-	// edited: unsaved library edits are saved first, so they need a name no other outfit has.
+	// edited: unsaved library edits are saved first, so they need items an outfit may hold and
+	// a name no other outfit has.
 	const char* ApplyReason(const State& a_state)
 	{
 		const auto& form = a_state.manage;
@@ -1130,6 +1146,9 @@ namespace CaptureWindow::Internal
 		}
 		if (form.pieces.empty()) {
 			return kNoLoadedPiece;
+		}
+		if (HasLibraryEdits(a_state) && !form.itemProblem.empty()) {
+			return form.itemProblem.c_str();
 		}
 		if (HasLibraryEdits(a_state) && Trimmed(form.name.data()).empty()) {
 			return kNeedName;
@@ -1824,6 +1843,7 @@ namespace CaptureWindow::Internal
 		}
 		auto& form = a_state.manage;
 		form.nameProblem = form.outfit >= 0 ? OutfitNameProblem(a_state, form.name, form.outfit) : std::string{};
+		form.itemProblem = NpcOnlyProblem(a_state, form.pieces);
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		BrowserControls controls;
 		int             clicked = -1;

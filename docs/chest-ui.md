@@ -62,7 +62,8 @@ columns, `Dress with Chest...` (the Dress tab's bare form before it), `Back`, an
 as a link at the row's right end, as the Wardrobe page's:
 
 - Left, `Items` (the backpack before the label): the items someone carries that are not in the chest, under the Dress
-  page's group headings in its order (`State::pieceOrder`), each row its icon and name; then,
+  page's group headings in its order (`State::pieceOrder`), each row its icon and name, an NPC's
+  non-playable outfit item (`Piece::npcOnly`, docs/ui-redesign.md) left out; then,
   under `Taken Out of Chest` (the chest icon), the items taken out that nobody carries, listed
   until the page is left. A click puts the item in. Under the list, each on its own line at the
   column's right end, `Add from Wardrobe...` and `Add from Chest...` (each with its icon before the last word)

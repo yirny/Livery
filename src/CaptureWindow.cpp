@@ -544,6 +544,13 @@ namespace CaptureWindow::Internal
 		return {};
 	}
 
+	std::string NpcOnlyProblem(const State& a_state, const std::vector<std::size_t>& a_pieces)
+	{
+		const auto& pieces = a_state.request.pieces;
+		const auto  found = std::ranges::find_if(a_pieces, [&pieces](std::size_t a_piece) { return pieces[a_piece].npcOnly; });
+		return found != a_pieces.end() ? Strings::Format(Text::kNpcOnlyItem, pieces[*found].name) : std::string{};
+	}
+
 	bool HasPiece(const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece)
 	{
 		return std::ranges::binary_search(a_outfit.pieces, a_piece);
@@ -2517,8 +2524,10 @@ namespace CaptureWindow::Internal
 	}
 
 	// Under its count line, the pieces the Save page lists, in the Dress page's order, a tick row
-	// each with the Dress page's icon; one nobody carries is faded as there. A tick changes only
-	// what Create and Update save (SavePieces): never the preview or the Dress page's ticks.
+	// each with the Dress page's icon; one nobody carries is faded as there, and a ticked
+	// Piece::npcOnly one, which greys Create and Update (NpcOnlyProblem), is in the error colour.
+	// A tick changes only what Create and Update save (SavePieces): never the preview or the
+	// Dress page's ticks.
 	void DrawSaveTicks(State& a_state)
 	{
 		const auto& shown = a_state.saveShown;
@@ -2537,9 +2546,19 @@ namespace CaptureWindow::Internal
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
 				ImGui::PushID(static_cast<int>(index));
+				const bool refused = piece.npcOnly && a_state.saveTicked[index];
+				if (refused) {
+					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
+				}
 				const char* cells[] = { piece.name.c_str() };
 				if (Theme::TickRow(cells, columnX, &a_state.saveTicked[index], { piece.icon, piece.iconColor })) {
 					QueueMenuSound(kFocusSound);
+				}
+				if (refused) {
+					ImGui::PopStyleColor();
+					if (ImGui::IsItemHovered()) {
+						Theme::Tooltip(Strings::Format(Text::kNpcOnlyItem, piece.name).c_str());
+					}
 				}
 				ImGui::PopID();
 				if (faded) {
@@ -2880,11 +2899,15 @@ namespace CaptureWindow::Internal
 			BeginButtonRow({ save.c_str(), backLabel });
 		}
 		const auto  nameProblem = OutfitNameProblem(a_state, ActiveName(a_state), a_state.updateTab ? a_state.chosenOutfit : -1);
+		const auto  saved = SavePieces(a_state);
+		const auto  itemProblem = NpcOnlyProblem(a_state, saved);
 		const char* reason = nullptr;
 		if (a_state.updateTab && !chosen) {
 			reason = kNeedOutfit;
-		} else if (SavePieces(a_state).empty()) {
+		} else if (saved.empty()) {
 			reason = kNeedPiece;
+		} else if (!itemProblem.empty()) {
+			reason = itemProblem.c_str();
 		} else if (Trimmed(ActiveName(a_state).data()).empty()) {
 			reason = kNeedName;
 		} else if (!nameProblem.empty()) {

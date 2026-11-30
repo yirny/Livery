@@ -114,10 +114,11 @@ namespace
 		return found != inventory.end() ? found->second.first : 0;
 	}
 
-	// Non-playable armor (skin, body-mod parts) is never gear.
-	bool IsGear(const RE::TESObjectARMO& armor)
+	// Non-playable armor (skin, body-mod parts) is never gear, unless the copy is an outfit item:
+	// an NPC's non-playable outfit (the Thieves Guild's variant armor) is their clothes.
+	bool IsGear(const Copy& copy)
 	{
-		return (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) == 0;
+		return (copy.armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) == 0 || copy.extra->HasType<RE::ExtraOutfitItem>();
 	}
 
 	std::optional<CopyKey> KeyOf(const Copy& copy)
@@ -184,7 +185,7 @@ namespace
 	{
 		std::vector<CopyKey> keys;
 		for (const auto& copy : Copies(actor)) {
-			if (copy.extra->GetWorn() && IsGear(*copy.armor)) {
+			if (copy.extra->GetWorn() && IsGear(copy)) {
 				keys.push_back(Tag(actor, copy));
 			}
 		}
@@ -197,7 +198,7 @@ namespace
 	{
 		std::uint32_t slots = 0;
 		for (const auto& copy : Copies(actor)) {
-			if (copy.extra->GetWorn() && IsGear(*copy.armor) && IsLocked(*copy.extra)) {
+			if (copy.extra->GetWorn() && IsGear(copy) && IsLocked(*copy.extra)) {
 				slots |= copy.armor->GetSlotMask().underlying();
 			}
 		}
@@ -326,7 +327,7 @@ namespace
 	std::size_t CountNotShown(RE::Actor& actor)
 	{
 		return static_cast<std::size_t>(std::ranges::count_if(Copies(actor), [](const Copy& copy) {
-			return copy.extra->GetWorn() && IsGear(*copy.armor) && !IsLocked(*copy.extra) && !IsShown(copy.armor->GetFormID());
+			return copy.extra->GetWorn() && IsGear(copy) && !IsLocked(*copy.extra) && !IsShown(copy.armor->GetFormID());
 		}));
 	}
 

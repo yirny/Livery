@@ -87,10 +87,12 @@ namespace
 		return found != inventory.end() ? found->second.first : 0;
 	}
 
-	// Non-playable armor (skin, body-mod parts) is never part of an outfit.
-	bool IsGear(const RE::TESObjectARMO& armor)
+	// Non-playable armor (skin, body-mod parts) is never part of an outfit, unless the copy is an
+	// outfit item: an NPC's outfit may be non-playable so it cannot be looted (the Thieves Guild's
+	// variant armor), and those are their clothes.
+	bool IsGear(const Copy& copy)
 	{
-		return (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) == 0;
+		return (copy.armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) == 0 || copy.extra->HasType<RE::ExtraOutfitItem>();
 	}
 
 	std::optional<Dressing::InstanceKey> KeyOf(const Copy& copy)
@@ -130,7 +132,7 @@ namespace
 	{
 		std::vector<Dressing::InstanceKey> keys;
 		for (const auto& copy : Copies(actor)) {
-			if (copy.extra->GetWorn() && IsGear(*copy.armor)) {
+			if (copy.extra->GetWorn() && IsGear(copy)) {
 				keys.push_back(Tag(actor, copy));
 			}
 		}
@@ -358,12 +360,13 @@ namespace
 		return Outcome::kWorn;
 	}
 
-	// Takes off worn armor outside the outfit. Non-playable armor stays, and so does a
-	// piece another mod locked (a Tailor wig, say): only that mod should release it.
+	// Takes off worn armor outside the outfit. Non-playable armor stays unless it is an outfit
+	// item (IsGear), and so does a piece another mod locked (a Tailor wig, say): only that mod
+	// should release it.
 	void TakeOffOthers(RE::Actor& actor, const std::vector<Dressing::Piece>& outfit, RE::ActorEquipManager& equipManager)
 	{
 		const auto stray = [&outfit](const Copy& copy) {
-			if (!copy.extra->GetWorn() || !IsGear(*copy.armor) || IsLocked(*copy.extra)) {
+			if (!copy.extra->GetWorn() || !IsGear(copy) || IsLocked(*copy.extra)) {
 				return false;
 			}
 			const auto key = KeyOf(copy);
@@ -531,7 +534,7 @@ namespace Dressing
 		}
 		const auto mode = Settings::UnusedSlotsMode();
 		const auto extra = [&pieces, &lockedCopies, worn, outfit, mode, keepOthers](const Copy& copy) {
-			if (!copy.extra->GetWorn() || !IsGear(*copy.armor)) {
+			if (!copy.extra->GetWorn() || !IsGear(copy)) {
 				return false;
 			}
 			const auto key = KeyOf(copy);
@@ -621,12 +624,12 @@ namespace Dressing
 		}
 		std::uint32_t taken = 0;  // the body slots of the armor they wear, then of each outfit item tried
 		for (const auto& copy : Copies(actor)) {
-			if (copy.extra->GetWorn() && IsGear(*copy.armor)) {
+			if (copy.extra->GetWorn() && IsGear(copy)) {
 				taken |= copy.armor->GetSlotMask().underlying();
 			}
 		}
 		const auto fits = [&taken](const Copy& copy) {
-			return copy.extra->HasType<RE::ExtraOutfitItem>() && !copy.extra->GetWorn() && !IsLocked(*copy.extra) && IsGear(*copy.armor) &&
+			return copy.extra->HasType<RE::ExtraOutfitItem>() && !copy.extra->GetWorn() && !IsLocked(*copy.extra) &&
 			       (copy.armor->GetSlotMask().underlying() & taken) == 0;
 		};
 		std::size_t count = 0;
@@ -771,7 +774,7 @@ namespace Dressing
 	{
 		std::vector<RE::TESObjectARMO*> worn;
 		for (const auto& copy : Copies(actor)) {
-			if (copy.extra->GetWorn() && IsGear(*copy.armor) && std::ranges::find(worn, copy.armor) == worn.end()) {
+			if (copy.extra->GetWorn() && IsGear(copy) && std::ranges::find(worn, copy.armor) == worn.end()) {
 				worn.push_back(copy.armor);
 			}
 		}

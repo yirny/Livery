@@ -48,12 +48,12 @@ namespace Dressing
 	// Puts `outfit` on them, per piece the instance they carry (enchanted, else the most
 	// tempered, else the one they wear, else plain), else a new plain copy when `addMissing`.
 	// A worn copy another mod locked stays. With `lock`, every piece gets PreventRemoval. Once
-	// a piece is on, worn armor outside the outfit comes off, except non-playable armor and
-	// pieces another mod locked; with `keepOthers` (a layer over their own clothes) it stays,
-	// but for what the engine takes off for a slot a piece filled. Every copy worn before is
-	// tagged first, so those that are off at the end, taken off here or by the engine for a
-	// slot a piece filled, are listed in `takenOff`, unless a better copy of the same armor
-	// took their place.
+	// a piece is on, worn armor outside the outfit comes off, except non-playable armor that is
+	// no outfit item and pieces another mod locked; with `keepOthers` (a layer over their own
+	// clothes) it stays, but for what the engine takes off for a slot a piece filled. Every copy
+	// worn before is tagged first, so those that are off at the end, taken off here or by the
+	// engine for a slot a piece filled, are listed in `takenOff`, unless a better copy of the
+	// same armor took their place.
 	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, bool keepOthers);
 
 	// Puts on again, with PreventRemoval, the pieces they still carry but no longer wear
@@ -72,7 +72,8 @@ namespace Dressing
 	// `lockedCopies` found worn has its lock taken off first, so it can come off. The best-gear
 	// pass also fills a slot the outfit leaves empty with armor given to them (a helmet the outfit
 	// has not, or one it leaves off on the row). Other armor only in the slots of pieces they no
-	// longer wear stays. Non-playable armor and a piece another mod locked stay, as in Dress.
+	// longer wear stays. Non-playable armor that is no outfit item and a piece another mod locked
+	// stay, as in Dress.
 	// With `keepOthers` (the pieces are a layer over their own clothes, Dress's `keepOthers`)
 	// only armor sharing a body slot with a piece they wear comes off, outfit items included:
 	// the clothes beside the layer are their own outfit's. Nothing with no pieces (their own
@@ -145,7 +146,8 @@ namespace Dressing
 	// Takes the marks MarkAsOutfitItems put on the copies of `keys` off again.
 	void UnmarkOutfitItems(RE::Actor& actor, const std::vector<InstanceKey>& keys);
 
-	// The playable armor they wear, each form once.
+	// The armor they wear, each form once: playable, or an outfit item (an NPC's outfit may be
+	// non-playable, the Thieves Guild's variant armor); body-mod parts are left out.
 	std::vector<RE::TESObjectARMO*> WornArmor(RE::Actor& actor);
 
 	// Moves one copy of each armor from the player to `npc` with its extra data (enchantment,

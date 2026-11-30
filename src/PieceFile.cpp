@@ -46,6 +46,11 @@ namespace PieceFile
 			if (!armor) {
 				continue;
 			}
+			// Non-playable armor is only ever an NPC's own outfit item (the window lists no other):
+			// worn by the player it would not show in their inventory, so it cannot be taken off there.
+			if (armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) {
+				return Strings::Format(Strings::Text::kNpcOnlyItem, DisplayName(*armor));
+			}
 			const auto* file = armor->IsDynamicForm() ? nullptr : armor->GetFile(0);
 			if (!file) {
 				return Strings::Format(Strings::Text::kCreatedInGame, DisplayName(*armor));

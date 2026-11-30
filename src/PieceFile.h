@@ -122,7 +122,8 @@ namespace PieceFile
 	RE::TESObjectARMO* ArmorOf(const PieceRef& a_piece);
 
 	// Every armor as a piece, each form once, in `a_armor`'s order. Returns why it cannot:
-	// armor created in game, which has no plugin to name. An empty list is not refused here.
+	// non-playable armor (an NPC's own outfit item), or armor created in game, which has no
+	// plugin to name. An empty list is not refused here.
 	std::optional<std::string> ToPieces(const std::vector<RE::TESObjectARMO*>& a_armor, std::vector<PieceRef>& a_pieces);
 
 	// The pieces' armor that is loaded, each form once. `a_unloaded`, when given, gets the
