@@ -915,8 +915,9 @@ namespace
 		std::erase(g_inWater, a_actor);
 	}
 
-	// Nothing while the game is paused or loading, or while the capture window has an actor
-	// on the preview. At most one actor is redressed per poll, so a change for everyone at
+	// Nothing while the game is paused or loading, during a conversation (the dialogue menu does
+	// not pause the game, and a redress then would change the speaker mid-line), or while the
+	// capture window has an actor on the preview. At most one actor is redressed per poll, so a change for everyone at
 	// once (the weather) is spread out; the others follow at the next polls. An actor the
 	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
 	// so it is evaluated again at a later poll. The player in
@@ -929,7 +930,8 @@ namespace
 			return;
 		}
 		auto* ui = RE::UI::GetSingleton();
-		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
+		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) || CaptureWindow::IsOpen() ||
+			OutfitPreview::IsActive()) {
 			return;
 		}
 		GroupMembers::Resume();  // returns at once while no NPC waits for the groups
