@@ -421,8 +421,9 @@ namespace SituationTable
 	// no file: the presets. All or nothing otherwise: one entry this version cannot read (an
 	// unknown key or condition, a field of another type), more situations than
 	// Situations::kMaxSituations, or a name rule broken (CheckNames) makes the whole file
-	// unusable, so a rewrite never drops what this version could not read; `a_table` is then the
-	// presets. Returns why, as a sentence, or nullopt.
+	// unusable, so a rewrite never drops a situation or condition this version could not read;
+	// `a_table` is then the presets. A JSON member this version does not know, beside the ones it
+	// reads, is passed over and not written back. Returns why, as a sentence, or nullopt.
 	inline std::optional<std::string> Parse(std::string_view a_text, Table& a_table)
 	{
 		a_table = Presets();
