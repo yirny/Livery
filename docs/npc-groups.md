@@ -293,7 +293,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
     Khajiit caravans, Dawnguard); the holds; the jobs; the hostile ones; then those not
     shipped. The holds, the jobs, the hostile ones and those not shipped are ordered by their
     labels as shown (`_stricmp`, so by bytes past ASCII), the soldiers and the guilds as
-    listed here. With nothing typed in the search, a gap of half a row parts two sections
+    listed here. With nothing typed in the search, a gap of a quarter of a row parts two sections
     (`FormPickerSource::Section`).
   - When the window's NPC (the actor in view for a group target) is not the player, the
     factions offered that they are in come first, a line under them and no gap among them,

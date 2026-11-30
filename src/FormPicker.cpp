@@ -129,9 +129,9 @@ namespace CaptureWindow::Internal
 		// how many more.
 		void DrawPickerList(const FormPickerState& a_picker, FormPickerSource& a_source, const FormPickerTexts& a_texts)
 		{
-			constexpr std::size_t kMaxListed = 100;   // rows listed; more need a longer search
-			constexpr float       kRowsTall = 10.0f;  // the list's height in rows, kept as the search narrows
-			constexpr float       kGapInRows = 0.5f;  // the gap between two sections, in rows
+			constexpr std::size_t kMaxListed = 100;    // rows listed; more need a longer search
+			constexpr float       kRowsTall = 10.0f;   // the list's height in rows, kept as the search narrows
+			constexpr float       kGapInRows = 0.25f;  // the gap between two sections, in rows
 
 			const bool  searching = a_picker.search[0] != '\0';
 			const auto  listed = (std::min)(a_picker.shown.size(), kMaxListed);
@@ -154,8 +154,7 @@ namespace CaptureWindow::Internal
 						if (a_source.ListedFirst(a_picker.shown[i - 1])) {
 							ImGui::Separator();
 						} else if (!searching && a_source.Section(a_picker.shown[i - 1]) != a_source.Section(a_picker.shown[i])) {
-							// The spacing after it makes up the half row.
-							ImGui::Dummy(ImVec2(0.0f, rowHeight * kGapInRows - ImGui::GetStyle().ItemSpacing.y));
+							ImGui::SetCursorPosY(ImGui::GetCursorPosY() + rowHeight * kGapInRows);  // a row follows
 						}
 					}
 					ImGui::PushID(static_cast<int>(i));
