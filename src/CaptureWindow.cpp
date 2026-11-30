@@ -83,6 +83,10 @@ namespace CaptureWindow::Internal
 	}
 
 	constexpr float kBottomGap = 12.0f;  // pixels at 1080p, under the last button row on top of the window padding (EndButtonRow)
+	constexpr float kColumnGap = 36.0f;  // pixels at 1080p, between a page's columns (BeginColumns)
+	// Of the screen height: what the Groups page is wider than the other two-column pages by, all
+	// of it its editor's, so a Sex condition's values fit on its line.
+	constexpr float kGroupsExtraWidthRatio = 0.11f;
 
 	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";  // the Dress page's Apply on a group (BeginGroupApply)
 
@@ -821,8 +825,6 @@ namespace CaptureWindow::Internal
 	// (Theme::ColumnRule).
 	bool BeginColumns(const char* a_id, int a_count, float a_firstWidth)
 	{
-		constexpr float kColumnGap = 36.0f;  // pixels at 1080p, between the columns
-
 		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(kColumnGap * 0.5f * Theme::Scale(), ImGui::GetStyle().CellPadding.y));
 		// NoClip lets the lists reach the window's edges (Theme::BeginList).
 		if (!ImGui::BeginTable(a_id, a_count, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoClip)) {
@@ -837,6 +839,15 @@ namespace CaptureWindow::Internal
 			}
 		}
 		return true;
+	}
+
+	// The Group List's column, BeginColumns' `a_firstWidth` on the Groups page: as wide as a
+	// column of the other two-column pages, the page's extra width left to the editor.
+	// Contract: called where the columns begin, the page's whole width still free.
+	float GroupListWidth()
+	{
+		const float extra = ImGui::GetIO().DisplaySize.y * kGroupsExtraWidthRatio;
+		return (ImGui::GetContentRegionAvail().x - extra - kColumnGap * Theme::Scale()) * 0.5f;
 	}
 
 	// The next cell of BeginColumns, in place of ImGui::TableNextColumn: an Up or Down move
@@ -3726,6 +3737,9 @@ namespace CaptureWindow
 			ratio = kWideWidthRatio;
 		}
 		float width = io.DisplaySize.y * ratio;
+		if (state.page == Page::kGroups) {
+			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
+		}
 		if (state.page == Page::kCapture) {
 			width = (std::max)(width, CaptureButtonsWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {

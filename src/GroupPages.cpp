@@ -529,7 +529,7 @@ namespace CaptureWindow::Internal
 		}
 		BeginPageDisabled(a_state);
 		GroupEditorResult editor;
-		if (BeginColumns("groups")) {
+		if (BeginColumns("groups", 2, GroupListWidth())) {
 			NextColumn();
 			DrawGroupList(a_state);
 			NextColumn();
