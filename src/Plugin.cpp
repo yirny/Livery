@@ -2043,9 +2043,22 @@ namespace
 				}
 			}
 			const auto picked = PickPieces(armors, edit.pieces);
+			// Read before the write, which leaves the pointer stale.
+			const auto* before = Library::Find(edit.outfit);
+			const bool  wasLayer = before && before->layer;
+			const bool  keptBeneath = before && before->keepBeneath;
 			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
 				return;
+			}
+			// Its layer flags changed: the others with it on a row are dressed anew by the poll, once
+			// the window is closed and their 3D is loaded (Assignments::MarkPending).
+			if (const auto* after = Library::Find(edit.outfit); after && (after->layer != wasLayer || after->keepBeneath != keptBeneath)) {
+				for (const auto& use : Assignments::UsesOf(edit.outfit)) {
+					if (use.actor != actorID) {
+						Assignments::MarkPending(use.actor);
+					}
+				}
 			}
 			// The edits are saved by then: a refusal here is shown with the lists as written.
 			std::string groupError;
@@ -2071,7 +2084,7 @@ namespace
 				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, Library::IsLayer(edit.outfit) ? nullptr : &picked);
 			} else if (target && !apply && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				// Its layer flag changed on a row they do not wear it for: what is due for them now
-				// goes on, as the poll would put it on. The others follow at their next dressing.
+				// goes on, as the poll would put it on.
 				redressed = RedressCaptured(*target, {}, armors, offered, nullptr);
 			}
 			auto list = CurrentOutfitList(actorID, armors);
