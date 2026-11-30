@@ -519,7 +519,7 @@
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
 // Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'
-// order (GroupTable::kPresetNames), each in English its key; the Edit group popup's conditions
+// order (GroupTable::kPresetNames), each in English its key; the group editor's buttons, conditions
 // and its pickers; the shipped factions' labels (GroupFactions::kShipped).
 #define LIVERY_STRINGS_GROUPS(X)                                                                                                                                               \
 	X(kGroupsSubtitle, "NPCs that match a group wear its outfits.")                                                                                                            \
@@ -545,6 +545,9 @@
 	X(kGroupPresetGuards, "Guards")                                                                                                                                            \
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
 	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
+	X(kSetSituations, "Set Situations")                                                                                                                                        \
+	X(kGroupDressTip, "Dress this group from the current target's inventory.\nYou can also pick a group from the title of the Dress page.")                                        \
+	X(kGroupSituationsTip, "Set this group's situational outfits.\nYou can also pick a group from the title of the Situations page.")                                          \
 	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
 	X(kKindFaction, "Faction")                                                                                                                                                 \
 	X(kKindSex, "Sex")                                                                                                                                                         \

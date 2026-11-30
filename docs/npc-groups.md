@@ -120,8 +120,10 @@ polled.
   leaves a file a later session refuses. After `Library::Remove` took an outfit out of the
   library, `GroupStore::ForgetOutfit` takes it off the groups' rows; a failed write there is
   logged and undoes nothing, as the id left on a row gives nothing (§5).
-- Writers: the Groups tab's New popup (a name, no conditions, no outfit), the editor's save of
-  the user's edits (name, conditions), a drag in the list (order), the Remove popup, Restore
+- Writers: the Groups tab's New popup (a name, no conditions, no outfit), the tab's save of the
+  user's edits (the selected group's name and conditions, the order dragged in the list; one
+  write, shortly after the last edit, as another group is selected, as the page is left, or
+  before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
   group is its target, and the Dress page's Apply, Create and Apply and the Wardrobe page's Apply
   while a group is its target (the group's Default; docs/target-switching.md §7). Nothing else
@@ -255,25 +257,34 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 ## 9. Window
 
 - **Groups tab** (`Page::kGroups`, `src/GroupPages.cpp`, a new `Theme::TabIcon` in
-  sarrai-common), shown with `Request::offersGroups`, never with `saveOnly`. The Group List
-  label, its help (?) saying which group wins and that a grip drags; the list, top to
-  bottom, each group dragged by its grip to another place (the order, saved shortly after the
-  drop as the Situations page saves, as the page is left, or before a popup opens); a click
-  selects a group. `New Group...` (a name, as the New situation popup), Edit (greyed with no
-  group selected) and Exit centred; Remove at the button row's left end for the selected group
-  (a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
-  back), Restore Presets (?) at its right end. A
+  sarrai-common), shown with `Request::offersGroups`, never with `saveOnly`: two columns, as
+  wide as the Situations page's. On the left the Group List label, its help (?) saying which
+  group wins and that a grip drags; the list, top to bottom, each group dragged by its grip
+  to another place; a click selects a group, another click on it lets it go. On the right the
+  selected group's editor, or a line saying to select one. `New Group...` (a name, as the New
+  situation popup) and Exit centred; Remove at the button row's left end for the selected
+  group (a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets
+  brings back), Restore Presets (?) at its right end. A
   group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
   hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
-- **Edit group popup** (`src/GroupEditor.cpp`): the name and the conditions, in the condition
-  editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` / `is in none
-  of` for a faction, `is` / `is not` / `is any of` / `is none of` for Sex and Race; forms with
-  ×, `Add Faction...` / `Add Race...`; `Add Condition...`, Sex and Race greyed once held). A
-  name taken or reserved turns the field red as it is typed and greys Done; the group's own
-  name always stays. Done or Escape closes it, and only then is a change written (the name,
-  and the conditions when they changed); Escape keeps the group's own name when the one typed
-  cannot be given. The drawing is the tab's own over `GroupRules`, with the parts it shares
+- **Save**: the order and the selected group's name and conditions are saved as they are
+  edited, in one write (`Request::onGroupsSave`, `GroupStore::Apply`): `kAutosaveDelay` after
+  the last edit as the Situations page saves, as another group is selected (the selection
+  follows once the write took), as the page is left, or before a popup opens. No save is made
+  while the name's field is being typed in or holds a name that cannot be kept (empty, taken,
+  reserved); selecting another group or leaving the page then gives the group its own name
+  back, with no message, and saves the rest. After a refused or failed write the edits stay
+  with the reason shown; selecting or leaving again gives them up.
+- **Group editor** (`src/GroupEditor.cpp`), the right column: the name and the conditions, in
+  the condition editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` /
+  `is in none of` for a faction, `is` / `is not` / `is any of` / `is none of` for Sex and
+  Race; forms with ×, `Add Faction...` / `Add Race...`; `Add Condition...`, Sex and Race
+  greyed once held), the conditions in an area that scrolls to keep the window's height. A
+  name taken or reserved turns the field red as it is typed, with the reason under it; the
+  group's own name always stays. Under the conditions, `Dress` and `Set Situations`, each
+  with its icon: the window's target becomes the group (docs/target-switching.md §4) and the
+  window shows that page. The drawing is the tab's own over `GroupRules`, with the parts it shares
   with the Situations page (`src/ConditionParts.cpp`: the operator dropdown, the values
   dropdown over `ValueOption`s, the form list's frame, the box). The situation kinds are not
   extended: a group's kinds never reach situations.json or `Situations::RowHolds`.
@@ -312,7 +323,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   the group (the Apply popup's question says `this group`). Apply, Create and Apply and the
   Wardrobe page's Apply give the group's Default (§4). Live Preview shows a group only on the
   actor in view, and the Dress page lists that actor's items (docs/target-switching.md §6, §7).
-  The target group renamed on the Groups tab, by the Edit group popup or Restore Presets, is
+  The target group renamed on the Groups tab, by its editor or Restore Presets, is
   named anew at once (`OutfitList::targetName`); removed there, the window turns back to the
   actor it opened on, as the dropdown would, or says why when it cannot take them.
 
@@ -447,7 +458,7 @@ Each step is a branch from `main`, built, checked and merged before the next.
      them. Checked: the tab and its icon in the three skins, the presets in Japanese, a taken
      or reserved name refused as it is typed, the order kept after the window opens again,
      Remove and Restore Presets, a removed group's members released after the close.
-   - 6c. Done: the Edit group popup, the faction and race pickers, the factions' labels shown
+   - 6c. Done: the group editor, the faction and race pickers, the factions' labels shown
      in the chosen language. Checked: names and conditions edited and written, NPCs dressed and
      released by the new conditions, the pickers (no nameless faction, no Charm Faction),
      the hostile setting, taken and reserved names. The Japanese texts are checked later.
@@ -461,6 +472,8 @@ Each step is a branch from `main`, built, checked and merged before the next.
      the Save page for no match), Create and Apply, the members dressed after the close.
 8. Done: docs/design.md and CLAUDE.md §2.1's `groups.json` rules. The README and the Nexus
    page are written with the release that ships groups.
+9. Built, in-game check open: the Groups tab in two columns (§9): the editor in the right
+   column in place of a popup, its edits saved as they are made, `Dress` and `Set Situations`.
 
 Checked in game 2026-11-28, from a debug log on a branch that is not merged
 (`debug/group-checks`):

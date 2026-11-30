@@ -5,7 +5,7 @@
 // (the window and its tab column, the Dress and Save pages), OutfitPages.cpp (the
 // outfit browser and lists, the Load, the Wardrobe page and Edit pages),
 // SituationPage.cpp (the Situations page), ChestPages.cpp (the Chests page and the chest
-// editor), GroupPages.cpp (the Groups page) and GroupEditor.cpp (its Edit group popup). The
+// editor), GroupPages.cpp (the Groups page) and GroupEditor.cpp (its group editor). The
 // helpers are defined in CaptureWindow.cpp, the pages in their own files; each definition
 // carries its comment.
 //
@@ -343,35 +343,31 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 	};
 
-	// One condition of the Edit group popup as edited, with the label each of its forms shows
-	// (GroupFormChoice::label), found as the popup opens or as a form is added.
+	// One condition of the Groups page's editor as edited, with the label each of its forms shows
+	// (GroupFormChoice::label), found as the edits are filled or as a form is added.
 	struct GroupCondition
 	{
 		GroupRules::Row          row;
 		std::vector<std::string> labels;  // one per row.forms
 	};
 
-	// The Groups page's order as dragged, saved as it is edited (ScheduleAutosave), and its
-	// selection; a change a handler made (SetOutfits) takes the order from the request unless it
-	// lists the same groups. The Edit group popup's edits, which no SetOutfits touches.
+	// The Groups page's order as dragged and the selected group as its editor left it, saved as
+	// they are edited (ScheduleAutosave), and the selection; a change a handler made (SetOutfits)
+	// takes the order from the request unless it lists the same groups, and the editor's edits
+	// unless it left the selected group as it was (FillGroupForm).
 	struct GroupForm
 	{
 		std::vector<std::size_t>        order;      // indices into request.groups, top to bottom as shown
-		std::string                     selected;   // the selected group's key, which Edit and Remove are for; "" for none
+		std::string                     selected;   // the selected group's key, which the editor and Remove are for; "" for none
 		std::array<char, kNameCapacity> newName{};  // the New group popup's field
-		// The Edit group popup: the group it edits (its key, set as it is asked for; the popup
-		// fills the edits from the request as it appears), its name and conditions as edited;
-		// whether a popup was open over it at the end of the last frame (Escape closed that, not
-		// the editor); whether it is still centred on the screen (BeginModal); its height under
-		// the conditions' scroll area (the button row and the padding), as last drawn, which the
-		// area leaves room for.
-		std::string                     editKey;
+		// The editor (the page's right column): the selected group's name and conditions as
+		// edited, filled from the request as the group is selected (FillGroupEdits).
 		std::array<char, kNameCapacity> editName{};
 		std::vector<GroupCondition>     conditions;
-		bool                            editPopupAbove = false;
-		bool                            editCentred = true;
-		float                           editBelow = 0.0f;
-		// The Add faction or Add race popup over it: the condition it adds to (index into
+		// The group to select once the running save of the edits took (its key; "" lets the
+		// selection go); nullopt for none.
+		std::optional<std::string> selectAfterSave;
+		// The Add faction or Add race popup: the condition it adds to (index into
 		// `conditions`; -1 for none), its picker, the entries it lists (indices into
 		// request.groupFactions or groupRaces, the ones offered) and those ticked, in the order
 		// they were ticked.
@@ -397,7 +393,9 @@ namespace CaptureWindow::Internal
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
 	// Dress page with `loadChest`, the chest to load there (the chest editor's Dress with this
 	// chest...; 0 for none); or the actor or group `switchTo` picked in the target dropdown
-	// (RequestSwitch; nullopt for none), `page` then unused.
+	// (RequestSwitch; nullopt for none), `page` then unused: the window keeps its page, or with
+	// `pageAfterSwitch` shows that one once the switch took (the Groups page's Dress and Set
+	// Situations).
 	struct PendingLeave
 	{
 		bool                                       exit = false;
@@ -405,6 +403,7 @@ namespace CaptureWindow::Internal
 		std::uint32_t                              manageOutfit = 0;
 		std::uint32_t                              loadChest = 0;
 		std::optional<CaptureWindow::TargetChoice> switchTo;
+		std::optional<Page>                        pageAfterSwitch;
 	};
 
 	struct State
@@ -473,7 +472,8 @@ namespace CaptureWindow::Internal
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
 		bool                        applyThenLeave = false;    // the Dress page's alert chose Apply: the Apply it starts takes the leave (RequestApply)
-		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page or the chest editor saves its edits; 0 for no save waiting
+		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
+		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page or the chest editor saves its edits; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
 		int                         recentreFrames = 0;        // frames left to pin the window to its place
@@ -603,6 +603,7 @@ namespace CaptureWindow::Internal
 	void                                 EndButtonRow();
 	void                                 ResetCellBaseline();
 	bool                                 BeginColumns(const char* a_id, int a_count = 2, float a_firstWidth = 0.0f);
+	float                                GroupListWidth();
 	void                                 NextColumn();  // in place of ImGui::TableNextColumn in BeginColumns
 	void                                 EndColumns(int a_count = 2);
 	std::size_t                          GroupIndex(CaptureWindow::PieceGroup a_group);
@@ -644,7 +645,7 @@ namespace CaptureWindow::Internal
 	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
 	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a pick
 	// with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
-	// (kApplyChangesPopup). The Situations page and the chest editor save theirs and go once the
+	// (kApplyChangesPopup). The Situations page, the Groups page and the chest editor save theirs and go once the
 	// write took; after a refused write (State::error) they drop them and go, so a write that
 	// keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
@@ -777,16 +778,15 @@ namespace CaptureWindow::Internal
 
 	void DrawGroupsPage(State& a_state);
 
-	// Starts the page's order from the request, keeping the order as dragged when the request
-	// lists the groups `a_before` listed (a change that left them as they were, such as another
+	// Starts the page's order and the editor's edits from the request, keeping the order as
+	// dragged when the request lists the groups `a_before` listed, and the edits when the selected
+	// group is in it as `a_before` had it (a change that left them as they were, such as another
 	// page's save); the selection stays while its group does.
 	void FillGroupForm(State& a_state, const std::vector<CaptureWindow::GroupInfo>& a_before);
 
-	// The page's order differs from groups.json's.
-	bool HasGroupEdits(const State& a_state);
-
-	// Saves the page's order now. Returns whether a save is on its way; the page takes no input
-	// until it ends.
+	// Saves the page's edits now, the order and the selected group's, in one write
+	// (Request::onGroupsSave); a name that cannot be kept gives way first (SettleGroupName).
+	// Returns whether a save is on its way; the page takes no input until it ends.
 	bool SaveGroupEdits(State& a_state);
 
 	// Why the trimmed name `a_name` cannot be given to the group with key `a_self` ("" for a new
@@ -795,22 +795,39 @@ namespace CaptureWindow::Internal
 	// field as it is typed.
 	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self = {});
 
-	// --- Edit group popup (GroupEditor.cpp, docs/npc-groups.md §9) ------------
+	// --- Group editor (GroupEditor.cpp, docs/npc-groups.md §9) ----------------
 
-	constexpr const char* kEditGroupPopup = "Edit group";
+	// The editor's edits from the selected group as the request has it; none with no selection.
+	void FillGroupEdits(State& a_state);
 
-	// What the Edit group popup leaves to save: as Request::onGroupEdit takes it.
-	struct GroupEdit
+	// A name typed that cannot be kept (empty, another group's, a preset's as installed) gives
+	// way to the group's own, with no message: as the selection changes or the page is left.
+	void SettleGroupName(State& a_state);
+
+	// What the editor has to save: the name as typed, or the group's own while that cannot be
+	// kept, and the conditions when they changed; nullopt when neither changed or with no
+	// selection.
+	std::optional<CaptureWindow::GroupEdit> GroupEditOf(const State& a_state);
+
+	// What the editor's frame left for the page.
+	struct GroupEditorResult
 	{
-		std::string                                 key;
-		std::string                                 name;
-		std::optional<std::vector<GroupRules::Row>> conditions;
+		bool                changed = false;    // an edit was made: a save is due (ScheduleAutosave)
+		bool                holdsSave = false;  // the name is being typed, or cannot be kept: no save now
+		bool                addForm = false;    // a picker is asked for (GroupForm::pickerRow)
+		std::optional<Page> go;                 // Dress (Page::kCapture) or Set Situations (Page::kSituations) was pressed
 	};
 
-	// The popup, opened as kEditGroupPopup with GroupForm::editKey set. Returns the edit once it
-	// closed with a change, else nullopt.
-	// Contract: drawn every frame on the Groups page while it takes input (BeginModal).
-	std::optional<GroupEdit> DrawEditGroupPopup(State& a_state);
+	// The page's right column: the selected group's name, its conditions, then Dress and Set
+	// Situations; a hint with no group selected.
+	// Contract: inside the page's second column (BeginColumns).
+	GroupEditorResult DrawGroupEditor(State& a_state);
+
+	// The Add faction or Add race picker of the condition GroupForm::pickerRow names, opened
+	// first with `a_open`. Returns true when it added forms to the condition.
+	// Contract: drawn every frame on the Groups page while it takes input, in the page's own ID
+	// scope (BeginModal), outside its columns.
+	bool DrawGroupPicker(State& a_state, bool a_open);
 
 	// the Wardrobe page's selected outfit differs from the library, or its rows from the actor's.
 	bool HasManageEdits(const State& a_state);
@@ -922,7 +939,7 @@ namespace CaptureWindow::Internal
 	// --- Condition editor parts (ConditionParts.cpp) --------------------------
 	//
 	// What a condition editor draws its rows with, knowing no kind of condition: the Situations
-	// page's, and the Edit group popup's (docs/npc-groups.md §9).
+	// page's, and the Groups page's (docs/npc-groups.md §9).
 
 	// The widest of `a_labels` as a dropdown's preview and row (Theme::DropdownWidth).
 	float WidestDropdown(std::initializer_list<const char*> a_labels);

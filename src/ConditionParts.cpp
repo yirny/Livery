@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The parts a condition editor draws its rows with (see CaptureWindowInternal.h): the Situations
-// page's (SituationPage.cpp), and the Edit group popup's to come (docs/npc-groups.md §9). They
+// page's (SituationPage.cpp), and the Groups page's editor's (docs/npc-groups.md §9). They
 // know no kind of condition; each editor words its own rows.
 //
 // FILE MAP

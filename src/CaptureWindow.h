@@ -34,9 +34,10 @@ namespace RE
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
-// order, Edit group popup, Remove and Restore Presets to onGroupCreate, onGroupsOrder,
-// onGroupEdit, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
-// page's title dropdown to onListTargets and onSwitchTarget,
+// edits as they are saved, Remove and Restore Presets to onGroupCreate, onGroupsSave,
+// onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
+// page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
+// onSwitchTarget,
 // Apply and Restore go to
 // Request::onApply and Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
@@ -127,11 +128,19 @@ namespace CaptureWindow
 		std::string unable;             // why it dresses no one, a short note; "" when it can
 		std::size_t members = 0;        // the NPCs it dresses now, for Remove's popup
 		// Its conditions as groups.json has them, their forms' FormIDs resolved
-		// (GroupRules::Form::formID), which the Edit group popup edits.
+		// (GroupRules::Form::formID), which the Groups page's editor edits.
 		std::vector<GroupRules::Row> conditions;
 	};
 
-	// A faction or race the Edit group popup names, and its picker offers (docs/npc-groups.md §9).
+	// What the Groups page's editor saves of the selected group.
+	struct GroupEdit
+	{
+		std::string                                 key;
+		std::string                                 name;        // as shown: trimmed, non-empty
+		std::optional<std::vector<GroupRules::Row>> conditions;  // nullopt while they are as groups.json has them
+	};
+
+	// A faction or race the Groups page's editor names, and its picker offers (docs/npc-groups.md §9).
 	struct GroupFormChoice
 	{
 		GroupRules::Form form;  // its FormID resolved; 0 when its plugin is not loaded
@@ -309,6 +318,9 @@ namespace CaptureWindow
 		// library outfit the ticks are exactly, and opens the Save page for other ticks; every Apply
 		// gives the Default (no outfit is worn for a group), and its popup names "this group".
 		bool groupTarget = false;
+		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
+		// only turn the page for it; "" unless `groupTarget`.
+		std::string targetGroup;
 		// The target is an NPC whose 3D is not loaded (docs/target-switching.md §7): the window shows
 		// them as a dressing for the Default alone would leave them (`wornOutfit` and `wornLayer` the
 		// Default's), and nothing they wear changes while it is open, so a random row's die is no
@@ -359,7 +371,7 @@ namespace CaptureWindow
 		std::vector<GroupInfo>   groups;
 		std::vector<std::string> groupRestoreChanges;
 		bool                     offersGroups = false;
-		// What the Edit group popup names and its pickers offer, with `offersGroups`, read at
+		// What the Groups page's editor names and its pickers offer, with `offersGroups`, read at
 		// Open, each form once: the factions (the shipped ones, the actor's, those the groups
 		// hold) and the races (the playable ones, those the groups hold).
 		std::vector<GroupFormChoice> groupFactions;
@@ -475,25 +487,24 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
-		// onGroupsOrder with the keys of `groups` in the order the user dragged them to, shortly
-		// after the last drop or as the page is left, onGroupEdit with the group the Edit group
-		// popup edited, once it closed with a change: its name as shown (trimmed, non-empty) and,
-		// when they changed, its conditions; onGroupRemove with the group Remove's popup
-		// confirmed, onGroupRestorePresets after Restore Presets' popup. Each writes groups.json
-		// first; a refused or failed write changes nothing. Each must end by calling SetOutfits(),
-		// with `groups` as written, or SetError(). Empty greys the button.
-		std::function<void(const std::string& name)>               onGroupCreate;
-		std::function<void(const std::vector<std::string>& order)> onGroupsOrder;
-		std::function<void(const std::string& key, const std::string& name, const std::optional<std::vector<GroupRules::Row>>& conditions)>
-													onGroupEdit;
-		std::function<void(const std::string& key)> onGroupRemove;
-		std::function<void()>                       onGroupRestorePresets;
+		// onGroupsSave with the page's edits, shortly after the last one, as another group is
+		// selected or as the page is left: the selected group as its editor left it (`edit`;
+		// nullopt when it is as written) and the keys of `groups` in the order the user dragged
+		// them to (`order`; empty when it is as written), in one write; onGroupRemove with the
+		// group Remove's popup confirmed, onGroupRestorePresets after Restore Presets' popup.
+		// Each writes groups.json first; a refused or failed write changes nothing. Each must end
+		// by calling SetOutfits(), with `groups` as written, or SetError(). Empty greys the button.
+		std::function<void(const std::string& name)>                                                     onGroupCreate;
+		std::function<void(const std::optional<GroupEdit>& edit, const std::vector<std::string>& order)> onGroupsSave;
+		std::function<void(const std::string& key)>                                                      onGroupRemove;
+		std::function<void()>                                                                            onGroupRestorePresets;
 
 		// Run on the game thread from the title of the Dress page and of the Situations page, the
 		// target dropdown (docs/target-switching.md §3, §4): onListTargets each time it opens,
 		// which hands the actors and groups it offers back to SetTargets with `ask`; onSwitchTarget
-		// with the actor or the group picked (TargetChoice::actor, group) and Live Preview's tick
-		// now, once the Situations page's edits are saved, which leaves the target before as the
+		// with the actor or the group picked (TargetChoice::actor, group; the Groups page's Dress
+		// and Set Situations pick its selected group) and Live Preview's tick
+		// now, once the page's edits are saved, which leaves the target before as the
 		// window's close does and must end by calling Switch() with the new target's Request, or
 		// SetError(). Both empty leave the titles plain.
 		std::function<void(std::uint32_t ask)>                                             onListTargets;

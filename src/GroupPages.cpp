@@ -1,20 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The capture window's Groups page (docs/npc-groups.md §9; see CaptureWindow.cpp for the window,
-// GroupEditor.cpp for its Edit group popup, CaptureWindowInternal.h for the state).
+// GroupEditor.cpp for its right column, CaptureWindowInternal.h for the state).
 //
 // FILE MAP
 //   Constants - the page's popups and the drag's payload
-//   Form      - the page's order and selection from the request, what differs from it, why a
-//               name cannot be given
+//   Form      - the page's order, selection and edits from the request, what differs from it,
+//               why a name cannot be given
 //   List      - the Group List (?) label, then the groups top to bottom, each with why it
-//               dresses no one at its right end, greyed; a click selects one, a drag by its grip
-//               moves it (the order, saved shortly after the drop, or as the page is left)
+//               dresses no one at its right end, greyed; a click selects one, once the edits of
+//               the one before are saved; a drag by its grip moves it
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes)
-//   Page      - the list, New Group... / Edit / Exit, Remove at the row's left end, Restore
-//               Presets (?) at its right end; each write handed to the Request's handler, the
-//               order saved first
+//   Page      - the list beside the selected group's editor, New Group... / Exit, Remove at the
+//               row's left end, Restore Presets (?) at its right end; the edits saved shortly
+//               after the last one, each other write handed to the Request's handler once they
+//               are
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -54,6 +55,34 @@ namespace CaptureWindow::Internal
 			const auto& groups = a_state.request.groups;
 			const auto  found = std::ranges::find(groups, a_state.groupForm.selected, &CaptureWindow::GroupInfo::key);
 			return !a_state.groupForm.selected.empty() && found != groups.end() ? std::optional{ static_cast<std::size_t>(found - groups.begin()) } : std::nullopt;
+		}
+
+		// Whether the order as dragged differs from the request's.
+		bool OrderChanged(const State& a_state)
+		{
+			const auto& order = a_state.groupForm.order;
+			for (std::size_t i = 0; i < order.size(); ++i) {
+				if (order[i] != i) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		// Selects the group with `a_key` ("" for none) once the edits of the one selected are
+		// saved, at once when there is nothing to save; after a refused write, gives the edits up.
+		void SelectGroup(State& a_state, std::string a_key)
+		{
+			auto& form = a_state.groupForm;
+			if (!a_state.error.empty()) {
+				FillGroupForm(a_state, {});
+				a_state.error.clear();
+			} else if (SaveGroupEdits(a_state)) {
+				form.selectAfterSave = std::move(a_key);
+				return;
+			}
+			form.selected = std::move(a_key);
+			FillGroupEdits(a_state);
 		}
 
 		// --- List -------------------------------------------------------------
@@ -162,7 +191,7 @@ namespace CaptureWindow::Internal
 			if (clicked && a_state.status == Status::kEditing) {
 				QueueMenuSound(kFocusSound);
 				const auto& key = a_state.request.groups[*clicked].key;
-				form.selected = form.selected == key ? std::string{} : key;
+				SelectGroup(a_state, form.selected == key ? std::string{} : key);
 			}
 		}
 
@@ -270,13 +299,6 @@ namespace CaptureWindow::Internal
 			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data())] { onCreate(name); });
 		}
 
-		void RequestGroupEdit(State& a_state, GroupEdit a_edit)
-		{
-			BeginWrite(a_state);
-			auto onEdit = a_state.request.onGroupEdit;
-			SKSE::GetTaskInterface()->AddTask([onEdit, edit = std::move(a_edit)] { onEdit(edit.key, edit.name, edit.conditions); });
-		}
-
 		void RequestGroupRemove(State& a_state, std::string a_key)
 		{
 			BeginWrite(a_state);
@@ -291,8 +313,8 @@ namespace CaptureWindow::Internal
 			SKSE::GetTaskInterface()->AddTask([onRestore] { onRestore(); });
 		}
 
-		// Opens `a_popup` once the order as dragged is saved, at once when there is nothing to
-		// save: its handler's SetOutfits would start the order again from the request.
+		// Opens `a_popup` once the page's edits are saved, at once when there is nothing to
+		// save: its handler's SetOutfits would start them again from the request.
 		void OpenAfterSave(State& a_state, const char* a_popup)
 		{
 			if (SaveGroupEdits(a_state)) {
@@ -306,13 +328,12 @@ namespace CaptureWindow::Internal
 		{
 			kNone,
 			kNew,
-			kEdit,
 			kRemove,
 			kRestore,
 			kExit
 		};
 
-		// New Group..., Edit (greyed with no group selected, saying why) and Exit centred;
+		// New Group... and Exit centred;
 		// Restore Presets (?) at the row's right end, greyed while every preset is as installed;
 		// Remove at its left end, greyed with no group selected.
 		GroupAction DrawGroupButtons(const State& a_state)
@@ -321,13 +342,9 @@ namespace CaptureWindow::Internal
 
 			const auto& request = a_state.request;
 			const bool  selected = SelectedGroup(a_state).has_value();
-			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kEdit), Strings::Get(Text::kExit) });
+			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
 			BeginItemDisabled(a_state, !request.onGroupCreate);
 			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
-			EndItemDisabled();
-			ImGui::SameLine();
-			BeginItemDisabled(a_state, !selected || !request.onGroupEdit);
-			const bool edit = ReasonButton(Strings::Get(Text::kEdit), ReasonIf(!selected, Strings::Get(Text::kSelectGroupToEdit)));
 			EndItemDisabled();
 			ImGui::SameLine();
 			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
@@ -354,9 +371,6 @@ namespace CaptureWindow::Internal
 			if (create) {
 				return GroupAction::kNew;
 			}
-			if (edit) {
-				return GroupAction::kEdit;
-			}
 			if (remove) {
 				return GroupAction::kRemove;
 			}
@@ -366,7 +380,7 @@ namespace CaptureWindow::Internal
 			return exit ? GroupAction::kExit : GroupAction::kNone;
 		}
 
-		// What a button asks of the page; the popups open once the order as dragged is saved.
+		// What a button asks of the page; the popups open once the page's edits are saved.
 		void TakeGroupAction(State& a_state, GroupAction a_action)
 		{
 			switch (a_action) {
@@ -376,11 +390,6 @@ namespace CaptureWindow::Internal
 				a_state.error.clear();
 				a_state.focusNameField = true;
 				OpenAfterSave(a_state, kNewGroupPopup);
-				break;
-			case GroupAction::kEdit:
-				QueueMenuSound(kOkSound);
-				a_state.groupForm.editKey = a_state.groupForm.selected;
-				OpenAfterSave(a_state, kEditGroupPopup);
 				break;
 			case GroupAction::kRemove:
 				QueueMenuSound(kOkSound);
@@ -395,6 +404,24 @@ namespace CaptureWindow::Internal
 				break;
 			case GroupAction::kNone:
 				break;
+			}
+		}
+
+		// Dress or Set Situations pressed for the selected group: the window goes to `a_page` with
+		// that group its target, switching to it first unless it is the target already; the page's
+		// edits are saved before either (RequestLeave).
+		void GoToGroupPage(State& a_state, Page a_page)
+		{
+			const auto selected = SelectedGroup(a_state);
+			if (!selected) {
+				return;
+			}
+			QueueMenuSound(kOkSound);
+			const auto& group = a_state.request.groups[*selected];
+			if (a_state.request.groupTarget && a_state.request.targetGroup == group.key) {
+				RequestLeave(a_state, { .page = a_page });
+			} else {
+				RequestLeave(a_state, { .switchTo = CaptureWindow::TargetChoice{ .group = group.key, .name = group.name }, .pageAfterSwitch = a_page });
 			}
 		}
 	}
@@ -438,53 +465,78 @@ namespace CaptureWindow::Internal
 				form.order[i] = i;
 			}
 		}
-		if (!SelectedGroup(a_state)) {
+		const auto selected = SelectedGroup(a_state);
+		if (!selected) {
 			form.selected.clear();
+			FillGroupEdits(a_state);
+			return;
+		}
+		// The editor's edits: kept while the request has the selected group as `a_before` had it.
+		const auto& group = groups[*selected];
+		const auto  before = std::ranges::find(a_before, group.key, &CaptureWindow::GroupInfo::key);
+		if (before == a_before.end() || before->name != group.name || before->conditions != group.conditions) {
+			FillGroupEdits(a_state);
 		}
 	}
 
-	bool HasGroupEdits(const State& a_state)
-	{
-		const auto& order = a_state.groupForm.order;
-		for (std::size_t i = 0; i < order.size(); ++i) {
-			if (order[i] != i) {
-				return true;
-			}
-		}
-		return false;
-	}
-
+	// Contract: the handler writes groups.json first, the name, the conditions and the order in
+	// one write, and changes nothing on a refused or failed one (CLAUDE.md §2.1).
 	bool SaveGroupEdits(State& a_state)
 	{
-		if (!a_state.request.onGroupsOrder || !HasGroupEdits(a_state)) {
+		if (!a_state.request.onGroupsSave) {
 			return false;
 		}
+		SettleGroupName(a_state);
+		auto                     edit = GroupEditOf(a_state);
 		std::vector<std::string> keys;
-		for (const auto index : a_state.groupForm.order) {
-			keys.push_back(a_state.request.groups[index].key);
+		if (OrderChanged(a_state)) {
+			for (const auto index : a_state.groupForm.order) {
+				keys.push_back(a_state.request.groups[index].key);
+			}
+		}
+		if (!edit && keys.empty()) {
+			return false;
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.autosaveAt = 0.0;
 		a_state.quietSave = true;
-		auto onOrder = a_state.request.onGroupsOrder;
-		SKSE::GetTaskInterface()->AddTask([onOrder, keys = std::move(keys)] { onOrder(keys); });
+		auto onSave = a_state.request.onGroupsSave;
+		SKSE::GetTaskInterface()->AddTask([onSave, edit = std::move(edit), keys = std::move(keys)] { onSave(edit, keys); });
 		return true;
 	}
 
-	// The list, then New Group... / Edit / Exit with Remove and Restore Presets at the row's ends.
-	// A drag moves a group; the order is saved shortly after the last drop, as the page is left,
-	// or before a popup opens.
+	// The Group List on the left, the selected group's editor on the right (DrawGroupEditor), then
+	// New Group... / Exit with Remove and Restore Presets at the row's ends. A drag moves a group
+	// and the editor edits the selected one; both are saved shortly after the last edit, as
+	// another group is selected, as the page is left, or before a popup opens. No save is made
+	// while the name is typed or cannot be kept.
 	void DrawGroupsPage(State& a_state)
 	{
+		auto& form = a_state.groupForm;
 		if (a_state.popupAfterSave && a_state.status == Status::kEditing) {
 			if (a_state.error.empty()) {
 				ImGui::OpenPopup(a_state.popupAfterSave);
 			}
 			a_state.popupAfterSave = nullptr;
 		}
+		if (form.selectAfterSave && a_state.status == Status::kEditing) {
+			if (a_state.error.empty()) {
+				form.selected = std::move(*form.selectAfterSave);
+				FillGroupEdits(a_state);
+			}
+			form.selectAfterSave.reset();
+		}
 		BeginPageDisabled(a_state);
-		DrawGroupList(a_state);
+		GroupEditorResult editor;
+		if (BeginColumns("groups", 2, GroupListWidth())) {
+			NextColumn();
+			DrawGroupList(a_state);
+			NextColumn();
+			ResetCellBaseline();
+			editor = DrawGroupEditor(a_state);
+			EndColumns();
+		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
@@ -497,6 +549,14 @@ namespace CaptureWindow::Internal
 			return;
 		}
 
+		// Outside the columns: the picker opens and is drawn in the page's own ID scope.
+		if (DrawGroupPicker(a_state, editor.addForm) || editor.changed) {
+			ScheduleAutosave(a_state);
+		}
+		if (editor.go) {
+			GoToGroupPage(a_state, *editor.go);
+			return;
+		}
 		TakeGroupAction(a_state, action);
 		if (DrawNewGroupPopup(a_state)) {
 			RequestGroupCreate(a_state);
@@ -507,10 +567,7 @@ namespace CaptureWindow::Internal
 		if (DrawRestoreGroupsPopup(a_state)) {
 			RequestGroupRestore(a_state);
 		}
-		if (auto edit = DrawEditGroupPopup(a_state)) {
-			RequestGroupEdit(a_state, std::move(*edit));
-		}
-		if (a_state.page == Page::kGroups && TakeAutosaveDue(a_state)) {
+		if (a_state.page == Page::kGroups && !editor.holdsSave && TakeAutosaveDue(a_state)) {
 			SaveGroupEdits(a_state);
 		}
 	}

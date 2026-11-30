@@ -37,7 +37,7 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
   and size as the title today (`Theme::BeginHeadingDropdown`: the title, then the skin's
   dropdown arrow). No other page has one. A window that only saves (`Request::saveOnly`) has
   it on its Dress page. A group's name in the title follows the Groups tab's icon
-  (`HeadingIcon::kPeople`), in the palette's emphasis as the Edit group popup's heading.
+  (`HeadingIcon::kPeople`), in the palette's emphasis.
 - Its list: actors first, then a separator line, then the groups not removed (only with
   `Request::offersGroups`), each after the Groups tab's icon. The target now is marked. The list is built once, as the dropdown
   opens (`Request::onListTargets`, answered through `CaptureWindow::SetTargets`); taller than
@@ -74,6 +74,10 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
   and from there to someone with Full management the full window, on the Dress page both
   ways. The hotkey's checks run again first; a refusal, or an actor gone, changes nothing and
   shows its reason in the window.
+- The Groups page's Dress and Set Situations (docs/npc-groups.md §9) pick the selected group
+  as the dropdown would, once the page's edits are saved, and the window then shows the Dress
+  page or the Situations page (`PendingLeave::pageAfterSwitch`); a refusal leaves it on the
+  Groups page. With that group the target already, they only change the page.
 - A near actor becomes the actor in view: the camera moves (§5), the movement hold
   (`src/MovementHold.cpp`) goes to them, and with Live Preview on (the tick as it was) the
   preview begins on them and they turn to the player with a greeting, as at Open; a refusal

@@ -83,6 +83,10 @@ namespace CaptureWindow::Internal
 	}
 
 	constexpr float kBottomGap = 12.0f;  // pixels at 1080p, under the last button row on top of the window padding (EndButtonRow)
+	constexpr float kColumnGap = 36.0f;  // pixels at 1080p, between a page's columns (BeginColumns)
+	// Of the screen height: what the Groups page is wider than the other two-column pages by, all
+	// of it its editor's, so a Sex condition's values fit on its line.
+	constexpr float kGroupsExtraWidthRatio = 0.11f;
 
 	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";  // the Dress page's Apply on a group (BeginGroupApply)
 
@@ -821,8 +825,6 @@ namespace CaptureWindow::Internal
 	// (Theme::ColumnRule).
 	bool BeginColumns(const char* a_id, int a_count, float a_firstWidth)
 	{
-		constexpr float kColumnGap = 36.0f;  // pixels at 1080p, between the columns
-
 		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(kColumnGap * 0.5f * Theme::Scale(), ImGui::GetStyle().CellPadding.y));
 		// NoClip lets the lists reach the window's edges (Theme::BeginList).
 		if (!ImGui::BeginTable(a_id, a_count, ImGuiTableFlags_SizingStretchSame | ImGuiTableFlags_NoClip)) {
@@ -837,6 +839,15 @@ namespace CaptureWindow::Internal
 			}
 		}
 		return true;
+	}
+
+	// The Group List's column, BeginColumns' `a_firstWidth` on the Groups page: as wide as a
+	// column of the other two-column pages, the page's extra width left to the editor.
+	// Contract: called where the columns begin, the page's whole width still free.
+	float GroupListWidth()
+	{
+		const float extra = ImGui::GetIO().DisplaySize.y * kGroupsExtraWidthRatio;
+		return (ImGui::GetContentRegionAvail().x - extra - kColumnGap * Theme::Scale()) * 0.5f;
 	}
 
 	// The next cell of BeginColumns, in place of ImGui::TableNextColumn: an Up or Down move
@@ -1006,6 +1017,7 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		if (a_leave.switchTo) {
+			a_state.pageAfterSwitch = a_leave.pageAfterSwitch;
 			RequestSwitch(a_state, *a_leave.switchTo);  // Switch builds every page anew
 			return;
 		}
@@ -3282,6 +3294,7 @@ namespace CaptureWindow
 			state.leaveAfterSave = false;
 			state.openLeave = false;
 			state.applyThenLeave = false;
+			state.pageAfterSwitch.reset();
 			state.autosaveAt = 0.0;
 			state.quietSave = false;
 			state.popupAfterSave = nullptr;
@@ -3342,7 +3355,8 @@ namespace CaptureWindow
 		QueueMenuSound(kOpenSound);
 	}
 
-	// The menu, the input and the cursor stay as they are; the window keeps its centre.
+	// The menu, the input and the cursor stay as they are; the window keeps its centre, and its
+	// page unless the switch was asked for with another (State::pageAfterSwitch).
 	void Switch(Request a_request)
 	{
 		auto& state = GetState();
@@ -3353,7 +3367,11 @@ namespace CaptureWindow
 			if (state.status == Status::kClosed) {
 				return;  // onSwitchTarget checks IsOpen first
 			}
+			const auto page = std::exchange(state.pageAfterSwitch, std::nullopt);  // before StartRequest, which forgets it
 			StartRequest(state, std::move(a_request));
+			if (page) {
+				state.page = *page;
+			}
 			// A window that only saves has no Situations page.
 			if (state.request.saveOnly) {
 				state.page = Page::kCapture;
@@ -3431,6 +3449,7 @@ namespace CaptureWindow
 			state.status = Status::kEditing;
 			state.quietSave = false;
 			state.applying = false;
+			state.pageAfterSwitch.reset();  // a refused switch stays on its page
 			state.error = a_message;
 			state.focusNameField = true;
 		}
@@ -3709,15 +3728,18 @@ namespace CaptureWindow
 		FinishLeave(state);  // before the page's width, which a switch changes
 
 		// The width follows the screen height, as the font does, so an ultrawide screen does not stretch the window.
-		constexpr float kWindowWidthRatio = 0.72f;  // of the screen height, for the two-column Load, the Wardrobe page and the Situations pages
+		constexpr float kWindowWidthRatio = 0.72f;  // of the screen height, for the two-column Load, the Wardrobe page, the Situations and the Groups pages
 		constexpr float kWideWidthRatio = 1.05f;    // of the screen height, for the Save page's Update tab and its three columns
 		constexpr float kNarrowWidthRatio = 0.53f;  // of the screen height, for the one-column pages
-		const bool      twoColumns = state.page == Page::kLoad || state.page == Page::kManage || state.page == Page::kSituations || state.page == Page::kChestEdit;
+		const bool      twoColumns = state.page == Page::kLoad || state.page == Page::kManage || state.page == Page::kSituations || state.page == Page::kGroups || state.page == Page::kChestEdit;
 		float           ratio = twoColumns ? kWindowWidthRatio : kNarrowWidthRatio;
 		if (state.page == Page::kSave && state.updateTab) {
 			ratio = kWideWidthRatio;
 		}
 		float width = io.DisplaySize.y * ratio;
+		if (state.page == Page::kGroups) {
+			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
+		}
 		if (state.page == Page::kCapture) {
 			width = (std::max)(width, CaptureButtonsWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {
