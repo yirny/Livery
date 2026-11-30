@@ -859,20 +859,19 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
    outfit icon, a size larger, with the layer's name light blue and `Layered outfit` over the
    icon on hover, the Edit page's preview of a layer, the dice picking the one worn again at
    times, the Save page's ticks, the `Layered outfit` tick's example line, a layer over their
-   own clothes after its situation changed while they were away. Tableau's `lib/sarrai-common` is not bumped to the icon
-   badge.
-   - In game, open: the Icon sort's layers after the other outfits; `outfits.json` stays `"version": 1` until an
-     outfit is a layer and returns to it when none is; the `Layered outfit` and `Keep items
-     beneath` ticks on the Create tab, the Wardrobe page and the Edit page (their place on
-     each, and the badge's size), Save's `Layered outfit: on` / `off` and `Keep items beneath:
-     on` / `off` lines; Apply to <name> and Create and Apply of a layer, with and
-     without a situation's outfit worn; a layer alone on an NPC Livery does not dress (their
-     clothes stay); the other previews.
+   own clothes after its situation changed while they were away, the Icon sort's layers after
+   the other outfits, `outfits.json` staying `"version": 1` until an outfit is a layer and
+   returning to it when none is, the `Layered outfit` and `Keep items beneath` ticks on the
+   Create tab, the Wardrobe page and the Edit page (their place on each, and the badge's
+   size), Apply to <name> and Create and Apply of a layer, with and without a situation's
+   outfit worn. Tableau's `lib/sarrai-common` is not bumped to the icon badge.
+   - In game, open: Save's `Layered outfit: on` / `off` and `Keep items beneath: on` / `off`
+     lines; a layer alone on an NPC Livery does not dress (their clothes stay); the other
+     previews.
    - Known gap: other actors holding an outfit whose layer flags changed follow at their next
      dressing.
-2. The open in-game checks: Castle, Home (§7); quickload with the window open, then New Game; the player's left-hand
-   weapon back after a shield preview; tempered player gear after Exit; a follower's given
-   armor gone after Load Outfit + Exit.
+2. The open in-game checks: quickload with the window open, then New Game; the player's
+   left-hand weapon back after a shield preview.
 
 ## 9. Piece icons
 
