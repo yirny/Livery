@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Groups page's Edit group popup (docs/npc-groups.md §9; see GroupPages.cpp for the page,
-// CaptureWindowInternal.h for the state): a group's name and its conditions on who an NPC is
-// (GroupRules), drawn with the condition editor's parts (ConditionParts.cpp), and the Add faction
-// and Add race pickers (FormPicker.cpp).
+// The Groups page's group editor, its right column (docs/npc-groups.md §9; see GroupPages.cpp for
+// the page, CaptureWindowInternal.h for the state): the selected group's name and its conditions
+// on who an NPC is (GroupRules), drawn with the condition editor's parts (ConditionParts.cpp), and
+// the Add faction and Add race pickers (FormPicker.cpp).
 //
 // FILE MAP
 //   Constants - the pickers' popups
-//   Kinds     - each kind's name, help and first words; the operators; a row's width
+//   Kinds     - each kind's name, help and first words; the operators
 //   Labels    - a form's label and tip from the request's choices
 //   Rows      - a condition's box: its kind's name with (?) and Remove, a line that reads as a
 //               sentence (the subject, an operator dropdown, Sex's values), the factions or races
 //               listed under it with a × each, then Add Faction... or Add Race...
 //   Editor    - the conditions in their boxes, then Add Condition... (Sex and Race once each)
 //   Pickers   - Add faction / Add race over the request's choices of that kind
-//   Popup     - Edit {name}: its edits filled as it appears, the name, the conditions in an area
-//               that scrolls, Done (Escape); the edit handed back when anything changed
+//   Edits     - the selected group's edits: filled from the request, what of them is to save, a
+//               name that cannot be kept
+//   Column    - the name, the conditions in an area that scrolls, Dress and Set Situations; a
+//               hint with no group selected
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -24,7 +26,6 @@
 #include "sarrai/Theme.h"
 
 #include <imgui.h>
-#include <imgui_internal.h>  // GetCurrentWindow
 
 #include <algorithm>
 #include <array>
@@ -110,18 +111,6 @@ namespace CaptureWindow::Internal
 		{
 			return WidestDropdown({ Strings::Get(OperatorText(a_kind, false, false)), Strings::Get(OperatorText(a_kind, false, true)),
 				Strings::Get(OperatorText(a_kind, true, false)), Strings::Get(OperatorText(a_kind, true, true)) });
-		}
-
-		// How wide a row's line is with every value on it: the subject, the operator, Sex's values.
-		// A Faction or Race row lists its forms under it.
-		float RowWidth(Kind a_kind)
-		{
-			const float gap = ImGui::GetStyle().ItemSpacing.x;
-			float       width = ImGui::CalcTextSize(Strings::Get(TextOf(a_kind).subject)).x + gap + OperatorWidth(a_kind);
-			if (a_kind == Kind::kSex) {
-				width += gap + ValuesDropdownWidth(SexOptions()).most;
-			}
-			return width;
 		}
 
 		// --- Labels -----------------------------------------------------------
@@ -302,8 +291,8 @@ namespace CaptureWindow::Internal
 		// The conditions as edited, each in a box of a 1px rule-coloured line with round corners
 		// (DrawConditionRow), then Add Condition.... Sets `a_addForm` and GroupForm::pickerRow when
 		// a Faction or Race row's Add link was pressed, or such a row was just added: its picker
-		// opens.
-		void DrawConditionEditor(State& a_state, bool& a_addForm)
+		// opens. Returns true when a condition changed, was added or removed.
+		bool DrawConditionEditor(State& a_state, bool& a_addForm)
 		{
 			auto&                      form = a_state.groupForm;
 			const float                boxRight = std::round(ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x);
@@ -340,6 +329,7 @@ namespace CaptureWindow::Internal
 			if (changed) {
 				QueueMenuSound(kFocusSound);
 			}
+			return changed;
 		}
 
 		// --- Pickers ----------------------------------------------------------
@@ -415,7 +405,7 @@ namespace CaptureWindow::Internal
 
 		// Opens the picker of the condition GroupForm::pickerRow names, over the offered choices
 		// of its kind, with nothing typed or ticked.
-		// Contract: inside the Edit group popup, where the picker is drawn (DrawPicker).
+		// Contract: in the ID scope the picker is drawn in (DrawPicker).
 		void OpenPicker(State& a_state)
 		{
 			const auto* condition = PickerCondition(a_state);
@@ -436,12 +426,13 @@ namespace CaptureWindow::Internal
 		}
 
 		// The picker over the condition GroupForm::pickerRow names (DrawFormPicker). On Add the
-		// choices ticked join its forms, in the order they were ticked, each once.
-		void DrawPicker(State& a_state)
+		// choices ticked join its forms, in the order they were ticked, each once. Returns true
+		// when any joined.
+		bool DrawPicker(State& a_state)
 		{
 			auto* condition = PickerCondition(a_state);
 			if (!condition || !ImGui::IsPopupOpen(PickerPopupOf(condition->row.kind))) {
-				return;
+				return false;
 			}
 			const auto            kind = condition->row.kind;
 			const bool            race = kind == Kind::kRace;
@@ -453,48 +444,30 @@ namespace CaptureWindow::Internal
 				.more = Text::kMoreSpells,
 				.needPick = race ? Text::kSelectRace : Text::kSelectFaction };
 			if (!DrawFormPicker(a_state, a_state.groupForm.picker, source, texts)) {
-				return;
+				return false;
 			}
 			const auto& choices = ChoicesOf(a_state, kind);
 			auto&       forms = condition->row.forms;
+			bool        added = false;
 			for (const auto pick : std::exchange(a_state.groupForm.picks, {})) {
 				const auto& choice = choices[pick];
 				if (std::ranges::find(forms, choice.form) == forms.end()) {
 					forms.push_back(choice.form);
 					condition->labels.push_back(choice.label);
+					added = true;
 				}
 			}
+			return added;
 		}
 
-		// --- Popup ------------------------------------------------------------
+		// --- Edits -----------------------------------------------------------
 
-		// The group the popup edits (GroupForm::editKey), or nullptr when it is gone.
-		const CaptureWindow::GroupInfo* EditedGroup(const State& a_state)
+		// The selected group (GroupForm::selected), or nullptr for none.
+		const CaptureWindow::GroupInfo* SelectedGroup(const State& a_state)
 		{
 			const auto& groups = a_state.request.groups;
-			const auto  found = std::ranges::find(groups, a_state.groupForm.editKey, &CaptureWindow::GroupInfo::key);
-			return found != groups.end() ? &*found : nullptr;
-		}
-
-		// The edits from `a_group` as it is, each form labelled (LabelOf); the popup's place, the
-		// room under its scroll area and the picker's condition forgotten.
-		void FillEdits(State& a_state, const CaptureWindow::GroupInfo& a_group)
-		{
-			auto& form = a_state.groupForm;
-			form.editName.fill('\0');
-			std::strncpy(form.editName.data(), a_group.name.c_str(), kNameCapacity - 1);
-			form.conditions.clear();
-			for (const auto& row : a_group.conditions) {
-				GroupCondition condition{ .row = row };
-				for (const auto& item : row.forms) {
-					condition.labels.push_back(LabelOf(a_state, row.kind, item));
-				}
-				form.conditions.push_back(std::move(condition));
-			}
-			form.editPopupAbove = false;
-			form.editCentred = true;
-			form.editBelow = 0.0f;
-			form.pickerRow = -1;
+			const auto  found = std::ranges::find(groups, a_state.groupForm.selected, &CaptureWindow::GroupInfo::key);
+			return !a_state.groupForm.selected.empty() && found != groups.end() ? &*found : nullptr;
 		}
 
 		// Why the trimmed name `a_name` cannot be kept for `a_group`, or empty (GroupNameProblem):
@@ -504,122 +477,144 @@ namespace CaptureWindow::Internal
 			return ExampleMod::CaseInsensitiveEqual(a_name, a_group.name) ? std::string{} : GroupNameProblem(a_state, a_name, a_group.key);
 		}
 
-		// What closing the popup saves: the name as typed, or the group's own while that cannot be
-		// given, and the conditions when they changed; nullopt when neither changed.
-		std::optional<GroupEdit> EditOf(const State& a_state, const CaptureWindow::GroupInfo& a_group)
+		// Whether the name typed can be kept for `a_group`: not empty, and no other group's.
+		bool NameKeeps(const State& a_state, const CaptureWindow::GroupInfo& a_group)
 		{
-			auto name = Trimmed(a_state.groupForm.editName.data());
-			if (name.empty() || !NameProblem(a_state, a_group, name).empty()) {
-				name = a_group.name;
-			}
-			std::vector<GroupRules::Row> rows;
-			for (const auto& condition : a_state.groupForm.conditions) {
-				rows.push_back(condition.row);
-			}
-			const bool ruled = rows != a_group.conditions;
-			if (name == a_group.name && !ruled) {
-				return std::nullopt;
-			}
-			return GroupEdit{ .key = a_group.key, .name = std::move(name), .conditions = ruled ? std::optional{ std::move(rows) } : std::nullopt };
+			const auto name = Trimmed(a_state.groupForm.editName.data());
+			return !name.empty() && NameProblem(a_state, a_group, name).empty();
 		}
 
+		void SetEditName(State& a_state, const std::string& a_name)
+		{
+			auto& name = a_state.groupForm.editName;
+			name.fill('\0');
+			std::strncpy(name.data(), a_name.c_str(), kNameCapacity - 1);
+		}
+
+		// --- Column -----------------------------------------------------------
+
 		// `Name` over the name's field, red with the reason under it while the name typed cannot
-		// be kept. Returns that reason, or empty.
-		std::string DrawGroupNameField(State& a_state, const CaptureWindow::GroupInfo& a_group)
+		// be kept. Sets `a_result`'s `changed` as it is typed in, and `holdsSave` while it is being
+		// typed or cannot be kept.
+		void DrawGroupNameField(State& a_state, const CaptureWindow::GroupInfo& a_group, GroupEditorResult& a_result)
 		{
 			auto& name = a_state.groupForm.editName;
 			Theme::LabelText(Strings::Get(Text::kNameLabel));
 			ImGui::SetNextItemWidth(-FLT_MIN);
-			auto                    problem = NameProblem(a_state, a_group, Trimmed(name.data()));
+			const auto              problem = NameProblem(a_state, a_group, Trimmed(name.data()));
 			const Theme::FieldStyle style{ .look = problem.empty() ? Theme::FieldLook::kNormal : Theme::FieldLook::kError };
-			Theme::InputText("##name", name.data(), name.size(), ImGuiInputTextFlags_None, kNeedName, style);
+			a_result.changed = Theme::InputText("##name", name.data(), name.size(), ImGuiInputTextFlags_None, kNeedName, style) || a_result.changed;
+			a_result.holdsSave = ImGui::IsItemActive() || !NameKeeps(a_state, a_group);
 			if (!problem.empty()) {
 				DrawError(problem);
 			}
-			return problem;
 		}
 
-		// The popup's content width: the widest line a condition can have in its box, and no less
-		// than a width of its own, which a list's labels and the name take.
-		float EditorWidth()
+		// Dress and Set Situations centred under the conditions, each greyed while the window
+		// cannot switch to the group. Returns the page of the one pressed.
+		std::optional<Page> DrawGroupLinks(const State& a_state, const CaptureWindow::GroupInfo& a_group)
 		{
-			constexpr float kLeastInFonts = 22.0f;  // the least content width, in font sizes
-
-			float widest = 0.0f;
-			for (const auto& text : kKinds) {
-				widest = (std::max)(widest, RowWidth(text.kind));
+			const RowButton dress{ Strings::Get(Text::kPageDress), Theme::HeadingIcon::kBareForm };
+			const RowButton situations{ Strings::Get(Text::kSetSituations), Theme::HeadingIcon::kStar };
+			const auto&     request = a_state.request;
+			const bool      target = request.groupTarget && request.targetGroup == a_group.key;
+			BeginButtonRow({ dress, situations });
+			BeginItemDisabled(a_state, !target && !request.onSwitchTarget);
+			const bool toDress = ReasonButton(dress.label, nullptr, Strings::Get(Text::kGroupDressTip), dress.icon);
+			ImGui::SameLine();
+			const bool toSituations = ReasonButton(situations.label, nullptr, Strings::Get(Text::kGroupSituationsTip), situations.icon);
+			EndItemDisabled();
+			if (toDress) {
+				return Page::kCapture;
 			}
-			return (std::max)(ConditionBoxWidth(widest), ImGui::GetFontSize() * kLeastInFonts);
+			return toSituations ? std::optional{ Page::kSituations } : std::nullopt;
 		}
 	}
 
-	// `Edit` and the group's name as its heading; its name, then `Conditions` (?) over the
-	// conditions (DrawConditionEditor) in an area that scrolls to keep the popup within
-	// kMaxWindowHeightRatio of the screen; then Done, greyed while the name cannot be kept.
-	// Escape is Done unless it closed a dropdown or a popup over it, and keeps the group's own
-	// name when the one typed cannot be. Centred as its height changes until dragged.
-	std::optional<GroupEdit> DrawEditGroupPopup(State& a_state)
+	void FillGroupEdits(State& a_state)
 	{
-		if (!ImGui::IsPopupOpen(kEditGroupPopup)) {
-			return std::nullopt;
-		}
-		auto&       form = a_state.groupForm;
-		const float windowWidth = EditorWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f;
-		ImGui::SetNextWindowSizeConstraints(ImVec2(windowWidth, 0.0f), ImVec2(windowWidth, FLT_MAX));
-		if (!BeginModal(kEditGroupPopup, &form.editCentred)) {
-			return std::nullopt;
-		}
-		const auto* group = EditedGroup(a_state);
+		auto& form = a_state.groupForm;
+		form.editName.fill('\0');
+		form.conditions.clear();
+		form.pickerRow = -1;
+		const auto* group = SelectedGroup(a_state);
 		if (!group) {
-			ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
+			return;
+		}
+		SetEditName(a_state, group->name);
+		for (const auto& row : group->conditions) {
+			GroupCondition condition{ .row = row };
+			for (const auto& item : row.forms) {
+				condition.labels.push_back(LabelOf(a_state, row.kind, item));
+			}
+			form.conditions.push_back(std::move(condition));
+		}
+	}
+
+	void SettleGroupName(State& a_state)
+	{
+		const auto* group = SelectedGroup(a_state);
+		if (group && !NameKeeps(a_state, *group)) {
+			SetEditName(a_state, group->name);
+		}
+	}
+
+	std::optional<CaptureWindow::GroupEdit> GroupEditOf(const State& a_state)
+	{
+		const auto* group = SelectedGroup(a_state);
+		if (!group) {
 			return std::nullopt;
 		}
-		if (ImGui::IsWindowAppearing()) {
-			FillEdits(a_state, *group);
-			// Contract: as the Edit situation popup's: the scroll area learns its height a frame
-			// after it is made, so the popup stays hidden one frame more than ImGui's own, or its
-			// first opening is centred too short.
-			ImGui::GetCurrentWindow()->HiddenFramesCannotSkipItems = 2;
+		auto                         name = NameKeeps(a_state, *group) ? Trimmed(a_state.groupForm.editName.data()) : group->name;
+		std::vector<GroupRules::Row> rows;
+		for (const auto& condition : a_state.groupForm.conditions) {
+			rows.push_back(condition.row);
 		}
-		// Before anything is drawn: a dropdown that Escape closed is gone by now.
-		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !form.editPopupAbove && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+		const bool ruled = rows != group->conditions;
+		if (name == group->name && !ruled) {
+			return std::nullopt;
+		}
+		return CaptureWindow::GroupEdit{ .key = group->key, .name = std::move(name), .conditions = ruled ? std::optional{ std::move(rows) } : std::nullopt };
+	}
 
-		Theme::HeadingRunText(RunsOf(Text::kEditHeading, { { .text = group->name.c_str(), .icon = Theme::HeadingIcon::kPeople } }).Parts());
-		const auto problem = DrawGroupNameField(a_state, *group);
+	// The selected group's name, then `Conditions` (?) over the conditions (DrawConditionEditor)
+	// in an area that scrolls to keep the window within kMaxWindowHeightRatio of the screen
+	// (ListBottom), then Dress and Set Situations; with no group selected, a line that says to
+	// select one.
+	GroupEditorResult DrawGroupEditor(State& a_state)
+	{
+		GroupEditorResult result;
+		const auto*       group = SelectedGroup(a_state);
+		if (!group) {
+			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+			ImGui::TextWrapped("%s", Strings::Get(Text::kSelectGroupToEdit));
+			ImGui::PopStyleColor();
+			return result;
+		}
+		ImGui::PushID("groupEditor");
+		DrawGroupNameField(a_state, *group, result);
 		Theme::LabelText(Strings::Get(Text::kConditions));
 		if (Theme::LabelHelpMark()) {
 			DrawHelpTooltip(Strings::Get(Text::kGroupConditionsHelp));
 		}
-		bool        addForm = false;
-		const float top = ImGui::GetCursorScreenPos().y - ImGui::GetWindowPos().y;
-		const float cap = ImGui::GetIO().DisplaySize.y * kMaxWindowHeightRatio - top - form.editBelow;
+		// Under the area: the item spacing, then the buttons' line (BeginButtonRow).
+		const float under = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight();
+		const float cap = ListBottom() - ImGui::GetCursorScreenPos().y - under;
 		if (Theme::BeginScrollArea("conditions", (std::max)(ImGui::GetFrameHeight(), cap))) {
-			DrawConditionEditor(a_state, addForm);
+			result.changed = DrawConditionEditor(a_state, result.addForm) || result.changed;
 		}
 		Theme::EndScrollArea();
-		const float areaBottom = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y;
-		if (addForm) {
+		result.go = DrawGroupLinks(a_state, *group);
+		ImGui::PopID();
+		return result;
+	}
+
+	bool DrawGroupPicker(State& a_state, bool a_open)
+	{
+		if (a_open) {
 			QueueMenuSound(kOkSound);
 			OpenPicker(a_state);
 		}
-		DrawPicker(a_state);
-
-		BeginButtonRow({ Strings::Get(Text::kDone) });
-		const bool  named = !Trimmed(form.editName.data()).empty();
-		const char* reason = !named ? Strings::Get(Text::kNeedName) : (problem.empty() ? nullptr : problem.c_str());
-		const bool  done = ReasonButton(Strings::Get(Text::kDone), reason);
-		EndButtonRow();
-		std::optional<GroupEdit> edit;
-		if (done || escape) {
-			QueueMenuSound(done ? kOkSound : kCancelSound);
-			edit = EditOf(a_state, *group);
-			ImGui::CloseCurrentPopup();
-		}
-		form.editPopupAbove = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-		// The popup fits its content: its bottom is the content's and the padding under it.
-		form.editBelow = ImGui::GetCurrentWindow()->DC.CursorMaxPos.y + ImGui::GetStyle().WindowPadding.y - areaBottom;
-		ImGui::EndPopup();
-		return edit;
+		return DrawPicker(a_state);
 	}
 }

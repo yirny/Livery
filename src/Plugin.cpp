@@ -1002,7 +1002,7 @@ namespace
 		return groups;
 	}
 
-	// A form's tip in the Edit group popup: its editor ID when known, then its plugin and FormID,
+	// A form's tip in the Groups page's editor: its editor ID when known, then its plugin and FormID,
 	// to tell forms of one name apart.
 	std::string GroupFormTip(std::string_view a_editorID, const PieceFile::PieceRef& a_ref)
 	{
@@ -1019,7 +1019,7 @@ namespace
 		});
 	}
 
-	// A faction or race as the Edit group popup names it (CaptureWindow::GroupFormChoice): its
+	// A faction or race as the Groups page's editor names it (CaptureWindow::GroupFormChoice): its
 	// name in game, else its plugin and FormID; offered only with a name and not on
 	// GroupFactions::kNotOffered, as a nameless one tells the user nothing. nullopt for a form
 	// made in game, which no plugin names.
@@ -1097,7 +1097,7 @@ namespace
 		return factions;
 	}
 
-	// The factions the Edit group popup names (docs/npc-groups.md §9): the shipped ones under
+	// The factions the Groups page's editor names (docs/npc-groups.md §9): the shipped ones under
 	// their labels (a hostile one offered only with the hostile setting), the factions `a_actor`
 	// is a member of now that the picker offers (GroupChoiceOf), then those the groups hold. When
 	// `a_actor` is an NPC, the offered factions they are in come first, marked
@@ -1149,7 +1149,7 @@ namespace
 		return choices;
 	}
 
-	// The races the Edit group popup names: the playable ones, then those the groups hold.
+	// The races the Groups page's editor names: the playable ones, then those the groups hold.
 	// Contract: game thread, after kDataLoaded.
 	std::vector<CaptureWindow::GroupFormChoice> GroupRaceChoices()
 	{
@@ -2480,22 +2480,23 @@ namespace
 			Notify(Strings::Format(Strings::Text::kHudCreatedGroup, name));
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
-		request.onGroupsOrder = [actorID, armors](const std::vector<std::string>& order) {
-			if (const auto error = GroupStore::Apply({}, order)) {
+		// The selected group's name and conditions and the list's order, in one write.
+		request.onGroupsSave = [actorID, armors](const std::optional<CaptureWindow::GroupEdit>& edit, const std::vector<std::string>& order) {
+			std::vector<GroupStore::Edit> edits;
+			if (edit) {
+				edits.push_back({ .key = edit->key, .name = edit->name, .conditions = edit->conditions });
+			}
+			if (const auto error = GroupStore::Apply(edits, order)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
 			GroupMembers::OnGroupsChanged();
-			logger::info("Livery: saved the groups' order");  // no HUD message: the page saves as it is edited
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
-		};
-		request.onGroupEdit = [actorID, armors](const std::string& key, const std::string& name, const std::optional<std::vector<GroupRules::Row>>& conditions) {
-			if (const auto error = GroupStore::Apply({ { .key = key, .name = name, .conditions = conditions } }, {})) {
-				CaptureWindow::SetError(*error);
-				return;
+			// No HUD message: the page saves as it is edited, as the Situations page does.
+			if (edit) {
+				logger::info("Livery: saved the group \"{}\"{}{}", edit->name, edit->conditions ? " with its conditions" : "", order.empty() ? "" : " and the groups' order");
+			} else {
+				logger::info("Livery: saved the groups' order");
 			}
-			GroupMembers::OnGroupsChanged();
-			logger::info("Livery: saved the group \"{}\"{}", name, conditions ? " with its conditions" : "");  // no HUD message, as the Situations page's edits
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onGroupRemove = [actorID, armors](const std::string& key) {
@@ -2901,6 +2902,7 @@ namespace
 		CaptureWindow::Request request;
 		request.actorName = GroupTable::DisplayName(a_entry);
 		request.groupTarget = true;
+		request.targetGroup = a_entry.key;
 		if (player.GetName()) {
 			request.playerName = player.GetName();
 		}

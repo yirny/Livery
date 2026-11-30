@@ -1006,6 +1006,7 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		if (a_leave.switchTo) {
+			a_state.pageAfterSwitch = a_leave.pageAfterSwitch;
 			RequestSwitch(a_state, *a_leave.switchTo);  // Switch builds every page anew
 			return;
 		}
@@ -3282,6 +3283,7 @@ namespace CaptureWindow
 			state.leaveAfterSave = false;
 			state.openLeave = false;
 			state.applyThenLeave = false;
+			state.pageAfterSwitch.reset();
 			state.autosaveAt = 0.0;
 			state.quietSave = false;
 			state.popupAfterSave = nullptr;
@@ -3342,7 +3344,8 @@ namespace CaptureWindow
 		QueueMenuSound(kOpenSound);
 	}
 
-	// The menu, the input and the cursor stay as they are; the window keeps its centre.
+	// The menu, the input and the cursor stay as they are; the window keeps its centre, and its
+	// page unless the switch was asked for with another (State::pageAfterSwitch).
 	void Switch(Request a_request)
 	{
 		auto& state = GetState();
@@ -3353,7 +3356,11 @@ namespace CaptureWindow
 			if (state.status == Status::kClosed) {
 				return;  // onSwitchTarget checks IsOpen first
 			}
+			const auto page = std::exchange(state.pageAfterSwitch, std::nullopt);  // before StartRequest, which forgets it
 			StartRequest(state, std::move(a_request));
+			if (page) {
+				state.page = *page;
+			}
 			// A window that only saves has no Situations page.
 			if (state.request.saveOnly) {
 				state.page = Page::kCapture;
@@ -3431,6 +3438,7 @@ namespace CaptureWindow
 			state.status = Status::kEditing;
 			state.quietSave = false;
 			state.applying = false;
+			state.pageAfterSwitch.reset();  // a refused switch stays on its page
 			state.error = a_message;
 			state.focusNameField = true;
 		}
@@ -3709,10 +3717,10 @@ namespace CaptureWindow
 		FinishLeave(state);  // before the page's width, which a switch changes
 
 		// The width follows the screen height, as the font does, so an ultrawide screen does not stretch the window.
-		constexpr float kWindowWidthRatio = 0.72f;  // of the screen height, for the two-column Load, the Wardrobe page and the Situations pages
+		constexpr float kWindowWidthRatio = 0.72f;  // of the screen height, for the two-column Load, the Wardrobe page, the Situations and the Groups pages
 		constexpr float kWideWidthRatio = 1.05f;    // of the screen height, for the Save page's Update tab and its three columns
 		constexpr float kNarrowWidthRatio = 0.53f;  // of the screen height, for the one-column pages
-		const bool      twoColumns = state.page == Page::kLoad || state.page == Page::kManage || state.page == Page::kSituations || state.page == Page::kChestEdit;
+		const bool      twoColumns = state.page == Page::kLoad || state.page == Page::kManage || state.page == Page::kSituations || state.page == Page::kGroups || state.page == Page::kChestEdit;
 		float           ratio = twoColumns ? kWindowWidthRatio : kNarrowWidthRatio;
 		if (state.page == Page::kSave && state.updateTab) {
 			ratio = kWideWidthRatio;
