@@ -392,13 +392,25 @@ namespace CaptureWindow::Internal
 	// With keyboard navigation on (FeedInput), ImGui spends Escape in NewFrame on closing a combo;
 	// the page must not take that same Escape as Back, Exit or Cancel. A list is no child window
 	// to leave (Theme::BeginList flattens it), and a text field being edited keeps its Escape
-	// from ImGui's navigation (its own shortcut).
+	// from ImGui's navigation (its own shortcut). On a page, that Escape only ends the edit: the
+	// field owns it for the frame, so the page's Back or Exit waits for the next one. A popup's
+	// Cancel still takes it at once, and a search field clears itself (EscapeClearsAll), which
+	// its page reads.
 	// Contract: render thread, after ImGui::NewFrame and before any page reads Escape; FeedInput
 	// counted the open popups before NewFrame.
 	void HoldNavEscape(const State& a_state)
 	{
-		if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && ImGui::GetCurrentContext()->OpenPopupStack.Size < a_state.popupsBefore) {
+		if (!ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+			return;
+		}
+		const auto& context = *ImGui::GetCurrentContext();
+		if (context.OpenPopupStack.Size < a_state.popupsBefore) {
 			ImGui::SetKeyOwner(ImGuiKey_Escape, ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+			return;
+		}
+		const auto& field = context.InputTextState;
+		if (context.OpenPopupStack.Size == 0 && context.ActiveId != 0 && context.ActiveId == field.ID && !(field.Flags & ImGuiInputTextFlags_EscapeClearsAll)) {
+			ImGui::SetKeyOwner(ImGuiKey_Escape, context.ActiveId, ImGuiInputFlags_LockThisFrame);
 		}
 	}
 
