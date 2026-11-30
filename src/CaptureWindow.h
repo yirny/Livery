@@ -306,6 +306,11 @@ namespace CaptureWindow
 		// library outfit the ticks are exactly, and opens the Save page for other ticks; every Apply
 		// gives the Default (no outfit is worn for a group), and its popup names "this group".
 		bool groupTarget = false;
+		// The target is an NPC whose 3D is not loaded (docs/target-switching.md §7): the window shows
+		// them as a dressing for the Default alone would leave them (`wornOutfit` and `wornLayer` the
+		// Default's), and nothing they wear changes while it is open, so a random row's die is no
+		// button.
+		bool unloaded = false;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
 		Situations::Situation wornFor = Situations::Situation::kDefault;
@@ -525,8 +530,10 @@ namespace CaptureWindow
 		std::function<void()> onClose;
 	};
 
-	// The captured actor's pieces after they were redressed while the window is open: what the
-	// Dress page lists, as Open would list it now.
+	// What the Dress page lists, as Open would list it now: the captured actor's pieces after they
+	// were redressed while the window is open, those of an NPC whose 3D is not loaded after their
+	// rows changed, or the actor in view's as the preview on them as a group's member shows them
+	// and after it.
 	struct ActorPieces
 	{
 		std::vector<PieceGroup>  groups;          // one per Request::pieces
@@ -540,6 +547,10 @@ namespace CaptureWindow
 		std::uint32_t                        wornLayer = 0;
 		std::string                          layerName;
 		std::optional<Situations::Situation> wornLayerFor;
+		// A group target's (docs/target-switching.md §6): the layer the preview on the actor in view
+		// shows as the group's member, under `layerName`'s heading, whose items a group's Apply
+		// leaves out; 0 for none. `wornOutfit` and `wornLayer` stay 0 on a group.
+		std::uint32_t memberLayer = 0;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.
@@ -558,7 +569,8 @@ namespace CaptureWindow
 		std::size_t                 piecesNotWorn = 0;  // as Request::piecesNotWorn
 		std::size_t                 extraWorn = 0;      // as Request::extraWorn
 		// Set when the change redressed the captured actor (with Live Preview on, the handler
-		// began the preview again); the Dress page then follows what they wear.
+		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
+		// follows it.
 		std::optional<ActorPieces> actorPieces;
 		// After the Save page's Create: the first "New Outfit NNN" the library does not have yet,
 		// which the Create tab's name starts again from; "" leaves the tab as it is.

@@ -1453,6 +1453,7 @@ namespace CaptureWindow::Internal
 		request.wornLayer = a_pieces.wornLayer;
 		request.layerName = a_pieces.layerName;
 		request.wornLayerFor = a_pieces.wornLayerFor;
+		a_state.memberLayer = a_pieces.memberLayer;
 		a_state.loadedOutfit = -1;
 		a_state.inventorySources.clear();
 		SetInventoryShown(a_state);
@@ -2274,13 +2275,18 @@ namespace CaptureWindow::Internal
 	// --- Apply on a group (docs/target-switching.md §7) ---------------------------
 
 	// The library outfit whose loaded pieces the ticks are exactly: the one last loaded, else the
-	// first in the list; 0 for none. A group wears no layer, so every tick counts (BaseTicks).
+	// first in the list; 0 for none. A group wears no layer (BaseTicks leaves nothing out), but
+	// the items of the layer the preview as its member shows are left out (State::memberLayer).
 	std::uint32_t GroupTickedOutfit(const State& a_state)
 	{
 		if (const auto loaded = TickedOutfitId(a_state)) {
 			return loaded;
 		}
-		const auto ticked = BaseTicks(a_state);
+		auto ticked = BaseTicks(a_state);
+		if (const int layer = IndexOfOutfit(a_state, a_state.memberLayer); layer >= 0) {
+			const auto& pieces = OutfitAt(a_state, layer).pieces;
+			std::erase_if(ticked, [&pieces](std::size_t a_piece) { return std::ranges::binary_search(pieces, a_piece); });
+		}
 		const auto found = std::ranges::find(a_state.request.existingOutfits, ticked, &CaptureWindow::ExistingOutfit::pieces);
 		return found != a_state.request.existingOutfits.end() ? found->id : 0;
 	}
@@ -3214,6 +3220,7 @@ namespace CaptureWindow
 			}
 			state.appliedTicks = state.wornPieces;  // the ticks just set
 			state.applying = false;
+			state.memberLayer = 0;
 			// The Update tab's name is filled when an outfit is chosen (ChooseOutfit).
 			RestartCreateTab(state);
 			state.updateName.fill('\0');

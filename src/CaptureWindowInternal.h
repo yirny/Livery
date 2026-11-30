@@ -416,6 +416,7 @@ namespace CaptureWindow::Internal
 		// Apply that took left them (indices, ascending): HasUnappliedTicks compares with them.
 		std::vector<std::size_t> appliedTicks;
 		bool                     applying = false;   // a Dress page Apply runs: its ticks become appliedTicks once it took
+		std::uint32_t            memberLayer = 0;    // ActorPieces::memberLayer as the last SetOutfits with pieces left it
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
 		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details

@@ -131,6 +131,17 @@ window gets no camera input, as at Open. Game thread.
   (`Assignments::SuspendLocks`). Enchantments and tempering of the target's copies are not
   shown. A dressing of a far target with 3D ends it and begins it again on the actor in view
   (`DressCaptured`, `g_inView` in `src/Plugin.cpp`).
+- On a group the actor in view is previewed as the group's member: the group's rows alone,
+  merged as for a member (`GroupMerge::Merge`), are read against the situations that apply to
+  them now, as a member's dressing reads them (`Assignments::WouldWear`): a situation the group
+  has no outfit for is passed over, the layer is chosen by the same rule, and a random row
+  draws once for the preview, recorded nowhere. The Dress page then ticks those items under
+  the outfit's heading and the layer's, their other worn items unticked, and the line under the
+  group's name reads `Previewing A for Town.` (`Previewing A as Default.`; `B over A` with a
+  layer). With nothing the group gives them now, the preview starts on the ticks and the line
+  stays. Off, the Dress page lists their armor again as the window opened and the line is the
+  group's. Apply stays the group's (§7); the ticks of the previewed layer's items are left out
+  of it (`State::memberLayer`).
 - Nothing the preview does reaches the target or the actor in view's rows.
 - On a group this replaces docs/npc-groups.md's "no Live Preview"; dice and reroll stay off.
 
@@ -140,24 +151,35 @@ window gets no camera input, as at Open. Game thread.
 | --- | --- | --- |
 | Near actor | as today | as today |
 | Far, 3D loaded | theirs, as today | as today; only the camera stays |
-| Far, without 3D (in memory) | theirs, under one heading | rows at once, dressed at their 3D load |
+| Far, without 3D (in memory) | theirs, as dressed for the Default | rows at once, dressed at their 3D load |
 | Group | the actor in view's and the player's | to the group's rows |
 
-- "Theirs, under one heading": their inventory and worn items read as they do with 3D; all
-  their armor goes under the Inventory heading, their worn items ticked, none under an
-  outfit's heading. The player's armor follows as usual.
+- "Theirs, as dressed for the Default": as a near actor's list would be after a dressing for
+  the Default alone, worked out without dressing them (`Assignments::AtDefaultOf`, read again
+  after each change to their rows): the Default's outfit, its items the row leaves off
+  unticked, and its layer under their headings, ticked, those they carry no copy of included;
+  the Default's items not in the wardrobe under `Not in Wardrobe`; with no Default, their own
+  clothes, those Livery took off for a situation's outfit included (`Outfit (Unmanaged)` for
+  outfit items). Livery's copies that dressing would take back are not listed. Under a base
+  their own armor in slots it leaves free is not read: it shows unticked. A random Default
+  shows what they wear for it, else its last pick, else the first on its list. The player's
+  armor follows as usual.
 - "The actor in view's and the player's": the actor in view's armor under one heading,
   `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
   `Add from Chest...` as usual. Opened on the player, the player's items alone.
 - `Save to Wardrobe...` works on every target; `Create and Apply` follows this section's Apply.
 - `Restore Outfit` is hidden on a group and on an actor without 3D.
-- Far actor without 3D: the window names no outfit they wear (`Request::wornOutfit` and
-  `wornLayer` 0), so the Dress page's ticks become their Default, the Wardrobe page's Apply
-  gives its row as on an actor wearing none, and no die is a button. Apply, the Wardrobe page's
-  Apply and Save, `Create and Apply` and the Situations page's save write their rows at once
-  (`Assignments::AssignAway`, `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on
-  them. The HUD is hidden while the window is open, so the line under their name says it
+- Far actor without 3D: the window names the Default's outfit and layer as the ones they wear
+  for the Default (`Request::wornOutfit`, `wornLayer`, `g_awayActor`), the line under their
+  name included, and every page acts as on a near actor dressed so, but no die is a button
+  (`Request::unloaded`). Apply changes their rows as it would there (`ApplyAway` in
+  `src/Plugin.cpp`): ticks that are all or some of the Default's outfit keep it, the unticked
+  ones left off on the row (`ChangeAway`); the layer's ticks leave its items off or take it off
+  the Default's row (`Assignments::SetLayerExcludedOn`, `TakeOffLayerOn`); other ticks become
+  their Default (`AssignAway`). Apply, the Wardrobe page's Apply and Save, `Create and Apply`
+  and the Situations page's save write their rows at once (`Assignments::AssignAway`,
+  `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on them. The HUD is hidden while the window is open, so the line under their name says it
   while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or
   reads `Not dressed by Livery until they are next nearby.` with nothing of Livery's on them.
   The record waits for a
