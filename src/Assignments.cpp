@@ -133,7 +133,8 @@ namespace
 	// Contract: the assigned NPCs, for the event sinks, and those Livery has pieces on, for
 	// OwnOutfitGuard. The thread that sends TESObjectLoadedEvent and TESDeathEvent is not
 	// documented, nor is the worn-gear pass's, so the sinks and the hook read only these, under
-	// their lock, and the sinks queue the work as SKSE tasks.
+	// their lock, and the sinks queue the work as SKSE tasks. Both are sorted (SyncManaged), for
+	// the sinks' binary search: TESObjectLoadedEvent comes for every reference whose 3D loads.
 	std::mutex              g_managedLock;
 	std::vector<RE::FormID> g_managed;
 	std::vector<RE::FormID> g_dressed;
@@ -210,6 +211,8 @@ namespace
 				g_dressed.push_back(assignment.actor);
 			}
 		}
+		std::ranges::sort(g_managed);
+		std::ranges::sort(g_dressed);
 	}
 
 	// The user edits a member's rows by hand: they are the user's from here, and no group
@@ -238,7 +241,7 @@ namespace
 	bool IsManaged(RE::FormID a_actor)
 	{
 		std::lock_guard lock{ g_managedLock };
-		return std::ranges::find(g_managed, a_actor) != g_managed.end();
+		return std::ranges::binary_search(g_managed, a_actor);
 	}
 
 	void Notify(const std::string& text)
@@ -2749,7 +2752,7 @@ namespace Assignments
 	bool IsDressedNpc(RE::FormID a_actor)
 	{
 		std::lock_guard lock{ g_managedLock };
-		return std::ranges::find(g_dressed, a_actor) != g_dressed.end();
+		return std::ranges::binary_search(g_dressed, a_actor);
 	}
 
 	bool TakeOffAfterPass(RE::FormID a_actor)
