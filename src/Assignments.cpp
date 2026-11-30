@@ -662,7 +662,8 @@ namespace
 		a_assignment.overOwn = overOwn && !worn.result.worn.empty();
 		a_assignment.pending = false;  // dressed for their rows as they are now
 		LockNewOutfitCopies(a_assignment, a_actor);
-		if (auto& row = a_assignment.rows[RowOf(a_due.row)]; row.random && a_due.outfit != 0) {
+		// Only a pick that went on: one that put nothing on is not what random off keeps.
+		if (auto& row = a_assignment.rows[RowOf(a_due.row)]; row.random && a_due.outfit != 0 && worn.baseOn) {
 			row.chosen = a_due.outfit;  // on the list: OutfitRows::Wears picks from it
 		}
 		if (a_due.layerRow && a_due.layer != 0) {
