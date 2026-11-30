@@ -10,7 +10,7 @@
 //                 or a change of the library's outfits
 //   Event sinks - TESCellAttachDetachEvent, TESObjectLoadedEvent
 //   API         - RegisterSinks / Hold / OnGameLoaded / OnSettingsChanged / OnOutfitsChanged /
-//                 Resume
+//                 Reconsider / Resume
 #include "PCH.h"
 
 #include "GroupMembers.h"
@@ -445,6 +445,15 @@ namespace GroupMembers
 	void OnGroupsChanged()
 	{
 		SKSE::GetTaskInterface()->AddTask(ReadGroups);
+	}
+
+	void Reconsider(RE::FormID a_id)
+	{
+		if (a_id == 0 || a_id == kPlayerRef || IsIdle()) {
+			return;
+		}
+		SyncEpoch();
+		Wait(a_id);
 	}
 
 	void Resume()

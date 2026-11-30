@@ -36,6 +36,12 @@ namespace GroupMembers
 	// the NPCs loaded now are judged again. Queues an SKSE task. Any thread.
 	void OnGroupsChanged();
 
+	// NPC `a_id` waits to be judged as an event would have them (Resume): the window that showed
+	// them closed or turned to another target, and may have left them assigned by hand no more.
+	// One still assigned by hand is skipped then; 0 and the player are not judged.
+	// Contract: game thread.
+	void Reconsider(RE::FormID a_id);
+
 	// Releases the members whose cell detached, then judges who still waits, up to the first NPC
 	// dressed or released; returns at once when nobody waits.
 	// Contract: game thread; the situation poll calls it, so the game is not paused or loading.

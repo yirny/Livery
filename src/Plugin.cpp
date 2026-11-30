@@ -2581,12 +2581,13 @@ namespace
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
 	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
-	// close). A group the window edited is left too.
+	// close). A group the window edited is left too. The NPC is judged for the NPC groups again
+	// (GroupMembers::Reconsider): the window may have left them assigned by hand no more.
 	// Contract: game thread, as the window closes or switches to another target
 	// (docs/target-switching.md §4).
 	void LeaveTarget()
 	{
-		g_capturedActor = 0;
+		GroupMembers::Reconsider(std::exchange(g_capturedActor, 0));
 		g_refreshCapturedWorn = nullptr;
 		g_awayActor = 0;
 		g_groupTarget.clear();
