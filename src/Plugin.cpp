@@ -1730,13 +1730,19 @@ namespace
 	}
 
 	// The queued actors taken out of what they wore only while loaded and alive, as the poll
-	// does; the others are dressed when they load (Assignments::ActorsWithSituations).
+	// does; the others are dressed when they load (Assignments::ActorsWithSituations). The
+	// player in beast form waits for the poll too, which dresses them once turned back
+	// (Assignments::MarkPending): a redress now would put Livery's pieces in the transformation's way.
 	// Contract: game thread, in LeaveTarget (the window's close or switch) after OutfitPreview::End.
 	void RedressAtClose()
 	{
 		for (const auto id : std::exchange(g_redressAtClose, {})) {
 			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
 			if (!actor || !actor->Is3DLoaded() || actor->IsDead()) {
+				continue;
+			}
+			if (Situations::IsPlayerInBeastForm(*actor)) {
+				Assignments::MarkPending(id);
 				continue;
 			}
 			Assignments::WearFor(*actor, Assignments::SituationsNow(*actor));

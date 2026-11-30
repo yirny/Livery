@@ -651,14 +651,6 @@ namespace
 		return std::ranges::all_of(a_rules.rows, [&a_evaluation](const SituationRules::Row& a_row) { return RowHolds(a_row, a_evaluation); });
 	}
 
-	// A werewolf or Vampire Lord, or a mod's transformation: their races are not playable
-	// (Tailor's InBeastForm). The transformation takes the gear off and puts it back on.
-	bool IsPlayerInBeastForm(RE::Actor& a_actor)
-	{
-		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
-		return race && !race->data.flags.all(RE::RACE_DATA::Flag::kPlayable);
-	}
-
 	// --- Places ---------------------------------------------------------------
 	//
 	// Contract: game thread, all; read as the window opens, never on the poll.
@@ -954,7 +946,7 @@ namespace
 		bool       redressed = false;
 		for (const auto id : actors) {
 			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
-			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || IsPlayerInBeastForm(*actor)) {
+			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || Situations::IsPlayerInBeastForm(*actor)) {
 				Forget(id);  // seen anew when they load again or turn back
 				continue;
 			}
@@ -1114,6 +1106,13 @@ namespace Situations
 	{
 		const auto* item = a_formID != 0 ? RE::TESForm::LookupByID<RE::MagicItem>(a_formID) : nullptr;
 		return item ? VisibleEffectSet(*item) : std::vector<std::uint32_t>{};
+	}
+
+	// Their races are not playable (Tailor's InBeastForm).
+	bool IsPlayerInBeastForm(RE::Actor& a_actor)
+	{
+		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
+		return race && !race->data.flags.all(RE::RACE_DATA::Flag::kPlayable);
 	}
 
 	void Start()
