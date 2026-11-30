@@ -328,7 +328,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     changes (rename, icon, the item count only when the Edit page changed the pieces),
     `To keep these items in the outfit, choose Apply to #{Name} instead.`,
     and the buttons `Save` (wardrobe icon) / `Apply to #{Name}` (dressed form; greyed as the
-    page's Apply) / `Cancel`. Its Apply closes the popup and goes on as the page's Apply,
+    page's Apply) / `Cancel`. An NPC-only item among the edits greys Save, and Apply with
+    unsaved edits, before any write (docs/ui-redesign.md, `Piece::npcOnly`). Its Apply closes the popup and goes on as the page's Apply,
     writing nothing first beyond what that Apply writes; Apply and Cancel call off a leave
     the unsaved-changes alert started. The window hands the edits to
     `Request::onManageUpdate`; no row changes. CLAUDE.md §2.1 applies: a name another outfit

@@ -35,7 +35,12 @@ dressing itself.
   is left out, but for a worn outfit item: an NPC's outfit may be non-playable so it cannot be
   looted (the Thieves Guild's variant armor). Such a row (`Piece::npcOnly`) is the NPC's own
   clothes: Apply may give it, but no outfit or chest takes it (`PieceFile::ToPieces` refuses
-  it, `{0} is an NPC-only item and cannot be saved.`; the chest editor does not list it).
+  it, `{0} is an NPC-only item and cannot be saved.`; the chest editor does not list it). The
+  window says so before any write (`NpcOnlyProblem`): ticked on the Save page, or among the
+  Wardrobe page's items, the row is in the error colour with that line as its tooltip, and the
+  buttons that would save it are greyed with it, the first such item named (Create, Create and
+  Apply, Update; the Wardrobe page's Save and, with unsaved edits, Apply), so the name field
+  never shows that refusal.
   Player-enchanted armor stands for the plugin armor it was made from
   (`templateArmor`, `PluginArmor` in `src/Plugin.cpp`), which is what the library stores; other
   runtime-created armor, with no plugin record, is left out.
