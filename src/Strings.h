@@ -546,7 +546,7 @@
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
 	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
 	X(kSetSituations, "Set Situations")                                                                                                                                        \
-	X(kGroupDressTip, "Dress this group from current target's inventory.\nYou can also pick a group from the title of the Dress page.")                                        \
+	X(kGroupDressTip, "Dress this group from the current target's inventory.\nYou can also pick a group from the title of the Dress page.")                                        \
 	X(kGroupSituationsTip, "Set this group's situational outfits.\nYou can also pick a group from the title of the Situations page.")                                          \
 	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
 	X(kKindFaction, "Faction")                                                                                                                                                 \
