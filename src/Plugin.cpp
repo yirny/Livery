@@ -1333,7 +1333,7 @@ namespace
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
 		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
-		// Nothing is named as a library outfit is, with its own icon.
+		// Nothing is named as a library outfit is, with no icon: plain words, but for a layer's over it.
 		const bool nothing = choices.wornOutfit == OutfitRows::kNothing;
 		const bool base = stored || nothing;
 		if (!base && !layer) {
@@ -1348,8 +1348,8 @@ namespace
 		const bool wearing = gaps.notWorn == 0;
 		return { .text = isDefault ? (wearing ? Text::kSummaryWearingAs : Text::kSummaryAssignedAs) : (wearing ? Text::kSummaryWearingFor : Text::kSummaryAssignedFor),
 			.outfit = base && layer ? Strings::Format(Text::kOutfitOver, layer->name, baseName) : (base ? baseName : layer->name),
-			.iconKey = stored ? stored->icon.key : (nothing ? OutfitIcons::kNothingIcon.key : layer->icon.key),
-			.iconBadge = stored ? stored->layer : (!nothing && layer->layer),
+			.iconKey = stored ? stored->icon.key : (layer ? layer->icon.key : std::string{}),
+			.iconBadge = stored ? stored->layer : layer && layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
 			.gaps = notes,
@@ -3002,8 +3002,8 @@ namespace
 		const bool isDefault = row == kDefault;
 		view.summary = { .text = isDefault ? Strings::Text::kSummaryPreviewingAs : Strings::Text::kSummaryPreviewingFor,
 			.outfit = hasBase && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, baseName) : (hasBase ? baseName : layer->name),
-			.iconKey = base ? base->icon.key : (nothing ? OutfitIcons::kNothingIcon.key : layer->icon.key),
-			.iconBadge = base ? base->layer : (!nothing && layer->layer),
+			.iconKey = base ? base->icon.key : (layer ? layer->icon.key : std::string{}),  // none for Nothing alone
+			.iconBadge = base ? base->layer : layer && layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault };
 		return view;

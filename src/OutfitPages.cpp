@@ -290,7 +290,7 @@ namespace CaptureWindow::Internal
 			.rowTooltip = faded ? carriedTooltip : nullptr,
 			.alpha = faded ? kNotCarriedAlpha : 1.0f };
 		const auto               icon = RowIconOf(outfit);
-		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
+		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, nothing ? nullptr : &icon);  // Nothing has none
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
 		// row says why it puts nothing on, and Nothing's what it does. Theme::BeginTooltip appends
 		// to a mark's tooltip.
@@ -343,7 +343,7 @@ namespace CaptureWindow::Internal
 				const auto& nothing = NothingOutfit();
 				ImGui::PushID("nothing");
 				DrawOutfitRowOf(a_state, nothing, {}, false, false, grip);
-				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, &nothing.icon);
+				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, nullptr);
 				ImGui::PopID();
 			}
 			if (visible.empty()) {

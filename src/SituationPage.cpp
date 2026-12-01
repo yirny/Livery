@@ -825,7 +825,8 @@ namespace CaptureWindow::Internal
 				}
 				const float bottom = ImGui::GetItemRectMax().y;
 				const auto& outfit = *known;
-				OfferOutfitDrag({ .from = static_cast<int>(a_entry), .outfit = shown[k] }, outfit.name.c_str(), Theme::Grip::kName, &outfit.icon, outfit.layer);
+				const auto* icon = shown[k] == OutfitRows::kNothing ? nullptr : &outfit.icon;  // Nothing has none
+				OfferOutfitDrag({ .from = static_cast<int>(a_entry), .outfit = shown[k] }, outfit.name.c_str(), Theme::Grip::kName, icon, outfit.layer);
 				if (ImGui::BeginDragDropTarget()) {
 					const bool after = random && ImGui::GetMousePos().y >= (top + bottom) * 0.5f;
 					if (const auto dropped = AcceptOnSituation(after ? bottom : top)) {
@@ -1896,7 +1897,8 @@ namespace CaptureWindow::Internal
 					const auto& outfit = *known;
 					const auto  icon = RowIconOf(outfit);
 					ImGui::PushID(static_cast<int>(k));
-					if (Theme::OutfitRow(outfit.name.c_str(), id == form.chancesOpen, { .trailing = share.c_str() }, k % 2 == 1, Theme::Grip::kNone, &icon)) {
+					if (Theme::OutfitRow(outfit.name.c_str(), id == form.chancesOpen, { .trailing = share.c_str() }, k % 2 == 1, Theme::Grip::kNone,
+							id == OutfitRows::kNothing ? nullptr : &icon)) {  // Nothing has none
 						QueueMenuSound(kFocusSound);
 						form.chancesOpen = id == form.chancesOpen ? 0 : id;
 					}

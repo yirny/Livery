@@ -589,11 +589,13 @@ namespace CaptureWindow::Internal
 		return index >= 0 && OutfitAt(a_state, index).layer;
 	}
 
+	// No icon: its key is empty, so a line naming it shows plain words (Theme::SubtitleRun), and its
+	// rows and drag draw none (DrawOutfitRowOf).
 	// Contract: first called once Strings is loaded (the window draws only after kDataLoaded); the
 	// language does not change in a session.
 	const CaptureWindow::ExistingOutfit& NothingOutfit()
 	{
-		static const CaptureWindow::ExistingOutfit nothing{ .name = Strings::Get(Text::kNothing), .icon = OutfitIcons::kNothingIcon, .id = OutfitRows::kNothing };
+		static const CaptureWindow::ExistingOutfit nothing{ .name = Strings::Get(Text::kNothing), .icon = { .key = {} }, .id = OutfitRows::kNothing };
 		return nothing;
 	}
 

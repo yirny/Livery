@@ -297,8 +297,9 @@ items.`, a line each; under it the shared outfit list (docs/outfit-management-ui
 its own search and sort, each row with the drag grip, and nothing under the list. Its star and
 Default marks (and the star's `For Town, Cold`) follow the page's edits, saved or not, at
 once; in the Situation List too, the Default mark does. `Nothing` comes first, whatever the
-search and the sort, with the default outfit icon; it drags and shows its marks as an outfit
-does, its hover says `Wear no armor or clothing.`, and a click on it, here or under a heading,
+search and the sort, with no icon (its name where the others' icons are, as the Default's
+`Items not in the Wardrobe` line; a line naming it shows plain words); it drags and shows its
+marks as an outfit does, its hover says `Wear no armor or clothing.`, and a click on it, here or under a heading,
 shows no details. The count line counts the library's outfits alone.
 
 An outfit's details, in the Wardrobe page's order (`DrawOutfitSummary`): its name with no
