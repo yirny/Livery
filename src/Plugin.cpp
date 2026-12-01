@@ -96,9 +96,19 @@ namespace
 	RE::ObjectRefHandle g_target{};
 	bool                g_ready = false;
 
-	void Notify(const std::string& text)
+	// NotifyAlways shows the message whatever Show notifications says: for an action that opens
+	// no window (the hotkey refused, Release everyone), the HUD is the only answer.
+	void NotifyAlways(const std::string& text)
 	{
 		RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		logger::info("{}", text);
+	}
+
+	void Notify(const std::string& text)
+	{
+		if (Settings::ShowNotifications()) {
+			RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		}
 		logger::info("{}", text);
 	}
 
@@ -2275,6 +2285,7 @@ namespace
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
 		request.restoreChanges = SituationStore::RestoreChanges();
 		request.customSituations = Settings::CustomSituations();
+		request.situationsEnabled = Settings::SituationsEnabled();
 		request.actorIsPlayer = actor && actor->IsPlayerRef();
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		if (request.customSituations && (unloaded || !actor) && player) {
@@ -3245,7 +3256,7 @@ namespace
 	void Capture(RE::ObjectRefHandle handle)
 	{
 		if (!g_ready) {
-			Notify(Strings::Get(Strings::Text::kHudNotReady));
+			NotifyAlways(Strings::Get(Strings::Text::kHudNotReady));
 			return;
 		}
 		if (CaptureWindow::IsOpen()) {
@@ -3253,7 +3264,7 @@ namespace
 		}
 		// No overlay (Skyrim VR, or ImGui failed to initialise): the hotkey only opens the window.
 		if (!Overlay::IsRenderReady()) {
-			Notify(Strings::Get(Strings::Text::kHudWindowUnavailable));
+			NotifyAlways(Strings::Get(Strings::Text::kHudWindowUnavailable));
 			return;
 		}
 
@@ -3272,7 +3283,7 @@ namespace
 		// already wear stay on whatever their tier is now.
 		const auto access = AccessFor(*actor, true);
 		if (!access) {
-			Notify(RefusalText(*actor));
+			NotifyAlways(RefusalText(*actor));
 			return;
 		}
 		g_openedOn = actor->GetFormID();
@@ -3286,12 +3297,20 @@ namespace
 	{
 		SKSE::GetTaskInterface()->AddTask([] {
 			if (!g_ready || CaptureWindow::IsOpen()) {
-				Notify(Strings::Get(Strings::Text::kHudLoadSaveFirst));
+				NotifyAlways(Strings::Get(Strings::Text::kHudLoadSaveFirst));
 				return;
 			}
 			Assignments::ReleaseEveryone();
 			GroupMembers::Hold();  // or the groups would dress their members again at once
 		});
+	}
+
+	// The settings page turned situations on or off (Settings::SituationsEnabled): the poll sees
+	// everyone anew and redresses those in reach at its usual pace, one per poll.
+	// Contract: SKSE Menu Framework's render thread; SeeAnew runs as an SKSE task.
+	void QueueSituationsChanged()
+	{
+		SKSE::GetTaskInterface()->AddTask([] { Situations::SeeAnew(); });
 	}
 
 	// [Uninstall] ReleaseEveryone: every save load releases everyone, announced each time so the
@@ -3301,7 +3320,7 @@ namespace
 	void QueueUninstallRelease()
 	{
 		SKSE::GetTaskInterface()->AddTask([] {
-			Notify(Strings::Get(Strings::Text::kHudUninstallMode));
+			NotifyAlways(Strings::Get(Strings::Text::kHudUninstallMode));
 			Assignments::ReleaseEveryone();
 		});
 	}
@@ -3363,7 +3382,7 @@ namespace
 	{
 		switch (message->type) {
 		case SKSE::MessagingInterface::kPostLoad:
-			Settings::RegisterMenu(QueueReleaseEveryone, GroupMembers::OnSettingsChanged);
+			Settings::RegisterMenu(QueueReleaseEveryone, GroupMembers::OnSettingsChanged, QueueSituationsChanged);
 			break;
 
 		case SKSE::MessagingInterface::kInputLoaded:

@@ -366,6 +366,9 @@ namespace CaptureWindow
 		// The Situations page offers New Situation..., the order's drag and the condition editor
 		// (Settings::CustomSituations at Open); off, `places` and the spells are empty.
 		bool customSituations = false;
+		// Situations dress anyone (Settings::SituationsEnabled at Open); off, the Situations page
+		// stays editable and says so in a line over its columns.
+		bool situationsEnabled = true;
 		// The actor is the player: a condition's target dropdown names both the wearer and the
 		// player after them, so its help says which is which.
 		bool actorIsPlayer = false;

@@ -267,9 +267,19 @@ namespace
 		return std::ranges::binary_search(g_managed, a_actor);
 	}
 
-	void Notify(const std::string& text)
+	// NotifyAlways shows the message whatever Show notifications says: for Release everyone,
+	// which opens no window, the HUD is the only answer.
+	void NotifyAlways(const std::string& text)
 	{
 		RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		logger::info("{}", text);
+	}
+
+	void Notify(const std::string& text)
+	{
+		if (Settings::ShowNotifications()) {
+			RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		}
 		logger::info("{}", text);
 	}
 
@@ -2135,7 +2145,7 @@ namespace Assignments
 			}
 		}
 		SyncManaged();
-		Notify(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
+		NotifyAlways(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
 	}
 
 	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)

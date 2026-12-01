@@ -287,6 +287,12 @@ restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults
 The tier is read only there: outfits an NPC already wears stay on when their tier changes,
 and a Save only NPC in a Livery outfit is released by Full management or Release everyone.
 
+With `[General] ShowNotifications` off (in game `Show notifications`, on by default), Livery's
+HUD messages go to the log only (the two `Notify` wrappers, `src/Plugin.cpp` and
+`src/Assignments.cpp`), `NotifyChanges` included. `NotifyAlways` still shows those that answer
+an action that opens no window: not ready, no window available, the hotkey's refusal, Release
+everyone's refusal and result, and uninstall mode.
+
 ### Items
 
 Livery deletes an item in two places only, each by its own `ExtraUniqueID` key and only for a
@@ -739,7 +745,12 @@ weather turns for everyone, the others follow at the next polls. The poll redres
 actor at most once in 3 seconds; a change it holds back is not marked seen, so it is
 evaluated again at a later poll. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
-again until the situations change. With `[Situations] NotifyChanges` on (off by default),
+again until the situations change. With `[Situations] Enable` off (in game `Enable situations`,
+on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
+(the player, group members, the member preview and the Situations page's colours included); no
+row or file changes, and the Situations page stays editable with a line saying situations are
+disabled. A flip on the settings page queues `Situations::SeeAnew` as an SKSE task and the poll
+redresses at its usual pace. With `[Situations] NotifyChanges` on (off by default),
 each such redress shows a HUD message naming what they wear now; after a fallback to the
 default it says why instead (they carry none of the outfit's items, none could be put on, or
 none is loaded). The window's messages add the same reason, and the log always has it. Apply and the Save page

@@ -33,6 +33,7 @@
 #include "OutfitRows.h"
 #include "PieceIcons.h"
 #include "RegionClimate.h"
+#include "Settings.h"
 #include "SituationRules.h"
 #include "SituationStore.h"
 
@@ -1001,6 +1002,9 @@ namespace Situations
 	Applicable Evaluate(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
 	{
 		Applicable applicable;
+		if (!Settings::SituationsEnabled()) {
+			return applicable;  // the settings turned situations off: everyone wears their Default
+		}
 		const auto order = Order();
 		const auto wanted = [&a_rows](Situation a_situation) { return OutfitRows::HoldsAny(a_rows[OutfitRows::RowOf(a_situation)]); };
 		if (std::ranges::none_of(order, wanted)) {

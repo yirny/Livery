@@ -18,10 +18,11 @@ namespace Settings
 
 	// The page ends with Release everyone, whose popup's Yes calls `a_releaseEveryone` on
 	// SKSE Menu Framework's render thread; `a_groupsChanged` is called there too, after the page
-	// changed NpcGroups or HostileGroups.
+	// changed NpcGroups or HostileGroups, and `a_situationsChanged` after it changed
+	// SituationsEnabled.
 	// Contract: call at kPostLoad, when every SKSE plugin (SKSE Menu Framework
 	// included) is loaded. Does nothing when SKSE Menu Framework is not loaded.
-	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)());
+	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)());
 
 	// Who the hotkey tells apart among NPCs; the player is always Full management.
 	enum class AccessTier
@@ -143,8 +144,17 @@ namespace Settings
 	// the NPC; off, the NPC gets new copies. Safe from any thread.
 	bool MoveFromPlayer();
 
+	// Whether situations dress anyone ([Situations] Enable); off, Situations::Evaluate finds
+	// none, so everyone wears their Default, and no row or file changes. Safe from any thread.
+	bool SituationsEnabled();
+
+	// Whether Livery's HUD messages show ([General] ShowNotifications); off, only those that
+	// answer an action that opens no window still show, and the log keeps every one. Safe from
+	// any thread.
+	bool ShowNotifications();
+
 	// Whether a redress for a situation beginning or ending (the situation poll) shows a HUD
-	// message. Safe from any thread.
+	// message; counts only while ShowNotifications is on. Safe from any thread.
 	bool NotifySituationChanges();
 
 	// What an NPC Livery dresses may wear in a body slot their outfit has no item for ([General]

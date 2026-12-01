@@ -2907,6 +2907,9 @@ namespace CaptureWindow::Internal
 		ListClick  list;
 		auto       outfitView = OutfitViewAction::kNone;
 		const auto pageWidth = ImGui::GetContentRegionAvail().x;
+		if (!a_state.request.situationsEnabled) {
+			DrawError(Strings::Get(Text::kSituationsDisabled));  // the rows stay editable but dress no one
+		}
 		if (BeginColumns("situations")) {
 			NextColumn();
 			list = DrawSituationList(a_state);

@@ -55,6 +55,7 @@ namespace
 	constexpr auto kLivePreviewKey = L"LivePreview";
 	constexpr auto kNpcReactionKey = L"NpcReaction";
 	constexpr auto kUnusedSlotsKey = L"UnusedSlots";
+	constexpr auto kShowNotificationsKey = L"ShowNotifications";
 	constexpr auto kUiSection = L"UI";
 	constexpr auto kPaletteKey = L"Palette";
 	constexpr auto kMenuSoundsKey = L"MenuSounds";
@@ -84,6 +85,7 @@ namespace
 	constexpr auto kMoveFromPlayerKey = L"MoveFromPlayer";
 	constexpr auto kProtectFavoritesKey = L"ProtectFavorites";
 	constexpr auto kSituationsSection = L"Situations";
+	constexpr auto kSituationsEnableKey = L"Enable";
 	constexpr auto kNotifyChangesKey = L"NotifyChanges";
 	constexpr auto kUninstallSection = L"Uninstall";
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
@@ -128,7 +130,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 30> kIniKeys{ {
+	constexpr std::array<IniKey, 32> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -144,6 +146,9 @@ namespace
 		{ kIniSection, kUnusedSlotsKey, L"ExceptHeadgear",
 			L"What NPCs in a Livery outfit may equip in body slots the outfit doesn't use, such as a helmet you give them.\n"
 			L"All = anything. ExceptHeadgear = anything but helmets, hoods and circlets. OutfitOnly = nothing." },
+		{ kIniSection, kShowNotificationsKey, L"1",
+			L"1 = Livery shows its messages on screen.\n"
+			L"0 = only a message when the hotkey cannot open Livery. NotifyChanges requires this to be enabled." },
 		{ kUiSection, kPaletteKey, L"Modern",  // a new key gets DetectUiPalette's choice instead (NewKeyValue)
 			L"Window skin: a palette file in Data/SKSE/Plugins/Livery/palettes, named without .ini\n"
 			L"(Modern, Edge, Vanilla, Nordic, or your own copy of one).\n"
@@ -204,6 +209,9 @@ namespace
 			L"0 = the NPC gets plain copies and you keep yours." },
 		{ kTransferSection, kProtectFavoritesKey, L"1",
 			L"1 = your inventory list in an NPC's window leaves out your favorites. Quest items are always left out." },
+		{ kSituationsSection, kSituationsEnableKey, L"1",
+			L"1 = characters change outfits based on the current situation (Town, Cold, etc.).\n"
+			L"0 = everyone wears their default outfit. Your outfit assignments are kept." },
 		{ kSituationsSection, kNotifyChangesKey, L"0",
 			L"1 = a message tells you when a character changes outfit as a situation (Town, Cold, ...) starts or ends." },
 		{ kUninstallSection, kReleaseEveryoneKey, L"0",
@@ -318,11 +326,14 @@ namespace
 	std::atomic<bool>          g_hostileGroups{ false };
 	std::atomic<bool>          g_protectFavorites{ true };
 	std::atomic<bool>          g_moveFromPlayer{ true };
+	std::atomic<bool>          g_situationsEnabled{ true };
+	std::atomic<bool>          g_showNotifications{ true };
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
-	std::filesystem::path      g_iniPath;   // set once by Load, read-only afterwards
-	void (*g_releaseEveryone)() = nullptr;  // set once by RegisterMenu, before the page can render
-	void (*g_groupsChanged)() = nullptr;    // the same
+	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
+	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
+	void (*g_groupsChanged)() = nullptr;      // the same
+	void (*g_situationsChanged)() = nullptr;  // the same
 
 	std::string g_language;  // [UI] Language, empty for Auto; written once in Load, read-only after
 
@@ -900,6 +911,12 @@ namespace
 		g_gamepadButton = kNoGamepadButton;
 		g_gamepadModifier = kNoGamepadButton;
 		SaveGamepadHotkey(kNoGamepadButton, kNoGamepadButton);
+		if (!g_situationsEnabled.exchange(true) && g_situationsChanged) {
+			g_situationsChanged();
+		}
+		SaveFlag(kSituationsSection, kSituationsEnableKey, true);
+		g_showNotifications = true;
+		SaveFlag(kIniSection, kShowNotificationsKey, true);
 		g_notifySituationChanges = false;
 		SaveFlag(kSituationsSection, kNotifyChangesKey, false);
 		g_unusedSlots = kDefaultUnusedSlots;
@@ -1238,7 +1255,30 @@ namespace
 
 		SettingGap();
 
-		// Applies at once.
+		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
+		bool situationsEnabled = g_situationsEnabled.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableSituations), &situationsEnabled)) {
+			g_situationsEnabled = situationsEnabled;
+			SaveFlag(kSituationsSection, kSituationsEnableKey, situationsEnabled);
+			logger::info("Situations Enable = {} (SKSE Menu Framework)", situationsEnabled);
+			if (g_situationsChanged) {
+				g_situationsChanged();
+			}
+		}
+		SettingTooltip(Text::kSetEnableSituationsTip, Text::kSetOn);
+
+		SettingGap();
+
+		// Both apply at once. The tick under it only matters while it is on, so it is greyed otherwise.
+		bool showNotifications = g_showNotifications.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetShowNotifications), &showNotifications)) {
+			g_showNotifications = showNotifications;
+			SaveFlag(kIniSection, kShowNotificationsKey, showNotifications);
+			logger::info("ShowNotifications = {} (SKSE Menu Framework)", showNotifications);
+		}
+		SettingTooltip(Text::kSetShowNotificationsTip, Text::kSetOn);
+		ImGuiMCP::Indent();
+		ImGuiMCP::BeginDisabled(!showNotifications);
 		bool notifyChanges = g_notifySituationChanges.load();
 		if (ImGuiMCP::Checkbox(PageText(Text::kSetSituationNotifications), &notifyChanges)) {
 			g_notifySituationChanges = notifyChanges;
@@ -1246,6 +1286,8 @@ namespace
 			logger::info("NotifyChanges = {} (SKSE Menu Framework)", notifyChanges);
 		}
 		SettingTooltip(Text::kSetSituationNotificationsTip, Text::kSetOff);
+		ImGuiMCP::EndDisabled();
+		ImGuiMCP::Unindent();
 
 		SettingGap();
 
@@ -1562,6 +1604,16 @@ namespace Settings
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
 
+		// A missing key keeps the default (on).
+		::GetPrivateProfileStringW(kSituationsSection, kSituationsEnableKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_situationsEnabled = std::wstring_view{ value } != L"0";
+		logger::info("Situations Enable = {}", g_situationsEnabled.load());
+
+		// A missing key keeps the default (on).
+		::GetPrivateProfileStringW(kIniSection, kShowNotificationsKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_showNotifications = std::wstring_view{ value } != L"0";
+		logger::info("ShowNotifications = {}", g_showNotifications.load());
+
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kSituationsSection, kNotifyChangesKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_notifySituationChanges = std::wstring_view{ value } == L"1";
@@ -1573,7 +1625,7 @@ namespace Settings
 		logger::info("ReleaseEveryoneOnLoad = {}", g_releaseEveryoneOnLoad.load());
 	}
 
-	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)())
+	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
 	{
 		// The module handle, not IsInstalled() (a file check), tells whether the DLL actually loaded.
 		if (!GetMenuFrameworkModule()) {
@@ -1582,6 +1634,7 @@ namespace Settings
 		}
 		g_releaseEveryone = a_releaseEveryone;
 		g_groupsChanged = a_groupsChanged;
+		g_situationsChanged = a_situationsChanged;
 		SKSEMenuFramework::SetSection("Livery");
 		SKSEMenuFramework::AddSectionItem("Settings", RenderSettings);
 		// Registered for the life of the process; the framework owns the returned object.
@@ -1773,6 +1826,16 @@ namespace Settings
 	bool MoveFromPlayer()
 	{
 		return g_moveFromPlayer.load();
+	}
+
+	bool SituationsEnabled()
+	{
+		return g_situationsEnabled.load();
+	}
+
+	bool ShowNotifications()
+	{
+		return g_showNotifications.load();
 	}
 
 	bool NotifySituationChanges()
