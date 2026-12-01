@@ -368,6 +368,7 @@ namespace CaptureWindow::Internal
 		// The group to select once the running save of the edits took (its key; "" lets the
 		// selection go); nullopt for none.
 		std::optional<std::string> selectAfterSave;
+		bool                       duplicateAfterSave = false;  // the selected group is duplicated once the running save took
 		// The Add faction or Add race popup: the condition it adds to (index into
 		// `conditions`; -1 for none), its picker, the entries it lists (indices into
 		// request.groupFactions or groupRaces, the ones offered) and those ticked, in the order

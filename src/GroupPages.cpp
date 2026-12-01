@@ -13,9 +13,9 @@
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes)
 //   Page      - the list beside the selected group's editor, Restore Presets (?) at the right end
-//               of a line of its own, then New Group... / Exit, Remove at the row's right end; the
-//               edits saved shortly after the last one, each other write handed to the Request's
-//               handler once they are
+//               of a line of its own, then New Group... / Exit, Duplicate Group at the row's left
+//               end and Remove at its right end; the edits saved shortly after the last one, each
+//               other write handed to the Request's handler once they are
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -300,6 +300,26 @@ namespace CaptureWindow::Internal
 			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data())] { onCreate(name); });
 		}
 
+		// Hands the selected group and its copy's name (CopyName among the names shown, short
+		// enough for a name field; never a preset's as installed) to onGroupDuplicate.
+		// Contract: after the page's edits were saved, so the copy is of the group as written.
+		void RequestGroupDuplicate(State& a_state)
+		{
+			const auto selected = SelectedGroup(a_state);
+			if (!selected) {
+				return;
+			}
+			const auto& groups = a_state.request.groups;
+			const auto  taken = [&groups](const std::string& a_name) {
+				return GroupTable::IsReservedName({}, a_name) ||
+				       std::ranges::any_of(groups, [&a_name](const CaptureWindow::GroupInfo& a_group) { return ExampleMod::CaseInsensitiveEqual(a_group.name, a_name); });
+			};
+			auto name = ExampleMod::CopyName(groups[*selected].name, kNameCapacity - 1, Strings::Get(Text::kCopyName), Strings::Get(Text::kCopyNameNumbered), taken);
+			BeginWrite(a_state);
+			auto onDuplicate = a_state.request.onGroupDuplicate;
+			SKSE::GetTaskInterface()->AddTask([onDuplicate, key = groups[*selected].key, name = std::move(name)] { onDuplicate(key, name); });
+		}
+
 		void RequestGroupRemove(State& a_state, std::string a_key)
 		{
 			BeginWrite(a_state);
@@ -329,6 +349,7 @@ namespace CaptureWindow::Internal
 		{
 			kNone,
 			kNew,
+			kDuplicate,
 			kRemove,
 			kRestore,
 			kExit
@@ -362,7 +383,8 @@ namespace CaptureWindow::Internal
 		}
 
 		// Restore Presets' line (DrawGroupRestoreLine), then New Group... and Exit centred, Remove
-		// at the row's right end, greyed with no group selected.
+		// at the row's right end and Duplicate Group at its left end, both greyed with no group
+		// selected.
 		GroupAction DrawGroupButtons(const State& a_state)
 		{
 			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
@@ -379,9 +401,15 @@ namespace CaptureWindow::Internal
 			BeginItemDisabled(a_state, !selected || !request.onGroupRemove);
 			const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
 			EndItemDisabled();
+			BeginItemDisabled(a_state, !selected || !request.onGroupDuplicate);
+			const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
+			EndItemDisabled();
 
 			if (create) {
 				return GroupAction::kNew;
+			}
+			if (duplicate) {
+				return GroupAction::kDuplicate;
 			}
 			if (remove) {
 				return GroupAction::kRemove;
@@ -402,6 +430,14 @@ namespace CaptureWindow::Internal
 				a_state.error.clear();
 				a_state.focusNameField = true;
 				OpenAfterSave(a_state, kNewGroupPopup);
+				break;
+			case GroupAction::kDuplicate:
+				QueueMenuSound(kOkSound);
+				if (SaveGroupEdits(a_state)) {
+					a_state.groupForm.duplicateAfterSave = true;
+				} else {
+					RequestGroupDuplicate(a_state);
+				}
 				break;
 			case GroupAction::kRemove:
 				QueueMenuSound(kOkSound);
@@ -546,6 +582,12 @@ namespace CaptureWindow::Internal
 				FillGroupEdits(a_state);
 			}
 			form.selectAfterSave.reset();
+		}
+		if (form.duplicateAfterSave && a_state.status == Status::kEditing) {
+			form.duplicateAfterSave = false;
+			if (a_state.error.empty()) {
+				RequestGroupDuplicate(a_state);
+			}
 		}
 		BeginPageDisabled(a_state);
 		GroupEditorResult editor;

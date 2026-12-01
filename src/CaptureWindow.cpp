@@ -3581,7 +3581,8 @@ namespace CaptureWindow
 		// A Create's new outfit is held as loaded, as Load holds one, so Apply gives it by id.
 		const auto loaded = a_list.created != 0 ? a_list.created : idOf(state.loadedOutfit);
 		const auto chosen = idOf(state.chosenOutfit);
-		const auto managed = idOf(state.manage.outfit);
+		// A Duplicate's copy is selected in place of its source, as alike as it.
+		const auto managed = a_list.duplicatedOutfit != 0 ? a_list.duplicatedOutfit : idOf(state.manage.outfit);
 		const auto chestIdOf = [&state](int a_index) { return a_index >= 0 ? ChestAt(state, a_index).id : std::uint32_t{ 0 }; };
 		const auto previewedChest = chestIdOf(state.previewedChest);
 		const auto editedChest = chestIdOf(state.chest.chest);
@@ -3636,6 +3637,9 @@ namespace CaptureWindow
 			OutfitBrowser::Rebuild(*browser, request);
 		}
 		FillSituationForm(state, situationsBefore);
+		if (!a_list.createdGroup.empty()) {
+			state.groupForm.selected = std::move(a_list.createdGroup);  // FillGroupForm fills its edits: it was not in groupsBefore
+		}
 		FillGroupForm(state, groupsBefore);
 		if (a_list.createdSituation) {
 			SelectSituation(state, *a_list.createdSituation);
@@ -3675,6 +3679,8 @@ namespace CaptureWindow
 		const bool managedGone = managed != 0 && state.manage.outfit < 0;
 		if (!redressed && (managedGone || showedOutfit || (dropped && !PagePreview(state, state.page)))) {
 			QueuePreview(state, TickedPieces(state));
+		} else if (!redressed && a_list.duplicatedOutfit != 0 && state.manage.outfit >= 0) {
+			QueuePreview(state, ManagedPreview(state));  // the copy with every item ticked: no row leaves one off
 		}
 		state.discardFor = -1;
 		state.status = Status::kEditing;

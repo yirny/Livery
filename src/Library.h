@@ -42,8 +42,8 @@ namespace Library
 	// refuses every change, so the file is never overwritten. The file is not written here.
 	void Load();
 
-	// Contract: pointers and references into the library go stale at the next Create, Update
-	// or Remove.
+	// Contract: pointers and references into the library go stale at the next Create, Update,
+	// Duplicate or Remove.
 	const std::vector<Outfit>& Outfits();
 	const Outfit*              Find(std::uint32_t a_id);
 	const Outfit*              FindByName(std::string_view a_name);  // ASCII case ignored
@@ -72,6 +72,12 @@ namespace Library
 	// another outfit has it.
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
 		bool a_layer, bool a_keepBeneath);
+
+	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
+	// form is not loaded included), its icon and its layer flags, under a new id; then writes the
+	// file. Returns why it refused, having changed nothing: the outfit is gone, an empty or taken
+	// name, or a file it cannot write.
+	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name);
 
 	// Takes the outfit out and writes the file; its id is never given again. Returns why it
 	// refused, having changed nothing: the outfit is gone already, or a file it cannot write.

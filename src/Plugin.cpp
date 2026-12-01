@@ -22,7 +22,7 @@
 //                    and dresses them (Assignments) with the window open (DressCaptured), as
 //                    the Wardrobe page's Apply does; Restore goes to Assignments;
 //                    the Wardrobe page's Save writes the library and redresses the actor when they
-//                    wear the outfit; its Remove writes the library, clears the outfit from the
+//                    wear the outfit; its Duplicate writes the library only; its Remove writes the library, clears the outfit from the
 //                    assignments (Assignments::ForgetOutfit) and takes those wearing it for a
 //                    situation out of it: the captured actor at once, the others at the
 //                    window's close or, out of reach, when they load; both hand the window the
@@ -35,7 +35,7 @@
 //                    Situation writes situations.json, clears the situation's rows
 //                    (Assignments::ForgetSituation) and takes those wearing it out of it as
 //                    Remove does; Restore Presets, New Situation and Duplicate write
-//                    situations.json; the Groups page's New Group..., order, Remove and
+//                    situations.json; the Groups page's New Group..., Duplicate, order, Remove and
 //                    Restore Presets write groups.json (GroupStore) and have the NPCs loaded
 //                    judged again (GroupMembers); the settings page's
 //                    Release everyone goes to Assignments
@@ -2050,7 +2050,7 @@ namespace
 		}
 	}
 
-	// the Wardrobe page's Save, Remove and Apply. Save and Remove write the library first; a
+	// the Wardrobe page's Save, Duplicate, Remove and Apply. Save, Duplicate and Remove write the library first; a
 	// refused or failed write changes nothing, assigns nothing and redresses no one (CLAUDE.md
 	// §2.1). Then the actors are redressed (RedressCaptured, QueueRedress, ApplyOutfit), and
 	// the window, still open, shows the library as written. Apply writes nothing to the library.
@@ -2166,6 +2166,19 @@ namespace
 			}
 			auto list = CurrentOutfitList(actorID, armors);
 			list.actorPieces = std::move(redressed);
+			CaptureWindow::SetOutfits(std::move(list));
+		};
+		// A new outfit, the source as stored under the window's unused name; no row changes and
+		// nobody is redressed. The window selects the copy.
+		request.onManageDuplicate = [actorID, armors](std::uint32_t outfit, const std::string& name) {
+			if (const auto error = Library::Duplicate(outfit, name)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			const auto* copy = Library::FindByName(name);
+			Notify(Strings::Format(Strings::Text::kHudSaved, name, copy ? copy->pieces.size() : 0));
+			auto list = CurrentOutfitList(actorID, armors);
+			list.duplicatedOutfit = copy ? copy->id : 0;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		if (!actor) {
@@ -2535,6 +2548,20 @@ namespace
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Format(Strings::Text::kHudCreatedGroup, name));
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		// The source's conditions and rows under a new name, right after it: the copy takes the
+		// source's members, in the same outfits (GroupMembers::OnGroupsChanged). The window selects it.
+		request.onGroupDuplicate = [actorID, armors](const std::string& key, const std::string& name) {
+			std::string created;
+			if (const auto error = GroupStore::Duplicate(key, name, created)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			GroupMembers::OnGroupsChanged();
+			Notify(Strings::Format(Strings::Text::kHudCreatedGroup, name));
+			auto list = CurrentOutfitList(actorID, armors);
+			list.createdGroup = std::move(created);
+			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// The selected group's name and conditions and the list's order, in one write.
 		request.onGroupsSave = [actorID, armors](const std::optional<CaptureWindow::GroupEdit>& edit, const std::vector<std::string>& order) {

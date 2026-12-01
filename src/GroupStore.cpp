@@ -5,7 +5,7 @@
 //   State     - the table as read, whether the file may be written
 //   Forms     - the FormIDs of the groups' factions and races in this game's load order
 //   File      - the checked write that every change goes through
-//   API       - Load / WasLoaded / Table / HostileFactions; Create / Apply / Remove /
+//   API       - Load / WasLoaded / Table / HostileFactions; Create / Duplicate / Apply / Remove /
 //               RestorePresets / CheckRows / SetRows / ForgetOutfit
 //
 // The file's format and rules are in GroupTable.h.
@@ -174,6 +174,24 @@ namespace GroupStore
 		auto table = g_table;
 		GroupTable::AddUser(table, std::move(name));
 		return Commit(std::move(table));
+	}
+
+	std::optional<std::string> Duplicate(const std::string& a_source, const std::string& a_name, std::string& a_created)
+	{
+		auto name = std::string(ExampleMod::TrimWhitespace(a_name));
+		if (GroupTable::IsReservedName({}, name)) {
+			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
+		}
+		auto table = g_table;
+		auto key = GroupTable::Duplicate(table, a_source, std::move(name));
+		if (key.empty()) {
+			return Strings::Get(Strings::Text::kGroupNoLongerExists);
+		}
+		if (auto problem = Commit(std::move(table))) {
+			return problem;
+		}
+		a_created = std::move(key);
+		return std::nullopt;
 	}
 
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order)

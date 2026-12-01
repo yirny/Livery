@@ -102,8 +102,8 @@ right end).
   that are not loaded included, icon, layer, keepBeneath) under a new id and an unused name.
   `Library::Create` cannot do this: it takes armor forms, so pieces that are not loaded would be
   dropped. Same refusals and write order as `Create` (unwritable file, name taken; write first).
-- With unsaved edits on the page, the unsaved-changes alert comes first; the copy is of the saved
-  outfit.
+- With unsaved edits on the page, Discard changes / Keep editing comes first, as before another
+  outfit is selected; the copy is of the saved outfit.
 - CLAUDE.md §2.1 gains this path as a way a new outfit is made.
 
 **Duplicate Group** — a link at the left end of the Groups page's button row.
@@ -244,3 +244,20 @@ Step 3 (branch `feat/group-member-line`, sarrai-common branch `feat/heading-subt
 - An NPC assigned by hand, the player and a group target: no line.
 - Modern, Vanilla and Nordic: the gap between the two lines and down to the page; Nordic's rule
   under the second line.
+
+Step 4 (branch `feat/duplicate-outfit-group`):
+
+- Wardrobe page: `Duplicate Outfit` at the button row's left end, clear of `Apply to #{Name}`
+  with a long name, greyed with `Select an outfit.` while none is selected. Pressed on an outfit holding an item of a plugin that is not loaded, a
+  layer with Keep items beneath and an icon of its own: `X - Copy` appears selected with the
+  same icon, flags, items and not-loaded count; `outfits.json` holds both; HUD
+  `Livery: saved X - Copy (n items).`. Again on the source: `X - Copy 2`.
+- With unsaved edits on the Wardrobe page: Discard changes / Keep editing first; Discard copies
+  the outfit as saved, Keep editing copies nothing.
+- Groups page: `Duplicate Group` at the button row's left end, greyed with no group selected.
+  On a user's group with outfits: the copy right below it, selected, with its conditions, and the
+  Situations page on the copy's target shows the same rows; on a preset (Guards): a user's copy
+  named `Guards - Copy`. A member of the source shows the copy's name in the Dress page's
+  member line.
+- A name being typed in the group editor, then Duplicate Group: the edit is saved first and the
+  copy is named after the new name.

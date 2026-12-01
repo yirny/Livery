@@ -242,6 +242,7 @@
 	X(kAsDefaultLayerHelp, "Sets \"{0}\" as {1}'s default layer.\nIt is worn wherever no situation has a layer of its own.")                                                                    \
 	X(kAsDefaultLayerHelpReplacing, "Sets \"{0}\" as {1}'s default layer, replacing {2}.\nIt is worn wherever no situation has a layer of its own.")                                            \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
+	X(kDuplicateOutfit, "Duplicate Outfit")                                                                                                                                                     \
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
@@ -533,6 +534,7 @@
 	X(kGroupListHelp, "If an NPC matches several groups, the lowest group with an outfit for the current situation takes priority.\nDrag a group by its grip to reorder it.")  \
 	X(kNewGroup, "New Group...")                                                                                                                                               \
 	X(kNameNewGroup, "Name the new group.")                                                                                                                                    \
+	X(kDuplicateGroup, "Duplicate Group")                                                                                                                                      \
 	X(kGroupNameHint, "Group Name")                                                                                                                                            \
 	X(kGroupsCount, "{0} groups")                                                                                                                                              \
 	X(kNoGroups, "No groups yet.")                                                                                                                                             \

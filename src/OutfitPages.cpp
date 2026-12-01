@@ -31,6 +31,8 @@
 //                  Remove items from the outfit?; Save / Apply to #{Name} / Cancel) and hands
 //                  them to onManageUpdate, the ticked pieces becoming the outfit's, Remove
 //                  names who has the outfit (Remove outfit?) and hands it to onManageRemove,
+//                  Duplicate Outfit hands the outfit as saved to onManageDuplicate (Discard
+//                  changes / Keep editing first with unsaved edits),
 //                  Apply to #{Name} changes what the actor wears now: the situation outfit
 //                  they wear, when they agree in Apply outfit? (Yes), else the Default (Apply
 //                  as Default; Apply outfit? first when it saves edits or replaces a Default),
@@ -1071,10 +1073,14 @@ namespace CaptureWindow::Internal
 	enum class ManageAction
 	{
 		kNone,
+		kDuplicate,
 		kRemove,
 		kApply,
 		kCancel
 	};
+
+	// Discard changes / Keep editing before Duplicate Outfit copies the outfit as saved.
+	constexpr const char* kDiscardDuplicatePopup = "Discard changes?###discardDuplicate";
 
 	// Apply to #{Name} changes what the actor wears now (docs/outfit-management-ui.md §4): the
 	// outfit goes to one row, the situation outfit they wear when the user agrees, else the
@@ -1184,9 +1190,21 @@ namespace CaptureWindow::Internal
 		return ReasonIf(WearsManagedAsIs(a_state), kWornAlready);
 	}
 
-	// Apply to #{Name} / Exit centred below a gap, then Remove at the row's right end, a link as
-	// Restore is. Remove needs Request::onManageRemove and a selected outfit; Apply needs
-	// Request::onManageApply (ApplyReason), and says what it dresses the actor for on hover.
+	// While the link just drawn is greyed: its focus stand-in `a_id` (FocusStandIn), and its
+	// reason `a_reason` on hover (`a_hovered`, read before EndDisabled) or focus.
+	// Contract: right after the link's EndDisabled, before any other item, so the stand-in takes
+	// its place and the tooltip is not drawn faded.
+	void DrawGreyedLinkTip(bool a_greyed, bool a_hovered, const char* a_id, const char* a_reason)
+	{
+		if (a_greyed && (FocusStandIn(a_id) || a_hovered)) {
+			Theme::Tooltip(a_reason);
+		}
+	}
+
+	// Apply to #{Name} / Exit centred below a gap, then Remove at the row's right end and
+	// Duplicate Outfit at its left end, links as Restore is. Both need a selected outfit and their
+	// Request handler (onManageRemove, onManageDuplicate); Apply needs Request::onManageApply
+	// (ApplyReason), and says what it dresses the actor for on hover.
 	// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
 	ManageAction DrawManageButtons(const State& a_state, bool a_escapeTaken)
 	{
@@ -1202,16 +1220,18 @@ namespace CaptureWindow::Internal
 		const bool noOutfit = a_state.manage.outfit < 0;
 		ImGui::BeginDisabled(noOutfit || !a_state.request.onManageRemove);
 		const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
-		bool       removeHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		const bool removeHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		ImGui::EndDisabled();
-		if (noOutfit && FocusStandIn("Remove")) {
-			removeHovered = true;
-		}
-		// After EndDisabled, so the tooltip is not drawn faded.
-		if (noOutfit && removeHovered) {
-			Theme::Tooltip(kNeedOutfit);
-		}
+		DrawGreyedLinkTip(noOutfit, removeHovered, "Remove", kNeedOutfit);
+		ImGui::BeginDisabled(noOutfit || !a_state.request.onManageDuplicate);
+		const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateOutfit));
+		const bool duplicateHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		ImGui::EndDisabled();
+		DrawGreyedLinkTip(noOutfit, duplicateHovered, "Duplicate", kNeedOutfit);
 
+		if (duplicate) {
+			return ManageAction::kDuplicate;
+		}
 		if (remove) {
 			return ManageAction::kRemove;
 		}
@@ -1683,6 +1703,26 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onRemove, outfit = ManagedOutfitId(a_state)] { onRemove(outfit); });
 	}
 
+	// Hands the selected outfit and its copy's name (CopyName among the library's names, short
+	// enough for a name field) to onManageDuplicate; the page is greyed until the handler ends
+	// with SetOutfits or SetError.
+	// Contract: the outfit has no unsaved edits (they were given up first), so the copy is the
+	// outfit as saved; the handler writes the library first and changes nothing for a refused or
+	// failed write (CLAUDE.md §2.1).
+	void RequestManageDuplicate(State& a_state)
+	{
+		const auto& outfits = a_state.request.existingOutfits;
+		const auto  taken = [&outfits](const std::string& a_name) {
+			return std::ranges::any_of(outfits, [&a_name](const ExistingOutfit& a_outfit) { return ExampleMod::CaseInsensitiveEqual(a_outfit.name, a_name); });
+		};
+		auto name = ExampleMod::CopyName(OutfitAt(a_state, a_state.manage.outfit).name, kNameCapacity - 1, Strings::Get(Text::kCopyName),
+			Strings::Get(Text::kCopyNameNumbered), taken);
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		auto onDuplicate = a_state.request.onManageDuplicate;
+		SKSE::GetTaskInterface()->AddTask([onDuplicate, outfit = ManagedOutfitId(a_state), name = std::move(name)] { onDuplicate(outfit, name); });
+	}
+
 	// Apply with no library edits: hands the outfit, row `a_row` and the unticked items to
 	// onManageApply, which dresses the actor and ends with SetOutfits, or ends with SetError;
 	// until then the page is greyed. With library edits RequestManageUpdate saves them first.
@@ -1844,6 +1884,10 @@ namespace CaptureWindow::Internal
 		if (DrawUnsavedPopup(a_state, kDiscardPopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing)) == UnsavedChoice::kFirst) {
 			SelectManaged(a_state, a_state.discardFor);
 		}
+		if (DrawUnsavedPopup(a_state, kDiscardDuplicatePopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing)) == UnsavedChoice::kFirst) {
+			SelectManaged(a_state, a_state.manage.outfit);  // the edits given up: the outfit as saved
+			RequestManageDuplicate(a_state);
+		}
 		switch (DrawLeavePopup(a_state, DrawUnsavedLine, SaveReason(a_state), DrawSaveChangeLines)) {
 		case LeaveChoice::kSave:
 			// Contract: the alert named the outfit and listed these changes (DrawSaveChangeLines),
@@ -1918,7 +1962,14 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kManageConfirmPopup);
 		}
-		if (action == ManageAction::kRemove) {
+		if (action == ManageAction::kDuplicate) {
+			QueueMenuSound(kOkSound);
+			if (HasManageEdits(a_state)) {
+				ImGui::OpenPopup(kDiscardDuplicatePopup);
+			} else {
+				RequestManageDuplicate(a_state);
+			}
+		} else if (action == ManageAction::kRemove) {
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRemovePopup);
 		} else if (action == ManageAction::kApply) {

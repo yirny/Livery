@@ -5,7 +5,7 @@
 //   State     - the outfits as read, the next id, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
 //   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / Create / Update /
-//               Remove
+//               Duplicate / Remove
 //
 // outfits.json, version 1, or 2 while any outfit is a layer:
 //   { "version": 2, "nextId": 3, "outfits": [ { "id": 1, "name": "Guard",
@@ -331,6 +331,36 @@ namespace Library
 			return problem;
 		}
 		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// Contract: as Create. The pieces are copied as stored, not through LoadedPieces, so a piece
+	// of a plugin not loaded is kept in the copy as Update keeps it in the source.
+	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto* source = Find(a_id);
+		if (!source) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_name.empty()) {
+			return Strings::Get(Strings::Text::kNeedName);
+		}
+		if (FindByName(a_name)) {
+			return Strings::Format(Strings::Text::kOutfitNameTaken, a_name);
+		}
+		Outfit copy = *source;
+		copy.id = g_nextId;
+		copy.name = std::string{ a_name };
+		auto outfits = g_outfits;
+		outfits.push_back(std::move(copy));
+		if (auto problem = WriteLibrary(outfits, g_nextId + 1)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		++g_nextId;
 		return std::nullopt;
 	}
 

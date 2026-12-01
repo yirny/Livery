@@ -28,14 +28,15 @@ namespace RE
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
-// the row it is worn for) to Request::onSave, the Wardrobe page's Save and Remove the outfit to
-// Request::onManageUpdate and onManageRemove and its Apply the outfit and a row to onManageApply,
+// the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
+// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
+// and a row to onManageApply,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
-// edits as they are saved, Remove and Restore Presets to onGroupCreate, onGroupsSave,
-// onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
+// Duplicate, edits as they are saved, Remove and Restore Presets to onGroupCreate,
+// onGroupDuplicate, onGroupsSave, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
 // page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
 // onSwitchTarget,
 // Apply and Restore go to
@@ -450,6 +451,13 @@ namespace CaptureWindow
 		// Empty greys Remove.
 		std::function<void(std::uint32_t outfit)> onManageRemove;
 
+		// Runs on the game thread when the user presses the Wardrobe page's Duplicate Outfit:
+		// library outfit `outfit` as the library has it (its unsaved edits given up first) is
+		// copied under `name`, an unused one; no row changes. The library write comes first. As
+		// onManageUpdate, it must end by calling SetOutfits(), with OutfitList::duplicatedOutfit
+		// naming the copy, or SetError(). Empty greys the link.
+		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
+
 		// Runs on the game thread when the user presses the Wardrobe page's "Apply to #{Name}"
 		// with no unsaved edits: library outfit `outfit`, as the library has it, goes to the
 		// actor for row `row` of `assigned` (the situation they wear another outfit for now,
@@ -501,6 +509,8 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
+		// onGroupDuplicate with the group Duplicate Group was pressed on and the copy's name (its
+		// conditions and rows, right after it; OutfitList::createdGroup names it),
 		// onGroupsSave with the page's edits, shortly after the last one, as another group is
 		// selected or as the page is left: the selected group as its editor left it (`edit`;
 		// nullopt when it is as written) and the keys of `groups` in the order the user dragged
@@ -509,6 +519,7 @@ namespace CaptureWindow
 		// Each writes groups.json first; a refused or failed write changes nothing. Each must end
 		// by calling SetOutfits(), with `groups` as written, or SetError(). Empty greys the button.
 		std::function<void(const std::string& name)>                                                     onGroupCreate;
+		std::function<void(const std::string& key, const std::string& name)>                             onGroupDuplicate;
 		std::function<void(const std::optional<GroupEdit>& edit, const std::vector<std::string>& order)> onGroupsSave;
 		std::function<void(const std::string& key)>                                                      onGroupRemove;
 		std::function<void()>                                                                            onGroupRestorePresets;
@@ -606,9 +617,13 @@ namespace CaptureWindow
 		// After the Save page's Create: the new outfit's id, which the Dress page then holds as
 		// its loaded outfit, as Load does; 0 otherwise.
 		std::uint32_t created = 0;
+		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
+		std::uint32_t duplicatedOutfit = 0;
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;
+		// After onGroupDuplicate: the copy's key, which the Groups page then selects; "" otherwise.
+		std::string createdGroup;
 		// The target's name (Request::actorName) when a group target was renamed since, on the
 		// Groups page or by Restore Presets; "" leaves it as it is.
 		std::string targetName;

@@ -389,6 +389,58 @@ TEST_CASE("A new group goes at the bottom under the next key, its name another's
 	CHECK(GroupTable::CheckNames(table) == "Enter a name.");
 }
 
+TEST_CASE("A duplicate goes right after its source with its conditions and rows", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const auto source = *Find(table, "user:2");
+	const auto sourceRows = table.rows;
+	CHECK(GroupTable::Duplicate(table, "user:2", "Whiterun guards - Copy") == "user:3");
+	CHECK(table.nextKey == 4);
+
+	const auto keys = Keys(table);
+	const auto at = static_cast<std::size_t>(std::ranges::find(keys, "user:2") - keys.begin());
+	REQUIRE(at + 1 < keys.size());
+	CHECK(keys[at + 1] == "user:3");
+	CHECK(*Find(table, "user:3") == Entry{ .key = "user:3", .name = "Whiterun guards - Copy", .conditions = source.conditions });
+	CHECK(*Find(table, "user:2") == source);
+	CHECK_FALSE(GroupTable::CheckNames(table));
+
+	std::size_t copied = 0;
+	for (const auto& stored : sourceRows) {
+		CHECK(std::ranges::find(table.rows, stored) != table.rows.end());  // the source keeps its rows
+		if (stored.group == "user:2") {
+			auto copy = stored;
+			copy.group = "user:3";
+			CHECK(std::ranges::find(table.rows, copy) != table.rows.end());
+			++copied;
+		}
+	}
+	CHECK(copied == 3);
+	CHECK(table.rows.size() == sourceRows.size() + copied);
+
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK(Keys(readBack) == keys);
+	CHECK(readBack.rows.size() == table.rows.size());
+}
+
+TEST_CASE("A preset's duplicate is a user's group; a removed or unknown source gives none", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	CHECK(GroupTable::Duplicate(table, "Bandits", "Highwaymen - Copy") == "user:3");
+	const auto* copy = Find(table, "user:3");
+	REQUIRE(copy);
+	CHECK(GroupTable::IsUser(*copy));
+	CHECK(std::ranges::count(table.rows, std::string{ "user:3" }, &GroupTable::StoredRow::group) == 1);
+
+	const auto before = table;
+	CHECK(GroupTable::Duplicate(table, "Commoners", "Commoners - Copy").empty());
+	CHECK(GroupTable::Duplicate(table, "user:9", "Gone - Copy").empty());
+	CHECK(table == before);
+}
+
 TEST_CASE("Reorder puts the shown groups in order, a removed preset keeping its place", "[groups]")
 {
 	Table table;
