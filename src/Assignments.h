@@ -223,6 +223,10 @@ namespace Assignments
 	// out of it, and those waiting for a dressing (MarkPending). Contract: game thread.
 	std::vector<RE::FormID> ActorsWithSituations();
 
+	// False only while ActorsWithSituations would list nobody: the poll's thread queues no task
+	// then. Any thread; no lock, allocation or log.
+	bool AnyWatched();
+
 	// The actors assigned by hand (no group's members), the player's record included, for the
 	// window's target dropdown (docs/target-switching.md §3). Contract: game thread.
 	std::vector<RE::FormID> ActorsAssignedByHand();

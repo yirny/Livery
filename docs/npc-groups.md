@@ -154,7 +154,9 @@ polled.
   (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
   (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to `groups.json`
   took, when either setting changes, and after an outfit left the library or its layer flag
-  changed (`GroupMembers::OnOutfitsChanged`). Both events are needed (step 0): an NPC whose 3D
+  changed (`GroupMembers::OnOutfitsChanged`); the NPC the window showed, as it closes or
+  turns to another target (`GroupMembers::Reconsider`), so one the window left assigned by
+  hand no more is dressed by the groups once it is closed. Both events are needed (step 0): an NPC whose 3D
   stayed loaded while the player stepped through a door gets the attach alone, and one who
   follows the player into another cell the 3D load alone. A member is judged again at each:
   someone whose set of groups changed has the rows merged anew, and someone who fits none any

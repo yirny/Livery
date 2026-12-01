@@ -251,6 +251,11 @@ namespace Situations
 	// Contract: game thread, after kDataLoaded.
 	std::vector<std::uint32_t> VisibleEffectsOf(std::uint32_t a_formID);
 
+	// Whether `a_actor` is the player as a werewolf or Vampire Lord, or in a mod's transformation.
+	// The transformation takes the gear off and puts it back on, so nothing dresses them then.
+	// Contract: game thread.
+	bool IsPlayerInBeastForm(RE::Actor& a_actor);
+
 	// The poll that keeps assigned actors dressed for their situations: Start at
 	// kPostLoadGame and kNewGame, Stop at kPreLoadGame.
 	void Start();

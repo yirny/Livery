@@ -599,7 +599,8 @@ namespace CaptureWindow
 		// Groups page or by Restore Presets; "" leaves it as it is.
 		std::string targetName;
 		// A refusal the window shows with the list (the Groups page's Remove of the target group,
-		// when the window cannot turn back to the actor it opened on); "" shows none.
+		// when the window cannot turn back to the actor it opened on; a group's Default that
+		// groups.json did not take after the library write took); "" shows none.
 		std::string error;
 	};
 

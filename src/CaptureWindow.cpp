@@ -392,13 +392,25 @@ namespace CaptureWindow::Internal
 	// With keyboard navigation on (FeedInput), ImGui spends Escape in NewFrame on closing a combo;
 	// the page must not take that same Escape as Back, Exit or Cancel. A list is no child window
 	// to leave (Theme::BeginList flattens it), and a text field being edited keeps its Escape
-	// from ImGui's navigation (its own shortcut).
+	// from ImGui's navigation (its own shortcut). On a page or in a popup, that Escape only ends
+	// the edit: the field owns it for the frame, so Back, Exit or Cancel waits for the next one,
+	// in a popup whose name field took the focus as it opened too. A search field clears itself
+	// instead (EscapeClearsAll), which its page reads.
 	// Contract: render thread, after ImGui::NewFrame and before any page reads Escape; FeedInput
 	// counted the open popups before NewFrame.
 	void HoldNavEscape(const State& a_state)
 	{
-		if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && ImGui::GetCurrentContext()->OpenPopupStack.Size < a_state.popupsBefore) {
+		if (!ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+			return;
+		}
+		const auto& context = *ImGui::GetCurrentContext();
+		if (context.OpenPopupStack.Size < a_state.popupsBefore) {
 			ImGui::SetKeyOwner(ImGuiKey_Escape, ImGuiKeyOwner_Any, ImGuiInputFlags_LockThisFrame);
+			return;
+		}
+		const auto& field = context.InputTextState;
+		if (context.ActiveId != 0 && context.ActiveId == field.ID && !(field.Flags & ImGuiInputTextFlags_EscapeClearsAll)) {
+			ImGui::SetKeyOwner(ImGuiKey_Escape, context.ActiveId, ImGuiInputFlags_LockThisFrame);
 		}
 	}
 
@@ -975,8 +987,10 @@ namespace CaptureWindow::Internal
 		const bool situations = a_state.page == Page::kSituations;
 		const bool chest = a_state.page == Page::kChestEdit;
 		const bool groups = a_state.page == Page::kGroups;
-		if (!a_state.error.empty()) {
-			// The last write was refused, and leaving again gives its edits up.
+		if (!a_state.error.empty() && a_state.autosaveAt <= 0.0) {
+			// The last write was refused, and leaving again gives its edits up. An edit made
+			// since (a save still waiting) is saved first: the error may be another's (a refused
+			// switch of the target).
 			if (situations) {
 				FillSituationForm(a_state, a_state.request.situations);
 			} else if (chest) {
@@ -3584,7 +3598,9 @@ namespace CaptureWindow
 		const bool saved = state.page == Page::kSave && state.status == Status::kSaving;
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {
+			auto error = std::move(state.error);
 			GoToPage(state, Page::kCapture);
+			state.error = std::move(error);  // the list's, shown on the Dress page
 		}
 		// The preview follows the ticks when the page shows them and a tick just went, or the
 		// Update tab's outfit leaves it.

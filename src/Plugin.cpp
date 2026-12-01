@@ -1730,13 +1730,19 @@ namespace
 	}
 
 	// The queued actors taken out of what they wore only while loaded and alive, as the poll
-	// does; the others are dressed when they load (Assignments::ActorsWithSituations).
+	// does; the others are dressed when they load (Assignments::ActorsWithSituations). The
+	// player in beast form waits for the poll too, which dresses them once turned back
+	// (Assignments::MarkPending): a redress now would put Livery's pieces in the transformation's way.
 	// Contract: game thread, in LeaveTarget (the window's close or switch) after OutfitPreview::End.
 	void RedressAtClose()
 	{
 		for (const auto id : std::exchange(g_redressAtClose, {})) {
 			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
 			if (!actor || !actor->Is3DLoaded() || actor->IsDead()) {
+				continue;
+			}
+			if (Situations::IsPlayerInBeastForm(*actor)) {
+				Assignments::MarkPending(id);
 				continue;
 			}
 			Assignments::WearFor(*actor, Assignments::SituationsNow(*actor));
@@ -1854,11 +1860,10 @@ namespace
 			const auto* saved = save.outfit ? Library::Find(save.outfit) : Library::FindByName(save.name);
 			const auto  outfit = saved ? saved->id : 0;
 			// A group's applyRow is its Default: no outfit is worn for it (Request::wornOutfit 0).
+			// The outfit is saved by then: a refusal here is shown with the lists as written.
+			std::string groupError;
 			if (outfit != 0 && save.applyRow && !group.empty()) {
-				if (const auto error = GiveGroupDefault(group, outfit)) {
-					CaptureWindow::SetError(*error);  // the outfit is saved; the lists show it at the next change
-					return;
-				}
+				groupError = GiveGroupDefault(group, outfit).value_or(std::string{});
 			}
 
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -1886,6 +1891,7 @@ namespace
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			list.actorPieces = std::move(redressed);
+			list.error = std::move(groupError);
 			if (save.outfit == 0) {
 				list.suggestedName = NextAutomaticName();
 				list.created = outfit;
@@ -2037,15 +2043,27 @@ namespace
 				}
 			}
 			const auto picked = PickPieces(armors, edit.pieces);
+			// Read before the write, which leaves the pointer stale.
+			const auto* before = Library::Find(edit.outfit);
+			const bool  wasLayer = before && before->layer;
+			const bool  keptBeneath = before && before->keepBeneath;
 			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			if (toGroup) {
-				if (const auto error = GiveGroupDefault(group, edit.outfit)) {
-					CaptureWindow::SetError(*error);  // the edits are saved; the lists show them at the next change
-					return;
+			// Its layer flags changed: the others with it on a row are dressed anew by the poll, once
+			// the window is closed and their 3D is loaded (Assignments::MarkPending).
+			if (const auto* after = Library::Find(edit.outfit); after && (after->layer != wasLayer || after->keepBeneath != keptBeneath)) {
+				for (const auto& use : Assignments::UsesOf(edit.outfit)) {
+					if (use.actor != actorID) {
+						Assignments::MarkPending(use.actor);
+					}
 				}
+			}
+			// The edits are saved by then: a refusal here is shown with the lists as written.
+			std::string groupError;
+			if (toGroup) {
+				groupError = GiveGroupDefault(group, edit.outfit).value_or(std::string{});
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -2066,11 +2084,12 @@ namespace
 				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, Library::IsLayer(edit.outfit) ? nullptr : &picked);
 			} else if (target && !apply && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				// Its layer flag changed on a row they do not wear it for: what is due for them now
-				// goes on, as the poll would put it on. The others follow at their next dressing.
+				// goes on, as the poll would put it on.
 				redressed = RedressCaptured(*target, {}, armors, offered, nullptr);
 			}
 			auto list = CurrentOutfitList(actorID, armors);
 			list.actorPieces = std::move(redressed);
+			list.error = std::move(groupError);
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its
@@ -2562,12 +2581,13 @@ namespace
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
 	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
-	// close). A group the window edited is left too.
+	// close). A group the window edited is left too. The NPC is judged for the NPC groups again
+	// (GroupMembers::Reconsider): the window may have left them assigned by hand no more.
 	// Contract: game thread, as the window closes or switches to another target
 	// (docs/target-switching.md §4).
 	void LeaveTarget()
 	{
-		g_capturedActor = 0;
+		GroupMembers::Reconsider(std::exchange(g_capturedActor, 0));
 		g_refreshCapturedWorn = nullptr;
 		g_awayActor = 0;
 		g_groupTarget.clear();

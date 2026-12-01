@@ -718,8 +718,11 @@ The conditions of the user's situations are in docs/custom-situations.md §3.
 
 ### Switching
 
-A thread (`std::jthread`, no hook) queues one SKSE task per second. The task does nothing
-while the game is paused, the loading menu is up, the capture window is open or a preview
+A thread (`std::jthread`, no hook) queues one SKSE task per second, and none while nobody
+has a situation outfit or waits for a dressing and no NPC waits for the groups
+(`Assignments::AnyWatched`, `GroupMembers::AnyWaiting`). The task does nothing
+while the game is paused, the loading menu or the dialogue menu is up (a conversation does
+not pause the game), the capture window is open or a preview
 is on, since a redress would undo the preview's restore. For each actor with a situation
 outfit, or still wearing one whose row a Remove cleared (a layer the Default had too), who is 3D-loaded and alive, the player not in beast form (a race that is not
 playable: werewolf, Vampire Lord; the transformation takes the gear off and puts it back

@@ -651,14 +651,6 @@ namespace
 		return std::ranges::all_of(a_rules.rows, [&a_evaluation](const SituationRules::Row& a_row) { return RowHolds(a_row, a_evaluation); });
 	}
 
-	// A werewolf or Vampire Lord, or a mod's transformation: their races are not playable
-	// (Tailor's InBeastForm). The transformation takes the gear off and puts it back on.
-	bool IsPlayerInBeastForm(RE::Actor& a_actor)
-	{
-		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
-		return race && !race->data.flags.all(RE::RACE_DATA::Flag::kPlayable);
-	}
-
 	// --- Places ---------------------------------------------------------------
 	//
 	// Contract: game thread, all; read as the window opens, never on the poll.
@@ -901,6 +893,9 @@ namespace
 
 	std::atomic<bool> g_running{ false };  // between Start and Stop
 	std::atomic<bool> g_queued{ false };   // a poll task waits to run
+	// The last poll that ran found nobody to watch and left nothing remembered of anyone, so
+	// the polls may stop until someone is watched again (RunPoller).
+	std::atomic<bool> g_settled{ false };
 	std::jthread      g_poller;
 
 	// Contract: game thread only. What each polled actor was last seen in, so a change is
@@ -923,8 +918,9 @@ namespace
 		std::erase(g_inWater, a_actor);
 	}
 
-	// Nothing while the game is paused or loading, or while the capture window has an actor
-	// on the preview. At most one actor is redressed per poll, so a change for everyone at
+	// Nothing while the game is paused or loading, during a conversation (the dialogue menu does
+	// not pause the game, and a redress then would change the speaker mid-line), or while the
+	// capture window has an actor on the preview. At most one actor is redressed per poll, so a change for everyone at
 	// once (the weather) is spread out; the others follow at the next polls. An actor the
 	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
 	// so it is evaluated again at a later poll. The player in
@@ -937,7 +933,8 @@ namespace
 			return;
 		}
 		auto* ui = RE::UI::GetSingleton();
-		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
+		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) || CaptureWindow::IsOpen() ||
+			OutfitPreview::IsActive()) {
 			return;
 		}
 		GroupMembers::Resume();  // returns at once while no NPC waits for the groups
@@ -950,11 +947,12 @@ namespace
 		const auto* player = RE::PlayerCharacter::GetSingleton();
 		const auto  playerID = player ? player->GetFormID() : 0;
 		std::erase_if(g_inWater, [&actors, playerID](RE::FormID a_actor) { return a_actor != playerID && std::ranges::find(actors, a_actor) == actors.end(); });
+		g_settled = actors.empty();
 		const auto time = std::chrono::steady_clock::now();
 		bool       redressed = false;
 		for (const auto id : actors) {
 			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
-			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || IsPlayerInBeastForm(*actor)) {
+			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || Situations::IsPlayerInBeastForm(*actor)) {
 				Forget(id);  // seen anew when they load again or turn back
 				continue;
 			}
@@ -973,12 +971,21 @@ namespace
 		}
 	}
 
-	// Contract: the poll thread. Only the two flags and the task queue are touched here.
+	// No task is queued while nobody is watched and no NPC waits for the groups, once a poll
+	// has run that found it so (g_settled): normal play with only Default outfits costs a wake-up
+	// of this thread per second and nothing on the game thread.
+	// Contract: the poll thread. Only atomics and the task queue are touched here.
 	void RunPoller(std::stop_token a_stop)
 	{
 		while (!a_stop.stop_requested()) {
 			std::this_thread::sleep_for(kPollInterval);
-			if (a_stop.stop_requested() || !g_running || g_queued.exchange(true)) {
+			if (a_stop.stop_requested() || !g_running) {
+				continue;
+			}
+			if (g_settled && !Assignments::AnyWatched() && !GroupMembers::AnyWaiting()) {
+				continue;
+			}
+			if (g_queued.exchange(true)) {
 				continue;
 			}
 			SKSE::GetTaskInterface()->AddTask([] {
@@ -1114,6 +1121,13 @@ namespace Situations
 	{
 		const auto* item = a_formID != 0 ? RE::TESForm::LookupByID<RE::MagicItem>(a_formID) : nullptr;
 		return item ? VisibleEffectSet(*item) : std::vector<std::uint32_t>{};
+	}
+
+	// Their races are not playable (Tailor's InBeastForm).
+	bool IsPlayerInBeastForm(RE::Actor& a_actor)
+	{
+		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
+		return race && !race->data.flags.all(RE::RACE_DATA::Flag::kPlayable);
 	}
 
 	void Start()

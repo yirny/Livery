@@ -133,7 +133,8 @@ namespace
 	// Contract: the assigned NPCs, for the event sinks, and those Livery has pieces on, for
 	// OwnOutfitGuard. The thread that sends TESObjectLoadedEvent and TESDeathEvent is not
 	// documented, nor is the worn-gear pass's, so the sinks and the hook read only these, under
-	// their lock, and the sinks queue the work as SKSE tasks.
+	// their lock, and the sinks queue the work as SKSE tasks. Both are sorted (SyncManaged), for
+	// the sinks' binary search: TESObjectLoadedEvent comes for every reference whose 3D loads.
 	std::mutex              g_managedLock;
 	std::vector<RE::FormID> g_managed;
 	std::vector<RE::FormID> g_dressed;
@@ -141,6 +142,10 @@ namespace
 	// Whether any assignment is a group's member. Contract: written on the game thread
 	// (SyncManaged), read by GroupMembers' sinks, whose thread is not documented, hence atomic.
 	std::atomic<bool> g_hasMembers{ false };
+
+	// Whether the situation poll may have someone to watch (IsWatched). Contract: written on the
+	// game thread (SyncManaged), read by the poll's thread, hence atomic.
+	std::atomic<bool> g_anyWatched{ false };
 
 	// Contract: game thread only. The NPC whose locks are off for the preview, or 0.
 	RE::FormID g_suspended = 0;
@@ -192,11 +197,30 @@ namespace
 		std::erase_if(g_assignments, [a_actor](const Assignment& a_assignment) { return a_assignment.actor == a_actor && IsEmpty(a_assignment); });
 	}
 
+	// Whether the situation poll may have to dress them: everyone ActorsWithSituations lists,
+	// and whoever holds an outfit on a row other than the Default, whatever the situations'
+	// order is now, so no change of situations.json has to be followed here.
+	// Contract: never false for an actor ActorsWithSituations lists; the poll sleeps on it.
+	bool IsWatched(const Assignment& a_assignment)
+	{
+		const auto defaultRow = RowOf(Situation::kDefault);
+		for (std::size_t row = 0; row < a_assignment.rows.size(); ++row) {
+			if (row != defaultRow && OutfitRows::HoldsAny(a_assignment.rows[row])) {
+				return true;
+			}
+		}
+		const bool situationLayer = a_assignment.layerRow && *a_assignment.layerRow != Situation::kDefault;
+		const bool layerGone = a_assignment.layer != 0 && !Library::Find(a_assignment.layer);
+		return a_assignment.worn != Situation::kDefault || situationLayer || layerGone || a_assignment.pending;
+	}
+
 	// Contract: game thread, after every change of g_assignments, each dressing (Redress)
-	// included, since it can leave an assignment with pieces or with none. The player is left
-	// out: nothing is put back on them when they load.
+	// included, since it can leave an assignment with pieces or with none, or change whether
+	// the poll watches them (IsWatched). The player is left out of the two lists: nothing is
+	// put back on them when they load.
 	void SyncManaged()
 	{
+		g_anyWatched = std::ranges::any_of(g_assignments, IsWatched);
 		std::lock_guard lock{ g_managedLock };
 		g_managed.clear();
 		g_dressed.clear();
@@ -210,6 +234,8 @@ namespace
 				g_dressed.push_back(assignment.actor);
 			}
 		}
+		std::ranges::sort(g_managed);
+		std::ranges::sort(g_dressed);
 	}
 
 	// The user edits a member's rows by hand: they are the user's from here, and no group
@@ -238,7 +264,7 @@ namespace
 	bool IsManaged(RE::FormID a_actor)
 	{
 		std::lock_guard lock{ g_managedLock };
-		return std::ranges::find(g_managed, a_actor) != g_managed.end();
+		return std::ranges::binary_search(g_managed, a_actor);
 	}
 
 	void Notify(const std::string& text)
@@ -662,7 +688,8 @@ namespace
 		a_assignment.overOwn = overOwn && !worn.result.worn.empty();
 		a_assignment.pending = false;  // dressed for their rows as they are now
 		LockNewOutfitCopies(a_assignment, a_actor);
-		if (auto& row = a_assignment.rows[RowOf(a_due.row)]; row.random && a_due.outfit != 0) {
+		// Only a pick that went on: one that put nothing on is not what random off keeps.
+		if (auto& row = a_assignment.rows[RowOf(a_due.row)]; row.random && a_due.outfit != 0 && worn.baseOn) {
 			row.chosen = a_due.outfit;  // on the list: OutfitRows::Wears picks from it
 		}
 		if (a_due.layerRow && a_due.layer != 0) {
@@ -2489,6 +2516,12 @@ namespace Assignments
 		return wearing;
 	}
 
+	bool AnyWatched()
+	{
+		return g_anyWatched;
+	}
+
+	// Contract: whoever is listed here passes IsWatched, which the poll's thread sleeps on.
 	std::vector<RE::FormID> ActorsWithSituations()
 	{
 		std::vector<RE::FormID> actors;
@@ -2748,7 +2781,7 @@ namespace Assignments
 	bool IsDressedNpc(RE::FormID a_actor)
 	{
 		std::lock_guard lock{ g_managedLock };
-		return std::ranges::find(g_dressed, a_actor) != g_dressed.end();
+		return std::ranges::binary_search(g_dressed, a_actor);
 	}
 
 	bool TakeOffAfterPass(RE::FormID a_actor)
