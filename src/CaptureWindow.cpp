@@ -1625,7 +1625,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// A group's icon: a backpack over carried pieces, a dressed form over worn
-	// ones, a bare form over a loaded outfit's.
+	// ones, the layer badge's diamonds over a worn layer's, a bare form over a loaded outfit's.
 	Theme::HeadingIcon GroupIcon(CaptureWindow::PieceGroup a_group)
 	{
 		using Group = CaptureWindow::PieceGroup;
@@ -1635,6 +1635,8 @@ namespace CaptureWindow::Internal
 			return Theme::HeadingIcon::kBackpack;
 		case Group::kNotCarried:
 			return Theme::HeadingIcon::kBareForm;
+		case Group::kLiveryLayer:
+			return Theme::HeadingIcon::kLayers;
 		default:
 			return Theme::HeadingIcon::kDressedForm;
 		}

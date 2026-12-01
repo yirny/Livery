@@ -220,3 +220,11 @@ Step 1 (branch `feat/window-small-changes`):
   with its reason while the presets are as installed, its help on the (?), its popup; Remove at
   the button row's right end, greyed with no group selected; with many groups, the list and the
   editor end level above Restore Presets' line.
+
+Step 2 (branch `feat/nested-scrollbar-layer-icon`, sarrai-common branch of the same name):
+
+- Groups page with a long condition list holding Faction and Race rows, and the Edit situation
+  popup with Place and Spell rows: the wheel over a row's list scrolls the conditions and shows
+  their scroll bar, which stays while the mouse is over the area.
+- Dress page with a layer worn: the `Layered Outfit` heading has the two-diamond icon, crisp
+  and centred on the line in Modern, Vanilla and Nordic; the chest editor's list shows it too.

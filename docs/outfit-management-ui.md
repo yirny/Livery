@@ -142,7 +142,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   list; in Modern it clears the accent rule, as the rows do. The icons: a backpack over
   `Inventory` and
   `#{Player}'s Inventory`, the dressed form of an outfit row's current-outfit mark over the
-  three `Outfit (...)` headings, the bare form over the loaded outfit's, the chest over a
+  three `Outfit (...)` headings, the layer badge's two diamonds, outlined (`kLayers`), over
+  `Layered Outfit ("<layer>")`, the bare form over the loaded outfit's, the chest over a
   loaded chest's (docs/chest-ui.md).
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
