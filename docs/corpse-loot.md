@@ -10,6 +10,10 @@ Not built. Independent of NPC groups: a branch from `main`. Once built, its cont
 docs/design.md (§2 Death and Items, §3), the README and the Nexus page, and this file is
 removed.
 
+Written against `main` at `8c1755f`. The functions, arguments and files named here are that
+commit's: find them again in the current code before building, and keep to §2's rules where
+they differ.
+
 ## 1. Setting
 
 - `[General] LeaveItemsOnCorpses`, default `1`. One setting for every NPC Livery dresses,
@@ -19,17 +23,25 @@ removed.
 
 ## 2. Behavior
 
-`Assignments::ReleaseDead` passes the setting on: on, `ReleaseActor(actor, false, false)` as
-today; off, `ReleaseActor(actor, true, true)`, the release Restore does.
+Rules, whatever the code looks like:
 
-- Taken back: only the copies Livery added (`Dressing::Piece::added`), by their instance keys
-  (`Dressing::Release` with `removeCopies`). This is no new place that deletes items.
+- On: death is as today. The locks go, nothing is removed, their own pieces stay off.
+- Off: death releases the NPC as the window's Restore does.
+- Taken back: only the copies Livery added, by their instance keys, through the release that
+  already takes them back. This is no new place that deletes items.
 - Kept, and lootable as before: the NPC's own instances, and the instances the player gave
-  them (`MoveFromPlayer`), whatever the setting says.
-- Their own pieces Livery took off go back on (`Dressing::PutBack`), after the locks on their
-  outfit copies are released. A slot whose own piece is gone stays empty.
+  them, whatever the setting says.
+- Their own pieces Livery took off go back on, after the locks on their outfit copies are
+  released. A slot whose own piece is gone stays empty.
 - The actor is forgotten at death either way: no record of a corpse, no co-save change, no
   hook, and the death sink is unchanged.
+
+At `8c1755f`: `Assignments::ReleaseDead` (`src/Assignments.cpp`) calls
+`ReleaseActor(actor, false, false)`; Restore's release is `ReleaseActor(actor, true, true)`
+(`removeCopies`, `putBack`), so off is that call. The copies Livery added are
+`Dressing::Piece::added`, taken back by `Dressing::Release` with `removeCopies`; the player's
+instances come from `Dressing::MoveFromPlayer` and are not `added`; `Dressing::PutBack` puts
+their own pieces on.
 
 ## 3. Texts
 
@@ -63,12 +75,15 @@ Livery が NPC に与えたアイテムは死体に残り、回収できます�
 
 ## 4. Files
 
+As at `8c1755f`:
+
 - `src/Assignments.cpp`: `ReleaseDead` and its comment; `ReleaseActor`'s comment (a corpse
   can get its pieces back).
 - `src/Settings.h`, `src/Settings.cpp`: the INI key, its load and log line, the checkbox.
 - `src/Strings.h` and the two translation files.
-- docs/design.md, docs/npc-groups.md §1 and §8 (the `HostileGroups` tooltip names this
-  setting), `README.md`, `docs/nexus-bbcode.bbcode`.
+- docs/design.md, `README.md`, `docs/nexus-bbcode.bbcode`.
+- docs/npc-groups.md: §1's "what a corpse's loot becomes" leaves the list of what the first
+  version lacks and points to this setting; §8's `HostileGroups` tooltip names it.
 
 ## 5. To check in game
 

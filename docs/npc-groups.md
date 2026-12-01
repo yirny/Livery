@@ -15,9 +15,8 @@ there. Step 0 of §11 needs neither.
 - In: non-unique NPCs (bandits, guards) as well as unique ones; conditions Faction, Sex, Race;
   presets; the Groups tab; a group's outfit rows edited on the Situations page.
 - Not in the first version: items left off per row (`OutfitRows::Exclusion`) for a group's rows;
-  any limit on what enemies may wear; factions a mod adds, beyond
+  what a corpse's loot becomes; any limit on what enemies may wear; factions a mod adds, beyond
   what the picker reads from the window's NPC; a faction whose hostility changes in play.
-- What a corpse's loot becomes: a setting of its own, docs/corpse-loot.md.
 - Choosing another NPC, or a group, as the window's target: docs/target-switching.md.
 
 ## 2. Names
