@@ -295,6 +295,10 @@ namespace CaptureWindow
 		std::string   situation;
 		bool          situationIsDefault = false;  // marked with the Default's form, not the situations' star
 		std::string   gaps;                        // `, 1 item not worn`, `, 2 extra items worn`, both, or ""
+		// With `outfit`: the NPC group it is from, the actor being the group's member, named on a
+		// line of its own under the Dress page's line and as the Situations page's subtitle; "" for
+		// none.
+		std::string memberOf;
 	};
 
 	struct Request

@@ -100,4 +100,21 @@ namespace GroupMerge
 		}
 		return merged;
 	}
+
+	// The group of `a_fitting` that gives row `a_index` its outfits of one kind (`a_layer`) in
+	// Merge's rows, with the same arguments: the lowest group holding one there; nullopt for none.
+	template <class RowOf, class IsLayer, class InLibrary>
+	std::optional<std::string> FindGiver(const std::vector<GroupTable::StoredRow>& a_rows, const std::vector<std::string>& a_fitting, std::size_t a_index, bool a_layer,
+		RowOf&& a_rowOf, IsLayer&& a_isLayer, InLibrary&& a_inLibrary)
+	{
+		for (const auto& group : a_fitting | std::views::reverse) {
+			for (const auto& stored : a_rows) {
+				if (stored.group == group && a_rowOf(stored.situation) == a_index &&
+					Detail::FirstOf(OutfitRows::WithoutGone(stored.row, a_inLibrary), a_layer, a_isLayer) != 0) {
+					return group;
+				}
+			}
+		}
+		return std::nullopt;
+	}
 }

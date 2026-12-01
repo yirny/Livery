@@ -85,7 +85,9 @@ A member (`Assignments::MemberGroups` returns a non-empty list) gets one line:
   `src/Plugin.cpp`). No cost in normal play.
 - The line goes away once the actor is the user's own: the Dress page's Apply and the Situations
   page's row save call `LeaveGroups`. A tick on the Dress page stores nothing, so the Dress page
-  hides the line itself while it has unapplied changes.
+  hides the line itself while it has unapplied changes, keeping its room so the list does not
+  move under the mouse.
+- The Dress page's two-line subtitle is a sarrai-common overload of `BeginHeadingDropdown`.
 
 ## 4. Duplicate Outfit, Duplicate Group
 
@@ -228,3 +230,17 @@ Step 2 (branch `feat/nested-scrollbar-layer-icon`, sarrai-common branch of the s
   their scroll bar, which stays while the mouse is over the area.
 - Dress page with a layer worn: the `Layered Outfit` heading has the two-diamond icon, crisp
   and centred on the line in Modern, Vanilla and Nordic; the chest editor's list shows it too.
+
+Step 3 (branch `feat/group-member-line`, sarrai-common branch `feat/heading-subtitle-lines`):
+
+- A group's member (NPC groups on, a group with an outfit on its Default): the Dress page shows
+  `Dressed as a member of #{Group}.` under the summary line and the Situations page as its
+  subtitle, the group after the people icon. With two fitting groups, the one whose outfit they
+  wear (the lower one in the Group List); with the lower one giving only a layer, the base's
+  group.
+- Dress page: a changed tick blanks the line and the list stays where it was; ticking back
+  shows it again.
+- Apply on the Dress page, or a row edit on the Situations page: the line goes from both pages.
+- An NPC assigned by hand, the player and a group target: no line.
+- Modern, Vanilla and Nordic: the gap between the two lines and down to the page; Nordic's rule
+  under the second line.

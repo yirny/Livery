@@ -200,7 +200,8 @@ message tells of a member's dressings; the log does.
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. There is no other way to
-  leave someone out.
+  leave someone out. Until then the Dress and Situations pages name the group under the title
+  (docs/ui-redesign.md §1).
 - Release everyone releases members as it releases anyone, and groups dress no one from then
   until a save is loaded, so the save made for an uninstall holds no one dressed again.
 - Lifetime: a member wears Livery's items only while their cell is attached. As it detaches

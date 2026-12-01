@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "Situations.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
 // Who the NPC groups dress (docs/npc-groups.md §5, §6): an NPC whose 3D loads is judged once
 // against the groups that can dress, and one who fits wears the fitting groups' merged rows as
 // a member (Assignments::DressMember); a member who fits none any more, or whose cell detaches
@@ -50,4 +56,11 @@ namespace GroupMembers
 	// False only while no NPC waits for Resume: the situation poll's thread queues no task for
 	// them then. Any thread; no lock, allocation or log.
 	bool AnyWaiting();
+
+	// The key of the group of `a_groups` (a member's, Assignments::MemberGroups) that gives row
+	// `a_row` its base, or its layer with `a_layer`, as their rows are merged
+	// (GroupMerge::FindGiver); nullopt for none. Read from groups.json as it is now: rows edited
+	// while the window is open are merged anew for the members only after it closes.
+	// Contract: game thread.
+	std::optional<std::string> FindGiver(const std::vector<std::string>& a_groups, Situations::Situation a_row, bool a_layer);
 }

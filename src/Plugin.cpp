@@ -1262,6 +1262,36 @@ namespace
 		return count(gaps.notWorn, Text::kGapNotWornOne, Text::kGapNotWornMany) + count(gaps.extra, Text::kGapExtraOne, Text::kGapExtraMany);
 	}
 
+	// The group's name as the window shows it (GroupTable::DisplayName), or "" when the list no
+	// longer holds it.
+	// Contract: game thread.
+	std::string GroupName(const std::string& key)
+	{
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+		return found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};
+	}
+
+	// The name of the NPC group a member wears a library outfit from now, for the line under
+	// their summary: the group giving the base of the row they wear it for, else the one giving
+	// the layer (GroupMembers::FindGiver); "" for someone assigned by hand, or with no library
+	// outfit of a group on them.
+	// Contract: game thread; read only as the window builds the summary, so normal play pays nothing.
+	std::string MemberGroupName(RE::FormID actor, const Assignments::Choices& choices)
+	{
+		const auto groups = Assignments::MemberGroups(actor);
+		if (!groups || groups->empty() || !choices.dressed) {
+			return {};
+		}
+		std::optional<std::string> giver;
+		if (choices.wornOutfit != 0 && Library::Find(choices.wornOutfit)) {
+			giver = GroupMembers::FindGiver(*groups, choices.worn, false);
+		} else if (choices.layer != 0 && choices.layerRow && Library::Find(choices.layer)) {
+			giver = GroupMembers::FindGiver(*groups, *choices.layerRow, true);
+		}
+		return giver ? GroupName(*giver) : std::string{};
+	}
+
 	// The line under the actor's name: what Livery has on them now and what for, `Wearing X
 	// for Town.` or `Wearing X as Default.`, the names picked out by the window. Items that are
 	// not a saved outfit, or an outfit gone from the library (another save's), which the window
@@ -1276,7 +1306,8 @@ namespace
 	// on them shows the change.
 	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
 	// you wear tells you nothing, as you change it yourself.
-	CaptureWindow::ActorSummary DescribeAssignment(const Assignments::Choices& choices, const WornGaps& gaps, bool player)
+	// A group's member (`actor`) has the group named under that line (MemberGroupName).
+	CaptureWindow::ActorSummary DescribeAssignment(RE::FormID actor, const Assignments::Choices& choices, const WornGaps& gaps, bool player)
 	{
 		using Strings::Text;
 		if (!choices.dressed) {
@@ -1303,7 +1334,8 @@ namespace
 			.iconBadge = stored ? stored->layer : layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
-			.gaps = notes };
+			.gaps = notes,
+			.memberOf = MemberGroupName(actor, choices) };
 	}
 
 	// The library layer Livery has on them over the base (docs/design.md §7 Layers); nullptr
@@ -1465,16 +1497,6 @@ namespace
 		}
 		logger::info("Gave outfit {} to the Default of the group {} in groups.json.", outfit, key);
 		return std::nullopt;
-	}
-
-	// The group's name as the window shows it (GroupTable::DisplayName), or "" when the list no
-	// longer holds it.
-	// Contract: game thread.
-	std::string GroupName(const std::string& key)
-	{
-		const auto& entries = GroupStore::Table().entries;
-		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
-		return found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};
 	}
 
 	// The line under a group's name: why it dresses no one (UnableNote), or none.
@@ -1823,7 +1845,7 @@ namespace
 			.groupRestoreChanges = GroupRestoreChanges() };
 		if (choices) {
 			const auto* player = RE::PlayerCharacter::GetSingleton();
-			list.actorSummary = DescribeAssignment(*choices, g_capturedGaps, player && player->GetFormID() == actorID);
+			list.actorSummary = DescribeAssignment(actorID, *choices, g_capturedGaps, player && player->GetFormID() == actorID);
 			list.dressed = choices->dressed;
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
@@ -2021,7 +2043,7 @@ namespace
 			};
 		}
 		if (choices) {
-			request.actorSummary = DescribeAssignment(*choices, g_capturedGaps, actor.IsPlayerRef());
+			request.actorSummary = DescribeAssignment(actor.GetFormID(), *choices, g_capturedGaps, actor.IsPlayerRef());
 			request.dressed = choices->dressed;
 			request.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			request.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;

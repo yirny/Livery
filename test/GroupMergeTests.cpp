@@ -44,6 +44,11 @@ namespace
 	{
 		return GroupMerge::Merge(a_rows, a_fitting, a_previous, RowOf, IsLayer, InLibrary);
 	}
+
+	std::optional<std::string> FindGiver(const std::vector<StoredRow>& a_rows, const std::vector<std::string>& a_fitting, std::size_t a_index, bool a_layer)
+	{
+		return GroupMerge::FindGiver(a_rows, a_fitting, a_index, a_layer, RowOf, IsLayer, InLibrary);
+	}
 }
 
 TEST_CASE("One group's rows are worn as they are: the first base and the first layer", "[groups]")
@@ -150,4 +155,23 @@ TEST_CASE("An outfit gone from the library gives nothing", "[groups]")
 	const auto merged = Merge(rows, { "Everyone", "Guards" });
 	CHECK(merged[0] == Row{ .outfits = { 1 }, .chosen = 1 });
 	CHECK_FALSE(OutfitRows::HoldsAny(merged[1]));
+}
+
+TEST_CASE("The group found as a kind's giver is the one Merge took it from", "[groups]")
+{
+	const std::vector<StoredRow> rows{
+		{ "Everyone", "Default", { .outfits = { 1, 50 } } },
+		{ "Everyone", "Rain", { .outfits = { 51 } } },
+		{ "Guards", "Default", { .outfits = { 3 } } },
+		{ "Guards", "Town", { .outfits = { 99 } } },
+		{ "Guards", "user:9", { .outfits = { 4 } } },
+	};
+	const std::vector<std::string> fitting{ "Everyone", "Guards" };
+	CHECK(FindGiver(rows, fitting, 0, false) == "Guards");
+	CHECK(FindGiver(rows, fitting, 0, true) == "Everyone");
+	CHECK(FindGiver(rows, fitting, 2, true) == "Everyone");
+	CHECK(FindGiver(rows, fitting, 2, false) == std::nullopt);
+	CHECK(FindGiver(rows, fitting, 1, false) == std::nullopt);  // the guards' outfit left the library
+	CHECK(FindGiver(rows, { "Guards", "Everyone" }, 0, false) == "Everyone");
+	CHECK(FindGiver(rows, {}, 0, false) == std::nullopt);
 }

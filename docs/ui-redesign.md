@@ -12,6 +12,10 @@ dressing itself.
 - Title: `Dress for #{Name}`, the actor's name. The summary line under it stays; for the
   player it names an outfit or is left out (no `Not dressed by Livery right now.` or
   `Dressed by Livery, 1 extra item worn.`).
+- A group's member wearing a library outfit of a group has a second line,
+  `Dressed as a member of #{Group}.`, the group after the Groups tab's icon: the one giving the
+  base worn now, else the layer (`GroupMembers::FindGiver`). While the ticks differ from those
+  last dressed or applied the line is blank, its room kept so the list does not move.
 - The piece list is grouped under headings, in this fixed order, a heading with no piece hidden:
   1. `Outfit ("#{Outfit}")`: worn pieces Livery put on from a library outfit,
      named by the outfit worn now (the default's or the worn situation's).

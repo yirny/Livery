@@ -1129,6 +1129,13 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// The actor's summary line that names the outfit and the situation (`a_summary.outfit` set).
+	TextRuns SummaryRuns(const CaptureWindow::ActorSummary& a_summary)
+	{
+		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr };
+		return RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
+	}
+
 	// Calls `a_draw` with the actor's summary line as a heading's subtitle: its plain lead, or
 	// the parts naming the outfit and the situation. Returns what `a_draw` returns.
 	template <class Draw>
@@ -1137,8 +1144,7 @@ namespace CaptureWindow::Internal
 		if (a_summary.outfit.empty()) {
 			return a_draw(a_summary.lead.c_str());
 		}
-		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr };
-		const auto               runs = RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
+		const auto runs = SummaryRuns(a_summary);
 		return a_draw(runs.Parts());
 	}
 
@@ -1153,31 +1159,47 @@ namespace CaptureWindow::Internal
 	std::uint32_t g_targetAsks = 0;
 
 	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
-	// the Situations page's alone; a group's name after the Groups tab's icon. With
+	// the Situations page's alone; a group's name after the Groups tab's icon. A group's member
+	// has the group named under the Dress page's line and as the Situations page's subtitle. With
 	// `a_dropdownId` the title is a dropdown (Theme::BeginHeadingDropdown, its rows `a_rowsWidth`
 	// wide): returns whether its popup is open, which the caller fills and ends
 	// (Theme::EndHeadingDropdown).
 	bool DrawTargetHeading(const State& a_state, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
 	{
 		const auto& request = a_state.request;
+		const auto& summary = request.actorSummary;
 		const bool  situations = a_state.page == Page::kSituations;
 		const auto  icon = situations ? Theme::HeadingIcon::kStar : Theme::HeadingIcon::kBareForm;
 		if (!a_dropdownId) {
 			// A group target always has the dropdown (OpenGroupWindow attaches its handlers), so
-			// the plain title names an actor.
+			// the plain title names an actor. Every window has it (AttachTargets), so the plain
+			// title has no member line.
 			if (situations) {
 				Theme::HeadingText(icon, a_state.situationsTitle.c_str());
 			} else {
-				DrawSummaryHeading(a_state.dressTitle.c_str(), request.actorSummary);
+				DrawSummaryHeading(a_state.dressTitle.c_str(), summary);
 			}
 			return false;
 		}
-		const auto name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
-		const auto title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
+		const auto               name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
+		const auto               title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
+		const Theme::SubtitleRun group{ .text = summary.memberOf.c_str(), .icon = Theme::HeadingIcon::kPeople };
+		const auto               memberLine = RunsOf(Text::kSummaryMemberOf, { group });
+		const bool               member = !summary.memberOf.empty() && !summary.outfit.empty();
 		if (situations) {
-			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
+			return member ? Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), memberLine.Parts(), a_rowsWidth) :
+			                Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
 		}
-		return WithSummary(request.actorSummary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
+		if (member) {
+			// Ticks changed since the last dressing or Apply: an Apply would make the actor the
+			// user's (Assignments' LeaveGroups), so the group's line goes. Its room stays, so the
+			// list does not move under the mouse.
+			const bool asApplied = TickedPieces(a_state) == a_state.appliedTicks;
+			const auto line = SummaryRuns(summary);
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), line.Parts(), asApplied ? memberLine.Parts() : std::span<const Theme::SubtitleRun>{},
+				a_rowsWidth);
+		}
+		return WithSummary(summary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
 	}
 
 	// The title of the Dress page and of the Situations page as the target dropdown
