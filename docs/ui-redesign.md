@@ -177,8 +177,9 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   (CLAUDE.md §2.1); `Library::Update` takes the name. The Update tab keeps the outfit's
   layer flags.
 - Update's confirm popup (`Replace items?`): `Replace A's N items with the M selected
-  items?`, a line for the pieces of unloaded plugins that stay in it and one for a
-  rename (`New name: B`), then `Confirm` / `Cancel`. No row changes.
+  items?` and a line for a rename (`New name: B`), then `Confirm` / `Cancel`. No row changes.
+  An outfit holding pieces that are not loaded shows the Missing items popup first
+  (docs/outfit-management-ui.md §1).
 - Order: Create and Apply on an actor no longer there sets its error before any write; then
   the library write, on failure `SetError` and nothing assigned. On success Create and
   Apply's row in one call that redresses once, or after Update the captured actor dressed
@@ -216,7 +217,8 @@ and stays on the Save page with its error.
   as with no library outfit worn.
 - Modal `Update X with the selected items?` when the ticks hold a piece X does not and are not
   exactly the loaded outfit. For a situation it adds `This is #{Name}'s Town outfit.`
-  - `Update`: `Library::Update(X, pieces = ticks, name kept)`. Default
+  - `Update`: `Library::Update(X, pieces = ticks, name kept)`, after the Missing items popup
+    when X holds pieces that are not loaded (docs/outfit-management-ui.md §1). Default
     worn: then `Assign(ticks, X)`. Situation worn: the default is not touched; a forced
     redress puts the updated outfit on (`Assignments::Refresh`; `WearFor` only redresses on a
     change).

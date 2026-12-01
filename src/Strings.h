@@ -142,16 +142,15 @@
 	X(kApplyToActor, "Apply to {0}")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
-#define LIVERY_STRINGS_SAVE(X)                                               \
-	X(kCreateNewOutfit, "Create New Outfit")                                 \
-	X(kUpdateExistingOutfit, "Update Existing Outfit")                       \
-	X(kCreateAndApply, "Create and Apply")                                   \
-	X(kUpdateOutfit, "Update {0}")                                           \
-	X(kCurrentItems, "Current Items")                                        \
-	X(kNewItems, "New Items")                                                \
-	X(kSelectOutfitToUpdate, "Select an outfit to update")                   \
-	X(kReplaceItems, "Replace {0}'s {1} items with the {2} selected items?") \
-	X(kUnloadedItemsStay, "{0} items from unloaded plugins stay in it.")
+#define LIVERY_STRINGS_SAVE(X)                             \
+	X(kCreateNewOutfit, "Create New Outfit")               \
+	X(kUpdateExistingOutfit, "Update Existing Outfit")     \
+	X(kCreateAndApply, "Create and Apply")                 \
+	X(kUpdateOutfit, "Update {0}")                         \
+	X(kCurrentItems, "Current Items")                      \
+	X(kNewItems, "New Items")                              \
+	X(kSelectOutfitToUpdate, "Select an outfit to update") \
+	X(kReplaceItems, "Replace {0}'s {1} items with the {2} selected items?")
 
 // The Appearance page.
 #define LIVERY_STRINGS_APPEARANCE(X)                                                                \
@@ -248,7 +247,12 @@
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
 	X(kNotCarriedFrom, "You don't carry these items from {0}:")                                                                                                                                 \
 	X(kOnlyCarriedEquipped, "Only carried items will be equipped.")                                                                                                                             \
-	X(kCarryNone, "You carry none of these items.")
+	X(kCarryNone, "You carry none of these items.")                                                                                                                                             \
+	X(kMissingItemsTitle, "Missing items")                                                                                                                                                      \
+	X(kMissingItemsBody, "Some items in this outfit are from plugins that are not loaded.")                                                                                                     \
+	X(kKeep, "Keep")                                                                                                                                                                            \
+	X(kRemoveMissingTip, "Remove them from {0}.")                                                                                                                                               \
+	X(kKeepMissingTip, "Keep them until the plugin is enabled again.")
 
 // The Chests page, its New chest and Remove popups, and the chest editor.
 #define LIVERY_STRINGS_CHESTS(X)                                                                   \
@@ -554,7 +558,7 @@
 	X(kGroupPresetBandits, "Bandits")                                                                                                                                          \
 	X(kSelectGroupToEdit, "Select a group to edit")                                                                                                                            \
 	X(kSetSituations, "Set Situations")                                                                                                                                        \
-	X(kGroupDressTip, "Dress this group from the current target's inventory.\nYou can also pick a group from the title of the Dress page.")                                        \
+	X(kGroupDressTip, "Dress this group from the current target's inventory.\nYou can also pick a group from the title of the Dress page.")                                    \
 	X(kGroupSituationsTip, "Set this group's situational outfits.\nYou can also pick a group from the title of the Situations page.")                                          \
 	X(kGroupConditionsHelp, "An NPC matches when all conditions are met.\nIf a condition has multiple values, meeting any one of them satisfies that condition.")              \
 	X(kKindFaction, "Faction")                                                                                                                                                 \

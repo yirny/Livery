@@ -15,7 +15,7 @@
 // kept in Data/SKSE/Plugins/Livery/outfits.json (see Library.cpp). A piece is stored as
 // the file name of the plugin that defines it and its FormID within that plugin
 // (PieceFile::PieceRef), so the library survives load order changes; a piece whose plugin is
-// not loaded stays in it.
+// not loaded stays in it until the user removes it (Update).
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never
 // calls here. Load runs once at kDataLoaded, before any other function.
@@ -66,12 +66,12 @@ namespace Library
 	std::optional<std::string> Create(std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon, bool a_layer,
 		bool a_keepBeneath);
 
-	// Replaces the outfit's loaded pieces with `a_armor` (pieces whose plugin or form is not
-	// loaded stay), its name, its icon and its layer flags (`a_keepBeneath` ignored for no layer),
-	// then writes the file. Refuses as Create does, having changed nothing; a name is taken when
-	// another outfit has it.
+	// Replaces the outfit's loaded pieces with `a_armor`, its name, its icon and its layer flags
+	// (`a_keepBeneath` ignored for no layer), then writes the file. The pieces whose plugin or form
+	// is not loaded stay, or with `a_removeMissing` (the Missing items popup's Remove) go too.
+	// Refuses as Create does, having changed nothing; a name is taken when another outfit has it.
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
-		bool a_layer, bool a_keepBeneath);
+		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
 
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
 	// form is not loaded included), its icon and its layer flags, under a new id; then writes the

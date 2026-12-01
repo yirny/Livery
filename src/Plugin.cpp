@@ -154,11 +154,12 @@ namespace
 
 	// Contract: game thread; the user confirmed this outfit's update in the Save page's or
 	// the Wardrobe page's popup.
-	// Its pieces whose plugin is not loaded stay in it; the HUD message says how many, and its
+	// Its pieces whose plugin is not loaded stay in it, the HUD message saying how many, unless
+	// `removeMissing` (the Missing items popup's Remove) takes them out; the message names its
 	// old name when it is renamed. Without `icon` it keeps its own, without `layer` its layer
 	// flags, which only the Wardrobe page's Save hands over (CLAUDE.md §2.1).
 	// Returns an error message, or nullopt on success (HUD message shown).
-	std::optional<std::string> UpdateOutfit(std::uint32_t id, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors,
+	std::optional<std::string> UpdateOutfit(std::uint32_t id, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing,
 		const std::optional<OutfitIcons::Icon>& icon = std::nullopt, std::optional<bool> layer = std::nullopt, std::optional<bool> keepBeneath = std::nullopt)
 	{
 		const auto* outfit = Library::Find(id);
@@ -167,10 +168,12 @@ namespace
 		}
 		const auto  oldName = outfit->name;  // the update leaves `outfit` stale
 		std::size_t unloaded = 0;
-		Library::LoadedPieces(*outfit, &unloaded);
+		if (!removeMissing) {
+			Library::LoadedPieces(*outfit, &unloaded);
+		}
 		const bool keeps = layer ? keepBeneath.value_or(false) : outfit->keepBeneath;
 		const bool wasLayer = outfit->layer;
-		if (auto error = Library::Update(id, name, armors, icon.value_or(outfit->icon), layer.value_or(outfit->layer), keeps)) {
+		if (auto error = Library::Update(id, name, armors, icon.value_or(outfit->icon), layer.value_or(outfit->layer), keeps, removeMissing)) {
 			return error;
 		}
 		if (layer && *layer != wasLayer) {
@@ -184,9 +187,10 @@ namespace
 	}
 
 	// Contract: game thread; the user chose Update in the Apply popup for the library outfit
-	// Livery has on the actor. Only its pieces change; its name stays.
+	// Livery has on the actor. Only its pieces change (`removeMissing` as UpdateOutfit takes it);
+	// its name stays.
 	// Returns an error message, or nullopt on success (HUD message shown).
-	std::optional<std::string> UpdateWornPieces(std::uint32_t id, const std::vector<RE::TESObjectARMO*>& armors)
+	std::optional<std::string> UpdateWornPieces(std::uint32_t id, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing)
 	{
 		const auto* outfit = Library::Find(id);
 		if (!outfit) {
@@ -194,7 +198,7 @@ namespace
 		}
 		// Copied: the update leaves `outfit` stale.
 		const std::string name = outfit->name;
-		return UpdateOutfit(id, name, armors);
+		return UpdateOutfit(id, name, armors, removeMissing);
 	}
 
 	// --- Preview --------------------------------------------------------------
@@ -1687,15 +1691,15 @@ namespace
 	// The Dress page's Apply on an NPC whose 3D is not loaded, as on one dressed for the Default
 	// alone (docs/target-switching.md §7, AtDefaultOf): their rows change as that Apply would change
 	// them, and nothing is put on them (Assignments::AssignAway, ChangeAway, MarkPending).
-	// `picked`, `outfit`, `updateWorn`, `excluded` and `layer` as Request::onApply hands them,
-	// read against that view. Returns false when the library write of `updateWorn` failed (the
-	// window shows why), which changes no row.
+	// `picked`, `outfit`, `updateWorn`, `removeMissing`, `excluded` and `layer` as Request::onApply
+	// hands them, read against that view. Returns false when the library write of `updateWorn`
+	// failed (the window shows why), which changes no row.
 	// Contract: game thread; their 3D is not loaded.
-	bool ApplyAway(RE::Actor& target, const std::vector<RE::TESObjectARMO*>& picked, std::uint32_t outfit, bool updateWorn, const std::vector<std::uint32_t>& excluded,
-		const CaptureWindow::LayerApply& layer)
+	bool ApplyAway(RE::Actor& target, const std::vector<RE::TESObjectARMO*>& picked, std::uint32_t outfit, bool updateWorn, bool removeMissing,
+		const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer)
 	{
 		if (updateWorn) {
-			if (const auto error = UpdateWornPieces(outfit, picked)) {
+			if (const auto error = UpdateWornPieces(outfit, picked, removeMissing)) {
 				CaptureWindow::SetError(*error);
 				return false;
 			}
@@ -1888,7 +1892,7 @@ namespace
 			}
 			const auto picked = PickPieces(armors, save.pieces);
 			// The Update tab hands no layer flag over, so the outfit keeps its own.
-			const auto error = save.outfit ? UpdateOutfit(save.outfit, save.name, picked, save.icon) :
+			const auto error = save.outfit ? UpdateOutfit(save.outfit, save.name, picked, save.removeMissing, save.icon) :
 			                                 SaveOutfit(save.name, picked, save.icon.value_or(OutfitIcons::Icon{}), save.layer.value_or(false), save.keepBeneath.value_or(false));
 			if (error) {
 				CaptureWindow::SetError(*error);
@@ -1964,7 +1968,7 @@ namespace
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
 		request.onApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](const std::vector<std::size_t>& pieces,
-							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
+							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn, bool removeMissing,
 							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer) {
 			const auto target = handle.get();
 			if (!target) {
@@ -1972,7 +1976,7 @@ namespace
 				return;
 			}
 			if (unloaded) {
-				if (ApplyAway(*target, PickPieces(armors, pieces), outfit, updateWorn, excluded, layer)) {
+				if (ApplyAway(*target, PickPieces(armors, pieces), outfit, updateWorn, removeMissing, excluded, layer)) {
 					auto list = CurrentOutfitList(actorID, armors);
 					list.actorPieces = AwayActorPieces(*target, armors, offered);
 					CaptureWindow::SetOutfits(std::move(list));
@@ -1992,7 +1996,7 @@ namespace
 			const bool reapply = !updateWorn && outfit != 0 && (wornNow || !excluded.empty());
 			const auto picked = PickPieces(armors, pieces);
 			if (updateWorn) {
-				if (const auto error = UpdateWornPieces(outfit, picked)) {
+				if (const auto error = UpdateWornPieces(outfit, picked, removeMissing)) {
 					CaptureWindow::SetError(*error);
 					return;
 				}
@@ -2084,7 +2088,7 @@ namespace
 			const auto* before = Library::Find(edit.outfit);
 			const bool  wasLayer = before && before->layer;
 			const bool  keptBeneath = before && before->keepBeneath;
-			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.icon, edit.layer, edit.keepBeneath)) {
+			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.removeMissing, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -2471,7 +2475,7 @@ namespace
 			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
 		};
-		request.onApply = [give](const std::vector<std::size_t>&, const std::vector<std::size_t>&, std::uint32_t outfit, bool, const std::vector<std::uint32_t>&,
+		request.onApply = [give](const std::vector<std::size_t>&, const std::vector<std::size_t>&, std::uint32_t outfit, bool, bool, const std::vector<std::uint32_t>&,
 							  const CaptureWindow::LayerApply&) { give(outfit); };
 		request.onManageApply = [give](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) { give(outfit); };
 	}

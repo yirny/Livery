@@ -40,6 +40,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kConfirmPopup = "Replace items?";  // IDs shared by OpenPopup and BeginPopupModal
 	constexpr const char* kCreateApplyPopup = "Apply outfit?###createAndApply";
 	constexpr const char* kApplyPopup = "Update the outfit?";
+	// Before a save that updates an outfit with pieces whose form is not found (DrawMissingItemsPopup).
+	constexpr const char* kMissingItemsPopup = "Missing items";
 	// the Wardrobe page's popups.
 	constexpr const char* kDiscardPopup = "Discard changes?###discardSelect";
 	constexpr const char* kManageConfirmPopup = "Save changes?";
@@ -221,6 +223,15 @@ namespace CaptureWindow::Internal
 		std::string nameProblem;
 		// Why `pieces` cannot be saved (NpcOnlyProblem), or empty: read anew as nameProblem is.
 		std::string itemProblem;
+	};
+
+	// The save on the Wardrobe page the Missing items popup was opened for, which goes on once
+	// Remove or Keep is chosen.
+	enum class MissingThen
+	{
+		kSave,         // Save: its popup (kManageConfirmPopup)
+		kApply,        // Apply to #{Name} with unsaved edits (StartManageApply)
+		kSaveAndLeave  // the unsaved-changes alert's Save Changes (SaveBeforeLeave)
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -453,7 +464,11 @@ namespace CaptureWindow::Internal
 		ChestForm                chest;
 		GroupForm                groupForm;
 		IconPicker               iconPicker;
-		int                      discardFor = -1;             // the outfit to select once Discard changes is chosen: index, -1 for none
+		int                      discardFor = -1;  // the outfit to select once Discard changes is chosen: index, -1 for none
+		// The Missing items popup's Remove (true) or Keep (false), which the save it goes on to
+		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
+		bool                     removeMissing = false;
+		MissingThen              missingThen = MissingThen::kSave;
 		std::string              manageApplyLabel;            // "Apply to #{Name}"
 		std::string              manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
 		std::unique_ptr<bool[]>  editTicked;                  // the Edit page's ticks, one per request.pieces
@@ -884,6 +899,24 @@ namespace CaptureWindow::Internal
 	// A count line (Theme::CountText) whose hover lists `a_unloaded`, the pieces that are not
 	// loaded, under their plugin's name; no tooltip while that is empty.
 	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField = true);
+
+	enum class MissingChoice
+	{
+		kNone,
+		kGoOn,  // Remove or Keep: the save goes on to its own confirmation
+		kBack
+	};
+
+	// Opens the Missing items popup when outfit `a_outfit` (index into request.existingOutfits;
+	// -1 for none) has pieces whose form is not found, which a save that updates it asks about
+	// first. Returns whether it opened.
+	// Contract: in the ID scope DrawMissingItemsPopup is drawn in.
+	bool OpenMissingItems(const State& a_state, int a_outfit);
+
+	// Missing items: outfit `a_outfit`'s pieces whose form is not found, under their plugin's
+	// name, then Remove (State::removeMissing true), Keep (false) and Back; Escape is Back.
+	// Nothing is written here.
+	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit);
 
 	// Pieces' names (indices into request.pieces) in read-only rows laid out as the outfit
 	// list's.

@@ -261,3 +261,22 @@ Step 4 (branch `feat/duplicate-outfit-group`):
   member line.
 - A name being typed in the group editor, then Duplicate Group: the edit is saved first and the
   copy is named after the new name.
+
+Step 5 (branch `feat/missing-items-popup`, on step 4's branch):
+
+- An outfit holding an item of a plugin that is not loaded (disable one in MO2), one change made
+  each time. `Missing items` with the item under its plugin's name, the hover text of Remove
+  (names the outfit) and Keep, before: the Wardrobe page's Save (then `Save changes?`, with no
+  `... stay in it.` line), its Apply to #{Name} with unsaved edits (then the not-carried alert or
+  `Apply outfit?`), the unsaved-changes alert's Save Changes (Exit with edits), the Save page's
+  Update (then `Replace items?`, no `... stay in it.` line) and, on the Dress page, after the
+  Apply popup's Update.
+- Keep: `outfits.json` still holds the item, HUD `... stay in it.`; Remove: the item is gone
+  from `outfits.json`, HUD the plain `Livery: updated X (n items).`, the count line has no
+  `not loaded`.
+- Back (and Escape) on each: nothing written; the page as it was. After the alert's Save
+  Changes, Back stays on the Wardrobe page; after the Dress page's alert's Apply, Back stays on
+  the Dress page.
+- The Wardrobe page's Save that takes unticked items out (`Remove items from the outfit?`): asked
+  once, before it; that popup's Apply to #{Name} asks no more.
+- An outfit with every item loaded: no popup on any of these paths.

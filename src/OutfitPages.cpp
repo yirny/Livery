@@ -39,7 +39,9 @@
 //                  through onManageApply or onManageUpdate (the popup's body is shared with
 //                  the Save page's Create and Apply, ApplySubject); Exit closes the window;
 //                  Exit, Escape or another tab with unsaved edits shows the unsaved-changes
-//                  alert, whose Save Changes goes through Save's popup
+//                  alert, whose Save Changes goes through Save's popup; Save, Apply with unsaved
+//                  edits and Save Changes on an outfit holding items that are not loaded ask
+//                  about them first (Missing items: Remove takes them out, Keep, Back)
 //   Edit page    - the edited pieces as the Dress page's piece list with its own ticks,
 //                  Add from Wardrobe... and Live Preview; Use Selected Items makes
 //                  them the edited pieces, Back leaves them; nothing is written
@@ -377,13 +379,10 @@ namespace CaptureWindow::Internal
 		return a_unloaded ? Strings::Format(Text::kItemsCountUnloaded, total, a_unloaded) : Strings::Format(Text::kItemsCount, total);
 	}
 
-	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField)
+	// The pieces that are not loaded, each plugin's name over its pieces: the count line's
+	// tooltip and the Missing items popup.
+	void DrawUnloadedPieces(const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded)
 	{
-		Theme::CountText(a_text, a_opensField);
-		if (a_unloaded.empty() || !ImGui::IsItemHovered()) {
-			return;
-		}
-		Theme::BeginTooltip();
 		const std::string* plugin = nullptr;
 		for (const auto& piece : a_unloaded) {
 			// UnloadedPieces sorted them by plugin, so each plugin's pieces follow its heading.
@@ -398,7 +397,71 @@ namespace CaptureWindow::Internal
 			ImGui::TextUnformatted(piece.name.c_str());
 			ImGui::Unindent();
 		}
+	}
+
+	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField)
+	{
+		Theme::CountText(a_text, a_opensField);
+		if (a_unloaded.empty() || !ImGui::IsItemHovered()) {
+			return;
+		}
+		Theme::BeginTooltip();
+		DrawUnloadedPieces(a_unloaded);
 		Theme::EndTooltip();
+	}
+
+	bool OpenMissingItems(const State& a_state, int a_outfit)
+	{
+		if (a_outfit < 0 || OutfitAt(a_state, a_outfit).unloaded.empty()) {
+			return false;
+		}
+		ImGui::OpenPopup(kMissingItemsPopup);
+		return true;
+	}
+
+	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit)
+	{
+		if (!BeginModal(kMissingItemsPopup)) {
+			return MissingChoice::kNone;
+		}
+		if (a_outfit < 0 || OutfitAt(a_state, a_outfit).unloaded.empty()) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return MissingChoice::kNone;
+		}
+		const auto& outfit = OutfitAt(a_state, a_outfit);
+		Theme::PopupTitle(Strings::Get(Text::kMissingItemsTitle));
+		ImGui::TextUnformatted(Strings::Get(Text::kMissingItemsBody));
+		DrawUnloadedPieces(outfit.unloaded);
+		const char* removeLabel = Strings::Get(Text::kRemove);
+		const char* keepLabel = Strings::Get(Text::kKeep);
+		const char* backLabel = Strings::Get(Text::kBack);
+		BeginButtonRow({ removeLabel, keepLabel, backLabel });
+		const bool remove = Theme::Button(removeLabel);
+		if (ImGui::IsItemHovered()) {
+			Theme::Tooltip(Strings::Format(Text::kRemoveMissingTip, outfit.name).c_str());
+		}
+		ImGui::SameLine();
+		const bool keep = Theme::Button(keepLabel);
+		if (ImGui::IsItemHovered()) {
+			Theme::Tooltip(Strings::Get(Text::kKeepMissingTip));
+		}
+		ImGui::SameLine();
+		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		auto choice = MissingChoice::kNone;
+		if (remove || keep) {
+			a_state.removeMissing = remove;
+			choice = MissingChoice::kGoOn;
+		} else if (back) {
+			choice = MissingChoice::kBack;
+		}
+		if (choice != MissingChoice::kNone) {
+			QueueMenuSound(choice == MissingChoice::kBack ? kCancelSound : kOkSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return choice;
 	}
 
 	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces)
@@ -1282,7 +1345,7 @@ namespace CaptureWindow::Internal
 
 	// What the library write changes when `a_pieces` become the outfit's pieces, one line each:
 	// the item count (`Items: 5 to 3`; left out without `a_piecesLine`), a rename, a new icon,
-	// the unloaded pieces kept.
+	// the layer flags. The pieces that are not loaded were asked about first (Missing items).
 	void DrawChangeLines(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_piecesLine = true)
 	{
 		const auto& form = a_state.manage;
@@ -1302,9 +1365,6 @@ namespace CaptureWindow::Internal
 		// Layered outfit: off says this one goes off too.
 		if (form.layer && EditedKeepBeneath(form) != outfit.keepBeneath) {
 			ImGui::TextUnformatted(Strings::Get(form.keepBeneath ? Text::kKeepBeneathOn : Text::kKeepBeneathOff));
-		}
-		if (outfit.unloadedPieces) {
-			ImGui::TextDisabled("%s", Strings::Format(Text::kUnloadedItemsStay, outfit.unloadedPieces).c_str());
 		}
 	}
 
@@ -1587,7 +1647,8 @@ namespace CaptureWindow::Internal
 	// pieces become the outfit's, for everyone who has it; Save and Apply writes every edited
 	// piece and leaves the unticked ones off on that row only.
 	// Contract: the handler writes nothing for a refused name or a failed write, and then
-	// assigns nothing (CLAUDE.md §2.1).
+	// assigns nothing (CLAUDE.md §2.1). An outfit with pieces that are not loaded was asked
+	// about first (OpenMissingItems), which set State::removeMissing.
 	void RequestManageUpdate(State& a_state, std::optional<std::size_t> a_applyRow)
 	{
 		const auto& form = a_state.manage;
@@ -1600,6 +1661,7 @@ namespace CaptureWindow::Internal
 			.layer = form.layer,
 			.keepBeneath = EditedKeepBeneath(form) };
 		edit.applyRow = a_applyRow;
+		edit.removeMissing = std::exchange(a_state.removeMissing, false);
 		if (a_applyRow) {
 			edit.excluded = form.excluded;
 		}
@@ -1851,15 +1913,59 @@ namespace CaptureWindow::Internal
 		return ok ? std::optional{ pick } : std::nullopt;
 	}
 
+	// The unsaved-changes alert's Save Changes, past the Missing items popup: saves at once, the
+	// leave following once the write took (FinishLeave), or goes through Save's popup when the
+	// save takes unticked items out of the outfit.
+	// Contract: the alert named the outfit and listed these changes (DrawSaveChangeLines),
+	// so Save Changes is the confirmation Library::Update needs (CLAUDE.md §2.1). Unticked
+	// items the save takes out of the outfit were not listed: Save's popup asks about them.
+	void SaveBeforeLeave(State& a_state)
+	{
+		if (UnselectedSavedPieces(a_state).empty()) {
+			RequestManageUpdate(a_state, std::nullopt);
+			a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
+		} else {
+			ImGui::OpenPopup(kManageConfirmPopup);
+		}
+	}
+
+	// The save the Missing items popup was opened for (State::missingThen), once Remove or Keep
+	// is chosen.
+	void ContinueAfterMissing(State& a_state)
+	{
+		switch (a_state.missingThen) {
+		case MissingThen::kSave:
+			ImGui::OpenPopup(kManageConfirmPopup);
+			break;
+		case MissingThen::kApply:
+			StartManageApply(a_state);
+			break;
+		case MissingThen::kSaveAndLeave:
+			SaveBeforeLeave(a_state);
+			break;
+		}
+	}
+
 	// The page's popups, each opened by the page in its own ID scope. Choose icon's OK makes
 	// the choice the edited outfit's icon, an edit as a rename is. The unsaved-changes
 	// alert's Save Changes saves, through Save's popup when the save takes unticked items out of
 	// the outfit, and the leave follows once the save took (Draw); Discard Changes starts the
-	// edits again from the library.
+	// edits again from the library. A save of an outfit with pieces that are not loaded asks
+	// about them first (Missing items), whose Back calls off the alert's leave too.
 	void DrawManagePopups(State& a_state)
 	{
 		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0)) {
 			a_state.manage.icon = *icon;
+		}
+		switch (DrawMissingItemsPopup(a_state, a_state.manage.outfit)) {
+		case MissingChoice::kGoOn:
+			ContinueAfterMissing(a_state);
+			break;
+		case MissingChoice::kBack:
+			a_state.leave.reset();
+			break;
+		case MissingChoice::kNone:
+			break;
 		}
 		switch (DrawManageConfirmPopup(a_state)) {
 		case SaveChoice::kSave:
@@ -1890,14 +1996,9 @@ namespace CaptureWindow::Internal
 		}
 		switch (DrawLeavePopup(a_state, DrawUnsavedLine, SaveReason(a_state), DrawSaveChangeLines)) {
 		case LeaveChoice::kSave:
-			// Contract: the alert named the outfit and listed these changes (DrawSaveChangeLines),
-			// so Save Changes is the confirmation Library::Update needs (CLAUDE.md §2.1). Unticked
-			// items the save takes out of the outfit were not listed: Save's popup asks about them.
-			if (UnselectedSavedPieces(a_state).empty()) {
-				RequestManageUpdate(a_state, std::nullopt);
-				a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
-			} else {
-				ImGui::OpenPopup(kManageConfirmPopup);
+			a_state.missingThen = MissingThen::kSaveAndLeave;
+			if (!OpenMissingItems(a_state, a_state.manage.outfit)) {
+				SaveBeforeLeave(a_state);
 			}
 			break;
 		case LeaveChoice::kDiscard:
@@ -1960,7 +2061,10 @@ namespace CaptureWindow::Internal
 			ImGui::OpenPopup(kIconPopup);
 		} else if (formClick == ManageFormClick::kSave) {
 			QueueMenuSound(kOkSound);
-			ImGui::OpenPopup(kManageConfirmPopup);
+			a_state.missingThen = MissingThen::kSave;
+			if (!OpenMissingItems(a_state, a_state.manage.outfit)) {
+				ImGui::OpenPopup(kManageConfirmPopup);
+			}
 		}
 		if (action == ManageAction::kDuplicate) {
 			QueueMenuSound(kOkSound);
@@ -1974,7 +2078,11 @@ namespace CaptureWindow::Internal
 			ImGui::OpenPopup(kRemovePopup);
 		} else if (action == ManageAction::kApply) {
 			QueueMenuSound(kOkSound);
-			StartManageApply(a_state);
+			// Unsaved edits are saved first, which asks about the pieces that are not loaded.
+			a_state.missingThen = MissingThen::kApply;
+			if (!HasLibraryEdits(a_state) || !OpenMissingItems(a_state, a_state.manage.outfit)) {
+				StartManageApply(a_state);
+			}
 		} else if (action == ManageAction::kCancel) {
 			RequestLeave(a_state, { .exit = true });
 		}

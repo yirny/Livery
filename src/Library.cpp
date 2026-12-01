@@ -296,7 +296,7 @@ namespace Library
 
 	// Contract: as Create; the new pieces and the name are checked before anything changes.
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
-		bool a_layer, bool a_keepBeneath)
+		bool a_layer, bool a_keepBeneath, bool a_removeMissing)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -321,9 +321,13 @@ namespace Library
 		updated.icon = a_icon;
 		updated.layer = a_layer;
 		updated.keepBeneath = a_layer && a_keepBeneath;
-		// This load order cannot tell what a piece of a missing plugin was, so it stays.
-		std::erase_if(updated.pieces, [](const PieceRef& piece) { return PieceFile::ArmorOf(piece) != nullptr; });
-		updated.pieces.insert(updated.pieces.begin(), pieces.begin(), pieces.end());
+		if (a_removeMissing) {
+			updated.pieces = std::move(pieces);  // never empty (OutfitPieces)
+		} else {
+			// This load order cannot tell what a piece of a missing plugin was, so it stays.
+			std::erase_if(updated.pieces, [](const PieceRef& piece) { return PieceFile::ArmorOf(piece) != nullptr; });
+			updated.pieces.insert(updated.pieces.begin(), pieces.begin(), pieces.end());
+		}
 
 		auto outfits = g_outfits;
 		outfits[static_cast<std::size_t>(found - g_outfits.begin())] = std::move(updated);

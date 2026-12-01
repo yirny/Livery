@@ -29,14 +29,16 @@
 //                  also freezes or unfreezes the game, with Restore Outfit at its line's right
 //                  end while Livery dresses the actor; Apply / Save to Wardrobe... / Exit; Apply leaves off
 //                  the unticked pieces of the library outfit Livery has on the actor, and asks
-//                  first when the ticks hold others (Yes updates it); Apply and Restore hand
+//                  first when the ticks hold others (Update updates it, Missing items first for
+//                  an outfit holding items that are not loaded); Apply and Restore hand
 //                  over to onApply / onRestore
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon), Create and Apply gives the new
 //                  outfit the row the Wardrobe page's Apply would (its popup first when that asks);
 //                  Update shows the wardrobe's outfits, the chosen one's pieces and the ticked
-//                  ones in three columns (ChooseOutfit), its confirm popup before the write;
+//                  ones in three columns (ChooseOutfit), its confirm popup before the write
+//                  (Missing items before that for an outfit holding items that are not loaded);
 //                  both tabs hand over to onSave, and a save that took goes back to the Dress
 //                  page, the window open (SetOutfits)
 //   Appearance   - Window skin, Restore Original Palette and Play menu sounds, written to the
@@ -2186,7 +2188,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// `a_updateWorn`: Update in the Apply popup, so `a_outfit` is the worn library outfit, which
-	// the handler updates with the ticks before it dresses the actor. The ticked pieces under
+	// the handler updates with the ticks before it dresses the actor, past the Missing items
+	// popup when it has pieces that are not loaded (State::removeMissing). The ticked pieces under
 	// Player's Inventory, as the list shows them now, are those that move. `a_excluded`: the
 	// armor of the worn outfit `a_outfit` left unticked (UntickedOfWorn).
 	void RequestApply(State& a_state, std::uint32_t a_outfit, bool a_updateWorn, std::vector<std::uint32_t> a_excluded = {})
@@ -2194,6 +2197,7 @@ namespace CaptureWindow::Internal
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.applying = true;
+		const bool removeMissing = std::exchange(a_state.removeMissing, false) && a_updateWorn;
 		// Started by the alert's Apply: its leave follows once this took (FinishLeave).
 		if (std::exchange(a_state.applyThenLeave, false) && a_state.leave) {
 			a_state.leaveAfterSave = true;
@@ -2203,9 +2207,8 @@ namespace CaptureWindow::Internal
 		auto layer = LayerApplyOf(a_state);
 		auto onApply = a_state.request.onApply;
 		SKSE::GetTaskInterface()->AddTask(
-			[onApply, pieces = std::move(pieces), fromPlayer = std::move(fromPlayer), a_outfit, a_updateWorn, excluded = std::move(a_excluded), layer = std::move(layer)] {
-				onApply(pieces, fromPlayer, a_outfit, a_updateWorn, excluded, layer);
-			});
+			[onApply, pieces = std::move(pieces), fromPlayer = std::move(fromPlayer), a_outfit, a_updateWorn, removeMissing, excluded = std::move(a_excluded),
+				layer = std::move(layer)] { onApply(pieces, fromPlayer, a_outfit, a_updateWorn, removeMissing, excluded, layer); });
 	}
 
 	// Apply: when Livery has a library outfit on the actor, the ticks all or some of its pieces
@@ -2498,7 +2501,9 @@ namespace CaptureWindow::Internal
 
 		switch (DrawApplyPopup(a_state)) {
 		case ApplyChoice::kUpdate:
-			RequestApply(a_state, a_state.request.wornOutfit, true);
+			if (!OpenMissingItems(a_state, WornOutfitIndex(a_state))) {
+				RequestApply(a_state, a_state.request.wornOutfit, true);
+			}
 			break;
 		case ApplyChoice::kJustApply:
 			RequestApply(a_state, TickedOutfitId(a_state), false);
@@ -2506,6 +2511,9 @@ namespace CaptureWindow::Internal
 		case ApplyChoice::kCancel:
 		case ApplyChoice::kNone:
 			break;
+		}
+		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
+			RequestApply(a_state, a_state.request.wornOutfit, true);
 		}
 		if (const auto outfit = DrawGroupApplyPopup(a_state)) {
 			RequestApply(a_state, outfit, false);
@@ -2562,9 +2570,10 @@ namespace CaptureWindow::Internal
 			break;
 		}
 		// An Apply the alert started takes its leave (RequestApply) at once or from its popup
-		// (DrawApplyPopup, DrawGroupApplyPopup); cancelled there, or gone to the Save page instead
-		// (BeginGroupApply), it leaves nothing to follow.
-		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup)) {
+		// (DrawApplyPopup and Missing items after its Update, DrawGroupApplyPopup); cancelled or
+		// backed out of there, or gone to the Save page instead (BeginGroupApply), it leaves
+		// nothing to follow.
+		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kMissingItemsPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup)) {
 			a_state.applyThenLeave = false;
 			a_state.leave.reset();
 		}
@@ -3062,9 +3071,6 @@ namespace CaptureWindow::Internal
 		const auto  current = std::to_string(outfit.pieces.size());
 		const auto  selected = std::to_string(SavePieces(a_state).size());
 		RunLine(Text::kReplaceItems, { OutfitRun(outfit), TextRun(current.c_str()), TextRun(selected.c_str()) });
-		if (outfit.unloadedPieces) {
-			ImGui::TextDisabled("%s", Strings::Format(Text::kUnloadedItemsStay, outfit.unloadedPieces).c_str());
-		}
 		if (const auto name = Trimmed(a_state.updateName.data()); name != outfit.name) {
 			RunLine(Text::kNewName, { OutfitRun(name, outfit.icon, outfit.layer) });
 		}
@@ -3093,7 +3099,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// Hands the save to onSave; `a_applyRow` (Create and Apply) is the row the new outfit goes
-	// to and is worn for, the saved pieces under Player's Inventory moving first.
+	// to and is worn for, the saved pieces under Player's Inventory moving first. An update of
+	// an outfit with pieces that are not loaded was asked about first (State::removeMissing).
 	// Contract: the onSave handler writes the library before it assigns anything, and a
 	// refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
@@ -3104,6 +3111,7 @@ namespace CaptureWindow::Internal
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
 			.applyRow = a_applyRow };
+		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
 		if (!a_state.updateTab) {
 			save.icon = CreateIcon(a_state, save.pieces);
 			save.layer = a_state.createLayer;
@@ -3135,7 +3143,8 @@ namespace CaptureWindow::Internal
 	// page's ticks and the preview never change for a tick. Each tab keeps its name while the
 	// window is open, the Update tab its outfit, the Create tab an icon chosen in Choose icon,
 	// until a Create starts that tab again (SetOutfits). Create saves at once; Update asks in its
-	// confirm popup first. A save that took goes back to the Dress page (SetOutfits).
+	// confirm popup first, and before that about the outfit's pieces that are not loaded
+	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
@@ -3159,6 +3168,9 @@ namespace CaptureWindow::Internal
 		if (const auto row = DrawCreateApplyPopup(a_state)) {
 			RequestSave(a_state, *row);
 		}
+		if (DrawMissingItemsPopup(a_state, a_state.updateTab ? a_state.chosenOutfit : -1) == MissingChoice::kGoOn) {
+			ImGui::OpenPopup(kConfirmPopup);
+		}
 		if (DrawConfirmPopup(a_state)) {
 			RequestSave(a_state, std::nullopt);
 		}
@@ -3181,7 +3193,9 @@ namespace CaptureWindow::Internal
 		} else if (action == SaveAction::kSave) {
 			QueueMenuSound(kOkSound);
 			if (a_state.updateTab) {
-				ImGui::OpenPopup(kConfirmPopup);
+				if (!OpenMissingItems(a_state, a_state.chosenOutfit)) {
+					ImGui::OpenPopup(kConfirmPopup);
+				}
 			} else {
 				RequestSave(a_state, std::nullopt);
 			}

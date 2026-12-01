@@ -127,10 +127,25 @@ makes that sort the one every page's list starts in when the window opens, writt
   Wardrobe page, the Situations page's outfit list); the preview then shows the ticks again.
 - A details pane's count line (the Load page, Update's Current Items, the Wardrobe page, the
   Situations page's outfit details) counts the pieces of plugins that are not loaded and says
-  how many; they have no row and stay in the outfit. Hovering the line lists them under their
-  plugin's name as a heading, each by the name `outfits.json` keeps, or its FormID within the
-  plugin when it has none (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines
-  alike).
+  how many; they have no row and stay in the outfit until the user removes them (Missing
+  items, below). Hovering the line lists them under their plugin's name as a heading, each by
+  the name `outfits.json` keeps, or its FormID within the plugin when it has none
+  (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines alike).
+- Missing items popup (`kMissingItemsPopup`, `DrawMissingItemsPopup`): before each save that
+  updates an outfit holding pieces whose form is not found (plugin not loaded, or the item
+  gone from a loaded plugin). Title `Missing items` (`Theme::PopupTitle`), `Some items in this
+  outfit are from plugins that are not loaded.`, the pieces as the count line's tooltip lists
+  them, then `Remove` (tooltip `Remove them from #{Outfit}.`), `Keep` (tooltip `Keep them until
+  the plugin is enabled again.`) and `Back` (Escape). Remove or Keep goes on to the path's own
+  confirmation, which hands the choice over (`SaveRequest::removeMissing`, the `removeMissing`
+  of `Request::onApply`; `Library::Update` drops the pieces with Remove); Back returns to the
+  page, writing nothing. The choice is not remembered. The paths: the Wardrobe page's Save
+  (before `Save changes?`), its Apply with unsaved edits (before the items-not-carried alert),
+  the unsaved-changes alert's Save Changes (after the alert, whose leave Back calls off; Save's
+  popup that may follow does not ask again, nor does that popup's Apply), the Save page's
+  Update (before `Replace items?`) and the Dress page's Apply popup's Update (after it; Back
+  returns to the Dress page). HUD: Keep `kHudUpdatedUnloaded` (`... stay in it.`), Remove
+  `kHudUpdated`. Chests are not asked about (autosave, no confirmation).
 - The order and the situation mark text are computed when the list is refreshed, never per
   frame.
 
@@ -329,8 +344,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     the field red with the reason under it as it is typed (`OutfitNameProblem`, as the Save
     page's). A popup (`Save changes?`) lists
     what changes under `Save your changes to #{Outfit}?`, one line each (`Items: N to M`,
-    `New name: B`, `Icon: changed`, `N items from unloaded plugins stay in it.`); the
-    buttons are `Confirm` / `Cancel`. When the save takes unticked items out of the outfit
+    `New name: B`, `Icon: changed`); the buttons are `Confirm` / `Cancel`. An outfit holding
+    pieces that are not loaded shows the Missing items popup first (§1). When the save takes unticked items out of the outfit
     (library pieces left unticked; those the Edit page took out are not among them), the popup
     is instead titled `Remove items from the outfit?` (`Theme::PopupTitle`), then
     `These unselected items will be removed from #{Outfit}:` (the outfit's icon
