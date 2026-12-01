@@ -182,8 +182,9 @@ library still refuses an empty outfit).
   `PutOnOutfitItems`; `Assignments` `Wear`, `Redress`' fallback, `ArmorFor`, `DueFor`,
   `SyncManaged`, `IsEmpty`, `PutPiecesBackOn`, `TakeOffGiven`, `SituationChangeText`, `WouldWear`,
   `AtDefaultOf`.
-- Checked in session 1, before the rest is built: an NPC kept guarded with no piece stays
-  undressed through the worn-gear pass (3D load, trade menu).
+- Checked in game 2026-12-01 (trial build): an NPC kept guarded with no piece, their outfit copies
+  locked, stays undressed through 3D loads, fast travel and a trade menu; a cuirass given in trade
+  stays off, and Livery's later checks found nothing to take off.
 
 **Unequip All** — a text link under the Dress page's "n of n items selected" line, tooltip
 `Unequip every item.` (the tooltip is there to show it is a button). It unticks every item and
@@ -204,8 +205,10 @@ A per-situation flag, default off, not offered for the Default.
   row is never the one worn, so the flag does nothing for that actor.
 - Takes off what both hands hold: weapons, a torch, a shield (`Actor::GetEquippedObject`,
   `ActorEquipManager::UnequipObject`). Spells are left: there is no unequip call for them.
-- To check in game: whether NPC AI takes the weapon out again at once. The engine's worn-gear pass
-  equips a weapon at 3D load and at a trade-menu give (docs/design.md), so it comes back then.
+- Checked in game 2026-12-01 (trial build): after the unequip an NPC stays unarmed at idle (34 s
+  seen) and draws the weapon again for combat. Not seen: right after a 3D load, where the engine's
+  worn-gear pass equips a weapon, as it does at a trade-menu give (docs/design.md); session 2
+  checks it. The flag unequips once, as the situation becomes the one worn.
 
 ## Session 1 checks
 
