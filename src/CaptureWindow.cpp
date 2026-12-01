@@ -2381,7 +2381,35 @@ namespace CaptureWindow::Internal
 		return row ? outfit.id : 0;
 	}
 
-	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, then Apply
+	// The alert's change list: `a_pieces` under the heading `a_heading`, each after its icon as
+	// the Dress page shows it; nothing for none.
+	void DrawChangedPieces(const State& a_state, Text a_heading, const std::vector<std::size_t>& a_pieces)
+	{
+		if (a_pieces.empty()) {
+			return;
+		}
+		Theme::LabelText(Strings::Get(a_heading), false);
+		for (const auto index : a_pieces) {
+			const auto& piece = a_state.request.pieces[index];
+			Theme::IconText(piece.name.c_str(), { piece.icon, piece.iconColor });
+		}
+	}
+
+	// What Apply would change: the pieces unticked since the ticks last applied
+	// (State::appliedTicks) under Removed, those ticked since under Added.
+	void DrawTickChanges(const State& a_state)
+	{
+		const auto               ticked = TickedPieces(a_state);  // ascending, as appliedTicks
+		std::vector<std::size_t> removed;
+		std::vector<std::size_t> added;
+		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(removed));
+		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(added));
+		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
+		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+	}
+
+	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, its changes
+	// (DrawTickChanges), then Apply
 	// (LeaveChoice::kSave), Exit (Discard Changes for a pick in the target dropdown) and Back.
 	// Back and Escape forget the leave; the page acts on the other two. Apply plays no sound:
 	// the page's Apply it starts plays its own.
@@ -2399,6 +2427,7 @@ namespace CaptureWindow::Internal
 		const char* leaveLabel = Strings::Get(a_state.leave->exit ? Text::kExit : Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kApplyYourChanges));
+		DrawTickChanges(a_state);
 		BeginButtonRow({ applyLabel, leaveLabel, backLabel });
 		const bool apply = Theme::Button(applyLabel);
 		ImGui::SameLine();

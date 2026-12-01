@@ -65,7 +65,9 @@ dressing itself.
 - Exit, Escape or a switch of the target (a pick in the target dropdown, the Groups page's
   `Dress` and `Set Situations`), from any page, while Apply could give the ticks and they are
   not those the actor was last dressed in or an Apply that took left (`HasUnappliedTicks`,
-  a far actor's or a group's Apply included), first asks `Apply your changes?`: Apply, Exit
+  a far actor's or a group's Apply included), first asks `Apply your changes?`, over the items unticked since
+  under `Removed` and those ticked since under `Added`, each after its icon (a heading with no
+  item is left out): Apply, Exit
   (Discard Changes for a pick) and Back (Escape). Apply is the page's own, its popup included;
   the window closes, or turns to the pick, once it took, and stays when it was refused, its
   popup cancelled, or it opened the Save page (a group's ticks that are no saved outfit). From
