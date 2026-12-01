@@ -870,10 +870,10 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
    returning to it when none is, the `Layered outfit` and `Keep items beneath` ticks on the
    Create tab, the Wardrobe page and the Edit page (their place on each, and the badge's
    size), Apply to <name> and Create and Apply of a layer, with and without a situation's
-   outfit worn. Tableau's `lib/sarrai-common` is not bumped to the icon badge.
+   outfit worn, the other previews. Tableau's `lib/sarrai-common` is not bumped to the icon
+   badge.
    - In game, open: Save's `Layered outfit: on` / `off` and `Keep items beneath: on` / `off`
-     lines; a layer alone on an NPC Livery does not dress (their clothes stay); the other
-     previews.
+     lines; a layer alone on an NPC Livery does not dress (their clothes stay).
    - Known gap: other actors holding an outfit whose layer flags changed follow at their next
      dressing.
 2. The open in-game checks: quickload with the window open, then New Game; the player's
