@@ -1788,8 +1788,9 @@ namespace CaptureWindow::Internal
 
 	// The page's popups, each opened by the page in its own ID scope. Choose icon's OK makes
 	// the choice the edited outfit's icon, an edit as a rename is. The unsaved-changes
-	// alert's Save Changes saves through Save's popup, whose Save or Confirm the leave follows
-	// once the save took (Draw); Discard Changes starts the edits again from the library.
+	// alert's Save Changes saves, through Save's popup when the save takes unticked items out of
+	// the outfit, and the leave follows once the save took (Draw); Discard Changes starts the
+	// edits again from the library.
 	void DrawManagePopups(State& a_state)
 	{
 		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0)) {
@@ -1820,7 +1821,15 @@ namespace CaptureWindow::Internal
 		}
 		switch (DrawLeavePopup(a_state, DrawUnsavedLine, SaveReason(a_state), DrawSaveChangeLines)) {
 		case LeaveChoice::kSave:
-			ImGui::OpenPopup(kManageConfirmPopup);
+			// Contract: the alert named the outfit and listed these changes (DrawSaveChangeLines),
+			// so Save Changes is the confirmation Library::Update needs (CLAUDE.md §2.1). Unticked
+			// items the save takes out of the outfit were not listed: Save's popup asks about them.
+			if (UnselectedSavedPieces(a_state).empty()) {
+				RequestManageUpdate(a_state, std::nullopt);
+				a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
+			} else {
+				ImGui::OpenPopup(kManageConfirmPopup);
+			}
 			break;
 		case LeaveChoice::kDiscard:
 			FillManageForm(a_state, a_state.manage.outfit);

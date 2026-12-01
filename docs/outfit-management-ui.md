@@ -386,9 +386,10 @@ makes that sort the one every page's list starts in when the window opens, writt
     Load page).
 - Exit, Escape or another tab with unsaved edits shows `Unsaved changes to #{Outfit}.`
   with the lines Save's popup lists, then `Save Changes` /
-  `Discard Changes` / `Back`: Save Changes opens
-  Save's popup, and its Confirm saves, then goes once the write took (a refused one stays;
-  Cancel stays); Discard Changes starts the edits again from the library and goes; Back stays.
+  `Discard Changes` / `Back`: Save Changes saves, then goes once the write took (a refused
+  one stays); when the save takes unticked items out of the outfit it first opens Save's
+  popup, whose Save does the same (Cancel stays); Discard Changes starts the edits again from
+  the library and goes; Back stays.
 
 ### Edit page
 
