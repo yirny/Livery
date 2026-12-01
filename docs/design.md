@@ -616,7 +616,10 @@ can come later if sharing across characters is wanted.
   follows at once, but an NPC's new pieces get no 3D until their actor update, which the
   frozen game skips, while a copy taken back (`RemoveItem`) loses its 3D at once (the torso
   showed empty). `Set3DUpdateFlag(kModel)` + `Update3DModel` on the NPC right after the
-  dressing shows the new outfit at once, in the frozen game.
+  dressing shows the new outfit at once, in the frozen game. The preview's end does the same
+  for an NPC when the game freezes next (`OutfitPreview::End` with `gameHalts`: Live Preview
+  turned off, a switch to a target shown with it off): unticking the body armor, then switching
+  to a group, left the torso empty (2026-12-01).
 - The player's model is rebuilt only while the game is halted (2026-11-21): the rebuild in a
   running game ended a concentration spell being cast (a situation on Healing's effect
   flipped back at once), and a running game shows the player's equip change without it,

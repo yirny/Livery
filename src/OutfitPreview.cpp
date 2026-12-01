@@ -595,7 +595,7 @@ namespace OutfitPreview
 		return true;
 	}
 
-	void End()
+	void End(bool gameHalts)
 	{
 		if (!g_active) {
 			return;
@@ -604,7 +604,9 @@ namespace OutfitPreview
 		const auto actor = std::exchange(g_actor, {}).get();
 		if (actor) {
 			Restore(*actor);
-			if (g_isPlayer) {
+			// Contract: an NPC's is rebuilt only for a game about to freeze; a running game's actor
+			// update shows the change, and a rebuild makes body-morph mods refit.
+			if (g_isPlayer || gameHalts) {
 				RefreshModel(*actor);
 			}
 			logger::info("Preview off: {} of {} piece(s) worn at the start are on {:08X} again", WornAgainCount(*actor), g_snapshot.worn.size(),
