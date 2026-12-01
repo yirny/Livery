@@ -806,23 +806,25 @@ namespace CaptureWindow::Internal
 			}
 			const bool random = form.entries[a_entry].row.random;
 			for (std::size_t k = 0; k < shown.size(); ++k) {
-				// Contract: every outfit on the rows is on the window's list: AssignedRows (Plugin.cpp)
-				// leaves out those gone from the library, and SetOutfits refills the rows with the list.
-				const int index = IndexOfOutfit(a_state, shown[k]);
-				if (index < 0) {
+				// Contract: every outfit on the rows is on the window's list, or is Nothing: AssignedRows
+				// (Plugin.cpp) leaves out those gone from the library, and SetOutfits refills the rows
+				// with the list.
+				const int   index = IndexOfOutfit(a_state, shown[k]);
+				const auto* known = KnownOutfit(a_state, shown[k]);
+				if (!known) {
 					continue;
 				}
 				ImGui::PushID(static_cast<int>(k));
 				const float top = ImGui::GetCursorScreenPos().y;
-				// No star: every row here is one chosen for a situation.
+				// No star: every row here is one chosen for a situation. Nothing has no details to show.
 				const bool viewed = form.viewedOutfit == shown[k] && form.viewedRow == static_cast<int>(a_entry);
 				const auto excluded = OutfitRows::ExcludedOf(form.entries[a_entry].row, shown[k]);
-				if (DrawOutfitRow(a_state, a_state.situationBrowser, index, viewed, k % 2 == 1, Theme::Grip::kName, false, &excluded)) {
+				if (DrawOutfitRowOf(a_state, *known, {}, viewed, k % 2 == 1, Theme::Grip::kName, false, &excluded) && index >= 0) {
 					QueueMenuSound(kFocusSound);
 					ViewOutfit(a_state, index, static_cast<int>(a_entry));
 				}
 				const float bottom = ImGui::GetItemRectMax().y;
-				const auto& outfit = OutfitAt(a_state, index);
+				const auto& outfit = *known;
 				OfferOutfitDrag({ .from = static_cast<int>(a_entry), .outfit = shown[k] }, outfit.name.c_str(), Theme::Grip::kName, &outfit.icon, outfit.layer);
 				if (ImGui::BeginDragDropTarget()) {
 					const bool after = random && ImGui::GetMousePos().y >= (top + bottom) * 0.5f;
@@ -1878,9 +1880,9 @@ namespace CaptureWindow::Internal
 				const auto layerTotal = OutfitRows::ChanceTotal(a_row, isLayer);
 				const auto layerDrawn = OutfitRows::LayerDrawChance(a_row, isLayer);
 				for (std::size_t k = 0; k < a_row.outfits.size(); ++k) {
-					const auto id = a_row.outfits[k];
-					const int  index = IndexOfOutfit(a_state, id);
-					if (index < 0) {
+					const auto  id = a_row.outfits[k];
+					const auto* known = KnownOutfit(a_state, id);  // a library outfit, or Nothing (a base)
+					if (!known) {
 						continue;
 					}
 					const auto chance = OutfitRows::ChanceOf(a_row, id);
@@ -1891,7 +1893,7 @@ namespace CaptureWindow::Internal
 						percent = 100.0 * layerDrawn * chance / static_cast<double>(layerTotal);
 					}
 					const auto  share = std::format("{:.1f}%", percent);
-					const auto& outfit = OutfitAt(a_state, index);
+					const auto& outfit = *known;
 					const auto  icon = RowIconOf(outfit);
 					ImGui::PushID(static_cast<int>(k));
 					if (Theme::OutfitRow(outfit.name.c_str(), id == form.chancesOpen, { .trailing = share.c_str() }, k % 2 == 1, Theme::Grip::kNone, &icon)) {

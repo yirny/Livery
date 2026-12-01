@@ -441,6 +441,7 @@ namespace CaptureWindow::Internal
 		Page                     page = Page::kCapture;
 		std::string              applyTooltip;            // "Dress #{Name} in the selected items."
 		std::string              applyFromPlayerTooltip;  // that, then what happens to the player's items among them
+		std::string              applyNothingTooltip;     // with no item ticked: "Unequip every item #{Name} wears."
 		GroupHeadings            headings;                // over each group's pieces (CaptureWindow::PieceGroup)
 		std::vector<std::size_t> pieceOrder;              // indices into request.pieces as the list shows them (SortPieces)
 		int                      sortColumn = 0;          // the piece list's sorted column: Name, Type or Slot
@@ -552,12 +553,13 @@ namespace CaptureWindow::Internal
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
 
 	// The links under a piece list, which open the Load page: Add from Wardrobe...
-	// (Request::offersWardrobe) and Add from Chest... (with Request::offersChests too). Each is
-	// true the frame it is clicked.
+	// (Request::offersWardrobe) and Add from Chest... (with Request::offersChests too); and on the
+	// Dress page Unequip All, which unticks every item. Each is true the frame it is clicked.
 	struct CountLinks
 	{
 		bool wardrobe = false;
 		bool chest = false;
+		bool unequipAll = false;
 	};
 
 	PieceList                InventoryPieces(const State& a_state);
@@ -566,7 +568,7 @@ namespace CaptureWindow::Internal
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
 	bool       DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece = true);
-	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false);
+	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false, bool a_unequipAll = false);
 	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text), else with
 	// `a_tip` on hover: "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the
 	// Chests tab's chest.
@@ -604,6 +606,11 @@ namespace CaptureWindow::Internal
 	const CaptureWindow::ExistingOutfit& OutfitAt(const State& a_state, int a_index);
 	int                                  IndexOfOutfit(const State& a_state, std::uint32_t a_id);
 	bool                                 IsLayerOutfit(const State& a_state, std::uint32_t a_id);  // OutfitRows' `a_isLayer`
+	// Nothing (OutfitRows::kNothing) as the window names and draws it: no library outfit, so on no
+	// list of request.existingOutfits. KnownOutfit: library outfit `a_id` as that list has it, or
+	// Nothing; nullptr for neither.
+	const CaptureWindow::ExistingOutfit& NothingOutfit();
+	const CaptureWindow::ExistingOutfit* KnownOutfit(const State& a_state, std::uint32_t a_id);
 	bool                                 HasPiece(const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece);
 	void                                 QueuePreview(const State& a_state, std::vector<std::size_t> a_pieces);
 	void                                 PreviewOutfitOrTicks(const State& a_state, int a_outfit);
@@ -883,6 +890,10 @@ namespace CaptureWindow::Internal
 	// many of its items the player has, less `a_excluded`, the row's left off); `a_grip` places the
 	// drag grip. Returns true when clicked.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped,
+		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
+	// DrawOutfitRow of `a_outfit`, Nothing (NothingOutfit) too, its situations as the browser
+	// words them `a_situations` (read only off the Situations page).
+	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
 		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
 
 	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as

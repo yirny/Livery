@@ -37,6 +37,14 @@ namespace Dressing
 		bool        locked = false;  // this module put PreventRemoval on it: Release takes that off
 	};
 
+	// What Dress and TakeOffExtras do with worn armor that is none of the pieces.
+	enum class Others
+	{
+		kTakeOff,     // comes off as each function says
+		kKeep,        // stays: the pieces are a layer over their own clothes
+		kTakeOffAll,  // all comes off, even with no piece: they wear Nothing (OutfitRows::kNothing)
+	};
+
 	struct Result
 	{
 		std::vector<Piece>              worn;
@@ -49,12 +57,13 @@ namespace Dressing
 	// tempered, else the one they wear, else plain), else a new plain copy when `addMissing`.
 	// A worn copy another mod locked stays. With `lock`, every piece gets PreventRemoval. Once
 	// a piece is on, worn armor outside the outfit comes off, except non-playable armor that is
-	// no outfit item and pieces another mod locked; with `keepOthers` (a layer over their own
-	// clothes) it stays, but for what the engine takes off for a slot a piece filled. Every copy
+	// no outfit item and pieces another mod locked; with Others::kKeep (a layer over their own
+	// clothes) it stays, but for what the engine takes off for a slot a piece filled; with
+	// Others::kTakeOffAll it comes off even when no piece is on (an empty `outfit` too). Every copy
 	// worn before is tagged first, so those that are off at the end, taken off here or by the
 	// engine for a slot a piece filled, are listed in `takenOff`, unless a better copy of the
 	// same armor took their place.
-	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, bool keepOthers);
+	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others);
 
 	// Puts on again, with PreventRemoval, the pieces they still carry but no longer wear
 	// (another mod took them off, which clears the lock), and locks again a worn piece
@@ -74,11 +83,12 @@ namespace Dressing
 	// has not, or one it leaves off on the row). Other armor only in the slots of pieces they no
 	// longer wear stays. Non-playable armor that is no outfit item and a piece another mod locked
 	// stay, as in Dress.
-	// With `keepOthers` (the pieces are a layer over their own clothes, Dress's `keepOthers`)
-	// only armor sharing a body slot with a piece they wear comes off, outfit items included:
-	// the clothes beside the layer are their own outfit's. Nothing with no pieces (their own
-	// clothes). Returns how many came off.
-	std::size_t TakeOffExtras(RE::Actor& actor, const std::vector<Piece>& pieces, const std::vector<InstanceKey>& lockedCopies, bool keepOthers);
+	// With Others::kKeep (the pieces are a layer over their own clothes, as in Dress) only armor
+	// sharing a body slot with a piece they wear comes off, outfit items included: the clothes
+	// beside the layer are their own outfit's. With Others::kTakeOffAll (Nothing, a layer over it
+	// or not) every such armor comes off, whatever UnusedSlots says, even with no pieces.
+	// Otherwise nothing with no pieces (their own clothes). Returns how many came off.
+	std::size_t TakeOffExtras(RE::Actor& actor, const std::vector<Piece>& pieces, const std::vector<InstanceKey>& lockedCopies, Others others);
 
 	// Whether they carry a copy of any of the pieces, worn or not.
 	bool CarriesAny(RE::Actor& actor, const std::vector<Piece>& pieces);
@@ -89,7 +99,7 @@ namespace Dressing
 	// without a take-off after each pass. `lockedCopies` holds the copies this module locked:
 	// on return those they still carry locked, then the ones locked here. Returns how many it
 	// locked.
-	// Contract: an NPC Livery has pieces on; UnlockOutfitCopies runs before anything that puts
+	// Contract: an NPC Livery has pieces on or keeps in Nothing; UnlockOutfitCopies runs before anything that puts
 	// their own copies on (PutBack, Dress, the preview), since a locked unworn copy cannot be
 	// equipped.
 	std::size_t LockOutfitCopies(RE::Actor& actor, const std::vector<Piece>& pieces, std::vector<InstanceKey>& lockedCopies);

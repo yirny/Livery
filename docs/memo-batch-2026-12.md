@@ -1,7 +1,7 @@
 # Improvement batch, December 2026 (plan)
 
-Decided 2026-12-01. Steps 1 to 6 are built on stacked branches, not checked in game yet; steps 7
-and 8 are not started. Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
+Decided 2026-12-01. Steps 1 to 7 are built on stacked branches, not checked in game yet; step 8
+is not started. Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
 before any edit, and ends with a build and `ctest`. Function names below are where the work
 starts; line numbers are left out because they move.
 Player-facing English below is approved wording; Japanese lines are written with each step.
@@ -174,14 +174,10 @@ library still refuses an empty outfit).
   (`src/Assignments.cpp`), `GroupMerge::Merge`'s `InLibrary`, the page's `IndexOfOutfit`.
 - The co-save keeps ids only, so no record format changes are expected; `groups.json` rows keep
   ids the same way.
-- Dressing needs a new state on the assignment ("wears nothing"): today an actor with no Livery
-  piece leaves `g_dressed` (`SyncManaged`), `OwnOutfitGuard` stops acting, and the engine's
-  worn-gear pass puts the NPC's own outfit back on; `Dressing::Dress` with nothing to put on means
-  "keep what they wear". The state keeps the actor guarded and takes off all worn armor. Functions
-  to handle it: `Dressing::Dress`, `TakeOffOthers`, `TakeOffExtras`, `LockOutfitCopies`,
-  `PutOnOutfitItems`; `Assignments` `Wear`, `Redress`' fallback, `ArmorFor`, `DueFor`,
-  `SyncManaged`, `IsEmpty`, `PutPiecesBackOn`, `TakeOffGiven`, `SituationChangeText`, `WouldWear`,
-  `AtDefaultOf`.
+- Built (branch `feat/nothing-outfit`): the reserved id is `OutfitRows::kNothing` (0xFFFFFFFF);
+  the dressing state is `wornOutfit` Nothing with no new record field (design.md §2). Nothing
+  ignores `[General] UnusedSlots`; a group target gets no Unequip All; the player has everything
+  taken off once, with no guard.
 - Checked in game 2026-12-01 (trial build): an NPC kept guarded with no piece, their outfit copies
   locked, stays undressed through 3D loads, fast travel and a trade menu; a cuirass given in trade
   stays off, and Livery's later checks found nothing to take off.

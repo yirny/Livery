@@ -91,6 +91,7 @@ namespace CaptureWindow::Internal
 	constexpr float kGroupsExtraWidthRatio = 0.11f;
 
 	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";  // the Dress page's Apply on a group (BeginGroupApply)
+	constexpr const char* kNothingApplyPopup = "Apply outfit?###nothing";   // its Apply with no item ticked (BeginNothingApply)
 
 	// --- State ----------------------------------------------------------------
 
@@ -586,6 +587,23 @@ namespace CaptureWindow::Internal
 	{
 		const int index = IndexOfOutfit(a_state, a_id);
 		return index >= 0 && OutfitAt(a_state, index).layer;
+	}
+
+	// Contract: first called once Strings is loaded (the window draws only after kDataLoaded); the
+	// language does not change in a session.
+	const CaptureWindow::ExistingOutfit& NothingOutfit()
+	{
+		static const CaptureWindow::ExistingOutfit nothing{ .name = Strings::Get(Text::kNothing), .icon = OutfitIcons::kNothingIcon, .id = OutfitRows::kNothing };
+		return nothing;
+	}
+
+	const CaptureWindow::ExistingOutfit* KnownOutfit(const State& a_state, std::uint32_t a_id)
+	{
+		if (a_id == OutfitRows::kNothing) {
+			return &NothingOutfit();
+		}
+		const int index = IndexOfOutfit(a_state, a_id);
+		return index >= 0 ? &OutfitAt(a_state, index) : nullptr;
 	}
 
 	// The Dress page's list: its ticks, the pieces nobody carries that a Load listed
@@ -1576,8 +1594,8 @@ namespace CaptureWindow::Internal
 			}
 			SortPieces(a_state);
 		}
-		if (request.wornOutfit == 0) {
-			return;
+		if (request.wornOutfit == 0 || request.wornOutfit == OutfitRows::kNothing) {
+			return;  // Nothing is no library outfit to leave the library
 		}
 		if (const int index = IndexOfOutfit(a_state, request.wornOutfit); index >= 0) {
 			request.outfitName = OutfitAt(a_state, index).name;
@@ -1806,12 +1824,14 @@ namespace CaptureWindow::Internal
 	// The count line under the list; on the Dress and Edit pages (`a_withLinks`) it ends in
 	// `Add from Wardrobe...`, which opens the Load page and is greyed while the library is
 	// empty, with Request::offersChests `Add from Chest...` on the line below it, greyed while
-	// there is no chest. Returns which link was clicked.
-	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks)
+	// there is no chest. With `a_unequipAll` (the Dress page), `Unequip All` at the left end of
+	// that line, or of a line of its own without it. Returns which link was clicked.
+	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks, bool a_unequipAll)
 	{
 		const auto ticked = Ticked(a_state, a_list).size();
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ticked, CountListedPieces(a_state, a_list)).c_str(), false);
 		CountLinks links;
+		bool       chestLine = false;
 		if (a_withLinks) {
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
 			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddFromWardrobeTip), Theme::HeadingIcon::kWardrobe);
@@ -1820,9 +1840,37 @@ namespace CaptureWindow::Internal
 				const auto* noChests = ReasonIf(a_state.request.chests.empty(), kNoChests);
 				links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noChests, Strings::Get(Text::kAddFromChestTip), Theme::HeadingIcon::kChest,
 					Theme::LinkLine::kNext);
+				chestLine = true;
+			}
+		}
+		if (a_unequipAll) {
+			if (!chestLine) {
+				// A line of its own, as the chest link's would be, for LeftLineLink to sit on.
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
+				ImGui::Dummy(ImVec2(0.0f, 0.0f));
+			}
+			links.unequipAll = Theme::LeftLineLink(Strings::Get(Text::kUnequipAll));
+			if (ImGui::IsItemHovered()) {
+				Theme::Tooltip(Strings::Get(Text::kUnequipAllTip));
 			}
 		}
 		return links;
+	}
+
+	// Unequip All: unticks every item of the list, each untick to onPieceToggled (the live
+	// preview) in its own SKSE task, as a click on its tick would.
+	void UntickAll(const State& a_state, const PieceList& a_list)
+	{
+		const auto& onToggled = a_state.request.onPieceToggled;
+		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
+			if (!a_list.ticked[i]) {
+				continue;
+			}
+			a_list.ticked[i] = false;
+			if (onToggled) {
+				SKSE::GetTaskInterface()->AddTask([onToggled, i] { onToggled(i, false); });
+			}
+		}
 	}
 
 	// Restore Outfit and its "(?)" at the right end of the Live Preview line, while Livery dresses
@@ -2138,9 +2186,18 @@ namespace CaptureWindow::Internal
 		return pieces;
 	}
 
+	// Whether the actor wears Nothing with no layer and nothing else on them: an Apply with no
+	// item ticked would change nothing.
+	bool WearsNothingAsIs(const State& a_state)
+	{
+		const auto& request = a_state.request;
+		return request.wornOutfit == OutfitRows::kNothing && request.wornLayer == 0 && request.extraWorn == 0;
+	}
+
 	// Apply, Save to Wardrobe... and Exit centred below a gap. Apply and Save to Wardrobe... act
-	// on the ticked pieces, so they need at least one; Apply's tooltip says so too when any of
-	// them comes from the player, read only while it is hovered. `a_load`: Add from Wardrobe...
+	// on the ticked pieces, so Save to Wardrobe... needs at least one; Apply with none puts
+	// Nothing on them, but on a group. Apply's tooltip says what it does, and what happens to the
+	// player's items among the ticks, read only while it is hovered. `a_load`: Add from Wardrobe...
 	// or Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
@@ -2152,13 +2209,20 @@ namespace CaptureWindow::Internal
 		} else {
 			BeginButtonRow({ { applyLabel, Theme::HeadingIcon::kDressedForm }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		}
-		const char* noPiece = ReasonIf(CountTickedPieces(a_state) == 0, kNeedPiece);
+		const bool  none = CountTickedPieces(a_state) == 0;
+		const char* noPiece = ReasonIf(none, kNeedPiece);
+		// With no item ticked Apply puts Nothing on them (BeginNothingApply); a group gets none here.
+		const bool  nothing = none && !a_state.request.groupTarget;
+		const char* applyReason = nothing ? ReasonIf(WearsNothingAsIs(a_state), kWornAlready) : noPiece;
 		bool        apply = false;
 		if (!saveOnly) {
 			ImGui::BeginDisabled(!a_state.request.onApply);
-			apply = ReasonButton(applyLabel, noPiece, nullptr, Theme::HeadingIcon::kDressedForm);
-			if (!noPiece && a_state.request.onApply && ImGui::IsItemHovered()) {
-				Theme::Tooltip(TickedFromPlayer(a_state).empty() ? a_state.applyTooltip.c_str() : a_state.applyFromPlayerTooltip.c_str());
+			apply = ReasonButton(applyLabel, applyReason, nullptr, Theme::HeadingIcon::kDressedForm);
+			if (!applyReason && a_state.request.onApply && ImGui::IsItemHovered()) {
+				const auto& tooltip = nothing                           ? a_state.applyNothingTooltip :
+				                      TickedFromPlayer(a_state).empty() ? a_state.applyTooltip :
+				                                                          a_state.applyFromPlayerTooltip;
+				Theme::Tooltip(tooltip.c_str());
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
@@ -2409,6 +2473,54 @@ namespace CaptureWindow::Internal
 		return row ? outfit.id : 0;
 	}
 
+	// --- Apply with no item ticked: Nothing ------------------------------------
+
+	// Hands Nothing and window row `a_row` to onManageApply, as the Wardrobe page's Apply hands an
+	// outfit, which dresses the actor, the layer they wear taken off too, and ends with SetOutfits,
+	// or ends with SetError; until then the page is greyed.
+	void RequestNothingApply(State& a_state, std::size_t a_row)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.applying = true;
+		// Started by the alert's Apply: its leave follows once this took (FinishLeave).
+		if (std::exchange(a_state.applyThenLeave, false) && a_state.leave) {
+			a_state.leaveAfterSave = true;
+		}
+		auto onApply = a_state.request.onManageApply;
+		SKSE::GetTaskInterface()->AddTask([onApply, a_row] { onApply(OutfitRows::kNothing, a_row, {}); });
+	}
+
+	// Apply with no item ticked: Nothing goes on the row the Wardrobe page's Apply would give an
+	// outfit (DirectApplyRow), after its popup when that would ask first (ApplyAsksFirst): the
+	// situation they wear another outfit for now is offered, or the outfit the Default holds is
+	// named before it is replaced (CLAUDE.md §2.1).
+	// Contract: called in the window's own ID scope, as DrawNothingApplyPopup is.
+	void BeginNothingApply(State& a_state)
+	{
+		if (!a_state.request.onManageApply) {
+			return;
+		}
+		if (ApplyAsksFirst(a_state, OutfitRows::kNothing, false)) {
+			ImGui::OpenPopup(kNothingApplyPopup);
+			return;
+		}
+		RequestNothingApply(a_state, DirectApplyRow(a_state, false));
+	}
+
+	// BeginNothingApply's popup, the Wardrobe page's Apply popup for Nothing. Returns the row the
+	// user applies it to, or nullopt.
+	std::optional<std::size_t> DrawNothingApplyPopup(const State& a_state)
+	{
+		if (!BeginModal(kNothingApplyPopup)) {
+			return std::nullopt;
+		}
+		const auto& nothing = NothingOutfit();
+		const auto  row = DrawApplyPopupBody(a_state, { .name = nothing.name, .icon = nothing.icon, .id = nothing.id, .applyLabel = Strings::Get(Text::kApply) });
+		ImGui::EndPopup();
+		return row;
+	}
+
 	// The alert's change list: `a_pieces` under the heading `a_heading`, each after its icon as
 	// the Dress page shows it; nothing for none.
 	void DrawChangedPieces(const State& a_state, Text a_heading, const std::vector<std::size_t>& a_pieces)
@@ -2488,7 +2600,11 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		const auto list = InventoryPieces(a_state);
 		DrawPieceRows(a_state, list);
-		const auto links = DrawPieceCount(a_state, list, a_state.request.offersWardrobe);
+		const auto links = DrawPieceCount(a_state, list, a_state.request.offersWardrobe, !a_state.request.saveOnly && !a_state.request.groupTarget);
+		if (links.unequipAll) {
+			QueueMenuSound(kFocusSound);
+			UntickAll(a_state, list);
+		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
@@ -2517,6 +2633,9 @@ namespace CaptureWindow::Internal
 		}
 		if (const auto outfit = DrawGroupApplyPopup(a_state)) {
 			RequestApply(a_state, outfit, false);
+		}
+		if (const auto row = DrawNothingApplyPopup(a_state)) {
+			RequestNothingApply(a_state, *row);
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
@@ -2555,6 +2674,8 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			if (a_state.request.groupTarget) {
 				BeginGroupApply(a_state);
+			} else if (CountTickedPieces(a_state) == 0) {
+				BeginNothingApply(a_state);
 			} else {
 				BeginApply(a_state);
 			}
@@ -2570,10 +2691,11 @@ namespace CaptureWindow::Internal
 			break;
 		}
 		// An Apply the alert started takes its leave (RequestApply) at once or from its popup
-		// (DrawApplyPopup and Missing items after its Update, DrawGroupApplyPopup); cancelled or
-		// backed out of there, or gone to the Save page instead (BeginGroupApply), it leaves
-		// nothing to follow.
-		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kMissingItemsPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup)) {
+		// (DrawApplyPopup and Missing items after its Update, DrawGroupApplyPopup,
+		// DrawNothingApplyPopup); cancelled or backed out of there, or gone to the Save page
+		// instead (BeginGroupApply), it leaves nothing to follow.
+		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kMissingItemsPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup) &&
+			!ImGui::IsPopupOpen(kNothingApplyPopup)) {
 			a_state.applyThenLeave = false;
 			a_state.leave.reset();
 		}
@@ -2724,12 +2846,11 @@ namespace CaptureWindow::Internal
 		return chosen != 0 ? chosen != a_outfit : pieces;
 	}
 
-	// A library outfit as a tooltip names it, quoted, or says it is gone.
+	// A library outfit, or Nothing, as a tooltip names it, quoted, or says it is gone.
 	std::string QuotedOutfitName(const State& a_state, std::uint32_t a_outfit)
 	{
-		const auto& outfits = a_state.request.existingOutfits;
-		const auto  found = std::ranges::find(outfits, a_outfit, &CaptureWindow::ExistingOutfit::id);
-		return found != outfits.end() ? Strings::Format(Text::kQuotedName, found->name) : std::string(Strings::Get(Text::kOutfitGone));
+		const auto* found = KnownOutfit(a_state, a_outfit);
+		return found ? Strings::Format(Text::kQuotedName, found->name) : std::string(Strings::Get(Text::kOutfitGone));
 	}
 
 	// What row `a_row` wears now with random off, as Apply as Default's help names it.
@@ -2745,9 +2866,8 @@ namespace CaptureWindow::Internal
 		if (outfit == 0) {
 			return TextRun(Strings::Get(Text::kItemsNotSaved));
 		}
-		const auto& outfits = a_state.request.existingOutfits;
-		const auto  found = std::ranges::find(outfits, outfit, &CaptureWindow::ExistingOutfit::id);
-		return found != outfits.end() ? OutfitRun(*found) : TextRun(Strings::Get(Text::kOutfitGone));
+		const auto* found = KnownOutfit(a_state, outfit);
+		return found ? OutfitRun(*found) : TextRun(Strings::Get(Text::kOutfitGone));
 	}
 
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer)
@@ -2756,9 +2876,8 @@ namespace CaptureWindow::Internal
 			const auto& outfit = OutfitAt(a_state, layer);
 			return OutfitRun(outfit);
 		}
-		if (const int worn = WornOutfitIndex(a_state); worn >= 0) {
-			const auto& outfit = OutfitAt(a_state, worn);
-			return OutfitRun(outfit);
+		if (const auto* worn = a_state.request.wornOutfit != 0 ? KnownOutfit(a_state, a_state.request.wornOutfit) : nullptr) {
+			return OutfitRun(*worn);
 		}
 		return { .text = a_state.request.outfitName.c_str(), .rowIconKey = OutfitIcons::kDefaultKey };
 	}
@@ -3328,6 +3447,7 @@ namespace CaptureWindow
 			} else {
 				state.applyTooltip = Strings::Format(Text::kApplyTooltip, name);
 				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, name);
+				state.applyNothingTooltip = Strings::Format(Text::kApplyTooltipNothing, name);
 			}
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
 			state.dressTitle = Strings::Format(Text::kDressFor, name);

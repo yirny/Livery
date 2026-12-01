@@ -189,17 +189,17 @@ namespace CaptureWindow::Internal
 
 	// --- Outfit lists ---------------------------------------------------------
 
-	// Height of the outfit list with every library outfit in view, capped as ListHeight caps
-	// it with the count line below it kept in view too, so narrowing the list does not move
-	// the buttons.
+	// Height of the outfit list with every library outfit in view, and `a_extraRows` rows more,
+	// capped as ListHeight caps it with the count line below it kept in view too, so narrowing
+	// the list does not move the buttons.
 	// Contract: called with the list's row spacing pushed.
-	float OutfitListHeight(const State& a_state)
+	float OutfitListHeight(const State& a_state, std::size_t a_extraRows)
 	{
 		Theme::PushSmallFont();
 		const float countLine = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
 		const float rowHeight = Theme::OutfitRowHeight();
-		const float rows = static_cast<float>(a_state.request.existingOutfits.size()) * rowHeight;
+		const float rows = static_cast<float>(a_state.request.existingOutfits.size() + a_extraRows) * rowHeight;
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
 	}
 
@@ -259,13 +259,21 @@ namespace CaptureWindow::Internal
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
 		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
 	{
-		const auto& outfit = OutfitAt(a_state, a_index);
+		return DrawOutfitRowOf(a_state, OutfitAt(a_state, a_index), a_browser.situations[static_cast<std::size_t>(a_index)], a_selected, a_striped, a_grip,
+			a_situationMark, a_excluded);
+	}
+
+	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
+		Theme::Grip a_grip, bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
+	{
+		const auto& outfit = a_outfit;
+		const bool  nothing = outfit.id == OutfitRows::kNothing;  // no items: what it does on hover
 		// On the Situations page the Default and situation marks follow the page's unsaved rows
 		// and names; the current mark is what the actor wears, so it stays the request's.
 		const auto&        entries = a_state.situationForm.entries;
 		const bool         edited = a_state.page == Page::kSituations && !entries.empty();
 		std::string        editedSituations;
-		const std::string* situations = &a_browser.situations[static_cast<std::size_t>(a_index)];
+		const std::string* situations = &a_situations;
 		if (edited && a_situationMark) {
 			editedSituations = EditedSituationsText(a_state, outfit.id);
 			situations = &editedSituations;
@@ -284,10 +292,11 @@ namespace CaptureWindow::Internal
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, &icon);
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
-		// row says why it puts nothing on. Theme::BeginTooltip appends to a mark's tooltip.
+		// row says why it puts nothing on, and Nothing's what it does. Theme::BeginTooltip appends
+		// to a mark's tooltip.
 		if (outfit.pieces.empty() && ImGui::IsItemHovered()) {
 			Theme::BeginTooltip();
-			ImGui::TextUnformatted(kNoLoadedPiece);
+			ImGui::TextUnformatted(nothing ? Strings::Get(Text::kNothingTip) : kNoLoadedPiece);
 			Theme::EndTooltip();
 		}
 		return clicked;
@@ -300,7 +309,9 @@ namespace CaptureWindow::Internal
 	// so narrowing it does not move the buttons; `a_reserved` is the browser's height (ListHeight).
 	// Returns the index into request.existingOutfits of the one clicked, or -1;
 	// a click plays the focus sound. `a_draggable` (the Situations page): each row has a grip
-	// and drags a copy of its outfit.
+	// and drags a copy of its outfit, and Nothing comes first, whatever the search and the sort,
+	// a row that drags as an outfit does but has no details to show on a click. The count line
+	// counts the library's outfits alone.
 	// Names are shown as they are (Theme::SelectRow).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable)
 	{
@@ -324,16 +335,24 @@ namespace CaptureWindow::Internal
 		// No gap between rows, so every other row's stripe meets the next; the rows hold the gap
 		// themselves (Theme::OutfitRow). Popped before EndList, as the piece list's spacing is.
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
-		const float listHeight = OutfitListHeight(a_state);
-		int         clicked = -1;
+		const std::size_t first = a_draggable ? 1 : 0;  // Nothing's row before the library's
+		const float       listHeight = OutfitListHeight(a_state, first);
+		int               clicked = -1;
 		if (Theme::BeginList("outfits", listHeight)) {
+			if (a_draggable) {
+				const auto& nothing = NothingOutfit();
+				ImGui::PushID("nothing");
+				DrawOutfitRowOf(a_state, nothing, {}, false, false, grip);
+				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, &nothing.icon);
+				ImGui::PopID();
+			}
 			if (visible.empty()) {
 				Theme::HintRow(Strings::Get(Text::kNoOutfitMatches));
 			}
 			for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
 				const int index = visible[drawn];
 				ImGui::PushID(index);
-				if (DrawOutfitRow(a_state, a_browser, index, a_selected == index, drawn % 2 == 1, grip)) {
+				if (DrawOutfitRow(a_state, a_browser, index, a_selected == index, (first + drawn) % 2 == 1, grip)) {
 					clicked = index;
 				}
 				if (a_draggable) {

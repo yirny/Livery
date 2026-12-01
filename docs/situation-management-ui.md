@@ -17,8 +17,8 @@ the ones Livery ships: Default, Town, Castle, Home, Sleep, Cold (the ids up to
 
 Per actor, per row:
 
-- `outfits`: library outfit ids, in the user's order. The order means nothing to what is
-  worn; it is only how the page lists them.
+- `outfits`: library outfit ids, and Nothing (design.md §2) as a base, in the user's order. The
+  order means nothing to what is worn; it is only how the page lists them.
 - `random`: off by default.
 - `chosen`: the base worn with random off, 0 for none. With random on, the last base picked,
   recorded by `Assignments` as the row goes on. It is always on `outfits` or 0.
@@ -296,7 +296,10 @@ another situation to move it, or back here to remove it.` / `Click an outfit to 
 items.`, a line each; under it the shared outfit list (docs/outfit-management-ui.md §1) with
 its own search and sort, each row with the drag grip, and nothing under the list. Its star and
 Default marks (and the star's `For Town, Cold`) follow the page's edits, saved or not, at
-once; in the Situation List too, the Default mark does.
+once; in the Situation List too, the Default mark does. `Nothing` comes first, whatever the
+search and the sort, with the default outfit icon; it drags and shows its marks as an outfit
+does, its hover says `Wear no armor or clothing.`, and a click on it, here or under a heading,
+shows no details. The count line counts the library's outfits alone.
 
 An outfit's details, in the Wardrobe page's order (`DrawOutfitSummary`): its name with no
 label, as a list of one outfit row drawn as the outfit list's (grip, icon, the worn and Default

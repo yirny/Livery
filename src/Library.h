@@ -59,6 +59,10 @@ namespace Library
 	// Whether outfit `a_id` is a layer (Outfit::layer); one not in the library is not.
 	bool IsLayer(std::uint32_t a_id);
 
+	// Whether a row's outfit `a_id` is one dressing and the window see: in the library, or Nothing
+	// (OutfitRows::kNothing), which no file holds.
+	bool IsKnown(std::uint32_t a_id);
+
 	// Adds an outfit with icon `a_icon`, a layer with `a_layer` that keeps the items beneath with
 	// `a_keepBeneath` (ignored for no layer), and writes the file. Returns why it refused, having
 	// changed nothing: an empty or taken name, no armor, armor created in game, or a file it

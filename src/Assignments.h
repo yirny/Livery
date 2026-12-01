@@ -212,7 +212,8 @@ namespace Assignments
 		std::optional<Situations::Situation> layerRow;                               // nullopt while no row has a layer
 		std::uint32_t                        layer = 0;                              // 0 for none
 		// What they would wear: the base's items the layer leaves uncovered and the layer's, or the
-		// layer over their own clothes; empty for their own clothes alone.
+		// layer over their own clothes, or over nothing for Nothing (OutfitRows::kNothing); empty for
+		// their own clothes alone, or for Nothing with no layer.
 		std::vector<RE::TESObjectARMO*> armor;
 	};
 	// Contract: game thread.
@@ -280,12 +281,12 @@ namespace Assignments
 	// What Livery has chosen for them, for the window's rows, summary line and piece headings.
 	struct Choices
 	{
-		bool                    dressed = false;                         // Livery has pieces on them now
+		bool                    dressed = false;                         // Livery has pieces on them now, or keeps them in Nothing
 		std::vector<RE::FormID> wornArmor;                               // the armor of those pieces
 		OutfitRows::Rows        rows;                                    // the Default, then the situations; gone outfits included (OutfitRows::WithoutGone)
 		bool                    defaultPieces = false;                   // the Default has armor not in the wardrobe
 		Situations::Situation   worn = Situations::Situation::kDefault;  // the row the base they wear is for
-		std::uint32_t           wornOutfit = 0;                          // the library outfit the base is from; 0 for none or the Default's pieces
+		std::uint32_t           wornOutfit = 0;                          // the library outfit the base is from, or Nothing; 0 for none or the Default's pieces
 		// The row the layer over the base is from; nullopt while no row has a layer for them.
 		std::optional<Situations::Situation> layerRow;
 		std::uint32_t                        layer = 0;  // the layer they wear; 0 for none

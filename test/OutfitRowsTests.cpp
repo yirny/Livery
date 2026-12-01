@@ -710,3 +710,38 @@ TEST_CASE("LayerOver keeps the body armor beneath a layer that has none", "[rows
 	CHECK(robe.base == Ids{ 0b0001 });  // a layer with body armor wins
 	CHECK(robe.layer == Ids{ 0b0100, 0b0010 });
 }
+
+TEST_CASE("Nothing is a base that WithoutGone and KeepGone keep and every rule wears", "[rows][nothing]")
+{
+	constexpr auto kNothing = OutfitRows::kNothing;
+	// As Library::IsKnown and Library::IsLayer: 1 to 9 in the library, 100 up layers, Nothing a base.
+	const auto known = [](std::uint32_t a_outfit) { return a_outfit == kNothing || a_outfit < 10; };
+	const auto isLayer = [](std::uint32_t a_outfit) { return a_outfit != kNothing && a_outfit >= 100; };
+
+	const Row stored{ .outfits = { kNothing, 10 }, .random = true, .chosen = kNothing };
+	const Row shown = OutfitRows::WithoutGone(stored, known);
+	CHECK(shown.outfits == Ids{ kNothing });
+	CHECK(shown.chosen == kNothing);
+	CHECK(OutfitRows::KeepGone(shown, stored, known) == Row{ .outfits = { kNothing, 10 }, .random = true, .chosen = kNothing });
+
+	// Given in the place of the base worn, under the layer, which stays.
+	Row off{ .outfits = { 1, 101 }, .chosen = 1, .chosenLayer = 101 };
+	OutfitRows::Give(off, kNothing, {}, isLayer);
+	CHECK(off == Row{ .outfits = { kNothing, 101 }, .chosen = kNothing, .chosenLayer = 101 });
+	CHECK(OutfitRows::ChosenOf(off, false, isLayer) == kNothing);
+	CHECK(OutfitRows::ChosenOf(off, true, isLayer) == 101);
+
+	// A situation row with Nothing alone has a base: it is worn, and Wears gives Nothing.
+	OutfitRows::Rows rows{};
+	rows[OutfitRows::RowOf(Situation::kDefault)] = { .outfits = { 1 }, .chosen = 1 };
+	rows[OutfitRows::RowOf(Situation::kTown)] = { .outfits = { kNothing }, .chosen = kNothing };
+	Situations::Applicable now;
+	now.Add(Situation::kTown);
+	CHECK(OutfitRows::Resolve(rows, now, isLayer) == Situation::kTown);
+	CHECK(OutfitRows::Wears(rows[OutfitRows::RowOf(Situation::kTown)], 0, NoPick, isLayer) == kNothing);
+
+	// Picked by its chance among the bases of a random row.
+	Row random{ .outfits = { 1, kNothing }, .random = true };
+	OutfitRows::SetChance(random, 1, 0);
+	CHECK(OutfitRows::Wears(random, 0, [](std::size_t) -> std::size_t { return 0; }, isLayer) == kNothing);
+}

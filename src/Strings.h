@@ -74,6 +74,8 @@
 	X(kWornAlready, "Already worn as is.")                                                                                          \
 	X(kNotCarriedHint, "This item isn't in your inventory.\nWith \"Dress yourself from inventory only\" on, it won't be equipped.") \
 	X(kOutfitGone, "an outfit no longer in the Wardrobe")                                                                           \
+	X(kNothing, "Nothing")                                                                                                          \
+	X(kNothingTip, "Wear no armor or clothing.")                                                                                    \
 	X(kOutfitOver, "{0} over {1}")                                                                                                  \
 	X(kOwnClothesTheir, "their own clothes")                                                                                        \
 	X(kOwnClothesYour, "your own clothes")                                                                                          \
@@ -109,6 +111,8 @@
 	X(kAddFromChestTip, "Add a chest's items to the list.")                                                                                              \
 	X(kAddToChestFromWardrobeTip, "Choose an outfit from the Wardrobe and put its items in the chest.")                                                  \
 	X(kAddToChestFromChestTip, "Put another chest's items in this chest.")                                                                               \
+	X(kUnequipAll, "Unequip All")                                                                                                                        \
+	X(kUnequipAllTip, "Unequip every item.")                                                                                                             \
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
@@ -127,6 +131,7 @@
 	X(kApplyTooltipMove, "Dress {0} in the selected items.\nItems from your inventory move to {0}.")                                                     \
 	X(kApplyTooltipCopy, "Dress {0} in the selected items.\n{0} gets a new copy of each item from your inventory; yours stay with you.")                 \
 	X(kApplyTooltipGroup, "Set the selected items as this group's default outfit.\nItems that are not a saved outfit are saved to the Wardrobe first.")  \
+	X(kApplyTooltipNothing, "Unequip every item {0} wears.")                                                                                             \
 	X(kUpdateWithSelected, "Update {0} with the selected items?")                                                                                        \
 	X(kWornForSituation, "This is {0}'s {1} outfit.")                                                                                                    \
 	X(kApplyOnly, "Apply Only")                                                                                                                          \
@@ -778,6 +783,7 @@
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
+	X(kHudNothing, "nothing")                                                                                        \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
 	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \
@@ -792,6 +798,8 @@
 	X(kHudDressedNowFor, "{0}. Dressed now for {1}")                                                                 \
 	X(kHudDressedLater, "{0}. Dressed when they are next nearby")                                                    \
 	X(kHudOwnClothesNow, "{0}. Own clothes now")                                                                     \
+	X(kHudUndressedNow, "{0}. Undressed now")                                                                        \
+	X(kHudUndressedNowFor, "{0}. Undressed now for {1}")                                                             \
 	X(kHudChildrenNotDressed, "Livery: children cannot be dressed.")                                                 \
 	X(kHudDead, "Livery: {0} is dead.")                                                                              \
 	X(kHudReleased, "Livery: released {0} characters.")                                                              \

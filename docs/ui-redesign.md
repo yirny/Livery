@@ -60,8 +60,11 @@ dressing itself.
   window closes and the order every item list starts in when the window opens; Name ascending until one is clicked,
   and while it is Slot, on a list without that column.
 - The count line `x of y items selected` sits under the list, ending in `Add from
-  Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). Live Preview follows it.
-- Buttons: `Apply` (needs a ticked piece), `Save to Wardrobe...` (needs a ticked piece; opens the Save page),
+  Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). `Unequip All` sits at the left
+  end of the line below it (`Add from Chest...`'s, or a line of its own without it), tooltip
+  `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
+  its tick, and nothing else. Live Preview follows them.
+- Buttons: `Apply` (with no ticked piece it gives Nothing, §5), `Save to Wardrobe...` (needs a ticked piece; opens the Save page),
   `Exit` (Escape too: closes the window and changes nothing). `Restore Outfit` at the right end of the Live Preview line: a borderless text
   button lit on hover, with a `(?)`, shown only while Livery dresses the actor. It ends
   Livery's dressing of them. Its `(?)`: "Takes Livery's outfit off #{Name} and forgets their
@@ -241,7 +244,13 @@ and stays on the Save page with its error.
   unticked, unless that row leaves it off already; Update and Apply Only take the ticks less
   the layer's. With no library outfit under the layer and the other ticks
   as they wear them, only the layer changes and nothing is made their Default.
-- Apply is greyed with no ticked piece (`kNeedPiece`).
+- With no ticked piece Apply gives Nothing (design.md §2) as the Wardrobe page's Apply gives an
+  outfit (`Request::onManageApply`, docs/outfit-management-ui.md §4): to the situation they wear
+  another outfit for now after Yes on its popup (Apply as Default for the Default), else to the
+  row it would go to, after the popup names what it replaces there when it holds something; the
+  layer they wear comes off as with its items all unticked. Its tooltip is `Unequip every item
+  #{Name} wears.`; greyed (`Already worn as is.`) while they wear Nothing with no layer and
+  nothing else. On a group it is greyed with no ticked piece (`kNeedPiece`).
 
 Checks: no modal on a dressed NPC with one piece unticked, which comes off and stays unticked
 on the Wardrobe page; the modal with a piece of another outfit ticked; Update while a Town outfit is worn updates that outfit and the NPC wears it at once; Apply Only

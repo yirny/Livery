@@ -167,6 +167,9 @@ namespace OutfitIcons
 		bool operator==(const Icon&) const = default;
 	};
 
+	// The icon Nothing (OutfitRows::kNothing) is drawn with: it has no item to take one from.
+	inline const Icon kNothingIcon{};
+
 	// Its place in kKeys; kKeys.size() for a key not there, which sorts last.
 	inline std::size_t KeyOrder(std::string_view a_key)
 	{

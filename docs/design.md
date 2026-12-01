@@ -83,6 +83,20 @@ the take-off had just taken off again at the pass's next run (2026-11-10, log); 
 given to them for a slot where other armor may stay is what the step puts on. An actor in
 their own clothes (no pieces) keeps every slot the engine's, their outfit items included.
 
+Nothing (`OutfitRows::kNothing`, id 0xFFFFFFFF, which no library outfit takes: `Library::Load`
+refuses a file holding it) is a base with no items that a row holds as it holds an outfit: the
+Situations page lists it first in its Outfit List, and the Dress page's Apply with no item ticked
+gives it (docs/ui-redesign.md §5). Every filter of outfits gone from the library lets it through
+(`Library::IsKnown`); the co-save and `groups.json` keep its id as any outfit's. Dressed in it
+(`Assignments` `Wear`: `wornOutfit` Nothing, no piece, or a layer's pieces alone), an NPC has
+every worn armor taken off, step 4 even with no piece on and whatever `UnusedSlots` says
+(`Dressing::Others::kTakeOffAll`), what came off recorded as in step 4, and their outfit copies
+locked; they stay in the own-outfit guard's list (`IsDressed`), so the take-offs at a 3D load,
+a menu's close and after the worn-gear pass keep them so (§6). A layer still goes over it, with
+nothing beneath. It never falls back to the Default, and a random row records it as any pick.
+The player has everything taken off once, unlocked. The HUD and the summary line name it
+(`Livery: Lydia now wears nothing for Home.`, `Wearing Nothing for Home.`).
+
 Pieces from the player's inventory (the window's `Player's Inventory`) move to an NPC
 at Apply, before the dressing, when `[Transfer] MoveFromPlayer` is on
 (`Dressing::MoveFromPlayer`): `TESObjectREFR::RemoveItem(armor, 1, kStoreInContainer,
@@ -125,7 +139,7 @@ says so), so a lock would be needed anyway.
   the piece off and clears its lock (§6), after which the pass's best-armor step fills the
   slot. `src/OwnOutfitGuard.cpp` hooks that first call (SPID's `24234+0x1C3` on SE,
   `418622+0x25E` on AE, found as in §3; the 1.5.97, 1.6.1170, 1.6.1179, 1.7.99 and 1.7.104
-  tables hold the ID) and leaves it out for every NPC Livery has pieces on
+  tables hold the ID) and leaves it out for every NPC Livery has pieces on or keeps in Nothing
   (`Assignments::IsDressedNpc`; an NPC in their own clothes whose situation rows wait is not
   one) and for the NPC the window's Live Preview shows, assigned or not
   (`OutfitPreview::IsPreviewedNpc`, an atomic id), so their outfit items stay off while they
@@ -152,7 +166,7 @@ says so), so a lock would be needed anyway.
   build where the signature is not found run without it; there `Dressing::TakeOffExtras`
   takes their outfit items off again at a trade or 3D load (below), and their pieces go back
   on at the next 3D load.
-- Their outfit copies are locked while Livery has pieces on an NPC (`Dressing::LockOutfitCopies`):
+- Their outfit copies are locked while Livery has pieces on an NPC or keeps them in Nothing (`Dressing::LockOutfitCopies`):
   every copy of an outfit item they carry (any `ExtraOutfitItem`) that is unworn, unlocked and
   none of the pieces gets `ExtraCannotWear` and a tag, and its key goes into the co-save (§5),
   so the best-armor step leaves it in the inventory (§6) and the pass needs no take-off. They
@@ -610,6 +624,10 @@ can come later if sharing across characters is wanted.
   stayed unclothed until then.
 - An NPC's own outfit copy taken off and equipped again, the same instance in a later
   frame, goes back on (live preview).
+- An NPC in the own-outfit guard with no piece on (2026-12-01, a trial build for Nothing): with
+  every worn item taken off and their outfit copies locked, a follower stayed undressed through
+  3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the
+  take-offs that followed found nothing to take off.
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -644,7 +662,7 @@ can come later if sharing across characters is wanted.
 An assigned actor has a row per situation, the presets Town, Castle, Home, Cold, Sleep and
 those the user defines, in the window's order (docs/custom-situations.md §8,
 `Situations::Order()`), and the Default, what the window's Apply gives, worn where
-none of them applies. A row is a list of library outfit ids, a random flag, the base and the
+none of them applies. A row is a list of library outfit ids (Nothing among them, §2), a random flag, the base and the
 layer chosen and each outfit's selection chance (docs/situation-management-ui.md §1,
 `src/OutfitRows.h`); the Default also keeps
 pieces not in the wardrobe. Every row reads its outfit from the library each time it goes

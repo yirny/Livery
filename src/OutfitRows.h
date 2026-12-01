@@ -27,6 +27,11 @@ namespace OutfitRows
 	inline constexpr std::uint8_t kDefaultChance = 100;
 	inline constexpr std::uint8_t kMaxChance = 200;
 
+	// Nothing (wear nothing): a built-in base, not a library outfit, that takes every item off.
+	// Rows hold it as any base; the library never gives this id (ids go up from 1) and refuses a
+	// file holding it (Library::Load). 0 stays "no outfit".
+	inline constexpr std::uint32_t kNothing = 0xFFFFFFFF;
+
 	// The items an outfit on a row leaves off for this actor: those unticked in its piece list
 	// on the Wardrobe page (its Apply) or in its details opened from the row on Manage
 	// Situations. Its other items, those added to it later included, are worn.

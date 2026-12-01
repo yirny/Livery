@@ -436,7 +436,7 @@ namespace Dressing
 		}
 	}
 
-	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, bool keepOthers)
+	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others)
 	{
 		Result result;
 		auto*  equipManager = RE::ActorEquipManager::GetSingleton();
@@ -464,9 +464,9 @@ namespace Dressing
 				break;
 			}
 		}
-		// With no piece on, nothing is assigned: they keep what they wear.
-		if (!result.worn.empty()) {
-			if (!keepOthers) {
+		// With no piece on, nothing is assigned: they keep what they wear, unless they wear Nothing.
+		if (!result.worn.empty() || others == Others::kTakeOffAll) {
+			if (others != Others::kKeep) {
 				TakeOffOthers(actor, result.worn, *equipManager);
 			}
 			for (const auto& key : before) {
@@ -516,10 +516,10 @@ namespace Dressing
 		return count;
 	}
 
-	std::size_t TakeOffExtras(RE::Actor& actor, const std::vector<Piece>& pieces, const std::vector<InstanceKey>& lockedCopies, bool keepOthers)
+	std::size_t TakeOffExtras(RE::Actor& actor, const std::vector<Piece>& pieces, const std::vector<InstanceKey>& lockedCopies, Others others)
 	{
 		auto* equipManager = RE::ActorEquipManager::GetSingleton();
-		if (!equipManager || pieces.empty()) {
+		if (!equipManager || (pieces.empty() && others != Others::kTakeOffAll)) {
 			return 0;  // no pieces: they wear their own clothes, every slot the engine's
 		}
 		std::uint32_t worn = 0;    // the body slots of the pieces they wear
@@ -533,7 +533,7 @@ namespace Dressing
 			}
 		}
 		const auto mode = Settings::UnusedSlotsMode();
-		const auto extra = [&pieces, &lockedCopies, worn, outfit, mode, keepOthers](const Copy& copy) {
+		const auto extra = [&pieces, &lockedCopies, worn, outfit, mode, others](const Copy& copy) {
 			if (!copy.extra->GetWorn() || !IsGear(copy)) {
 				return false;
 			}
@@ -544,11 +544,11 @@ namespace Dressing
 				return false;
 			}
 			const auto slots = copy.armor->GetSlotMask().underlying();
-			if (keepOthers) {
+			if (others == Others::kKeep) {
 				if ((slots & worn) == 0) {
 					return false;  // their own clothes beside the layer
 				}
-			} else if (!copy.extra->HasType<RE::ExtraOutfitItem>() && MayStay(slots, worn, outfit, mode)) {
+			} else if (others == Others::kTakeOff && !copy.extra->HasType<RE::ExtraOutfitItem>() && MayStay(slots, worn, outfit, mode)) {
 				// An outfit item (any ExtraOutfitItem: their own outfit, or another mod's distributed
 				// one), which the trade menu hides, always comes off; other armor as MayStay says.
 				return false;

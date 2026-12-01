@@ -1298,7 +1298,7 @@ namespace
 			return {};
 		}
 		std::optional<std::string> giver;
-		if (choices.wornOutfit != 0 && Library::Find(choices.wornOutfit)) {
+		if (choices.wornOutfit != 0 && Library::IsKnown(choices.wornOutfit)) {
 			giver = GroupMembers::FindGiver(*groups, choices.worn, false);
 		} else if (choices.layer != 0 && choices.layerRow && Library::Find(choices.layer)) {
 			giver = GroupMembers::FindGiver(*groups, *choices.layerRow, true);
@@ -1333,19 +1333,23 @@ namespace
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
 		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
-		if (!stored && !layer) {
+		// Nothing is named as a library outfit is, with its own icon.
+		const bool nothing = choices.wornOutfit == OutfitRows::kNothing;
+		const bool base = stored || nothing;
+		if (!base && !layer) {
 			if (player) {
 				return {};
 			}
 			return { .lead = Strings::Format(Text::kSummaryDressed, notes) };
 		}
-		const auto row = stored ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
+		const auto baseName = stored ? stored->name : std::string{ Strings::Get(Text::kNothing) };
+		const auto row = base ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
 		const bool isDefault = row == Situations::Situation::kDefault;
 		const bool wearing = gaps.notWorn == 0;
 		return { .text = isDefault ? (wearing ? Text::kSummaryWearingAs : Text::kSummaryAssignedAs) : (wearing ? Text::kSummaryWearingFor : Text::kSummaryAssignedFor),
-			.outfit = stored && layer ? Strings::Format(Text::kOutfitOver, layer->name, stored->name) : (stored ? stored->name : layer->name),
-			.iconKey = stored ? stored->icon.key : layer->icon.key,
-			.iconBadge = stored ? stored->layer : layer->layer,
+			.outfit = base && layer ? Strings::Format(Text::kOutfitOver, layer->name, baseName) : (base ? baseName : layer->name),
+			.iconKey = stored ? stored->icon.key : (nothing ? OutfitIcons::kNothingIcon.key : layer->icon.key),
+			.iconBadge = stored ? stored->layer : (!nothing && layer->layer),
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
 			.gaps = notes,
@@ -1373,6 +1377,25 @@ namespace
 			return nullptr;
 		}
 		return choices->wornOutfit ? Library::Find(choices->wornOutfit) : nullptr;
+	}
+
+	// The base Livery has on them now as the window names it (Request::wornOutfit, outfitName):
+	// the library outfit (WornLibraryOutfit), or Nothing; nullopt for neither.
+	struct WornBase
+	{
+		std::string   name;
+		std::uint32_t id = 0;
+	};
+
+	std::optional<WornBase> WornBaseOf(const std::optional<Assignments::Choices>& choices)
+	{
+		if (const auto* livery = WornLibraryOutfit(choices)) {
+			return WornBase{ .name = livery->name, .id = livery->id };
+		}
+		if (choices && choices->dressed && choices->wornOutfit == OutfitRows::kNothing) {
+			return WornBase{ .name = Strings::Get(Strings::Text::kNothing), .id = OutfitRows::kNothing };
+		}
+		return std::nullopt;
 	}
 
 	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
@@ -1415,9 +1438,10 @@ namespace
 		return row == 0 ? Situations::Situation::kDefault : SituationStore::Offered()[row - 1];
 	}
 
+	// A row's outfit the window shows: one in the library, or Nothing.
 	bool InLibrary(std::uint32_t id)
 	{
-		return Library::Find(id) != nullptr;
+		return Library::IsKnown(id);
 	}
 
 	// The actor's rows as they have them now, in RowSituation's order, without the outfits
@@ -1595,9 +1619,9 @@ namespace
 		using Group = CaptureWindow::PieceGroup;
 		const auto*                livery = WornLibraryOutfit(choices);
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
-		if (livery) {
-			pieces.outfitName = livery->name;
-			pieces.wornOutfit = livery->id;
+		if (auto base = WornBaseOf(choices)) {
+			pieces.outfitName = std::move(base->name);
+			pieces.wornOutfit = base->id;
 			pieces.wornFor = choices->worn;
 			if (choices->worn != Situations::Situation::kDefault) {
 				pieces.wornSituation = SituationStore::Name(choices->worn);
@@ -1865,6 +1889,39 @@ namespace
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
 		}
 		return list;
+	}
+
+	// The Dress page's Apply with no item ticked (Request::onManageApply with Nothing): Nothing goes
+	// to window row `row`, the one its Apply popup chose, and the layer they wear comes off its
+	// row, as that page's Apply takes off a layer whose items are all unticked
+	// (Assignments::TakeOffLayer); then they are dressed with the window open (DressCaptured), the
+	// preview beginning again on no item. For an NPC whose 3D is not loaded their rows change as on
+	// one dressed for the Default alone (ApplyAway): the layer the window shows comes off, and
+	// nothing moves. Ends with SetOutfits.
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void ApplyNothing(RE::Actor& target, std::size_t row, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool unloaded)
+	{
+		constexpr auto             kDefault = Situations::Situation::kDefault;
+		const auto                 id = target.GetFormID();
+		const Assignments::Changes changes{ .outfit = OutfitRows::kNothing, .assign = { RowSituation(row) } };
+		CaptureWindow::ActorPieces dressed;
+		if (unloaded) {
+			if (const auto at = Assignments::AtDefaultOf(target)) {
+				Assignments::TakeOffLayerOn(id, at->choices.layerRow.value_or(kDefault), at->choices.layer);
+			}
+			Assignments::ChangeAway(target, changes);
+			dressed = AwayActorPieces(target, armors, offered);
+		} else {
+			const auto dress = [&target, id, &changes] {
+				Assignments::TakeOffLayer(id);
+				Assignments::Change(target, changes);
+			};
+			const std::vector<RE::TESObjectARMO*> none;
+			dressed = DressCaptured(target, dress, armors, offered, &none);
+		}
+		auto list = CurrentOutfitList(id, armors);  // after the dressing
+		list.actorPieces = std::move(dressed);
+		CaptureWindow::SetOutfits(std::move(list));
 	}
 
 	// The Save page: the actor's rows with what they have in each now, which its Create and
@@ -2206,6 +2263,10 @@ namespace
 			const auto target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
+				return;
+			}
+			if (outfit == OutfitRows::kNothing) {
+				ApplyNothing(*target, row, armors, offered, unloaded);
 				return;
 			}
 			const auto* stored = Library::Find(outfit);
@@ -2739,9 +2800,9 @@ namespace
 		g_awayActor = opening.unloaded ? actor.GetFormID() : 0;
 		request.unloaded = opening.unloaded;
 		const auto* livery = WornLibraryOutfit(listed);
-		if (livery) {
-			request.outfitName = livery->name;
-			request.wornOutfit = livery->id;
+		if (auto base = WornBaseOf(listed)) {
+			request.outfitName = std::move(base->name);
+			request.wornOutfit = base->id;
 			request.wornFor = listed->worn;
 			if (listed->worn != Situations::Situation::kDefault) {
 				request.wornSituation = SituationStore::Name(listed->worn);
@@ -2894,7 +2955,7 @@ namespace
 	// The actor in view as group `key`'s member would be dressed now (Assignments::WouldWear on the
 	// group's rows alone, merged as for a member: GroupMerge::Merge), the outfits' items ticked
 	// under their headings and the rest of their armor as InViewPieces lists it; nullopt when the
-	// group gives them nothing to wear now (their own clothes).
+	// group gives them nothing to wear now (their own clothes). Nothing shows them with no item on.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; read
 	// before the preview dresses them.
 	std::optional<MemberView> MemberViewOf(RE::Actor& shown, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors,
@@ -2910,7 +2971,8 @@ namespace
 		const auto  wearing = Assignments::WouldWear(shown, rows);
 		const auto* base = wearing.outfit != 0 ? Library::Find(wearing.outfit) : nullptr;
 		const auto* layer = wearing.layer != 0 ? Library::Find(wearing.layer) : nullptr;
-		if (wearing.armor.empty() || (!base && !layer)) {
+		const bool  nothing = wearing.outfit == OutfitRows::kNothing;  // shown with no item on, as it dresses them
+		if ((wearing.armor.empty() && !nothing) || (!base && !layer && !nothing)) {
 			return std::nullopt;
 		}
 		const auto inOutfit = [](const Library::Outfit* outfit, const RE::TESObjectARMO* armor) {
@@ -2934,12 +2996,14 @@ namespace
 		pieces.layerName = layer ? layer->name : std::string{};
 		pieces.memberLayer = layer ? layer->id : 0;
 		// Named as DescribeAssignment names what an actor wears: both outfits, for the base's row.
-		const auto row = base ? wearing.row : wearing.layerRow.value_or(kDefault);
+		const bool hasBase = base || nothing;
+		const auto baseName = base ? base->name : std::string{ Strings::Get(Strings::Text::kNothing) };
+		const auto row = hasBase ? wearing.row : wearing.layerRow.value_or(kDefault);
 		const bool isDefault = row == kDefault;
 		view.summary = { .text = isDefault ? Strings::Text::kSummaryPreviewingAs : Strings::Text::kSummaryPreviewingFor,
-			.outfit = base && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, base->name) : (base ? base->name : layer->name),
-			.iconKey = base ? base->icon.key : layer->icon.key,
-			.iconBadge = base ? base->layer : layer->layer,
+			.outfit = hasBase && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, baseName) : (hasBase ? baseName : layer->name),
+			.iconKey = base ? base->icon.key : (nothing ? OutfitIcons::kNothingIcon.key : layer->icon.key),
+			.iconBadge = base ? base->layer : (!nothing && layer->layer),
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault };
 		return view;

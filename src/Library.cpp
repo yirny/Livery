@@ -4,7 +4,7 @@
 //   Constants - file location and version
 //   State     - the outfits as read, the next id, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
-//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / Create / Update /
+//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown / Create / Update /
 //               Duplicate / Remove
 //
 // outfits.json, version 1, or 2 while any outfit is a layer:
@@ -24,6 +24,7 @@
 
 #include "Library.h"
 
+#include "OutfitRows.h"
 #include "PieceFile.h"
 #include "Strings.h"
 #include "Utils.h"
@@ -100,6 +101,9 @@ namespace
 		if (!ReadId(Field(a_json, "id"), a_outfit.id)) {
 			return "no id from 1 up";
 		}
+		if (a_outfit.id == OutfitRows::kNothing) {
+			return "the id kept for Nothing";
+		}
 		if (!ReadString(Field(a_json, "name"), a_outfit.name)) {
 			return "no name";
 		}
@@ -149,6 +153,9 @@ namespace
 			// An id at or past nextId (an edited file) moves nextId on, so no id is given twice.
 			a_nextId = (std::max)(a_nextId, outfit.id + 1);
 			a_outfits.push_back(std::move(outfit));
+		}
+		if (a_nextId == OutfitRows::kNothing) {
+			return "its nextId is the id kept for Nothing";  // the next outfit would take it
 		}
 		return std::nullopt;
 	}
@@ -264,6 +271,11 @@ namespace Library
 	{
 		const auto* outfit = Find(a_id);
 		return outfit && outfit->layer;
+	}
+
+	bool IsKnown(std::uint32_t a_id)
+	{
+		return a_id == OutfitRows::kNothing || Find(a_id) != nullptr;
 	}
 
 	// Contract: every refusal is checked before anything changes, so no outfit is ever

@@ -151,9 +151,10 @@ namespace
 		return situation && !SituationStore::IsRemoved(*situation) ? std::optional{ OutfitRows::RowOf(*situation) } : std::nullopt;
 	}
 
+	// A row's outfit a member is dressed from: one in the library, or Nothing.
 	bool InLibrary(std::uint32_t a_outfit)
 	{
-		return Library::Find(a_outfit) != nullptr;
+		return Library::IsKnown(a_outfit);
 	}
 
 	// The rows a member of `a_fitting` wears: the groups' rows for the situations this session

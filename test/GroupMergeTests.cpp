@@ -175,3 +175,20 @@ TEST_CASE("The group found as a kind's giver is the one Merge took it from", "[g
 	CHECK(FindGiver(rows, { "Guards", "Everyone" }, 0, false) == "Everyone");
 	CHECK(FindGiver(rows, {}, 0, false) == std::nullopt);
 }
+
+TEST_CASE("Nothing on a group's row is a base like any outfit", "[groups][nothing]")
+{
+	constexpr auto kNothing = OutfitRows::kNothing;
+	// As Library::IsKnown and Library::IsLayer: Nothing is no layer and never gone.
+	const auto isLayer = [](std::uint32_t a_outfit) { return a_outfit != kNothing && IsLayer(a_outfit); };
+	const auto known = [](std::uint32_t a_outfit) { return a_outfit == kNothing || InLibrary(a_outfit); };
+
+	const std::vector<StoredRow> rows{
+		{ "Everyone", "Default", { .outfits = { 1, 50 } } },
+		{ "Guards", "Default", { .outfits = { kNothing } } },
+	};
+	const std::vector<std::string> fitting{ "Everyone", "Guards" };
+	const auto                     merged = GroupMerge::Merge(rows, fitting, Rows{}, RowOf, isLayer, known);
+	CHECK(merged[0] == Row{ .outfits = { kNothing, 50 }, .chosen = kNothing, .chosenLayer = 50 });  // nothing under everyone's cloak
+	CHECK(GroupMerge::FindGiver(rows, fitting, 0, false, RowOf, isLayer, known) == "Guards");
+}
