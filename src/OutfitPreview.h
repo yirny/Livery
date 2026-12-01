@@ -43,8 +43,10 @@ namespace OutfitPreview
 
 	// Puts back what Begin found, the same copies, so an NPC's pieces rolled from
 	// leveled lists stay as rolled: the window closes or Live Preview goes off.
-	// Does nothing without Begin.
-	void End();
+	// Does nothing without Begin. With `gameHalts` the game is about to freeze (Live Preview goes
+	// off, the window turns to a target it shows with the preview off), so an NPC's model is
+	// rebuilt now: the frozen game skips the actor update that would show what was put back.
+	void End(bool gameHalts = false);
 
 	// Drops the preview without dressing anyone: the world is about to be
 	// replaced (kPreLoadGame, kNewGame), inventories included. Does nothing

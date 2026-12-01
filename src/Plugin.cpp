@@ -299,7 +299,7 @@ namespace
 			}
 			return OutfitPreview::Begin(*target, PickPieces(armors, pieces));
 		};
-		request.onPreviewOff = [] { OutfitPreview::End(); };
+		request.onPreviewOff = [] { OutfitPreview::End(true); };  // the window freezes the game next
 		// These two do nothing while Live Preview is off: no preview.
 		request.onPieceToggled = [armors](std::size_t index, bool on) { OutfitPreview::SetPiece(armors[index], on); };
 		request.onPreviewPieces = [armors](const std::vector<std::size_t>& pieces) { OutfitPreview::Show(PickPieces(armors, pieces)); };
@@ -2583,16 +2583,18 @@ namespace
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
 	// close). A group the window edited is left too. The NPC is judged for the NPC groups again
 	// (GroupMembers::Reconsider): the window may have left them assigned by hand no more.
+	// `gameHalts`: the window shows the next target with Live Preview off, so the game freezes
+	// (OutfitPreview::End).
 	// Contract: game thread, as the window closes or switches to another target
 	// (docs/target-switching.md §4).
-	void LeaveTarget()
+	void LeaveTarget(bool gameHalts = false)
 	{
 		GroupMembers::Reconsider(std::exchange(g_capturedActor, 0));
 		g_refreshCapturedWorn = nullptr;
 		g_awayActor = 0;
 		g_groupTarget.clear();
 		g_memberSummary.reset();
-		OutfitPreview::End();
+		OutfitPreview::End(gameHalts);
 		RedressAtClose();
 		if (std::exchange(g_situationsEdited, false)) {
 			Situations::SeeAnew();
@@ -2892,7 +2894,7 @@ namespace
 			return reason;
 		};
 		request.onPreviewOff = [handle = shown.GetHandle(), armors, offered] {
-			OutfitPreview::End();
+			OutfitPreview::End(true);  // the window freezes the game next
 			if (!std::exchange(g_memberSummary, std::nullopt)) {
 				return;  // the Dress page shows their armor as the window opened
 			}
@@ -3113,7 +3115,7 @@ namespace
 		g_previewTick = previewOn;
 		const bool nearby = !unloaded && IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
 		logger::info("The window switches to {:08X}{}", target, unloaded ? ", whose 3D is not loaded" : (nearby ? "" : ", far from the player"));
-		LeaveTarget();
+		LeaveTarget(!(nearby && previewOn));
 		if (nearby) {
 			MovementHold::End();
 		}
@@ -3148,7 +3150,7 @@ namespace
 		}
 		g_previewTick = previewOn;
 		logger::info("The window switches to the group {}", key);
-		LeaveTarget();  // writes nothing to groups.json, so `found` holds
+		LeaveTarget(true);  // writes nothing to groups.json, so `found` holds; a group greys Live Preview
 		OpenGroupWindow(*found, *player);
 	}
 

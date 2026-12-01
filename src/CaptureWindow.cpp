@@ -632,7 +632,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Whether Apply could give the Dress page's ticks and they are not those last dressed or given
-	// (State::appliedTicks): Exit or a pick in the target dropdown asks first then.
+	// (State::appliedTicks): Exit or a switch of the target asks first then, from any page.
 	bool HasUnappliedTicks(const State& a_state)
 	{
 		if (a_state.request.saveOnly || !a_state.request.onApply) {
@@ -973,15 +973,22 @@ namespace CaptureWindow::Internal
 		});
 	}
 
+	// Whether `a_leave` closes the window or turns it to another target while the Dress page's
+	// ticks are not applied.
+	bool LeavesTicksUnapplied(const State& a_state, const PendingLeave& a_leave)
+	{
+		return (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
+	}
+
 	void RequestLeave(State& a_state, PendingLeave a_leave)
 	{
-		const bool unapplied = a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
-		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || unapplied) {
+		const bool unapplied = LeavesTicksUnapplied(a_state, a_leave);
+		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || (a_state.page == Page::kCapture && unapplied)) {
 			a_state.leave = a_leave;
 			a_state.openLeave = true;  // the page opens the alert in its own ID scope
 			return;
 		}
-		if (a_leave.exit) {
+		if (a_leave.exit && !unapplied) {
 			QueueMenuSound(kCancelSound);
 		}
 		const bool situations = a_state.page == Page::kSituations;
@@ -1026,6 +1033,15 @@ namespace CaptureWindow::Internal
 	// the ticks again when only the page left had its own.
 	void Leave(State& a_state, const PendingLeave& a_leave)
 	{
+		if (a_state.page != Page::kCapture && LeavesTicksUnapplied(a_state, a_leave)) {
+			// Another page's own edits are saved or dropped by now: the Dress page asks about its
+			// ticks. Its alert's Exit or Discard Changes comes back here from the Dress page and goes.
+			const PendingLeave pending = a_leave;  // a_leave may be State::leave's own
+			Leave(a_state, { .page = Page::kCapture });
+			a_state.leave = pending;
+			a_state.openLeave = true;
+			return;
+		}
 		if (a_leave.exit) {
 			RequestCancel();
 			return;
@@ -2365,8 +2381,35 @@ namespace CaptureWindow::Internal
 		return row ? outfit.id : 0;
 	}
 
-	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, then Apply
-	// (LeaveChoice::kSave), Exit (Discard Changes for a pick in the target dropdown) and Back.
+	// The alert's change list: `a_pieces` under the heading `a_heading`, each after its icon as
+	// the Dress page shows it; nothing for none.
+	void DrawChangedPieces(const State& a_state, Text a_heading, const std::vector<std::size_t>& a_pieces)
+	{
+		if (a_pieces.empty()) {
+			return;
+		}
+		Theme::LabelText(Strings::Get(a_heading), false);
+		for (const auto index : a_pieces) {
+			const auto& piece = a_state.request.pieces[index];
+			Theme::IconText(piece.name.c_str(), { piece.icon, piece.iconColor });
+		}
+	}
+
+	// What Apply would change: the pieces unticked since the ticks last applied
+	// (State::appliedTicks) under Removed, those ticked since under Added.
+	void DrawTickChanges(const State& a_state)
+	{
+		const auto               ticked = TickedPieces(a_state);  // ascending, as appliedTicks
+		std::vector<std::size_t> removed;
+		std::vector<std::size_t> added;
+		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(removed));
+		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(added));
+		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
+		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+	}
+
+	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, its changes
+	// (DrawTickChanges), then Apply (LeaveChoice::kSave), Discard Changes and Back.
 	// Back and Escape forget the leave; the page acts on the other two. Apply plays no sound:
 	// the page's Apply it starts plays its own.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
@@ -2380,9 +2423,10 @@ namespace CaptureWindow::Internal
 			return LeaveChoice::kNone;
 		}
 		const char* applyLabel = Strings::Get(Text::kApply);
-		const char* leaveLabel = Strings::Get(a_state.leave->exit ? Text::kExit : Text::kDiscardChanges);
+		const char* leaveLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kApplyYourChanges));
+		DrawTickChanges(a_state);
 		BeginButtonRow({ applyLabel, leaveLabel, backLabel });
 		const bool apply = Theme::Button(applyLabel);
 		ImGui::SameLine();

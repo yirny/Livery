@@ -50,7 +50,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kRestorePopup = "Restore original outfit?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
-	// The Dress page's alert when Exit or a switch would leave its ticks unapplied (HasUnappliedTicks).
+	// The Dress page's alert when Exit or a switch of the target, from any page, would leave its
+	// ticks unapplied (HasUnappliedTicks).
 	constexpr const char* kApplyChangesPopup = "Apply changes?";
 	// Reasons a button is greyed out, shown on hover (and in the empty name field).
 	constexpr Strings::Ref kNeedName{ Strings::Text::kNeedName };
@@ -643,13 +644,15 @@ namespace CaptureWindow::Internal
 	std::string              QuotedOutfitName(const State& a_state, std::uint32_t a_outfit);
 
 	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
-	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a pick
-	// with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
+	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a switch
+	// of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
 	// (kApplyChangesPopup). The Situations page, the Groups page and the chest editor save theirs and go once the
 	// write took; after a refused write (State::error) they drop them and go, so a write that
 	// keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
-	// Goes without asking: closes the window, turns it to `switchTo` (RequestSwitch), or switches
+	// Goes with the page's own edits settled: from another page than the Dress page, an Exit or a
+	// switch of the target with ticks not applied first turns to the Dress page and opens its alert
+	// (kApplyChangesPopup). Else it closes the window, turns it to `switchTo` (RequestSwitch), or switches
 	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
 	// outfit details, which close; with `manageOutfit`, the Wardrobe page first selects it; with
 	// `loadChest`, the Dress page first loads it as its Load does (LoadChest). The preview shows
@@ -801,7 +804,8 @@ namespace CaptureWindow::Internal
 	void FillGroupEdits(State& a_state);
 
 	// A name typed that cannot be kept (empty, another group's, a preset's as installed) gives
-	// way to the group's own, with no message: as the selection changes or the page is left.
+	// way to the group's own, with no message: as the selection changes, the page is left or a
+	// popup opens.
 	void SettleGroupName(State& a_state);
 
 	// What the editor has to save: the name as typed, or the group's own while that cannot be
