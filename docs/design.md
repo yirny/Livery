@@ -874,8 +874,6 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
    badge.
    - In game, open: Save's `Layered outfit: on` / `off` and `Keep items beneath: on` / `off`
      lines; a layer alone on an NPC Livery does not dress (their clothes stay).
-   - Known gap: other actors holding an outfit whose layer flags changed follow at their next
-     dressing.
 2. The open in-game checks: quickload with the window open, then New Game; the player's
    left-hand weapon back after a shield preview.
 
