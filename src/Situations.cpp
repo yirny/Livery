@@ -1123,11 +1123,11 @@ namespace Situations
 		return item ? VisibleEffectSet(*item) : std::vector<std::uint32_t>{};
 	}
 
-	// Their races are not playable (Tailor's InBeastForm).
+	// Their races have no ActorTypeNPC keyword. A vampire's race is not playable but has it.
 	bool IsPlayerInBeastForm(RE::Actor& a_actor)
 	{
 		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
-		return race && !race->data.flags.all(RE::RACE_DATA::Flag::kPlayable);
+		return race && !race->HasKeywordString("ActorTypeNPC"sv);
 	}
 
 	void Start()
