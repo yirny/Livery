@@ -785,7 +785,6 @@
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
-	X(kHudNothing, "nothing")                                                                                        \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
 	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \

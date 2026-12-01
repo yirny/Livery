@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -60,7 +61,8 @@ namespace Assignments
 
 	// Makes every change, then dresses them once, anew, for their situations now, so an
 	// outfit whose pieces changed goes on even for the situation they already wear; a random
-	// row in `assign` worn now wears `outfit` as its pick. Shows one HUD message.
+	// row in `assign` worn now wears `outfit` as its pick. Into another situation, its Unequip
+	// weapons as WearFor's. Shows one HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
 
@@ -132,8 +134,8 @@ namespace Assignments
 	// library outfit whose pieces just changed goes on at once; a random row keeps its pick
 	// while it is on the list, or with `a_picks` (SetRows, PickAnother) the rows they wear wear
 	// those while they are on their lists. `a_leaveOut` stays out of this dressing only (pieces
-	// that could not be moved to them). Nothing for an actor Livery does not dress. Shows a HUD
-	// message.
+	// that could not be moved to them). Into another situation, its Unequip weapons as WearFor's.
+	// Nothing for an actor Livery does not dress. Shows a HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
 	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {});
 
@@ -176,6 +178,12 @@ namespace Assignments
 	// How many members the group with key `a_group` has among the records, for the Groups page's
 	// Remove popup. Contract: game thread.
 	std::size_t CountMembers(std::string_view a_group);
+
+	// Takes off what the hands hold of everyone who wears one of `a_situations` now, while their
+	// 3D is loaded and they are alive and out of combat (the player not in beast form): Unequip
+	// weapons was turned on for those situations while they wore them.
+	// Contract: game thread; no preview is on.
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations);
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their

@@ -210,9 +210,11 @@ A per-situation flag, default off, not offered for the Default.
   Chances), with custom situations off too. Tooltip: `On: Each time this situation begins, the
   weapons, shield or torch in hand are unequipped.` / `Spells stay equipped.`
 - Checked in game 2026-12-01 (trial build): after the unequip an NPC stays unarmed at idle (34 s
-  seen) and draws the weapon again for combat. Not seen: right after a 3D load, where the engine's
-  worn-gear pass equips a weapon, as it does at a trade-menu give (docs/design.md); session 2
-  checks it. The flag unequips once, as the situation becomes the one worn.
+  seen) and draws the weapon again for combat; after a 3D load they are still unarmed
+  (2026-12-02). The flag unequips once, as the situation becomes the one worn.
+- After session 2: a dressing from the window that changes the worn situation to a flagged one
+  (`Refresh`, `Change`) unequips too, and the flag turned on for a situation worn now unequips
+  its wearers as the window closes or switches target (`Assignments::UnequipWeaponsWornFor`).
 
 ## Session 1 checks
 
@@ -348,6 +350,19 @@ An outfit and a chest holding an item of that plugin:
 Load a save (no New Game); `Livery.log`'s build line names `feat/unequip-weapons` (it holds
 steps 1 to 8).
 
+Checked 2026-12-02: every item below passed but two of step 8, changed since (step 8's
+section): an outfit put on Town's row in town dressed the follower without the unequip, and the
+flag turned on for the situation worn did nothing until a load. The user's changes after it:
+Nothing in the names' colour wherever an outfit's name is, and `Nothing` capitalised on the HUD.
+To check on the build with these:
+
+- In town, an outfit dragged onto Town's row: the follower's hands are emptied with the
+  dressing.
+- Unequip weapons turned on for the situation worn now: their hands are emptied as the window
+  closes.
+- Nothing in the summary line and in the Apply popup: in the names' colour, with no icon.
+- HUD: `Livery: Lydia now wears Nothing for Home.`
+
 ### Step 7
 
 The window on a follower Livery dresses (an outfit on their Default and on Town):
@@ -356,7 +371,7 @@ The window on a follower Livery dresses (an outfit on their Default and on Town)
   icon (the name starts at the icon column), hover `Wear no armor or clothing.`; a click on it
   shows no details; the count line counts the library's outfits alone.
 - Nothing dragged onto Home (or any row), saved: in that situation every worn item comes off,
-  HUD `Livery: Lydia now wears nothing for Home.`; the Dress page's summary
+  HUD `Livery: Lydia now wears Nothing for Home.`; the Dress page's summary
   `Wearing Nothing for Home.`.
 - Nothing on a random row beside an outfit: Selection Chances lists it as a base; the dice pick
   it at times.
@@ -392,7 +407,7 @@ A follower with a Town outfit, armed, out of combat; the Town situation's Edit s
 - The player in a flagged situation: the weapon or torch in hand comes off once as it begins;
   a spell in hand stays.
 - Right after a 3D load (leave the follower behind through a load door and come back, in
-  town): whether the engine's worn-gear pass arms them again; the flag does not fire then.
+  town): they stay unarmed; the flag does not fire then.
 - Restore Presets with only the flag changed on a preset: `Town: conditions reset`, and the
   flag is off after it.
 - A group's member (NPC groups on) newly dressed in a flagged situation: their hands emptied.

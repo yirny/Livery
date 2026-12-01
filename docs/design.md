@@ -95,7 +95,8 @@ locked; they stay in the own-outfit guard's list (`IsDressed`), so the take-offs
 a menu's close and after the worn-gear pass keep them so (§6). A layer still goes over it, with
 nothing beneath. It never falls back to the Default, and a random row records it as any pick.
 The player has everything taken off once, unlocked. The HUD and the summary line name it
-(`Livery: Lydia now wears nothing for Home.`, `Wearing Nothing for Home.`).
+(`Livery: Lydia now wears Nothing for Home.`, `Wearing Nothing for Home.`), the window's lines in
+the names' colour with no icon.
 
 Pieces from the player's inventory (the window's `Player's Inventory`) move to an NPC
 at Apply, before the dressing, when `[Transfer] MoveFromPlayer` is on
@@ -631,8 +632,9 @@ can come later if sharing across characters is wanted.
   take-offs that followed found nothing to take off.
 - An NPC's hands emptied by `ActorEquipManager::UnequipObject` (2026-12-01, a trial build for
   Unequip weapons; a left-hand weapon or torch with the left-hand equip slot, the rest with
-  none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight. Not
-  seen yet: right after a 3D load, where the worn-gear pass equips gear.
+  none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight; left
+  behind through a load door and met again, they were still unarmed after the 3D load
+  (2026-12-02).
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -770,10 +772,14 @@ evaluated again at a later poll. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
 again until the situations change. A situation with `Unequip weapons` on
 (`SituationRules::Rules::unequipWeapons`, not the Default's) takes off what both hands hold
-(`Dressing::UnequipHands`: weapons, a torch, a shield; a spell stays) once, when `WearFor` or a
-group's member's dressing (`DressMember`, a new member from the Default) changes `worn` to it,
-and not while the actor is in combat; a fallback to the Default never does, and Apply, the
-Situations page's save and a 3D load do not. With `[Situations] Enable` off (in game `Enable situations`,
+(`Dressing::UnequipHands`: weapons, a torch, a shield; a spell stays) once, when a dressing
+changes `worn` to it: the poll's (`WearFor`), a group's member's (`DressMember`, a new member
+from the Default), or the window's (`Refresh`, `Change`: an outfit put on the row of the
+situation they are in). When the Situations page's save turns the flag on, those who wear that
+situation have their hands emptied as the window closes or switches target
+(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Never while the actor is in
+combat; a fallback to the Default never does, and a dressing that keeps `worn` and a 3D load do
+not. With `[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no
 row or file changes, and the Situations page stays editable with a line saying situations are

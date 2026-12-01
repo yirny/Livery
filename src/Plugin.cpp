@@ -1333,7 +1333,7 @@ namespace
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
 		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
-		// Nothing is named as a library outfit is, with no icon: plain words, but for a layer's over it.
+		// Nothing is named as a library outfit is, with no icon but a layer's over it.
 		const bool nothing = choices.wornOutfit == OutfitRows::kNothing;
 		const bool base = stored || nothing;
 		if (!base && !layer) {
@@ -1567,6 +1567,42 @@ namespace
 	// its close the poll sees everyone anew (Situations::SeeAnew).
 	// Contract: game thread; read and cleared by the close.
 	bool g_situationsEdited = false;
+
+	// The situations whose Unequip weapons the open window turned on: at its close those who
+	// wear one of them have their hands emptied (Assignments::UnequipWeaponsWornFor), as if the
+	// situation had begun. One turned off again leaves the list.
+	// Contract: game thread; emptied by the close that runs it, and at kPreLoadGame.
+	std::vector<Situations::Situation> g_unequipAtClose;
+
+	// Writes the Situations page's names, rules and order to situations.json
+	// (SituationStore::Apply); returns why not, having changed nothing. After the write the
+	// close has its work noted: g_situationsEdited, and g_unequipAtClose from the rules as they
+	// were before it.
+	// Contract: game thread; the save has edits or an order.
+	std::optional<std::string> WriteSituations(const CaptureWindow::SituationSave& save)
+	{
+		std::vector<SituationStore::Edit>                   edits;
+		std::vector<std::pair<Situations::Situation, bool>> flips;  // Unequip weapons, as it changes
+		for (const auto& [situation, name, rules] : save.edits) {
+			const auto* old = rules ? SituationStore::RulesOf(situation) : nullptr;
+			if (old && old->unequipWeapons != rules->unequipWeapons) {
+				flips.emplace_back(situation, rules->unequipWeapons);
+			}
+			edits.push_back({ .situation = situation, .name = name, .rules = rules });
+		}
+		if (auto error = SituationStore::Apply(edits, save.order)) {
+			return error;
+		}
+		logger::info("Saved the situations' names, conditions and order.");
+		g_situationsEdited = true;
+		for (const auto& [situation, on] : flips) {
+			std::erase(g_unequipAtClose, situation);
+			if (on) {
+				g_unequipAtClose.push_back(situation);
+			}
+		}
+		return std::nullopt;
+	}
 
 	void QueueRedress(RE::FormID actor)
 	{
@@ -2373,11 +2409,7 @@ namespace
 		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {
 			const bool written = !save.edits.empty() || !save.order.empty();
 			if (written) {
-				std::vector<SituationStore::Edit> edits;
-				for (const auto& [situation, name, rules] : save.edits) {
-					edits.push_back({ .situation = situation, .name = name, .rules = rules });
-				}
-				if (const auto error = SituationStore::Apply(edits, save.order)) {
+				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);
 					return;
 				}
@@ -2385,8 +2417,6 @@ namespace
 				// dressed for the changed conditions or order below, with the poll's message; the
 				// others when the window closes, by the poll (Situations::SeeAnew), which waits
 				// while it is open.
-				logger::info("Saved the situations' names, conditions and order.");
-				g_situationsEdited = true;
 			}
 			const auto                                target = handle.get();
 			const auto                                shown = save.previewPieces ? PickPieces(armors, *save.previewPieces) : std::vector<RE::TESObjectARMO*>{};
@@ -2509,16 +2539,10 @@ namespace
 	{
 		request.onSituationsSave = [key, armors](const CaptureWindow::SituationSave& save) {
 			if (!save.edits.empty() || !save.order.empty()) {
-				std::vector<SituationStore::Edit> edits;
-				for (const auto& [situation, name, rules] : save.edits) {
-					edits.push_back({ .situation = situation, .name = name, .rules = rules });
-				}
-				if (const auto error = SituationStore::Apply(edits, save.order)) {
+				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);
 					return;
 				}
-				logger::info("Saved the situations' names, conditions and order.");
-				g_situationsEdited = true;
 			}
 			if (!save.rows.empty()) {
 				if (const auto error = WriteGroupRows(key, save.rows)) {
@@ -2717,7 +2741,8 @@ namespace
 	RE::FormID g_openedOn = 0;
 
 	// Leaves the window's actor as the window's close leaves them: the preview ends on them, the
-	// actors the Wardrobe page or the Situations page left for the close are redressed, the poll
+	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
+	// wear a situation whose Unequip weapons was turned on have their hands emptied, the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
 	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
@@ -2736,6 +2761,9 @@ namespace
 		g_memberSummary.reset();
 		OutfitPreview::End(gameHalts);
 		RedressAtClose();
+		if (const auto unequip = std::exchange(g_unequipAtClose, {}); !unequip.empty()) {
+			Assignments::UnequipWeaponsWornFor(unequip);
+		}
 		if (std::exchange(g_situationsEdited, false)) {
 			Situations::SeeAnew();
 		}
@@ -3479,6 +3507,7 @@ namespace
 			// The world the preview was set in is being replaced, inventories included: drop
 			// the preview without dressing anyone.
 			OutfitPreview::Abandon();
+			g_unequipAtClose.clear();
 			g_redressAtClose.clear();  // its actor is going away with the world
 			CaptureWindow::Close();    // discard a pending capture; its actor is going away
 			break;

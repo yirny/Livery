@@ -1207,7 +1207,8 @@ namespace CaptureWindow::Internal
 			.rowIconKey = a_icon.key,
 			.badge = a_layer,
 			.rgb = a_layer ? kLayerNameRgb : 0,
-			.iconTooltip = a_layer ? Strings::Get(Strings::Text::kLayerIconTip) : nullptr };
+			.iconTooltip = a_layer ? Strings::Get(Strings::Text::kLayerIconTip) : nullptr,
+			.isName = true };  // Nothing, with no icon, is a name too
 	}
 
 	inline Theme::SubtitleRun OutfitRun(const CaptureWindow::ExistingOutfit& a_outfit)

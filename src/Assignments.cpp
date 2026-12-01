@@ -24,7 +24,7 @@
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetLayerExcludedOn / TakeOffLayerOn / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
-//                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
+//                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
@@ -353,11 +353,11 @@ namespace
 	}
 
 	// The outfit's name in the language's quotes; its words for one the Wardrobe no longer holds,
-	// and for Nothing, unquoted.
+	// and Nothing's name, unquoted.
 	std::string QuotedOutfitName(std::uint32_t a_outfit)
 	{
 		if (a_outfit == OutfitRows::kNothing) {
-			return Strings::Get(Strings::Text::kHudNothing);
+			return Strings::Get(Strings::Text::kNothing);
 		}
 		const auto* stored = Library::Find(a_outfit);
 		return stored ? Strings::Format(Strings::Text::kQuotedName, stored->name) : Strings::Get(Strings::Text::kOutfitGone);
@@ -2259,6 +2259,7 @@ namespace Assignments
 		}
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
+		const auto before = assignment.worn;  // a new record's: the Default
 		LeaveGroups(assignment);
 		ApplyChanges(assignment, a_changes);
 		auto text = ChangeHeadText(a_actor, assignment, a_changes);
@@ -2269,8 +2270,12 @@ namespace Assignments
 		const auto worn = assignment.worn;  // read before DropIfEmpty, which may end the record
 		const auto pieces = assignment.pieces.size();
 		const bool nothing = WearsNothing(assignment);
+		const bool unequip = result && UnequipsWeaponsAfter(assignment, a_actor, before);
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 
 		using Strings::Text;
 		if (pieces == 0 && nothing) {
@@ -2421,6 +2426,7 @@ namespace Assignments
 			Notify(Strings::Format(Strings::Text::kHudDead, NameOf(a_actor)));
 			return;
 		}
+		const auto     before = assignment->worn;
 		RedressOptions options{ .force = true, .leaveOut = a_leaveOut, .givenBase = a_picks.base, .givenLayer = a_picks.layer, .givenRows = { assignment->worn } };
 		if (assignment->layerRow) {
 			options.givenRows.push_back(*assignment->layerRow);
@@ -2430,8 +2436,12 @@ namespace Assignments
 		const auto outfit = assignment->wornOutfit;
 		const auto pieces = assignment->pieces.size();
 		const auto layered = LayeredText(a_actor, *assignment);
+		const bool unequip = result && UnequipsWeaponsAfter(*assignment, a_actor, before);
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		using Strings::Text;
 		const auto  name = NameOf(a_actor);
 		std::string text;
@@ -2496,6 +2506,26 @@ namespace Assignments
 			Notify(text);
 		}
 		return true;
+	}
+
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations)
+	{
+		// Read first: an unequip runs the engine's equip code, which must not meet the list mid-walk.
+		std::vector<std::pair<RE::FormID, Situation>> wearers;
+		for (const auto& assignment : g_assignments) {
+			// The rules read again: Restore Presets may have turned it off since.
+			const auto* rules = std::ranges::find(a_situations, assignment.worn) != a_situations.end() ? SituationStore::RulesOf(assignment.worn) : nullptr;
+			if (rules && rules->unequipWeapons) {
+				wearers.emplace_back(assignment.actor, assignment.worn);
+			}
+		}
+		for (const auto& [id, worn] : wearers) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || actor->IsInCombat() || Situations::IsPlayerInBeastForm(*actor)) {
+				continue;
+			}
+			UnequipWeapons(*actor, worn);
+		}
 	}
 
 	bool HasMembers()
