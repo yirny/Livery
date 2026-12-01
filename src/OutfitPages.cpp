@@ -375,6 +375,30 @@ namespace CaptureWindow::Internal
 		return a_unloaded ? Strings::Format(Text::kItemsCountUnloaded, total, a_unloaded) : Strings::Format(Text::kItemsCount, total);
 	}
 
+	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField)
+	{
+		Theme::CountText(a_text, a_opensField);
+		if (a_unloaded.empty() || !ImGui::IsItemHovered()) {
+			return;
+		}
+		Theme::BeginTooltip();
+		const std::string* plugin = nullptr;
+		for (const auto& piece : a_unloaded) {
+			// UnloadedPieces sorted them by plugin, so each plugin's pieces follow its heading.
+			if (!plugin || _stricmp(plugin->c_str(), piece.plugin.c_str()) != 0) {
+				if (plugin) {
+					ImGui::Spacing();
+				}
+				plugin = &piece.plugin;
+				ImGui::TextDisabled("%s", plugin->c_str());
+			}
+			ImGui::Indent();
+			ImGui::TextUnformatted(piece.name.c_str());
+			ImGui::Unindent();
+		}
+		Theme::EndTooltip();
+	}
+
 	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces)
 	{
 		PushListRowSpacing();  // as the outfit list beside it
@@ -546,7 +570,7 @@ namespace CaptureWindow::Internal
 	// The outfit's pieces as the library had them when the window opened (DrawPieceNames).
 	void DrawOutfitPieces(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
-		Theme::CountText(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str());
+		DrawCountLine(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str(), a_outfit.unloaded);
 		DrawPieceNames(a_state, a_outfit.pieces);
 	}
 
@@ -586,7 +610,7 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		// A frame's height holds the count line under the list, in every skin's small font.
 		const bool changed = DrawPieceChoices(a_state, outfit.pieces, a_excluded, a_bottom - ImGui::GetFrameHeightWithSpacing());
-		Theme::CountText(PieceCountText(outfit.pieces.size(), outfit.unloadedPieces).c_str(), false);
+		DrawCountLine(PieceCountText(outfit.pieces.size(), outfit.unloadedPieces).c_str(), outfit.unloaded, false);
 		return changed;
 	}
 
@@ -1018,7 +1042,8 @@ namespace CaptureWindow::Internal
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
 		const auto  selected = ManagedWorn(a_state).size();
-		const auto  unloaded = OutfitAt(a_state, form.outfit).unloadedPieces;
+		const auto& outfit = OutfitAt(a_state, form.outfit);
+		const auto  unloaded = outfit.unloadedPieces;
 		std::string count;
 		if (a_state.request.groupTarget) {
 			count = PieceCountText(form.pieces.size(), unloaded);  // no ticks: the items are counted, as the Situations page's details count them
@@ -1027,7 +1052,7 @@ namespace CaptureWindow::Internal
 		} else {
 			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
 		}
-		Theme::CountText(count.c_str(), false);
+		DrawCountLine(count.c_str(), outfit.unloaded, false);
 		const bool  edit = Theme::LabelLink(Strings::Get(Text::kEdit));
 		const char* saveLabel = Strings::Get(Text::kSave);
 		BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe } });

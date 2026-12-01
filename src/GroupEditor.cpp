@@ -597,8 +597,9 @@ namespace CaptureWindow::Internal
 		if (Theme::LabelHelpMark()) {
 			DrawHelpTooltip(Strings::Get(Text::kGroupConditionsHelp));
 		}
-		// Under the area: the item spacing, then the buttons' line (BeginButtonRow).
-		const float under = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight();
+		// Under the area: the item spacing, then the buttons' line (BeginButtonRow); under the
+		// columns, Restore Presets' line.
+		const float under = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight() + GroupRestoreLineHeight();
 		const float cap = ListBottom() - ImGui::GetCursorScreenPos().y - under;
 		if (Theme::BeginScrollArea("conditions", (std::max)(ImGui::GetFrameHeight(), cap))) {
 			result.changed = DrawConditionEditor(a_state, result.addForm) || result.changed;

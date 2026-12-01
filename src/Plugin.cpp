@@ -851,6 +851,20 @@ namespace
 		return infos;
 	}
 
+	// The pieces whose form is not found, in their plugin's case-insensitive name order, for the
+	// count line's tooltip. Contract: game thread (looks the pieces up as armor forms).
+	std::vector<CaptureWindow::UnloadedPiece> UnloadedPieces(const std::vector<PieceFile::PieceRef>& a_pieces)
+	{
+		std::vector<CaptureWindow::UnloadedPiece> unloaded;
+		for (const auto& piece : a_pieces) {
+			if (!PieceFile::ArmorOf(piece)) {
+				unloaded.push_back({ .plugin = piece.plugin, .name = piece.name.empty() ? std::format("{:06X}", piece.localID) : piece.name });
+			}
+		}
+		std::ranges::stable_sort(unloaded, [](const CaptureWindow::UnloadedPiece& a, const CaptureWindow::UnloadedPiece& b) { return _stricmp(a.plugin.c_str(), b.plugin.c_str()) < 0; });
+		return unloaded;
+	}
+
 	// The library's outfits in case-insensitive name order, each with who has it and its
 	// loaded pieces as indices from `indexOf`, which leaves out armor it returns nullopt for.
 	// Contract: game thread (resolves the library's pieces to armor forms).
@@ -873,6 +887,7 @@ namespace
 				.keepBeneath = stored->keepBeneath,
 				.users = UserLines(stored->id)
 			};
+			outfit.unloaded = UnloadedPieces(stored->pieces);
 			// LoadedPieces lists each form once, so the indices do not repeat.
 			for (auto* armor : Library::LoadedPieces(*stored, &outfit.unloadedPieces)) {
 				if (const auto index = indexOf(armor)) {
@@ -923,7 +938,7 @@ namespace
 		std::vector<CaptureWindow::ChestInfo> chests;
 		chests.reserve(stored.size());
 		for (const auto* chest : stored) {
-			CaptureWindow::ChestInfo info{ .name = chest->name, .id = chest->id };
+			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id };
 			for (auto* armor : Chests::LoadedPieces(*chest, &info.unloadedPieces)) {
 				if (const auto index = indexOf(armor)) {
 					info.pieces.push_back(*index);

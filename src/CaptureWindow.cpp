@@ -1759,9 +1759,9 @@ namespace CaptureWindow::Internal
 		return anyToggled;
 	}
 
-	// A link of the count line, greyed with `a_reason` (shown on hover or keyboard focus).
-	// Returns true when clicked.
-	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, Theme::HeadingIcon a_icon, Theme::LinkLine a_line)
+	// A link of the count line, greyed with `a_reason` (shown on hover or keyboard focus), else
+	// with `a_tip` on hover. Returns true when clicked.
+	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon, Theme::LinkLine a_line)
 	{
 		BeginItemDisabled(a_state, a_reason != nullptr);
 		const bool clicked = Theme::LabelLink(kAddFrom, a_line, a_icon, a_name);
@@ -1771,8 +1771,8 @@ namespace CaptureWindow::Internal
 			hovered = true;
 		}
 		// After EndDisabled, so the tooltip is not drawn faded.
-		if (a_reason && hovered) {
-			Theme::Tooltip(a_reason);
+		if (hovered) {
+			Theme::Tooltip(a_reason ? a_reason : a_tip);
 		}
 		return clicked;
 	}
@@ -1788,11 +1788,12 @@ namespace CaptureWindow::Internal
 		CountLinks links;
 		if (a_withLinks) {
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
-			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Theme::HeadingIcon::kWardrobe);
+			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddFromWardrobeTip), Theme::HeadingIcon::kWardrobe);
 			if (a_state.request.offersChests) {
 				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 				const auto* noChests = ReasonIf(a_state.request.chests.empty(), kNoChests);
-				links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noChests, Theme::HeadingIcon::kChest, Theme::LinkLine::kNext);
+				links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noChests, Strings::Get(Text::kAddFromChestTip), Theme::HeadingIcon::kChest,
+					Theme::LinkLine::kNext);
 			}
 		}
 		return links;
@@ -2885,16 +2886,16 @@ namespace CaptureWindow::Internal
 	};
 
 	// One piece column of the Update tab: `a_label` where the outfit search is beside it, then
-	// the pieces under their count line, as the Load page's details lay them out.
-	void DrawPieceColumn(const State& a_state, const char* a_label, const std::vector<std::size_t>& a_pieces, std::size_t a_unloaded)
+	// the outfit's pieces under their count line, as the Load page's details lay them out.
+	void DrawPieceColumn(const State& a_state, const char* a_label, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		NextColumn();
 		ResetCellBaseline();
 		ImGui::PushID(a_label);
 		Theme::LabelText(a_label);
 		Theme::AfterFieldGap();
-		Theme::CountText(PieceCountText(a_pieces.size(), a_unloaded).c_str());
-		DrawPieceNames(a_state, a_pieces);
+		DrawCountLine(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str(), a_outfit.unloaded);
+		DrawPieceNames(a_state, a_outfit.pieces);
 		ImGui::PopID();
 	}
 
@@ -2923,8 +2924,7 @@ namespace CaptureWindow::Internal
 			input.escapeTaken = controls.escapeTaken;
 			input.clicked = DrawOutfitList(a_state, a_state.updateBrowser, a_state.chosenOutfit);
 			if (chosen) {
-				const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
-				DrawPieceColumn(a_state, Strings::Get(Text::kCurrentItems), outfit.pieces, outfit.unloadedPieces);
+				DrawPieceColumn(a_state, Strings::Get(Text::kCurrentItems), OutfitAt(a_state, a_state.chosenOutfit));
 			} else {
 				NextColumn();
 				ResetCellBaseline();

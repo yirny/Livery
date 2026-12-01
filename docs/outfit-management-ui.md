@@ -127,7 +127,10 @@ makes that sort the one every page's list starts in when the window opens, writt
   Wardrobe page, the Situations page's outfit list); the preview then shows the ticks again.
 - A details pane's count line (the Load page, Update's Current Items, the Wardrobe page, the
   Situations page's outfit details) counts the pieces of plugins that are not loaded and says
-  how many; they have no row and stay in the outfit.
+  how many; they have no row and stay in the outfit. Hovering the line lists them under their
+  plugin's name as a heading, each by the name `outfits.json` keeps, or its FormID within the
+  plugin when it has none (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines
+  alike).
 - The order and the situation mark text are computed when the list is refreshed, never per
   frame.
 
@@ -143,7 +146,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   loaded chest's (docs/chest-ui.md).
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
-  `kNoOutfits` on hover. Not shown for the player while `Dress yourself from inventory only`
+  `kNoOutfits` on hover, else `Choose an outfit from the Wardrobe and add its items to the
+  list.` (`Add from Chest...`: `Add a chest's items to the list.`). Not shown for the player while `Dress yourself from inventory only`
   is ticked (`Request::offersWardrobe`). The Load page lists the outfits and the selected one's
   details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`

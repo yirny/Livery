@@ -90,6 +90,14 @@ namespace CaptureWindow
 	// for the preview camera.
 	using ViewInput = FreeCamera::ViewInput;
 
+	// A piece of an outfit or a chest whose form is not found (its plugin is not loaded), as the
+	// file keeps it, for the count line's tooltip.
+	struct UnloadedPiece
+	{
+		std::string plugin;
+		std::string name;  // as saved; its FormID within the plugin when the file has no name
+	};
+
 	// An outfit already in the library, listed on the outfit pages.
 	struct ExistingOutfit
 	{
@@ -98,10 +106,11 @@ namespace CaptureWindow
 		std::vector<std::size_t> pieces;  // indices into Request::pieces of its loaded pieces, ascending, no repeats
 		// Its pieces whose plugin is not loaded. They have no armor form to list, so an
 		// update leaves them in the outfit.
-		std::size_t   unloadedPieces = 0;
-		std::uint32_t id = 0;               // the library's id, handed back in SaveRequest::outfit
-		bool          layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
-		bool          keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
+		std::size_t                unloadedPieces = 0;
+		std::vector<UnloadedPiece> unloaded;             // the same pieces, by plugin (ASCII case ignored)
+		std::uint32_t              id = 0;               // the library's id, handed back in SaveRequest::outfit
+		bool                       layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
+		bool                       keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
@@ -111,10 +120,11 @@ namespace CaptureWindow
 	// Chest...; never worn.
 	struct ChestInfo
 	{
-		std::string              name;
-		std::vector<std::size_t> pieces;              // indices into Request::pieces of its loaded items, ascending, no repeats
-		std::size_t              unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
-		std::uint32_t            id = 0;              // Chests' id, handed back in ChestEdit::chest
+		std::string                name;
+		std::vector<std::size_t>   pieces;              // indices into Request::pieces of its loaded items, ascending, no repeats
+		std::size_t                unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
+		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
+		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
 	};
 
 	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's

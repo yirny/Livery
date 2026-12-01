@@ -105,6 +105,8 @@
 	X(kAddFrom, "Add from")                                                                                                                              \
 	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                   \
 	X(kAddFromChest, "Chest...")                                                                                                                         \
+	X(kAddFromWardrobeTip, "Choose an outfit from the Wardrobe and add its items to the list.")                                                          \
+	X(kAddFromChestTip, "Add a chest's items to the list.")                                                                                              \
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \

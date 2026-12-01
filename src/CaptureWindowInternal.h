@@ -551,9 +551,11 @@ namespace CaptureWindow::Internal
 	// onPieceToggled: the caller shows the whole preview anew.
 	bool       DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece = true);
 	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false);
-	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text):
-	// "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the Chests tab's chest.
-	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, Theme::HeadingIcon a_icon, Theme::LinkLine a_line = Theme::LinkLine::kSame);
+	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text), else with
+	// `a_tip` on hover: "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the
+	// Chests tab's chest.
+	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon,
+		Theme::LinkLine a_line = Theme::LinkLine::kSame);
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
 	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),
@@ -781,6 +783,10 @@ namespace CaptureWindow::Internal
 
 	void DrawGroupsPage(State& a_state);
 
+	// Height of the line under the page's columns that holds Restore Presets (?), with the item
+	// spacing under it, which both columns keep free.
+	float GroupRestoreLineHeight();
+
 	// Starts the page's order and the editor's edits from the request, keeping the order as
 	// dragged when the request lists the groups `a_before` listed, and the edits when the selected
 	// group is in it as `a_before` had it (a change that left them as they were, such as another
@@ -873,6 +879,10 @@ namespace CaptureWindow::Internal
 
 	// An outfit's piece count line, the pieces whose plugin is not loaded included.
 	std::string PieceCountText(std::size_t a_loaded, std::size_t a_unloaded);
+
+	// A count line (Theme::CountText) whose hover lists `a_unloaded`, the pieces that are not
+	// loaded, under their plugin's name; no tooltip while that is empty.
+	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField = true);
 
 	// Pieces' names (indices into request.pieces) in read-only rows laid out as the outfit
 	// list's.

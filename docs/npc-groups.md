@@ -263,10 +263,11 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   wide as the Situations page's. On the left the Group List label, its help (?) saying which
   group wins and that a grip drags; the list, top to bottom, each group dragged by its grip
   to another place; a click selects a group, another click on it lets it go. On the right the
-  selected group's editor, or a line saying to select one. `New Group...` (a name, as the New
-  situation popup) and Exit centred; Remove at the button row's left end for the selected
-  group (a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets
-  brings back), Restore Presets (?) at its right end. A
+  selected group's editor, or a line saying to select one. Under both columns, Restore
+  Presets (?) at the right end of a line of its own (both columns end above it). `New Group...`
+  (a name, as the New situation popup) and Exit centred; the button row's left end free;
+  Remove at its right end for the selected group (a popup naming how many NPCs it dresses now
+  and, for a preset, what Restore Presets brings back). A
   group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
   hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
