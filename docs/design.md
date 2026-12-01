@@ -463,7 +463,8 @@ would have to be kept in step).
 - Situation data: `situations.json` beside the library (`src/SituationStore.cpp`; the
   presets, the file's parse and write and the name rules in `src/SituationTable.h`): every
   situation's name, removed flag and conditions, the presets' and those the user defines, in
-  the window's order (version 2, docs/custom-situations.md §6; version 1, the presets' names and
+  the window's order (version 2, docs/custom-situations.md §6; version 3 while a situation has
+  Unequip weapons on; version 1, the presets' names and
   removed flags alone, while nothing else differs from as installed); a missing or empty file is every preset as
   installed and is not written at load. The same load and write rules as the library (docs/situation-management-ui.md
   §2); an empty `outfits.json` is an empty library too. Loaded at `kDataLoaded`, before the library and any co-save load.
@@ -628,6 +629,10 @@ can come later if sharing across characters is wanted.
   every worn item taken off and their outfit copies locked, a follower stayed undressed through
   3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the
   take-offs that followed found nothing to take off.
+- An NPC's hands emptied by `ActorEquipManager::UnequipObject` (2026-12-01, a trial build for
+  Unequip weapons; a left-hand weapon or torch with the left-hand equip slot, the rest with
+  none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight. Not
+  seen yet: right after a 3D load, where the worn-gear pass equips gear.
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -763,7 +768,12 @@ weather turns for everyone, the others follow at the next polls. The poll redres
 actor at most once in 3 seconds; a change it holds back is not marked seen, so it is
 evaluated again at a later poll. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
-again until the situations change. With `[Situations] Enable` off (in game `Enable situations`,
+again until the situations change. A situation with `Unequip weapons` on
+(`SituationRules::Rules::unequipWeapons`, not the Default's) takes off what both hands hold
+(`Dressing::UnequipHands`: weapons, a torch, a shield; a spell stays) once, when `WearFor` or a
+group's member's dressing (`DressMember`, a new member from the Default) changes `worn` to it,
+and not while the actor is in combat; a fallback to the Default never does, and Apply, the
+Situations page's save and a 3D load do not. With `[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no
 row or file changes, and the Situations page stays editable with a line saying situations are

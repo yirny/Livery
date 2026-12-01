@@ -167,4 +167,9 @@ namespace Dressing
 	// Contract: game thread; `npc` is not the player. A moved copy is the NPC's own from then on:
 	// Dress puts it on without counting it `added`, so Release leaves it with them.
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn);
+
+	// Unequips what both hands hold: weapons, a torch, a shield. A spell stays: there is no
+	// unequip call for one. Out of combat an NPC stays unarmed until a fight (docs/design.md §6).
+	// Returns how many it unequipped.
+	std::size_t UnequipHands(RE::Actor& actor);
 }

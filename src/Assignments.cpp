@@ -822,6 +822,25 @@ namespace
 		return redressed;
 	}
 
+	// Whether what their hands hold comes off after a dressing that began on row `a_before`: they
+	// wear another situation now, one that says so (SituationRules::Rules::unequipWeapons), and
+	// are not in combat, where they would take the weapon out again at once. The Default, a
+	// fallback to it included, never does. Read before DropIfEmpty, which may end the record.
+	bool UnequipsWeaponsAfter(const Assignment& a_assignment, RE::Actor& a_actor, Situation a_before)
+	{
+		if (a_assignment.worn == a_before || a_assignment.worn == Situation::kDefault) {
+			return false;
+		}
+		const auto* rules = SituationStore::RulesOf(a_assignment.worn);
+		return rules && rules->unequipWeapons && !a_actor.IsInCombat();
+	}
+
+	void UnequipWeapons(RE::Actor& a_actor, Situation a_row)
+	{
+		const auto taken = Dressing::UnequipHands(a_actor);
+		logger::info("Unequipped {} item(s) in {:08X}'s hands for {}", taken, a_actor.GetFormID(), Situations::Name(a_row));
+	}
+
 	// Children and the dead are never dressed; a HUD message says why.
 	bool CanBeDressed(RE::Actor& a_actor)
 	{
@@ -2454,6 +2473,7 @@ namespace Assignments
 			return false;
 		}
 		const bool pending = assignment->pending;  // Wear clears it
+		const auto before = assignment->worn;
 		const auto redressed = Redress(*assignment, a_actor, a_now, { .force = pending });
 		if (!redressed) {
 			return false;
@@ -2465,8 +2485,13 @@ namespace Assignments
 		const auto text = redressed->fallback ? EndOf(Strings::Format(Strings::Text::kHudFallbackAlone, FallbackText(a_actor, *redressed->fallback))) :
 		                                        SituationChangeText(a_actor, *assignment);
 		const bool member = !assignment->groups.empty();  // a group's member changes without a message
+		const bool unequip = UnequipsWeaponsAfter(*assignment, a_actor, before);
+		const auto worn = assignment->worn;
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		if (!member && Settings::NotifySituationChanges()) {
 			Notify(text);
 		}
@@ -2503,13 +2528,19 @@ namespace Assignments
 		auto& assignment = FindOrAddAssignment(id);
 		assignment.groups = std::move(a_groups);
 		assignment.rows = a_rows;
+		const auto before = assignment.worn;  // a new record's: the Default
 		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows));
 		if (redressed) {
 			logger::info("Dressed {:08X} as a member of {} NPC group(s) for {}: {} piece(s) on", id, assignment.groups.size(), Situations::Name(assignment.worn),
 				assignment.pieces.size());
 		}
+		const bool unequip = redressed && UnequipsWeaponsAfter(assignment, a_actor, before);
+		const auto worn = assignment.worn;
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		return redressed.has_value();
 	}
 

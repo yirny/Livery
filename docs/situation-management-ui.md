@@ -123,7 +123,8 @@ layout is in design.md §5.
   situation's (`user:<n>`), never shown or changed. Version 1, shown here, holds only the
   presets that differ from installed, and is written while nothing else differs
   (`SituationTable::FitsVersion1`); version 2 holds every situation in the window's order
-  with its conditions (docs/custom-situations.md §6). A missing or empty file (nothing but
+  with its conditions, and version 3 Unequip weapons too while a situation has it on
+  (docs/custom-situations.md §6). A missing or empty file (nothing but
   whitespace) means every preset as installed and is not written at load. An entry's other
   fields are ignored, and a rewrite drops them.
 - Presets: name as the key, stored in English; a preset still named so shows in the chosen
@@ -333,8 +334,8 @@ Default; `Theme::HeadingRunText`), the name as last entered, not while it is typ
 subtitle. Its left column holds the situation's settings, its fields evenly spaced with no
 headings; with `Enable custom situations`, every situation but the Default has a right column,
 `Conditions (?)`, with the help of `Applies`, over the condition editor of docs/custom-situations.md §7. Off, and for
-the Default, the left column alone. The popup's edits (the name, Random Outfit, the
-selection weights, the conditions) are saved once it closes (§6). The left column:
+the Default, the left column alone. The popup's edits (the name, Random Outfit, Unequip
+weapons, the selection weights, the conditions) are saved once it closes (§6). The left column:
 
 - `Name`, an underlined field (as the Save page's), its label with no icon. Ending the edit with it empty, with a
   name another situation has (ASCII case ignored), or with another preset's name as installed
@@ -353,6 +354,11 @@ selection weights, the conditions) are saved once it closes (§6). The left colu
 - `Random Outfit (for #{Name}) (?)`, a checkbox: `On: Each time this situation begins, #{Name}
   wears a random outfit from the list until it ends.` Unticking it keeps the last pick on
   (§1).
+- `Unequip weapons (?)`, a checkbox, every situation's but the Default's, with custom
+  situations off too: `On: Each time this situation begins, the weapons, shield or torch in
+  hand are unequipped.` / `Spells stay equipped.` Saved with the conditions
+  (`SituationRules::Rules::unequipWeapons`, docs/custom-situations.md §6); what it does is
+  docs/design.md §7 Switching.
 - `Selection Chances (?)` while Random Outfit is on and the row has an outfit (`Theme::LabelText`,
   `Theme::LabelHelpMark`; its help `The chance each outfit is picked.` / `Click an outfit to set
   its weight with the slider.` / `An outfit with a weight of 0 is never picked.`): the row's
@@ -401,11 +407,12 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
   and a renamed or edited one gets its name and conditions back. Their order and nobody's
   outfits change.` It always asks: `Restore the preset situations?`, then the changes (`Town: restored`,
-  `Home: name reset`, `Cold: conditions reset`, `Sleep: name and conditions reset`); `Restore` / `Cancel`. The page's edits are
+  `Home: name reset`, `Cold: conditions reset`, `Sleep: name and conditions reset`; Unequip
+  weapons and Allow during combat count as conditions and go back off); `Restore` / `Cancel`. The page's edits are
   saved first, and a refused save opens no popup. Restore writes `situations.json` (a refused
   or failed write changes nothing and shows the error) and keeps the selection.
 - Saving: each edit (a drop, Random Outfit, a tick of an outfit's details, a selection
-  weight, a name entered, a condition, Allow during combat, a situation moved in the order)
+  weight, a name entered, a condition, Allow during combat, Unequip weapons, a situation moved in the order)
   starts the wait of `kAutosaveDelay` (0.5 s) again, so a burst of edits writes and redresses
   once (`ScheduleAutosave`, `TakeAutosaveDue`). A drag, an open popup (the Edit situation
   popup's edits wait for it to close) or a name being typed holds the save until it ends. The page takes no input while a save runs but keeps its look

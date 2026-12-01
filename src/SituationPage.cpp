@@ -1919,14 +1919,30 @@ namespace CaptureWindow::Internal
 			Theme::EndList();
 		}
 
+		// A situation's Unequip weapons, with its help on a (?), saved with the conditions
+		// (SituationRules::Rules); editable with Custom situations off too. Not the Default's.
+		void DrawUnequipWeapons(State& a_state, SituationRules::Rules& a_rules)
+		{
+			if (Theme::Checkbox(Strings::Get(Text::kUnequipWeapons), &a_rules.unequipWeapons)) {
+				QueueMenuSound(kFocusSound);
+				ScheduleAutosave(a_state);
+			}
+			ImGui::SameLine();
+			ImGui::TextDisabled("(?)");
+			const bool helpHovered = ImGui::IsItemHovered();
+			if (FocusStandIn("##unequipWeaponsHelp") || helpHovered) {
+				DrawHelpTooltip(Strings::Get(Text::kUnequipWeaponsHelp));
+			}
+		}
+
 		// The Edit situation popup's settings, its left column: the name (the Default says what it
 		// is under it), why it is never
 		// worn, the situations it always overrides, `Applies` over the conditions, the Default's
 		// read only, another's Applies text (DrawAppliesLinks) with the label's help, greyed and
 		// read only unless the page offers the editor (Request::customSituations); then Random
-		// Outfit (for #{Name}), and while it is on, the row's Selection Chances
-		// (DrawSelectionChances). Returns the condition clicked in the Applies text (index into
-		// rules.rows), or -1.
+		// Outfit (for #{Name}), another's Unequip weapons (DrawUnequipWeapons), and while Random
+		// Outfit is on, the row's Selection Chances (DrawSelectionChances). Returns the condition
+		// clicked in the Applies text (index into rules.rows), or -1.
 		int DrawSituationSettings(State& a_state, std::size_t a_entry)
 		{
 			auto&       form = a_state.situationForm;
@@ -1986,6 +2002,9 @@ namespace CaptureWindow::Internal
 			const bool helpHovered = ImGui::IsItemHovered();
 			if (FocusStandIn("##randomHelp") || helpHovered) {
 				DrawHelpTooltip(Strings::Format(Text::kRandomOutfitHelp, name));
+			}
+			if (!isDefault) {
+				DrawUnequipWeapons(a_state, entry.rules);
 			}
 			if (entry.row.random && !entry.row.outfits.empty()) {
 				DrawSelectionChances(a_state, entry.row);

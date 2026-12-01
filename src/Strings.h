@@ -327,6 +327,8 @@
 	X(kSituationsDisabled, "Situations are disabled in the settings.")                                                                                                                                               \
 	X(kRandomOutfitFor, "Random Outfit (for {0})")                                                                                                                                                                   \
 	X(kRandomOutfitHelp, "On: Each time this situation begins, {0} wears a random outfit from the list until it ends.")                                                                                              \
+	X(kUnequipWeapons, "Unequip weapons")                                                                                                                                                                            \
+	X(kUnequipWeaponsHelp, "On: Each time this situation begins, the weapons, shield or torch in hand are unequipped.\nSpells stay equipped.")                                                                       \
 	X(kSelectionChance, "Selection Chances")                                                                                                                                                                         \
 	X(kSelectionChanceHelp, "The chance each outfit is picked.\nClick an outfit to set its weight with the slider.\nAn outfit with a weight of 0 is never picked.")                                                  \
 	X(kSelectionWeightValue, "Selection Weight: {0}")                                                                                                                                                                \

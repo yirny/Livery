@@ -33,10 +33,13 @@
 //   { "version": 2, "nextKey": 3, "situations": [
 //     { "key": "Town", "name": "City", "removed": false, "applyInCombat": false, "conditions": [ ... ] },
 //     { "key": "user:2", "name": "Rainy town", "applyInCombat": false, "conditions": [ ... ] } ] }
-// (the conditions: SituationRules::ToJson). An entry's other fields are ignored.
+// (the conditions: SituationRules::ToJson). Version 3 is version 2 with "unequipWeapons" on
+// every entry, written only while a situation has it on: a build that reads only up to version
+// 2 refuses the file, so it never writes the flags away. An entry's other fields are ignored.
 namespace SituationTable
 {
-	inline constexpr int kVersion = 2;  // the newest "version" this code reads and writes; 1 is read too
+	inline constexpr int kVersion = 3;       // the newest "version" this code reads and writes; 1 and 2 are read too
+	inline constexpr int kPlainVersion = 2;  // the one written while no situation unequips weapons
 
 	struct Entry
 	{
@@ -294,12 +297,16 @@ namespace SituationTable
 			return true;
 		}
 
-		// A situation's applyInCombat and conditions, version 2's fields; the rules given stay when
-		// `a_required` is false and the conditions are left out (a preset keeps them as installed).
+		// A situation's applyInCombat, unequipWeapons and conditions, version 2's and 3's fields;
+		// the rules given stay when `a_required` is false and the conditions are left out (a preset
+		// keeps them as installed).
 		inline std::optional<std::string> ParseRules(const nlohmann::json& a_json, std::size_t a_position, bool a_required, SituationRules::Rules& a_rules)
 		{
 			if (!ReadOptional(a_json, "applyInCombat", a_rules.applyInCombat)) {
 				return std::format("Situation {} has an applyInCombat that is not true or false.", a_position);
+			}
+			if (!ReadOptional(a_json, "unequipWeapons", a_rules.unequipWeapons)) {
+				return std::format("Situation {} has an unequipWeapons that is not true or false.", a_position);
 			}
 			const auto conditions = a_json.find("conditions");
 			if (conditions == a_json.end()) {
@@ -311,7 +318,7 @@ namespace SituationTable
 			return std::nullopt;
 		}
 
-		// A preset's entry: its name and removed flag; in version 2 its rules too, and its place in
+		// A preset's entry: its name and removed flag; from version 2 its rules too, and its place in
 		// the order, the Default's excepted.
 		inline std::optional<std::string> ParsePreset(const nlohmann::json& a_json, const std::string& a_key, int a_version, std::size_t a_position,
 			Table& a_table, std::vector<bool>& a_seen)
@@ -380,7 +387,7 @@ namespace SituationTable
 			return ParsePreset(a_json, text, a_version, a_position, a_table, a_seen);
 		}
 
-		// The file's version, 1 or kVersion, and with 2 its nextKey. Returns why it cannot be
+		// The file's version, 1 to kVersion, and from 2 its nextKey. Returns why it cannot be
 		// read, or nullopt.
 		inline std::optional<std::string> ParseHeader(const nlohmann::json& a_json, int& a_version, Table& a_table)
 		{
@@ -399,7 +406,7 @@ namespace SituationTable
 			return std::nullopt;
 		}
 
-		// The order a version 2 file gives: the presets it lacks first, as installed in the
+		// The order a version 2 or 3 file gives: the presets it lacks first, as installed in the
 		// installed order, so they win over none of its situations, then its entries' order. A
 		// hand-edited file still loads, and one written before the presets had rules (it lists only
 		// those renamed or removed) keeps its own situations winning over the presets.
@@ -416,7 +423,7 @@ namespace SituationTable
 	}
 
 	// Reads situations.json's text into `a_table`, from the presets: version 1 gives the presets'
-	// names and removed flags in the installed order; version 2 every situation's fields in the
+	// names and removed flags in the installed order; version 2 or 3 every situation's fields in the
 	// file's order (Detail::AddMissingPresets). An empty file (nothing but whitespace) is read as
 	// no file: the presets. All or nothing otherwise: one entry this version cannot read (an
 	// unknown key or condition, a field of another type), more situations than
@@ -480,9 +487,16 @@ namespace SituationTable
 		return true;
 	}
 
+	// Whether a situation the file keeps unequips weapons: version 3 is written for it.
+	inline bool UnequipsWeapons(const Table& a_table)
+	{
+		return std::ranges::any_of(a_table, [](const Entry& a_entry) { return a_entry.rules.unequipWeapons && !(IsUser(a_entry) && a_entry.removed); });
+	}
+
 	// situations.json's text: version 1 while it holds the table (FitsVersion1), the presets that
 	// differ from as installed; else version 2, the window's list top to bottom (Table::order),
-	// every preset and every user's situation not removed, every field written. The Default is
+	// every preset and every user's situation not removed, every field written, and version 3
+	// with unequipWeapons added while a situation has it on (UnequipsWeapons). The Default is
 	// in version 1 only, when renamed.
 	// Contract: dump replaces bytes that are not UTF-8 instead of throwing.
 	inline std::string Serialize(const Table& a_table)
@@ -500,6 +514,7 @@ namespace SituationTable
 			nlohmann::ordered_json json{ { "version", 1 }, { "situations", std::move(list) } };
 			return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
 		}
+		const bool  weapons = UnequipsWeapons(a_table);
 		const auto& defaults = a_table[IndexOf(Situations::Situation::kDefault)];
 		if (defaults != Preset(Situations::Situation::kDefault)) {
 			list.push_back({ { "key", Situations::Name(Situations::Situation::kDefault) }, { "name", defaults.name }, { "removed", false } });
@@ -514,10 +529,13 @@ namespace SituationTable
 				json["removed"] = entry.removed;
 			}
 			json["applyInCombat"] = entry.rules.applyInCombat;
+			if (weapons) {
+				json["unequipWeapons"] = entry.rules.unequipWeapons;
+			}
 			json["conditions"] = SituationRules::ToJson(entry.rules.rows);
 			list.push_back(std::move(json));
 		}
-		nlohmann::ordered_json json{ { "version", kVersion }, { "nextKey", a_table.nextKey }, { "situations", std::move(list) } };
+		nlohmann::ordered_json json{ { "version", weapons ? kVersion : kPlainVersion }, { "nextKey", a_table.nextKey }, { "situations", std::move(list) } };
 		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
 	}
 

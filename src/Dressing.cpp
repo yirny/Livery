@@ -7,7 +7,7 @@
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / PutOnOutfitItems / Replenish / Upgrade / Release / PutBack /
-//               MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer
+//               MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer / UnequipHands
 //
 // The inventory helpers follow src/OutfitPreview.cpp, itself from Tailor 3.0's
 // src/player/PlayerWardrobe.cpp; setting ExtraCannotWear directly follows Tailor's
@@ -22,6 +22,9 @@
 #include <cstring>
 #include <optional>
 #include <utility>
+
+// wingdi.h rewrites any GetObject call to GetObjectA/W; BGSDefaultObjectManager::GetObject is not one.
+#undef GetObject
 
 namespace
 {
@@ -798,5 +801,27 @@ namespace Dressing
 			}
 		}
 		return notMoved;
+	}
+
+	std::size_t UnequipHands(RE::Actor& actor)
+	{
+		auto* equipManager = RE::ActorEquipManager::GetSingleton();
+		auto* defaults = RE::BGSDefaultObjectManager::GetSingleton();
+		if (!equipManager || !defaults) {
+			return 0;
+		}
+		std::size_t taken = 0;
+		for (const bool leftHand : { false, true }) {
+			auto* form = actor.GetEquippedObject(leftHand);  // read again: the right hand's unequip may have emptied both
+			auto* object = form ? form->As<RE::TESBoundObject>() : nullptr;
+			if (!object) {
+				continue;  // empty, or a spell: there is no unequip call for one
+			}
+			// The right hand's slot is left to the engine (a two-handed weapon takes both).
+			const auto* slot = leftHand && !object->Is(RE::FormType::Armor) ? defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kLeftHandEquip) : nullptr;
+			equipManager->UnequipObject(&actor, object, nullptr, 1, slot, false, false, false, true);
+			++taken;
+		}
+		return taken;
 	}
 }

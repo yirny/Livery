@@ -1,7 +1,6 @@
 # Improvement batch, December 2026 (plan)
 
-Decided 2026-12-01. Steps 1 to 7 are built on stacked branches, not checked in game yet; step 8
-is not started. Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
+Decided 2026-12-01. Steps 1 to 8 are built on stacked branches, not checked in game yet. Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
 before any edit, and ends with a build and `ctest`. Function names below are where the work
 starts; line numbers are left out because they move.
 Player-facing English below is approved wording; Japanese lines are written with each step.
@@ -197,10 +196,19 @@ A per-situation flag, default off, not offered for the Default.
 - Stored in `SituationRules::Rules`, in `situations.json`. An older build drops unknown members on
   a rewrite, so the file is written as version 3 only while a flag is set.
 - Fires once, at the moment the situation becomes the one worn (`WearFor` after `Redress`, when
-  `worn` changed to a flagged situation). A situation with no outfit (or Nothing) on the actor's
-  row is never the one worn, so the flag does nothing for that actor.
+  `worn` changed to a flagged situation). A situation with no outfit on the actor's row is
+  never the one worn, so the flag does nothing for that actor; Nothing on the row is worn, so
+  it fires.
 - Takes off what both hands hold: weapons, a torch, a shield (`Actor::GetEquippedObject`,
   `ActorEquipManager::UnequipObject`). Spells are left: there is no unequip call for them.
+- Built (branch `feat/unequip-weapons` on step 7's): `SituationRules::Rules::unequipWeapons`;
+  situations.json version 3 (`SituationTable::UnequipsWeapons`), version 2 again with every flag
+  off; `Dressing::UnequipHands`. User decisions: the flag is part of the rules, so Restore
+  Presets lists a preset with it on as `conditions reset` and turns it off; a group's member
+  dressed from the Default into a flagged situation (`DressMember`) fires too; not while the
+  actor is in combat; the player too. The checkbox sits under Random Outfit (above Selection
+  Chances), with custom situations off too. Tooltip: `On: Each time this situation begins, the
+  weapons, shield or torch in hand are unequipped.` / `Spells stay equipped.`
 - Checked in game 2026-12-01 (trial build): after the unequip an NPC stays unarmed at idle (34 s
   seen) and draws the weapon again for combat. Not seen: right after a 3D load, where the engine's
   worn-gear pass equips a weapon, as it does at a trade-menu give (docs/design.md); session 2
@@ -334,3 +342,27 @@ An outfit and a chest holding an item of that plugin:
 - (5) The Wardrobe page's Save that takes unticked items out (`Remove items from the outfit?`):
   asked once, before it; that popup's Apply to #{Name} asks no more.
 - (5) An outfit with every item loaded: no popup on any of these paths.
+
+## Session 2 checks
+
+Load a save (no New Game); `Livery.log`'s build line names `feat/unequip-weapons` (it holds
+steps 1 to 8).
+
+### Step 8
+
+A follower with a Town outfit, armed, out of combat; the Town situation's Edit situation popup:
+
+- `Unequip weapons (?)` under Random Outfit, its hover text; not on the Default's popup; with
+  `Enable custom situations` off too.
+- Ticked: `situations.json` becomes `"version": 3` with `"unequipWeapons"` on every entry;
+  unticked again, `"version": 2` with no such field.
+- Walking into a town with the follower: as they change to the Town outfit, what their hands
+  hold comes off (log `Unequipped n item(s) in ...'s hands for Town`); they stay unarmed in town
+  and draw a weapon for a fight; after the fight, back in Town, no unequip while in combat.
+- The player in a flagged situation: the weapon or torch in hand comes off once as it begins;
+  a spell in hand stays.
+- Right after a 3D load (leave the follower behind through a load door and come back, in
+  town): whether the engine's worn-gear pass arms them again; the flag does not fire then.
+- Restore Presets with only the flag changed on a preset: `Town: conditions reset`, and the
+  flag is off after it.
+- A group's member (NPC groups on) newly dressed in a flagged situation: their hands emptied.

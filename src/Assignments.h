@@ -154,7 +154,8 @@ namespace Assignments
 	// with nothing loaded is passed over. An outfit that left the library (another save's row)
 	// counts as not on its row (OutfitRows::WithoutGone). An assignment left with nothing on
 	// them and no situation row holding an outfit ends. A record that waits for a dressing
-	// (MarkPending) is dressed even in what it wears.
+	// (MarkPending) is dressed even in what it wears. A dressing into another situation whose
+	// rules say Unequip weapons takes off what their hands hold, out of combat.
 	// Returns whether they were redressed.
 	// Contract: game thread; no preview is on (the poll checks).
 	bool WearFor(RE::Actor& a_actor, const Situations::Applicable& a_now);
@@ -178,7 +179,8 @@ namespace Assignments
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their
-	// situations now when that means another base or layer than they wear, as WearFor does; a
+	// situations now when that means another base or layer than they wear, as WearFor does (its
+	// Unequip weapons too, a new member's dressing from the Default); a
 	// Default with no outfit leaves a new member in their own clothes. Nothing for an actor
 	// assigned by hand. Returns whether they were redressed.
 	// Contract: game thread; no preview is on; the caller checked they can be dressed (an adult

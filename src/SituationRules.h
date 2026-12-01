@@ -244,7 +244,8 @@ namespace SituationRules
 	struct Rules
 	{
 		std::vector<Row> rows;
-		bool             applyInCombat = false;  // as the user ticked it; AppliesInCombat is what counts
+		bool             applyInCombat = false;   // as the user ticked it; AppliesInCombat is what counts
+		bool             unequipWeapons = false;  // what the hands hold comes off as the situation becomes the one worn
 
 		friend bool operator==(const Rules&, const Rules&) = default;
 	};

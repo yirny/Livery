@@ -15,7 +15,8 @@ Items marked *provisional* are tried in a prototype first and may change.
   English: `SituationTable::DisplayName`, `StoredName`, `CheckNames`; a preset's name as
   installed, in English or as shown, is never given to another situation, a removed preset's
   included, so Restore Presets meets no clash: `IsReservedName`), a list of condition rows
-  (§2), an `Allow during combat` flag and a place in the order (§8).
+  (§2), an `Allow during combat` flag, an `Unequip weapons` flag (docs/design.md §7
+  Switching) and a place in the order (§8).
 - It is chosen for outfits like a preset: a row per assigned actor (`OutfitRows`), the Situations
   page, the HUD and the logs treat it the same; the co-save stores it by key, so no co-save
   version changes.
@@ -189,7 +190,11 @@ version 2 file missing a preset gets it first in the order, as installed, in the
 order (`Detail::AddMissingPresets`): a hand-edited file still loads, and a file written before
 the presets had rules (2a to 2c wrote only the presets renamed or removed) keeps its own
 situations winning over the presets, as they did then. A preset entry without `conditions`
-keeps its installed rules. Shape:
+keeps its installed rules. While a situation the file keeps has `Unequip weapons` on
+(docs/design.md §7 Switching), it is written as version 3: version 2 with `"unequipWeapons"`
+on every entry after `applyInCombat`. A Livery that reads only up to version 2 refuses it, so
+it never writes the flag away; with every flag off the file is version 2 again. Shape
+(version 2):
 
 ```json
 {
