@@ -727,8 +727,8 @@ has a situation outfit or waits for a dressing and no NPC waits for the groups
 while the game is paused, the loading menu or the dialogue menu is up (a conversation does
 not pause the game), the capture window is open or a preview
 is on, since a redress would undo the preview's restore. For each actor with a situation
-outfit, or still wearing one whose row a Remove cleared (a layer the Default had too), who is 3D-loaded and alive, the player not in beast form (a race that is not
-playable: werewolf, Vampire Lord; the transformation takes the gear off and puts it back
+outfit, or still wearing one whose row a Remove cleared (a layer the Default had too), who is 3D-loaded and alive, the player not in beast form (a race without the
+ActorTypeNPC keyword: werewolf, Vampire Lord; a vampire's race is not playable but has it; the transformation takes the gear off and puts it back
 on), it evaluates the situations and, when they differ from the last poll's, calls `Assignments::WearFor`, which redresses only when the resolved
 rows or the base or layer they wear differ from those worn (`worn`, `wornOutfit`, `layerRow`,
 `layer` in the record). One redress per poll: when the
