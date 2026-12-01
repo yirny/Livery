@@ -69,7 +69,9 @@ as a link at the row's right end, as the Wardrobe page's:
   column's right end, `Add from Wardrobe...` and `Add from Chest...` (each with its icon before the last word)
   open the Load page (`LoadTarget::kChest`) listing the outfits or the other
   chests; its `Add` puts the selection's items in and returns. `No other chests.` greys the
-  second link while this is the only chest. Their hover text is the Dress page's.
+  second link while this is the only chest. Otherwise they show `Choose an outfit from the
+  Wardrobe and put its items in the chest.` and `Put another chest's items in this chest.` on
+  hover.
 - Right, `In Chest` (the chest icon before the label): the chest's items as edited, in the same order, over a count line that
   counts the items not loaded and lists them on hover, as an outfit's does. A click takes the item out.
 - Saving: each edit (an item put in or taken out, the Load page's `Add`, a name entered) starts

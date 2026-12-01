@@ -201,3 +201,22 @@ A per-situation flag, default off, not offered for the Default.
   `ActorEquipManager::UnequipObject`). Spells are left: there is no unequip call for them.
 - To check in game: whether NPC AI takes the weapon out again at once. The engine's worn-gear pass
   equips a weapon at 3D load and at a trade-menu give (docs/design.md), so it comes back then.
+
+## Session 1 checks
+
+Added as each step is built; ordered by place in the game once step 6 is done.
+
+Step 1 (branch `feat/window-small-changes`):
+
+- Add from Wardrobe... and Add from Chest... on the Dress page and the Edit page: their hover
+  text, and the greyed reason instead while greyed (empty Wardrobe, no chest).
+- The chest editor's two links: their own hover text (put in the chest), and `No other chests.`
+  while greyed.
+- An outfit and a chest holding an item of a plugin that is not loaded (disable one in MO2):
+  hovering the count line lists the item under its plugin's name, on the Wardrobe page, the
+  Situations page's outfit details, the Load page (outfit and chest), the Update tab's Current
+  Items and the chest editor's In Chest. A line with no such item shows no tooltip.
+- Groups page: Restore Presets (?) at the right end of its own line above the buttons, greyed
+  with its reason while the presets are as installed, its help on the (?), its popup; Remove at
+  the button row's right end, greyed with no group selected; with many groups, the list and the
+  editor end level above Restore Presets' line.

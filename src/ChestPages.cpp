@@ -555,11 +555,11 @@ namespace CaptureWindow::Internal
 			const float height = EditorListHeight(a_state);
 			putIn = DrawItemsOutside(a_state, height);
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
-			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddFromWardrobeTip), Theme::HeadingIcon::kWardrobe,
+			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddToChestFromWardrobeTip), Theme::HeadingIcon::kWardrobe,
 				Theme::LinkLine::kNext);
 			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 			const auto* noOtherChests = ReasonIf(a_state.request.chests.size() <= 1, Strings::Get(Text::kNoOtherChests));
-			links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noOtherChests, Strings::Get(Text::kAddFromChestTip), Theme::HeadingIcon::kChest,
+			links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noOtherChests, Strings::Get(Text::kAddToChestFromChestTip), Theme::HeadingIcon::kChest,
 				Theme::LinkLine::kNext);
 			NextColumn();
 			ResetCellBaseline();
