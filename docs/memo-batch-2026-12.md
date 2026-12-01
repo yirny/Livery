@@ -348,17 +348,47 @@ An outfit and a chest holding an item of that plugin:
 Load a save (no New Game); `Livery.log`'s build line names `feat/unequip-weapons` (it holds
 steps 1 to 8).
 
+### Step 7
+
+The window on a follower Livery dresses (an outfit on their Default and on Town):
+
+- Situations page: `Nothing` first in the Outfit List whatever the search and the sort, no
+  icon (the name starts at the icon column), hover `Wear no armor or clothing.`; a click on it
+  shows no details; the count line counts the library's outfits alone.
+- Nothing dragged onto Home (or any row), saved: in that situation every worn item comes off,
+  HUD `Livery: Lydia now wears nothing for Home.`; the Dress page's summary
+  `Wearing Nothing for Home.`.
+- Nothing on a random row beside an outfit: Selection Chances lists it as a base; the dice pick
+  it at times.
+- A layer on a row whose base is Nothing: the layer alone is worn, nothing beneath.
+- Dress page: `Unequip All` at the left end of `Add from Chest...`'s line (its own line with
+  chests off), hover `Unequip every item.`; it unticks every item and the preview follows.
+- Dress page, no item ticked: Apply's hover `Unequip every item Lydia wears.`; Apply gives
+  Nothing to the row worn now (the popup asks first when it replaces an outfit), HUD ending
+  `Undressed now` (`Undressed now for Town` for a situation); a layer worn comes off too. Apply
+  again: greyed, `Already worn as is.`.
+- Kept in Nothing: through a 3D reload (leave them behind through a load door and come back),
+  fast travel and a cuirass given in the trade menu, they stay undressed.
+- A group as the window's target: no Unequip All, and Apply greyed with no tick.
+- The player: Apply with no tick takes everything off once; equipping an item by hand
+  afterwards stays on (no guard).
+- Nothing on the Default of a follower, then the Default's outfit dropped back on: their
+  outfit goes on again.
+
 ### Step 8
+
+Checked 2026-12-02 (log): with Unequip weapons on Town, `situations.json` became
+`"version": 3` with `"unequipWeapons"` on all 10 entries, and a follower changing to the Town
+outfit had their hands emptied at once (`Unequipped 1 item(s) in FF00082E's hands for Town`);
+group members dressed for the Default were left alone.
 
 A follower with a Town outfit, armed, out of combat; the Town situation's Edit situation popup:
 
 - `Unequip weapons (?)` under Random Outfit, its hover text; not on the Default's popup; with
   `Enable custom situations` off too.
-- Ticked: `situations.json` becomes `"version": 3` with `"unequipWeapons"` on every entry;
-  unticked again, `"version": 2` with no such field.
-- Walking into a town with the follower: as they change to the Town outfit, what their hands
-  hold comes off (log `Unequipped n item(s) in ...'s hands for Town`); they stay unarmed in town
-  and draw a weapon for a fight; after the fight, back in Town, no unequip while in combat.
+- Unticked again: `situations.json` back to `"version": 2` with no `unequipWeapons` field.
+- In town after the unequip: they stay unarmed and draw a weapon for a fight; after the fight,
+  back in Town, no unequip while in combat.
 - The player in a flagged situation: the weapon or torch in hand comes off once as it begins;
   a spell in hand stays.
 - Right after a 3D load (leave the follower behind through a load door and come back, in
