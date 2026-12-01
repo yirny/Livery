@@ -632,7 +632,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Whether Apply could give the Dress page's ticks and they are not those last dressed or given
-	// (State::appliedTicks): Exit or a pick in the target dropdown asks first then.
+	// (State::appliedTicks): Exit or a switch of the target asks first then, from any page.
 	bool HasUnappliedTicks(const State& a_state)
 	{
 		if (a_state.request.saveOnly || !a_state.request.onApply) {
@@ -973,15 +973,22 @@ namespace CaptureWindow::Internal
 		});
 	}
 
+	// Whether `a_leave` closes the window or turns it to another target while the Dress page's
+	// ticks are not applied.
+	bool LeavesTicksUnapplied(const State& a_state, const PendingLeave& a_leave)
+	{
+		return (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
+	}
+
 	void RequestLeave(State& a_state, PendingLeave a_leave)
 	{
-		const bool unapplied = a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
-		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || unapplied) {
+		const bool unapplied = LeavesTicksUnapplied(a_state, a_leave);
+		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || (a_state.page == Page::kCapture && unapplied)) {
 			a_state.leave = a_leave;
 			a_state.openLeave = true;  // the page opens the alert in its own ID scope
 			return;
 		}
-		if (a_leave.exit) {
+		if (a_leave.exit && !unapplied) {
 			QueueMenuSound(kCancelSound);
 		}
 		const bool situations = a_state.page == Page::kSituations;
@@ -1026,6 +1033,15 @@ namespace CaptureWindow::Internal
 	// the ticks again when only the page left had its own.
 	void Leave(State& a_state, const PendingLeave& a_leave)
 	{
+		if (a_state.page != Page::kCapture && LeavesTicksUnapplied(a_state, a_leave)) {
+			// Another page's own edits are saved or dropped by now: the Dress page asks about its
+			// ticks. Its alert's Exit or Discard Changes comes back here from the Dress page and goes.
+			const PendingLeave pending = a_leave;  // a_leave may be State::leave's own
+			Leave(a_state, { .page = Page::kCapture });
+			a_state.leave = pending;
+			a_state.openLeave = true;
+			return;
+		}
 		if (a_leave.exit) {
 			RequestCancel();
 			return;

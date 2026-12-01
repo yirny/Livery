@@ -275,8 +275,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   the last edit as the Situations page saves, as another group is selected (the selection
   follows once the write took), as the page is left, or before a popup opens. No save is made
   while the name's field is being typed in or holds a name that cannot be kept (empty, taken,
-  reserved); selecting another group or leaving the page then gives the group its own name
-  back, with no message, and saves the rest. After a refused or failed write the edits stay
+  reserved); selecting another group, leaving the page or opening a popup then gives the group
+  its own name back, with no message, and saves the rest. After a refused or failed write the edits stay
   with the reason shown; selecting or leaving again gives them up.
 - **Group editor** (`src/GroupEditor.cpp`), the right column: the name and the conditions, in
   the condition editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` /
