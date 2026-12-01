@@ -67,8 +67,7 @@ dressing itself.
   not those the actor was last dressed in or an Apply that took left (`HasUnappliedTicks`,
   a far actor's or a group's Apply included), first asks `Apply your changes?`, over the items unticked since
   under `Removed` and those ticked since under `Added`, each after its icon (a heading with no
-  item is left out): Apply, Exit
-  (Discard Changes for a pick) and Back (Escape). Apply is the page's own, its popup included;
+  item is left out): Apply, Discard Changes and Back (Escape). Apply is the page's own, its popup included;
   the window closes, or turns to the pick, once it took, and stays when it was refused, its
   popup cancelled, or it opened the Save page (a group's ticks that are no saved outfit). From
   another page, that page's own edits are settled first (the Wardrobe page's alert, a save of

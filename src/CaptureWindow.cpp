@@ -2409,8 +2409,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, its changes
-	// (DrawTickChanges), then Apply
-	// (LeaveChoice::kSave), Exit (Discard Changes for a pick in the target dropdown) and Back.
+	// (DrawTickChanges), then Apply (LeaveChoice::kSave), Discard Changes and Back.
 	// Back and Escape forget the leave; the page acts on the other two. Apply plays no sound:
 	// the page's Apply it starts plays its own.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
@@ -2424,7 +2423,7 @@ namespace CaptureWindow::Internal
 			return LeaveChoice::kNone;
 		}
 		const char* applyLabel = Strings::Get(Text::kApply);
-		const char* leaveLabel = Strings::Get(a_state.leave->exit ? Text::kExit : Text::kDiscardChanges);
+		const char* leaveLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kApplyYourChanges));
 		DrawTickChanges(a_state);
