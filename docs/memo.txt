@@ -1,0 +1,119 @@
+次を実装する。実装計画提示
+
+個人を対象にした際のDressおよびSituationページのタイトル、Groupとしての衣装が適用されている場合、それを表記する
+Wearing..., as a member of ●Everyone. のような形？ 文言検討
+装備を変更した場合、それはGroupではなく個人の装備の編集という扱いになるはずなので（確認）、一つでもtickを変えた時点でこの表記も消す
+
+Dressページのリスト内Layered Outfit小見出し、アイコンをtorsoではなくlayer(現在layered outfitアイコンの右下に表示しているひし形)にする
+
+Group右カラムの条件リスト、縦幅を超えた際スクロールするがスクロールバーが表示されない
+同様にスクロールするがスクロールバーが表示されない箇所がないか確認
+
+「何も着ない」を situation の行に置けるようにする
+具体的な実装案を提案
+
+situation詳細にUnequip Weaponsチェックボックスを置く
+default OFF
+ONになっていると、そのsituationが適用された時点で手装備（武器、盾、松明など含む）を外す
+
+Wardrobeでnot loadedな装備のあるoutfitを開いた際、リスト下の n of ... not loaded のテキストにマウスオーバーで、不足プラグイン名とnot loadedな装備名リストをツールチップに表示する
+
+not loadedな装備のあるoutfitをSaveする際、その扱いを問うポップアップを表示する
+タイトル「無効な装備」
+「未ロードのプラグイン{pluginName}の装備が含まれています。」
+装備名リスト
+ボタン「Remove/ 削除」「Keep/保留」「Back/戻る」
+削除にツールチップ: 「これらを{outfitName}から削除する」
+保留にツールチップ: 「{pluginName}を再度有効にするまで保留する」
+変更内容確認ポップアップ内のnot loadedを知らせる文言は削除
+
+Dressページ、n of n item selected の下に Unequip all テキストボタンを追加
+ツールチップで「すべての装備を外す」
+このツールチップは、情報の提供よりむしろ、ボタンであることを（文字色変化に加えて）気づかせる目的で使う
+
+Dressページ、Add from Wardrobe...ボタンにツールチップを表示
+「ワードローブから衣装を選択し、着替えリストに加える」
+
+同じくAdd from Chest...ボタンにツールチップを表示
+「チェストに登録した装備を着替えリストに加える」
+
+Enable SituatiosオプションをSKSE Menuに追加
+default on
+OFFにすると:
+situationによる着替えが一切行われなくなる
+defaultの衣装が設定されていれば（ワードローブ保存済みか否かに関わらず）それに着替える
+defaultの衣装が設定されていなければNPC本来の衣装に着替える
+無効化しても失われるデータはなく、再びONにすると元通りになる
+
+すべてのNotificationを無効化するオプションをSKSE Menuに追加
+
+outfitとgroupにsituationと同じくduplicateボタンを追加
+groupはボタン行の左側（New Group...の左側）
+outfitもボタン行の左側（Apply to...の左側）
+
+group, Removeボタンをボタン行の右側（Exitの右側、現在Restore Presetsがある位置）に移動
+Restore Presetsはボタン行の上に一行追加し、その右端に移動
+
+AppearanceページをSettingsページに拡張
+主に下記のexport/importのため
+SKSE Menuの項目で、こちらにも載せたほうがよさそうなものを検討
+アイコンは歯車
+
+各設定をexport/importできるようにする
+仕様案:
+- Export Wardrobe..., Export Situational Outfits for XXX..., Export Custom Situations..., Export Groups... ボタンをそれぞれSettingsページに設置
+- ボタン押下でポップアップ、それぞれのリストがチェックボックス付きで表示される
+- ポップアップにはボタン行にExportボタンとBackボタン、リスト下にselect allとdeselect allテキストボタン
+- Export押下でファイルに出力
+  - 既に存在するファイル名なら上書き確認
+- Groupの場合、そのGroup
+- ファイル名は半自動で決められたものをポップアップに出し編集可能にする？全自動がいいか？
+  - ベース部分＋キャラクター名＋何らかの一意のIDをデフォルトファイル名に？
+- Export先はコンフィグで設定可能にする ポップアップは出さない
+- Import Outfits..., Import Situations..., Import Groups... ボタンをそれぞれSettingsページに設置
+
+
+===↓ボツ案↓===
+- importは自動で行う
+  - SPIDのように、特定のパターンに合致するファイル名なら自動で読み込む
+  - ユーザー間でファイルのやり取りが起こることを意識
+  - 初回読み込み時のみ、Liveryを開いたタイミングで「xxxからyyyを読み込みました」的なポップアップを出す
+- 原則としてimport用ファイルは直接編集しない
+- importした項目は表面上自分で作った項目と同等に扱える
+  - 削除した場合「削除した」フラグを自前のファイルに記録する
+  - 編集した場合自前のファイルに書き込み、import元は削除した扱いにする
+  - settingsページにRe-Import的な感じのボタンを置き、押下すると「削除」したimported項目を復活させる
+    - 「編集」していた場合自前ファイルの方のデータを削除する
+- 別案: importした項目に何らかの印をつけ、UI上で削除・編集不可（複製は可）にする
+===↑ボツ案↑===
+---
+
+次に予定されているもの
+Nexus で公言した要望（2026-11-29）
+Quick undress:「何も着ない」を situation の行に置けるようにし、Dress ページに脱がせるボタンを付ける。
+Unequip weapon: outfit（または行）のフラグで両手の武器を外す。
+README と Nexus ページ: NPC groups、layer、target switching の記載がまだない。次のリリース時に書く。
+文言と日本語の一括見直し（groups 関連）
+設定 2 項目のラベルと faction ラベル。
+kApplyTooltipGroup の 2 行目。
+6c 以降の日本語テキストの確認。
+
+検討中・保留（コードなし）
+複製ではなく、プレイヤーの所持品や指定コンテナにある実物（エンチャント・強化済み）で着せる（「検討中」と返信済み）。
+Situational outfits のオフスイッチ。
+CJK フォールバックフォントの削減（常駐約 47 MB）。
+RaceMenu のタトゥー / オーバーレイ切り替え（別 mod にする可能性あり）。
+「固定 outfit」（ウィッグ・角・尻尾を常時着用にする）。
+Kestrel Gloves の 3D が外した後も残る件（他の装備で再現するまで保留）。
+Assignment の export / import（用途が出るまで保留）。
+NPC groups の未決事項
+出荷するプリセットの最終決定。
+敵が着られるものの制限。
+死体のルート。
+屋内の動的（FF）メンバーが解放から漏れる件（detach イベントの参照で解放する案をデバッグ確認する予定）。
+レベルド衛兵とリスポーン。
+Target switching ステップ 6（壁チェック）。
+コントローラーの指摘 5 件（custom situations のマージ後に直す予定だった。修正済みの記録は見当たらない）。
+Tableau 側
+sarrai-common の bump（layer バッジほか。依頼があるまで保留）。
+キーボードナビゲーションの有効化。
