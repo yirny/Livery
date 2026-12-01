@@ -1,10 +1,20 @@
 # Improvement batch, December 2026 (plan)
 
-Decided 2026-12-01. Nothing here is implemented yet. Each step is its own branch from `main`,
-needs the CLAUDE.md §1 approval (per file) before any edit, and ends with a build, `ctest` and one
-in-game check session. Function names below are where the work starts; line numbers are left out
-because they move. Player-facing English below is approved wording; Japanese lines are written
-with each step.
+Decided 2026-12-01. Nothing here is implemented yet. Each step is its own branch, needs the
+CLAUDE.md §1 approval (per file) before any edit, and ends with a build and `ctest`. Function
+names below are where the work starts; line numbers are left out because they move.
+Player-facing English below is approved wording; Japanese lines are written with each step.
+
+In-game checks are kept to as few game sessions as possible; steps are stacked on the previous
+step's unmerged branch for this. Two sessions are planned:
+
+- Session 1: steps 1 to 6 together, plus the two fact checks the last steps rest on, made with a
+  trial build: step 7's "an NPC guarded with no piece stays undressed" and step 8's "does NPC AI
+  take the weapon out again at once". These two go first in the session.
+- Session 2: steps 7 and 8.
+
+Each session's checklist is one list ordered by place in the game and includes the open checks of
+earlier work (docs/design.md §8).
 
 README and the Nexus page are updated once, after the last step.
 
@@ -167,7 +177,7 @@ library still refuses an empty outfit).
   `PutOnOutfitItems`; `Assignments` `Wear`, `Redress`' fallback, `ArmorFor`, `DueFor`,
   `SyncManaged`, `IsEmpty`, `PutPiecesBackOn`, `TakeOffGiven`, `SituationChangeText`, `WouldWear`,
   `AtDefaultOf`.
-- First thing to check in game, before the rest is built: an NPC kept guarded with no piece stays
+- Checked in session 1, before the rest is built: an NPC kept guarded with no piece stays
   undressed through the worn-gear pass (3D load, trade menu).
 
 **Unequip All** — a text link under the Dress page's "n of n items selected" line, tooltip
