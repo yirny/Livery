@@ -70,11 +70,12 @@ namespace CaptureWindow::Internal
 		}
 
 		// Selects the group with `a_key` ("" for none) once the edits of the one selected are
-		// saved, at once when there is nothing to save; after a refused write, gives the edits up.
+		// saved, at once when there is nothing to save; after a refused write, gives the edits up,
+		// but saves an edit made since first (a save still waiting), as RequestLeave does.
 		void SelectGroup(State& a_state, std::string a_key)
 		{
 			auto& form = a_state.groupForm;
-			if (!a_state.error.empty()) {
+			if (!a_state.error.empty() && a_state.autosaveAt <= 0.0) {
 				FillGroupForm(a_state, {});
 				a_state.error.clear();
 			} else if (SaveGroupEdits(a_state)) {
