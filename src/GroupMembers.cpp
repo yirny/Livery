@@ -134,9 +134,10 @@ namespace
 		const bool  female = base && base->GetSex() == RE::SEX::kFemale;
 		const auto* race = a_actor.GetRace();
 		const auto  raceID = race ? race->GetFormID() : 0;
+		const auto  level = a_actor.GetLevel();
 		const auto& table = GroupStore::Table();
 		for (const auto& entry : table.entries) {
-			if (GroupTable::CanDress(table, entry, hostile) && GroupRules::Fits(entry.conditions, female, raceID, inFaction)) {
+			if (GroupTable::CanDress(table, entry, hostile) && GroupRules::Fits(entry.conditions, female, raceID, level, inFaction)) {
 				fitting.push_back(entry.key);
 			}
 		}

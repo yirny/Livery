@@ -10,9 +10,10 @@
 //   Kinds     - each kind's name, help and first words; the operators
 //   Labels    - a form's label and tip from the request's choices
 //   Rows      - a condition's box: its kind's name with (?) and Remove, a line that reads as a
-//               sentence (the subject, an operator dropdown, Sex's values), the factions or races
-//               listed under it with a × each, then Add Faction... or Add Race...
-//   Editor    - the conditions in their boxes, then Add Condition... (Sex and Race once each)
+//               sentence (the subject, an operator dropdown, Sex's values or Level's range), the
+//               factions or races listed under it with a × each, then Add Faction... or Add Race...
+//   Editor    - the conditions in their boxes, then Add Condition... (Sex, Race and Level once
+//               each)
 //   Pickers   - Add faction / Add race over the request's choices of that kind
 //   Edits     - the selected group's edits: filled from the request, what of them is to save, a
 //               name that cannot be kept
@@ -63,10 +64,11 @@ namespace CaptureWindow::Internal
 		};
 
 		// In Add Condition...'s order.
-		constexpr std::array<KindText, 3> kKinds{ {
+		constexpr std::array<KindText, 4> kKinds{ {
 			{ Kind::kFaction, Text::kKindFaction, Text::kTipFaction, Text::kSubjectNpc },
 			{ Kind::kSex, Text::kKindSex, std::nullopt, Text::kSubjectNpc },
 			{ Kind::kRace, Text::kKindRace, std::nullopt, Text::kSubjectRace },
+			{ Kind::kLevel, Text::kKindLevel, Text::kTipLevel, Text::kSubjectLevel },
 		} };
 
 		const KindText& TextOf(Kind a_kind)
@@ -83,9 +85,12 @@ namespace CaptureWindow::Internal
 
 		// The operator a row reads with: a Faction row "is in" / "is not in", or "is in any of" /
 		// "is in none of" with several listed; a Sex or Race row "is" / "is not", or "is any of" /
-		// "is none of".
+		// "is none of"; a Level row "between" / "not between".
 		Text OperatorText(Kind a_kind, bool a_several, bool a_negated)
 		{
+			if (a_kind == Kind::kLevel) {
+				return a_negated ? Text::kOperatorNotBetween : Text::kOperatorBetween;
+			}
 			if (a_kind == Kind::kFaction) {
 				if (a_several) {
 					return a_negated ? Text::kOperatorInNoneOf : Text::kOperatorInAnyOf;
@@ -154,6 +159,78 @@ namespace CaptureWindow::Internal
 			return ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + a_width <= a_right;
 		}
 
+		// What a Level dropdown shows for `a_level`: the number, or Max for no maximum.
+		std::string LevelText(std::uint16_t a_level)
+		{
+			return a_level == GroupRules::kNoMaxLevel ? Strings::Get(Text::kLevelNoMax) : std::to_string(a_level);
+		}
+
+		// How wide a Level dropdown is: as its widest choice, the highest level or Max.
+		float LevelDropdownWidth()
+		{
+			const Theme::FieldStyle style{ .filled = true };
+			return (std::max)(Theme::DropdownWidth(LevelText(GroupRules::kMaxLevel).c_str(), style),
+				Theme::DropdownWidth(LevelText(GroupRules::kNoMaxLevel).c_str(), style));
+		}
+
+		// A dropdown of the levels 1 to GroupRules::kMaxLevel, `a_level` its choice; with
+		// `a_offerNoMax`, Max (GroupRules::kNoMaxLevel) first. Returns true when another was chosen.
+		bool DrawLevelDropdown(const char* a_id, std::uint16_t& a_level, bool a_offerNoMax)
+		{
+			const Theme::FieldStyle style{ .filled = true };
+			ImGui::SetNextItemWidth(LevelDropdownWidth());
+			const bool open = Theme::BeginCombo(a_id, ImGuiComboFlags_HeightLarge, style);
+			bool       changed = false;
+			const auto offer = [&a_level, &changed](std::uint16_t a_choice) {
+				bool chosen = a_choice == a_level;
+				if (Theme::DropdownRow(LevelText(a_choice).c_str(), &chosen, false) && a_choice != a_level) {
+					a_level = a_choice;
+					changed = true;
+				}
+			};
+			if (open) {
+				if (a_offerNoMax) {
+					offer(GroupRules::kNoMaxLevel);
+				}
+				for (std::uint16_t level = 1; level <= GroupRules::kMaxLevel; ++level) {
+					offer(level);
+				}
+			}
+			Theme::EndCombo(open, LevelText(a_level).c_str(), style);
+			return changed;
+		}
+
+		// `[10] and [30]`, a Level row's range; a bound chosen past the other takes it along, so
+		// the minimum never goes above the maximum. Returns true when a bound was changed.
+		bool DrawLevelRange(GroupRules::Row& a_row)
+		{
+			const auto crossed = [&a_row] { return a_row.maxLevel != GroupRules::kNoMaxLevel && a_row.maxLevel < a_row.minLevel; };
+			bool       changed = false;
+			if (DrawLevelDropdown("##min", a_row.minLevel, false)) {
+				if (crossed()) {
+					a_row.maxLevel = a_row.minLevel;
+				}
+				changed = true;
+			}
+			ImGui::SameLine();
+			AlignTextToField();
+			ImGui::TextUnformatted(Strings::Get(Text::kTimeRangeAnd));
+			ImGui::SameLine();
+			if (DrawLevelDropdown("##max", a_row.maxLevel, true)) {
+				if (crossed()) {
+					a_row.minLevel = a_row.maxLevel;
+				}
+				changed = true;
+			}
+			return changed;
+		}
+
+		float LevelRangeWidth()
+		{
+			const float spacing = ImGui::GetStyle().ItemSpacing.x;
+			return LevelDropdownWidth() * 2.0f + ImGui::CalcTextSize(Strings::Get(Text::kTimeRangeAnd)).x + spacing * 2.0f;
+		}
+
 		// The hover of a form's row: over its ×, what the × removes; over the rest, that its plugin
 		// is not loaded, or its choice's tip.
 		void ShowFormTip(const State& a_state, Kind a_kind, const GroupRules::Form& a_form, Theme::RemovableRowPart a_hovered)
@@ -201,8 +278,8 @@ namespace CaptureWindow::Internal
 
 		// One condition: its heading (the kind's name, its help on the (?), a Remove link at the
 		// line's right end, `a_lineRight`), then its line: the subject, the operator and a Sex
-		// row's values, which go under the line when they do not fit it; a Faction or Race row
-		// lists its forms under the line (DrawFormList).
+		// row's values or a Level row's range, which go under the line when they do not fit it; a
+		// Faction or Race row lists its forms under the line (DrawFormList).
 		ConditionEdit DrawConditionRow(const State& a_state, GroupCondition& a_condition, float a_lineRight)
 		{
 			constexpr float kListIndent = 16.0f;  // pixels at 1080p, what sits under the line in from its left
@@ -235,6 +312,17 @@ namespace CaptureWindow::Internal
 				if (under) {
 					ImGui::Unindent(indent);
 				}
+			} else if (row.kind == Kind::kLevel) {
+				const bool under = !FitsOnLine(LevelRangeWidth(), a_lineRight);
+				if (under) {
+					ImGui::Indent(indent);
+				} else {
+					ImGui::SameLine();
+				}
+				changed = DrawLevelRange(row) || changed;
+				if (under) {
+					ImGui::Unindent(indent);
+				}
 			} else {
 				ImGui::Indent(indent);
 				changed = DrawFormList(a_state, a_condition, addForm) || changed;
@@ -252,8 +340,8 @@ namespace CaptureWindow::Internal
 		// --- Editor -----------------------------------------------------------
 
 		// Add Condition...: a dropdown of the kinds in kKinds' order, closed by a choice; returns
-		// the one chosen. Sex and Race are greyed once a condition has them, as a group has one of
-		// each at most (GroupRules::ParseRows). As wide as its widest kind needs.
+		// the one chosen. Sex, Race and Level are greyed once a condition has them, as a group has
+		// one of each at most (GroupRules::ParseRows). As wide as its widest kind needs.
 		std::optional<Kind> DrawAddCondition(const std::vector<GroupCondition>& a_conditions)
 		{
 			const char*             label = Strings::Get(Text::kAddCondition);
@@ -321,7 +409,7 @@ namespace CaptureWindow::Internal
 				form.conditions.push_back({ .row = { .kind = *kind } });
 				changed = true;
 				// A Faction or Race row starts empty, so its Add link is pressed for the user.
-				if (*kind != Kind::kSex) {
+				if (GroupRules::HasForms(*kind)) {
 					form.pickerRow = static_cast<int>(form.conditions.size() - 1);
 					a_addForm = true;
 				}
@@ -342,7 +430,7 @@ namespace CaptureWindow::Internal
 				return nullptr;
 			}
 			auto& condition = form.conditions[static_cast<std::size_t>(form.pickerRow)];
-			return condition.row.kind == Kind::kSex ? nullptr : &condition;
+			return GroupRules::HasForms(condition.row.kind) ? &condition : nullptr;
 		}
 
 		const char* PickerPopupOf(Kind a_kind)
