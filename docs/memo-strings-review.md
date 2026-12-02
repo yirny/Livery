@@ -428,7 +428,7 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kOutfitList | 右ペインの見出し（(?) 付き） | Outfit List | 衣装一覧 |  |
-| kOutfitListHelp | ↑のツールチップ | Drag an outfit onto a situation to add it, or between outfits to set its position.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to see its items. | 衣装をシチュエーションにドラッグすると追加され、衣装の間にドラッグすると位置が決まります。⏎ 別のシチュエーションにドラッグすると移動し、ここに戻すと外れます。⏎ 衣装をクリックすると、アイテムを確認できます。 | 3行 |
+| kOutfitListHelp | ↑のツールチップ | Drag an outfit onto a situation to add it, or between outfits to set its position.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to preview it, or its arrow to see its items. | 衣装をシチュエーションにドラッグすると追加され、衣装の間にドラッグすると位置が決まります。⏎ 別のシチュエーションにドラッグすると移動し、ここに戻すと外れます。⏎ 衣装をクリックするとプレビューされ、矢印をクリックするとアイテムを確認できます。 | 3行 |
 
 ### Edit situation ポップアップ：Default の説明
 
