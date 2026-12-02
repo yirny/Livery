@@ -132,23 +132,10 @@
 	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
 	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
 	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                         \
-	X(kApplyTooltip, "Dress {0} in the selected items.")                                                                                                 \
-	X(kApplyTooltipMove, "Dress {0} in the selected items.\nItems from your inventory move to {0}.")                                                     \
-	X(kApplyTooltipCopy, "Dress {0} in the selected items.\n{0} gets a new copy of each item from your inventory; yours stay with you.")                 \
-	X(kApplyTooltipGroup, "Set the selected items as this group's default outfit.\nItems that are not a saved outfit are saved to the Wardrobe first.")  \
-	X(kApplyTooltipNothing, "Unequip every item {0} wears.")                                                                                             \
-	X(kUpdateWithSelected, "Update {0} with the selected items?")                                                                                        \
-	X(kWornForSituation, "This is {0}'s {1} outfit.")                                                                                                    \
-	X(kApplyOnly, "Apply Only")                                                                                                                          \
-	X(kApplyOnlyHelpRow, "Dresses {0} in the selected items without adding them to the Wardrobe.")                                                       \
-	X(kApplyOnlyReplacesFor, "{1} is no longer {0}'s {2} outfit, but stays in the Wardrobe.")                                                            \
-	X(kApplyOnlyReplacesDefault, "{1} is no longer {0}'s default outfit, but stays in the Wardrobe.")                                                    \
-	X(kApplyInsteadOf, "Dress {0} in the selected items instead of {1}?")                                                                                \
 	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                          \
 	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
 	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
-	X(kApplyYourChanges, "Apply your changes?")                                                                                                          \
 	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \

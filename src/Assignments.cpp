@@ -24,7 +24,7 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetLayerExcludedOn / TakeOffLayerOn / SetAdjustment / SetAdjustmentAway / WearTicks / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
+//                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
@@ -124,7 +124,7 @@ namespace
 		// the poll watches them (ActorsWithSituations), and their next dressing runs even in what
 		// is due (WearFor). Any dressing clears it (Wear).
 		bool pending = false;
-		// The Dress page's temporary change to what the rows put on (SetAdjustment); none while it
+		// The Dress page's temporary change to what the rows put on (WearTicks, WearTicksAway); none while it
 		// names no item (HasAdjustment). A dressing of what it was made for puts it on again, any
 		// other erases it (Wear). It keeps no record alive (IsEmpty), and the player has none.
 		OutfitRows::Adjustment adjustment;
@@ -2716,17 +2716,6 @@ namespace Assignments
 		SyncManaged();
 	}
 
-	bool SetAdjustment(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment)
-	{
-		auto* assignment = FindAssignment(a_actor);
-		if (!assignment || a_actor == kPlayerRef ||
-			!OutfitRows::IsFor(a_adjustment, assignment->worn, assignment->wornOutfit, assignment->layerRow, assignment->layer)) {
-			return false;
-		}
-		assignment->adjustment = a_adjustment;
-		return true;
-	}
-
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment)
 	{
 		auto* assignment = FindAssignment(a_actor);
@@ -2779,7 +2768,7 @@ namespace Assignments
 		OutfitRows::SetTicks(adjustment, WornRowsArmor(*assignment, a_actor), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		assignment->adjustment = std::move(adjustment);
 		Refresh(a_actor, a_leaveOut);
-		// Contract: the player keeps no adjustment (SetAdjustment): theirs dressed them once, and
+		// Contract: the player keeps no adjustment (SetAdjustmentAway refuses them too): theirs dressed them once, and
 		// their next dressing wears what the rows put on.
 		if (auto* again = player ? FindAssignment(id) : nullptr) {
 			again->adjustment = {};
@@ -2846,65 +2835,6 @@ namespace Assignments
 		// end before the Refresh that dresses them; that dressing ends it if nothing goes on.
 		SyncManaged();
 		return picks;
-	}
-
-	bool SetLayerExcludedOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer, const std::vector<RE::FormID>& a_excluded)
-	{
-		auto* assignment = FindAssignment(a_actor);
-		if (!assignment || a_layer == 0) {
-			return false;
-		}
-		auto& row = assignment->rows[RowOf(a_row)];
-		if (std::ranges::find(row.outfits, a_layer) == row.outfits.end()) {
-			return false;  // SetExcluded's contract: the outfit is on the row
-		}
-		const auto before = row.excluded;
-		OutfitRows::SetExcluded(row, a_layer, a_excluded);
-		if (row.excluded == before) {
-			return false;
-		}
-		if (LeaveGroups(*assignment)) {
-			SyncManaged();
-		}
-		return true;
-	}
-
-	bool SetLayerExcluded(RE::FormID a_actor, const std::vector<RE::FormID>& a_excluded)
-	{
-		const auto* assignment = FindAssignment(a_actor);
-		if (!assignment || assignment->layer == 0 || !assignment->layerRow || assignment->pieces.empty()) {
-			return false;
-		}
-		return SetLayerExcludedOn(a_actor, *assignment->layerRow, assignment->layer, a_excluded);
-	}
-
-	bool TakeOffLayerOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer)
-	{
-		auto* assignment = FindAssignment(a_actor);
-		if (!assignment || a_layer == 0) {
-			return false;
-		}
-		auto& row = assignment->rows[RowOf(a_row)];
-		if (row.random) {
-			// The next dressing keeps it (LayerFor) while the row stays the layer row, as a draw of none.
-			assignment->layerRow = a_row;
-			assignment->layer = 0;
-		} else {
-			OutfitRows::Take(row, a_layer);
-		}
-		if (LeaveGroups(*assignment)) {
-			SyncManaged();
-		}
-		return true;
-	}
-
-	bool TakeOffLayer(RE::FormID a_actor)
-	{
-		const auto* assignment = FindAssignment(a_actor);
-		if (!assignment || assignment->layer == 0 || !assignment->layerRow || assignment->pieces.empty()) {
-			return false;
-		}
-		return TakeOffLayerOn(a_actor, *assignment->layerRow, assignment->layer);
 	}
 
 	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks)

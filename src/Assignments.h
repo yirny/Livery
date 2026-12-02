@@ -88,28 +88,14 @@ namespace Assignments
 	// Contract: game thread.
 	void MarkPending(RE::FormID a_actor);
 
-	// SetLayerExcluded and TakeOffLayer for layer `a_layer` on row `a_row`, the one AtDefaultOf
-	// shows, not the one they wear now. TakeOffLayerOn on a random row records a draw of none for
-	// that row, which their next dressing keeps while it stays their layer row.
-	// Contract: game thread; their 3D is not loaded. After true AssignAway, ChangeAway or
-	// MarkPending follows, so their next dressing runs even in what is due.
-	bool SetLayerExcludedOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer, const std::vector<RE::FormID>& a_excluded);
-	bool TakeOffLayerOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer);
-
-	// The Dress page's temporary change to what their rows put on (docs/memo-realtime-dress.md):
-	// from now on a dressing of what `a_adjustment` was made for (OutfitRows::IsFor) wears its
-	// added items, those that are loaded, over the rows' and leaves its left-off items and
-	// whatever shares a body slot with an added one off; a dressing of another base, layer or row
-	// erases it. One naming no item ends theirs. Kept in the co-save (record ADJS). Nobody is
-	// dressed here, and a group's member stays a member. Returns whether it was set: false for
-	// the player, who has none, an actor Livery does not dress, or one made for something else
-	// than they wear now.
-	// Contract: game thread. A dressing that runs even in what is due follows (Refresh).
-	bool SetAdjustment(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
-
-	// SetAdjustment for an NPC whose 3D is not loaded, made for what AtDefaultOf shows, not for
-	// what they wear now: the record waits for a dressing (MarkPending), which wears it when that
-	// is what is due then and erases it otherwise.
+	// The Dress page's temporary change to what their rows put on (docs/memo-realtime-dress.md)
+	// for an NPC whose 3D is not loaded, made for what AtDefaultOf shows, not for what they wear
+	// now: from their next dressing, when that is what is due then, it wears its added items, those
+	// that are loaded, over the rows' and leaves its left-off items and whatever shares a body slot
+	// with an added one off; a dressing of another base, layer or row erases it. One naming no
+	// item ends theirs. Kept in the co-save (record ADJS). The record waits for a dressing
+	// (MarkPending); nobody is dressed here, and a group's member stays a member. Returns whether
+	// it was set: false for the player, who has none, or an actor Livery does not dress.
 	// Contract: game thread; their 3D is not loaded.
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
 
@@ -155,22 +141,6 @@ namespace Assignments
 	// Contract: game thread.
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows);
 
-	// From now on the layer they wear leaves `a_excluded` (armor FormIDs) off on the row it is
-	// from (OutfitRows::Exclusion), all its items worn with none. Nobody is dressed here: their
-	// next dressing wears it so. Returns whether that changed anything; false too while they
-	// wear no layer. The Dress page's Apply, by the ticks of the layer's items.
-	// Contract: game thread.
-	bool SetLayerExcluded(RE::FormID a_actor, const std::vector<RE::FormID>& a_excluded);
-
-	// From now on the layer they wear is off: random off, it leaves the row it is from
-	// (OutfitRows::Take); random on, that row's draw becomes none, kept as a draw of none is
-	// while the row stays their layer row. Nobody is dressed here. Returns whether that changed
-	// anything; false too while they wear no layer. The Dress page's Apply with every item of the
-	// layer unticked.
-	// Contract: game thread. After true a dressing that runs even in what is due follows (Refresh,
-	// Change): the record already says none for a random row, so the poll would not take it off.
-	bool TakeOffLayer(RE::FormID a_actor);
-
 	// Dresses them anew for their situations now, even in the outfit they already wear, so a
 	// library outfit whose pieces just changed goes on at once; a random row keeps its pick
 	// while it is on the list, or with `a_picks` (SetRows, PickAnother) the rows they wear wear
@@ -206,8 +176,8 @@ namespace Assignments
 	// --- NPC groups' members (docs/npc-groups.md §6) ---
 	// A member is an NPC dressed by the groups they fit, not by the user: their rows are the
 	// groups' merged rows (GroupMerge), no HUD message tells of their dressings, and the first
-	// change the user makes to them by hand (Assign, Change, SetRows, SetLayerExcluded,
-	// TakeOffLayer) makes the record the user's, which no group touches again.
+	// change the user makes to them by hand (Assign, Change, SetRows) makes the record the
+	// user's, which no group touches again.
 
 	// Whether anyone is a member. Any thread.
 	bool HasMembers();
