@@ -825,3 +825,93 @@ TEST_CASE("WithoutGone and KeepGone keep a row's pieces", "[rows][pieces]")
 	CHECK(shown.pieces == Ids{ 0x800 });
 	CHECK(OutfitRows::KeepGone(shown, stored, known) == stored);
 }
+
+namespace
+{
+	// In the adjustment tests each piece is its slot mask, and its armor FormID too.
+	std::uint32_t Self(std::uint32_t a_piece)
+	{
+		return a_piece;
+	}
+}
+
+TEST_CASE("IsFor matches the base row and outfit and the layer row and layer", "[rows][adjustment]")
+{
+	const OutfitRows::Adjustment adjustment{ .row = Situation::kTown, .outfit = 1, .layerRow = Situation::kDefault, .layer = 101 };
+	CHECK(OutfitRows::IsFor(adjustment, Situation::kTown, 1, Situation::kDefault, 101));
+	CHECK_FALSE(OutfitRows::IsFor(adjustment, Situation::kDefault, 1, Situation::kDefault, 101));
+	CHECK_FALSE(OutfitRows::IsFor(adjustment, Situation::kTown, 2, Situation::kDefault, 101));
+	CHECK_FALSE(OutfitRows::IsFor(adjustment, Situation::kTown, 1, Situation::kTown, 101));
+	CHECK_FALSE(OutfitRows::IsFor(adjustment, Situation::kTown, 1, std::nullopt, 0));
+	CHECK_FALSE(OutfitRows::IsFor(adjustment, Situation::kTown, 1, Situation::kDefault, 0));  // a draw of none
+
+	const OutfitRows::Adjustment noLayer{ .outfit = 1 };
+	CHECK(OutfitRows::IsFor(noLayer, Situation::kDefault, 1, std::nullopt, 0));
+	CHECK_FALSE(OutfitRows::IsFor(noLayer, Situation::kDefault, 1, Situation::kDefault, 0));
+}
+
+TEST_CASE("SetTicks adds the ticked items not due and leaves off the due ones unticked", "[rows][adjustment]")
+{
+	OutfitRows::Adjustment adjustment{ .added = { 0x40 }, .leftOff = { 0x80 } };
+	OutfitRows::SetTicks(adjustment, Ids{ 0x1, 0x2, 0x4 }, Ids{ 0x20, 0x2, 0x10 }, Self);
+	CHECK(adjustment.added == Ids{ 0x20, 0x10 });  // in the order ticked
+	CHECK(adjustment.leftOff == Ids{ 0x1, 0x4 });
+
+	OutfitRows::SetTicks(adjustment, Ids{ 0x1, 0x2 }, Ids{ 0x2, 0x1 }, Self);  // as the rows put them on
+	CHECK(adjustment.added.empty());
+	CHECK(adjustment.leftOff.empty());
+
+	OutfitRows::SetTicks(adjustment, Ids{ 0x1 }, Ids{}, Self);
+	CHECK(adjustment.leftOff == Ids{ 0x1 });
+}
+
+TEST_CASE("Adjusted puts the added items first and leaves off what they cover or the adjustment names", "[rows][adjustment]")
+{
+	const Ids due{ 0b0001, 0b0110, 0b1000 };  // a helmet, a cuirass taking the forearms, boots
+	CHECK(OutfitRows::Adjusted(due, Ids{}, Ids{}, Self, Self) == due);
+	CHECK(OutfitRows::Adjusted(due, Ids{}, Ids{ 0b1000 }, Self, Self) == Ids{ 0b0001, 0b0110 });
+	// Gloves push the cuirass off; a hood, the helmet.
+	CHECK(OutfitRows::Adjusted(due, Ids{ 0b0010 }, Ids{}, Self, Self) == Ids{ 0b0010, 0b0001, 0b1000 });
+	CHECK(OutfitRows::Adjusted(due, Ids{ 0b10000, 0b100001 }, Ids{ 0b1000 }, Self, Self) == Ids{ 0b10000, 0b100001, 0b0110 });
+	// Over Nothing.
+	CHECK(OutfitRows::Adjusted(Ids{}, Ids{ 0b0001 }, Ids{}, Self, Self) == Ids{ 0b0001 });
+}
+
+TEST_CASE("ExcludedByTicks writes nothing while no item of the outfit is ticked", "[rows][adjustment]")
+{
+	const Ids outfit{ 0b0001, 0b0010 };
+	CHECK_FALSE(OutfitRows::ExcludedByTicks(outfit, Ids{ 0b0010 }, Ids{}, Self, Self).has_value());
+	CHECK_FALSE(OutfitRows::ExcludedByTicks(outfit, Ids{}, Ids{ 0b0100 }, Self, Self).has_value());  // another item only
+	CHECK_FALSE(OutfitRows::ExcludedByTicks(outfit, Ids{}, Ids{ 0b0011 }, Self, Self).has_value());  // one covering both
+}
+
+TEST_CASE("ExcludedByTicks leaves off the unticked items nothing covers, as ticked now", "[rows][adjustment]")
+{
+	const Ids outfit{ 0b0001, 0b0010, 0b0100 };
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{}, Ids{ 0b0001, 0b0010, 0b0100 }, Self, Self) == Ids{});
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{}, Ids{ 0b0010 }, Self, Self) == Ids{ 0b0001, 0b0100 });
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{ 0b0001 }, Ids{ 0b0001, 0b0010 }, Self, Self) == Ids{ 0b0100 });  // ticked again: worn
+	// An item no longer in the outfit, or not loaded, is not kept.
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{ 0b1000 }, Ids{ 0b0001, 0b0010, 0b0100 }, Self, Self) == Ids{});
+}
+
+TEST_CASE("ExcludedByTicks keeps an item another ticked piece covers as it was", "[rows][adjustment]")
+{
+	const Ids outfit{ 0b0001, 0b0010, 0b0100 };  // a helmet, gloves, a cuirass
+	// A hat over the helmet: the helmet stays worn on the row, or left off when it was.
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{}, Ids{ 0b10001, 0b0010, 0b0100 }, Self, Self) == Ids{});
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{ 0b0001 }, Ids{ 0b10001, 0b0010, 0b0100 }, Self, Self) == Ids{ 0b0001 });
+	// Another item of the outfit covers nothing of it: the unticked one is left off.
+	CHECK(OutfitRows::ExcludedByTicks(Ids{ 0b0001, 0b0011 }, Ids{}, Ids{ 0b0011 }, Self, Self) == Ids{ 0b0001 });
+}
+
+TEST_CASE("ExcludedByTicks reads a base and the layer over it alike", "[rows][adjustment]")
+{
+	const Ids base{ 0b0001, 0b0100, 0b10000 };  // a helmet, a cuirass, a cloak
+	const Ids layer{ 0b100001, 0b110000 };      // a hood, a cloak
+	const Ids ticked{ 0b100001, 0b0100 };       // the layer's hood, the base's cuirass
+	// The hood covers the helmet, which the base keeps as it was; the layer's cloak unticked
+	// covers nothing now, so the base's cloak beneath it is left off too.
+	CHECK(OutfitRows::ExcludedByTicks(base, Ids{}, ticked, Self, Self) == Ids{ 0b10000 });
+	CHECK(OutfitRows::ExcludedByTicks(layer, Ids{}, ticked, Self, Self) == Ids{ 0b110000 });
+}

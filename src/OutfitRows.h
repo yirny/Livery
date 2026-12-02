@@ -13,7 +13,8 @@
 // An actor's rows (docs/situation-management-ui.md §1): the Default and one per situation,
 // each a list of library outfits, a random flag, the base and the layer worn with random off,
 // the items each outfit leaves off for this actor, each outfit's selection chance, and the
-// items not in the Wardrobe worn in place of a base.
+// items not in the Wardrobe worn in place of a base; and the Dress page's temporary change to
+// what they put on (Adjustment).
 // Assignments keeps them in the co-save and the capture window shows them; the rules here
 // need no game, so the unit tests reach them.
 //
@@ -616,5 +617,108 @@ namespace OutfitRows
 			return Situations::Situation::kDefault;
 		}
 		return std::nullopt;
+	}
+
+	// A temporary change to what the actor's rows put on, made on the Dress page
+	// (docs/memo-realtime-dress.md): items worn over them and items of theirs left off for now.
+	// It holds while a dressing puts on what it was made for, the same base row and outfit and
+	// the same layer row and layer (IsFor); a dressing of anything else drops it.
+	struct Adjustment
+	{
+		Situations::Situation                row = Situations::Situation::kDefault;  // the base's row
+		std::uint32_t                        outfit = 0;                             // the base: a library outfit, Nothing, or 0 for none or the row's pieces
+		std::optional<Situations::Situation> layerRow;                               // nullopt while no row has a layer
+		std::uint32_t                        layer = 0;                              // 0 for none
+		std::vector<std::uint32_t>           added;                                  // armor FormIDs worn over what the rows put on, in the order ticked
+		std::vector<std::uint32_t>           leftOff;                                // armor FormIDs of what the rows put on left off
+
+		friend bool operator==(const Adjustment&, const Adjustment&) = default;
+	};
+
+	// Whether `a_adjustment` was made for a dressing of this base and layer.
+	inline bool IsFor(const Adjustment& a_adjustment, Situations::Situation a_row, std::uint32_t a_outfit, std::optional<Situations::Situation> a_layerRow, std::uint32_t a_layer)
+	{
+		return a_adjustment.row == a_row && a_adjustment.outfit == a_outfit && a_adjustment.layerRow == a_layerRow && a_adjustment.layer == a_layer;
+	}
+
+	// Sets `a_adjustment`'s items so that it turns `a_due`, what the rows put on, into `a_ticked`
+	// (armor FormIDs by `a_armorOf`): the ticked pieces not due are added, in their order, and the
+	// due ones not ticked are left off.
+	template <class Piece, class ArmorOf>
+	void SetTicks(Adjustment& a_adjustment, const std::vector<Piece>& a_due, const std::vector<Piece>& a_ticked, ArmorOf&& a_armorOf)
+	{
+		const auto notIn = [&a_armorOf](const std::vector<Piece>& a_from, const std::vector<Piece>& a_in) {
+			std::vector<std::uint32_t> armor;
+			for (const auto& piece : a_from) {
+				const auto id = a_armorOf(piece);
+				if (std::ranges::none_of(a_in, [&](const Piece& a_other) { return a_armorOf(a_other) == id; })) {
+					armor.push_back(id);
+				}
+			}
+			return armor;
+		};
+		a_adjustment.added = notIn(a_ticked, a_due);
+		a_adjustment.leftOff = notIn(a_due, a_ticked);
+	}
+
+	// `a_due`, what the rows put on, adjusted: `a_added` (the adjustment's added items that are
+	// loaded) first, then the due pieces that `a_leftOff` (armor FormIDs by `a_armorOf`) does not
+	// name and no added piece shares a body slot (`a_slotsOf`, a mask) with, as equipping that
+	// piece would push them off.
+	template <class Piece, class ArmorOf, class SlotsOf>
+	std::vector<Piece> Adjusted(const std::vector<Piece>& a_due, const std::vector<Piece>& a_added, const std::vector<std::uint32_t>& a_leftOff, ArmorOf&& a_armorOf,
+		SlotsOf&& a_slotsOf)
+	{
+		std::uint32_t taken = 0;
+		for (const auto& piece : a_added) {
+			taken |= a_slotsOf(piece);
+		}
+		auto adjusted = a_added;
+		for (const auto& piece : a_due) {
+			if ((a_slotsOf(piece) & taken) == 0 && std::ranges::find(a_leftOff, a_armorOf(piece)) == a_leftOff.end()) {
+				adjusted.push_back(piece);
+			}
+		}
+		return adjusted;
+	}
+
+	// The items an outfit (`a_outfit`, its loaded pieces) is to leave off on its row by the ticks
+	// `a_ticked` (armor FormIDs by `a_armorOf`), ascending: a ticked item never; an unticked one
+	// that no ticked piece outside the outfit shares a body slot (`a_slotsOf`, a mask) with,
+	// always; one such a piece covers, as `a_excluded` (ExcludedOf) had it, since its tick shows
+	// only that the other piece pushed it off. The same for a base under a layer as for the layer.
+	// nullopt when no item of the outfit is ticked: nothing is written, and the next dressing
+	// wears the outfit as before.
+	template <class Piece, class ArmorOf, class SlotsOf>
+	std::optional<std::vector<std::uint32_t>> ExcludedByTicks(const std::vector<Piece>& a_outfit, const std::vector<std::uint32_t>& a_excluded, const std::vector<Piece>& a_ticked,
+		ArmorOf&& a_armorOf, SlotsOf&& a_slotsOf)
+	{
+		const auto has = [&a_armorOf](const std::vector<Piece>& a_pieces, std::uint32_t a_armor) {
+			return std::ranges::any_of(a_pieces, [&](const Piece& a_piece) { return a_armorOf(a_piece) == a_armor; });
+		};
+		std::uint32_t covered = 0;  // the slots of the ticked pieces outside the outfit
+		bool          anyTicked = false;
+		for (const auto& piece : a_ticked) {
+			if (has(a_outfit, a_armorOf(piece))) {
+				anyTicked = true;
+			} else {
+				covered |= a_slotsOf(piece);
+			}
+		}
+		if (!anyTicked) {
+			return std::nullopt;
+		}
+		std::vector<std::uint32_t> excluded;
+		for (const auto& piece : a_outfit) {
+			const auto id = a_armorOf(piece);
+			if (has(a_ticked, id)) {
+				continue;
+			}
+			if ((a_slotsOf(piece) & covered) == 0 || std::ranges::find(a_excluded, id) != a_excluded.end()) {
+				excluded.push_back(id);
+			}
+		}
+		std::ranges::sort(excluded);
+		return excluded;
 	}
 }
