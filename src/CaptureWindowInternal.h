@@ -108,14 +108,18 @@ namespace CaptureWindow::Internal
 
 	// What an outfit row of the Situations page carries while it is dragged (OfferOutfitDrag).
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
-	// A button of a centred row: its label and the icon before it, if any (Theme::Button).
+	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
+	// outfit's icon after it (`after`, Theme::Button(label, icon)).
 	struct RowButton
 	{
 		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone) :
 			label(a_label), icon(a_icon) {}
+		RowButton(const char* a_label, const Theme::RowIcon* a_after) :
+			label(a_label), after(a_after) {}
 
-		const char*        label;
-		Theme::HeadingIcon icon;
+		const char*           label;
+		Theme::HeadingIcon    icon = Theme::HeadingIcon::kNone;
+		const Theme::RowIcon* after = nullptr;
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf), in order, with the hover
@@ -634,7 +638,7 @@ namespace CaptureWindow::Internal
 	void                                 ShowClippedTip(bool a_standIn = false);                              // the list row's text cut short, as a tooltip of its own
 	std::string                          AfterClippedText(const std::string& a_tip, bool a_standIn = false);  // `a_tip` after the row's text cut short
 	std::string                          AfterClippedText(const char* a_tip, bool a_standIn = false);         // for a text constant (Strings::Ref)
-	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone);
+	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr);
 	float                                ButtonRowWidth(std::initializer_list<RowButton> a_buttons);
 	void                                 CentreButtonRow(std::initializer_list<RowButton> a_buttons);
 	float                                ButtonRowGap();

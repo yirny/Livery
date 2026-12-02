@@ -826,11 +826,12 @@ namespace CaptureWindow::Internal
 
 	// A button greyed out while `a_reason` is set, which shows on hover or keyboard focus
 	// (FocusStandIn); a plain Theme::Button otherwise, with `a_tooltip` (if any) on hover and
-	// `a_icon` (if any) before its label. Returns true when clicked while enabled.
-	bool ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip, Theme::HeadingIcon a_icon)
+	// `a_icon` (if any) before its label, or the outfit icon `a_after` (if any) after it.
+	// Returns true when clicked while enabled.
+	bool ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip, Theme::HeadingIcon a_icon, const Theme::RowIcon* a_after)
 	{
 		ImGui::BeginDisabled(a_reason != nullptr);
-		const bool clicked = Theme::Button(a_icon, a_label);
+		const bool clicked = a_after ? Theme::Button(a_label, *a_after) : Theme::Button(a_icon, a_label);
 		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		ImGui::EndDisabled();
 		if (a_reason && FocusStandIn(a_label)) {
@@ -857,7 +858,7 @@ namespace CaptureWindow::Internal
 	{
 		float width = ImGui::GetStyle().ItemSpacing.x * static_cast<float>(a_buttons.size() - 1);
 		for (const auto& button : a_buttons) {
-			width += Theme::ButtonWidth(button.icon, button.label);
+			width += button.after ? Theme::ButtonWidth(button.label, *button.after) : Theme::ButtonWidth(button.icon, button.label);
 		}
 		return width;
 	}
@@ -2295,15 +2296,24 @@ namespace CaptureWindow::Internal
 		return ReasonIf(ticked == OutfitAt(a_state, worn).pieces, Strings::Get(Text::kNoChanges));
 	}
 
-	// The Dress page's Update, where Apply is for a target the ticks dress (Request::onDressTicks):
-	// greyed with its reason (UpdateReason), else `Update X with the equipped items.` on hover, X
-	// the outfit they wear. Returns true when pressed.
-	bool DrawUpdateButton(const State& a_state)
+	// The icon after the Dress page's Update: that of the library outfit they wear, none while
+	// they wear no library outfit.
+	std::optional<Theme::RowIcon> UpdateIcon(const State& a_state)
+	{
+		const int worn = WornOutfitIndex(a_state);
+		return worn < 0 ? std::nullopt : std::optional(RowIconOf(OutfitAt(a_state, worn)));
+	}
+
+	// The Dress page's Update, where Apply is for a target the ticks dress (Request::onDressTicks),
+	// with `a_icon` (UpdateIcon) after its label: greyed with its reason (UpdateReason), else
+	// `Update X with the equipped items.` on hover, X the outfit they wear. Returns true when
+	// pressed.
+	bool DrawUpdateButton(const State& a_state, const Theme::RowIcon* a_icon)
 	{
 		const char* label = Strings::Get(Text::kUpdate);
 		std::string problem;
 		const char* reason = UpdateReason(a_state, problem);
-		const bool  update = ReasonButton(label, reason);
+		const bool  update = ReasonButton(label, reason, nullptr, Theme::HeadingIcon::kNone, a_icon);
 		if (!reason && ImGui::IsItemHovered()) {
 			Theme::BeginTooltip();
 			RunLine(Text::kUpdateWornTooltip, { OutfitRun(OutfitAt(a_state, WornOutfitIndex(a_state))) });
@@ -2325,10 +2335,12 @@ namespace CaptureWindow::Internal
 		const char* exitLabel = Strings::Get(Text::kExit);
 		const bool  saveOnly = a_state.request.saveOnly;
 		const bool  updates = !saveOnly && a_state.request.onDressTicks && a_state.request.onUpdateWorn;
+		const auto  updateIcon = updates ? UpdateIcon(a_state) : std::nullopt;
+		const auto* afterUpdate = updateIcon ? &*updateIcon : nullptr;
 		if (saveOnly) {
 			BeginButtonRow({ { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		} else if (updates) {
-			BeginButtonRow({ Strings::Get(Text::kUpdate), { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
+			BeginButtonRow({ { Strings::Get(Text::kUpdate), afterUpdate }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		} else {
 			BeginButtonRow({ { applyLabel, Theme::HeadingIcon::kDressedForm }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		}
@@ -2340,7 +2352,7 @@ namespace CaptureWindow::Internal
 		bool        apply = false;
 		bool        update = false;
 		if (updates) {
-			update = DrawUpdateButton(a_state);
+			update = DrawUpdateButton(a_state, afterUpdate);
 			ImGui::SameLine();
 		} else if (!saveOnly) {
 			ImGui::BeginDisabled(!a_state.request.onApply);

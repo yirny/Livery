@@ -50,7 +50,8 @@ The Dress page has no Apply: a tick dresses the actor.
     dressing if the Default is due with the same outfit and layer; otherwise they are dropped.
   - Group: ticks are ignored, with a discard popup on leaving. The Wardrobe page's Apply and
     Save to Wardrobe... give the group its Default.
-- **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour.
+- **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour
+  (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
   Pressed, it updates that outfit with the ticked items, the layer's left out, at once
   (`Library::Update`, no popup but Missing items; CLAUDE.md §2.1), then the ticks go on.
   Greyed without the icon while no library outfit is worn (`No outfit to update.`); greyed with
@@ -111,8 +112,6 @@ stage 7: members with own rows need a lifetime rule for the adjustment.
 - "Dressed for the Default, every item unticked" is temporary in stage 3 (the Default's items
   left off by the adjustment; their own clothes stay); whether it is kept for good is decided
   with stage 6: an empty record is dropped at load today (`IsEmpty`).
-- The Update button's outfit icon after its label: sarrai-common has no button with an outfit
-  icon yet, so it shows `Update` alone.
 - The Player's Inventory heading's help still names Apply (`kPlayerHelpMove`, `kPlayerHelpCopy`).
 - Wording: the Restore button.
 - Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
