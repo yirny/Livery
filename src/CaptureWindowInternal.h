@@ -627,7 +627,10 @@ namespace CaptureWindow::Internal
 	float                                ListHeight(std::size_t a_rows, float a_rowHeight, float a_reserved = 0.0f);
 	float                                ListBottom();
 	void                                 PushListRowSpacing();
-	bool                                 FocusStandIn(const char* a_id);  // a keyboard focus stop over the last item, for a greyed one or text
+	bool                                 FocusStandIn(const char* a_id);                                      // a keyboard focus stop over the last item, for a greyed one or text
+	void                                 ShowClippedTip(bool a_standIn = false);                              // the list row's text cut short, as a tooltip of its own
+	std::string                          AfterClippedText(const std::string& a_tip, bool a_standIn = false);  // `a_tip` after the row's text cut short
+	std::string                          AfterClippedText(const char* a_tip, bool a_standIn = false);         // for a text constant (Strings::Ref)
 	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone);
 	float                                ButtonRowWidth(std::initializer_list<RowButton> a_buttons);
 	void                                 CentreButtonRow(std::initializer_list<RowButton> a_buttons);

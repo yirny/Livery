@@ -139,6 +139,7 @@ namespace CaptureWindow::Internal
 			const float top = ImGui::GetCursorScreenPos().y;
 			const bool  clicked = Theme::OutfitRow(group.name.c_str(), group.key == a_state.groupForm.selected,
 				{ .trailing = group.unable.empty() ? nullptr : group.unable.c_str(), .trailingDim = true }, a_place % 2 == 1, Theme::Grip::kEdge, &kGroupIcon);
+			ShowClippedTip();
 			if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 				const GroupPayload payload{ .group = index };
 				ImGui::SetDragDropPayload(kGroupPayload, &payload, sizeof(payload));

@@ -294,12 +294,14 @@ namespace CaptureWindow::Internal
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, nothing ? nullptr : &icon);  // Nothing has none
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
-		// row says why it puts nothing on, and Nothing's what it does. Theme::BeginTooltip appends
-		// to a mark's tooltip.
+		// row says why it puts nothing on, after its name when that is cut short, and Nothing's
+		// what it does. Theme::BeginTooltip appends to a mark's tooltip.
 		if (outfit.pieces.empty() && ImGui::IsItemHovered()) {
 			Theme::BeginTooltip();
-			ImGui::TextUnformatted(nothing ? Strings::Get(Text::kNothingTip) : kNoLoadedPiece);
+			ImGui::TextUnformatted(nothing ? Strings::Get(Text::kNothingTip) : AfterClippedText(kNoLoadedPiece).c_str());
 			Theme::EndTooltip();
+		} else {
+			ShowClippedTip();
 		}
 		return clicked;
 	}
@@ -516,8 +518,10 @@ namespace CaptureWindow::Internal
 				if (faded) {
 					ImGui::PopStyleVar();
 					if (hovered || focused) {
-						Theme::Tooltip(kNotCarriedHint);
+						Theme::Tooltip(AfterClippedText(kNotCarriedHint, focused).c_str());
 					}
+				} else {
+					ShowClippedTip(focused);
 				}
 			}
 		}
@@ -618,13 +622,19 @@ namespace CaptureWindow::Internal
 				} else if (refused && ImGui::IsItemHovered(locked ? ImGuiHoveredFlags_AllowWhenDisabled : ImGuiHoveredFlags_None)) {
 					Theme::Tooltip(Strings::Format(Text::kNpcOnlyItem, pieces[i].name).c_str());
 				} else if (faded && ImGui::IsItemHovered(locked ? ImGuiHoveredFlags_AllowWhenDisabled : ImGuiHoveredFlags_None)) {
-					Theme::Tooltip(kNotCarriedHint);
+					Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
+				} else {
+					ShowClippedTip();
 				}
 				ImGui::EndDisabled();
 				ImGui::PopStyleVar();
 				// Read only: the keyboard still reaches the row, so the list scrolls.
-				if (locked && FocusStandIn("##row") && faded) {
-					Theme::Tooltip(kNotCarriedHint);
+				if (locked && FocusStandIn("##row")) {
+					if (faded) {
+						Theme::Tooltip(AfterClippedText(kNotCarriedHint, true).c_str());
+					} else {
+						ShowClippedTip(true);
+					}
 				}
 				if (toggled && !locked && (on || ticked > 1)) {
 					QueueMenuSound(kFocusSound);

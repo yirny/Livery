@@ -786,6 +786,7 @@ namespace CaptureWindow::Internal
 			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 			Theme::OutfitRow(a_text, false, {}, false, a_grip, nullptr);
 			ImGui::PopStyleColor();
+			ShowClippedTip();
 		}
 
 		// The Situation List's height with every heading open, capped as ListHeight caps it, and
@@ -1386,9 +1387,11 @@ namespace CaptureWindow::Internal
 				Theme::Tooltip(Strings::Get(a_place ? Text::kRemoveThisLocation : Text::kRemoveThisSpell));
 			} else if (a_hovered == Theme::RemovableRowPart::kRow) {
 				if (a_form.formID == 0) {
-					Theme::Tooltip(Strings::Format(Text::kPluginNotLoaded, a_form.ref.plugin).c_str());
+					Theme::Tooltip(AfterClippedText(Strings::Format(Text::kPluginNotLoaded, a_form.ref.plugin)).c_str());
 				} else if (!a_place) {
-					Theme::Tooltip(SpellTip(a_form, EffectLinesOf(a_request, a_form)).c_str());
+					Theme::Tooltip(AfterClippedText(SpellTip(a_form, EffectLinesOf(a_request, a_form))).c_str());
+				} else {
+					ShowClippedTip();
 				}
 			}
 		}
@@ -1942,6 +1945,7 @@ namespace CaptureWindow::Internal
 						QueueMenuSound(kFocusSound);
 						form.chancesOpen = id == form.chancesOpen ? 0 : id;
 					}
+					ShowClippedTip();
 					if (id == form.chancesOpen) {
 						ImGui::Dummy(ImVec2(0.0f, gap));
 						auto        edited = chance;

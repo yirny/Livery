@@ -788,6 +788,41 @@ namespace CaptureWindow::Internal
 		return ImGui::IsItemFocused() && g.NavCursorVisible && g.NavHighlightItemUnderNav;
 	}
 
+	// A list row's text cut short in full, as a tooltip of its own once the mouse or the focus has
+	// rested on it for ImGui's short delay: the cell under the mouse (Theme::RowClippedText), or
+	// with `a_standIn` the row's name while its FocusStandIn has the focus. Nothing for text
+	// shown whole. Called where the row shows no other tooltip: a mark's or a reason's stands alone.
+	// Contract: right after the row, or with `a_standIn` right after its FocusStandIn, which
+	// returned true and is the last item.
+	void ShowClippedTip(bool a_standIn)
+	{
+		if (!a_standIn) {
+			if (const char* text = Theme::RowClippedText(true)) {
+				Theme::Tooltip(text);
+			}
+		} else if (const char* name = Theme::RowClippedName(); name && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) {
+			Theme::Tooltip(name);
+		}
+	}
+
+	// A row's own tooltip `a_tip` after its text cut short and a blank line, as ShowClippedTip
+	// finds that text, but at once; `a_tip` alone for text shown whole, the text alone for an
+	// empty `a_tip`.
+	// Contract: as ShowClippedTip's.
+	std::string AfterClippedText(const std::string& a_tip, bool a_standIn)
+	{
+		const char* text = a_standIn ? Theme::RowClippedName() : Theme::RowClippedText();
+		if (!text) {
+			return a_tip;
+		}
+		return a_tip.empty() ? std::string(text) : std::format("{}\n\n{}", text, a_tip);
+	}
+
+	std::string AfterClippedText(const char* a_tip, bool a_standIn)
+	{
+		return AfterClippedText(std::string(a_tip), a_standIn);
+	}
+
 	// A button greyed out while `a_reason` is set, which shows on hover or keyboard focus
 	// (FocusStandIn); a plain Theme::Button otherwise, with `a_tooltip` (if any) on hover and
 	// `a_icon` (if any) before its label. Returns true when clicked while enabled.
@@ -1815,13 +1850,19 @@ namespace CaptureWindow::Internal
 				if (const auto* hint = HoveredMarkText(marks)) {
 					Theme::Tooltip(hint->c_str());
 				} else if (faded && ImGui::IsItemHovered()) {
-					Theme::Tooltip(kNotCarriedHint);
+					Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
+				} else {
+					ShowClippedTip();
 				}
 				ImGui::EndDisabled();
 				ImGui::PopStyleVar();
 				// Save only: the keyboard still reaches the row, so the list scrolls.
-				if (locked && FocusStandIn("##row") && faded) {
-					Theme::Tooltip(kNotCarriedHint);
+				if (locked && FocusStandIn("##row")) {
+					if (faded) {
+						Theme::Tooltip(AfterClippedText(kNotCarriedHint, true).c_str());
+					} else {
+						ShowClippedTip(true);
+					}
 				}
 				if (toggled) {
 					QueueMenuSound(kFocusSound);
@@ -3045,8 +3086,10 @@ namespace CaptureWindow::Internal
 				if (faded) {
 					ImGui::PopStyleVar();
 					if (ImGui::IsItemHovered()) {
-						Theme::Tooltip(kNotCarriedHint);
+						Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 					}
+				} else if (!refused) {
+					ShowClippedTip();
 				}
 			}
 		}
