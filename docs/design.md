@@ -131,9 +131,9 @@ gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the 
 with the Default untouched; Apply Only gives the row the ticks, the outfit staying in the
 Wardrobe. Over Nothing it asks too: Apply Only, or Save to Wardrobe.... While the base is picked
 from a random row neither popup offers Apply Only, which would empty that row's list; Save to
-Wardrobe... takes its place beside Update. Save to Wardrobe... opens the Save page's Create tab
-with Create and Apply alone, which saves the ticks as a new outfit and gives it that row with no
-further popup: random off in the base's place, random on added to its list and worn
+Wardrobe... takes its place beside Update. Save to Wardrobe... opens the Save page's Create tab,
+whose Create with Apply Now ticked (Create and Apply) saves the ticks as a new outfit and gives
+it that row with no further popup: random off in the base's place, random on added to its list and worn
 (docs/ui-redesign.md §4). Over items or their own clothes the ticks go on at once. The library
 write comes first; a failed one moves and assigns nothing.
 
@@ -306,7 +306,7 @@ restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults
 
 - `Full`: the whole window. `Off`: a HUD message, no window.
 - `SaveOnly` (`Request::saveOnly`): the window lists only the worn armor with its ticks fixed,
-  has the Dress and Appearance tabs, no Apply, Restore, Create and Apply or link to the
+  has the Dress and Appearance tabs, no Apply, Restore, Apply Now tick or link to the
   Wardrobe, and writes the library only through the Save page. Its Live Preview only keeps
   the game running and never calls `OutfitPreview`, so the inventory stays untouched. An Update of the
   outfit the NPC wears still redresses them, as for every wearer of an updated outfit.

@@ -120,9 +120,10 @@ Reached from `Save to Wardrobe...` with the ticked pieces. Both tabs list them w
 the page's own (`State::saveTicked`, `saveShown`), all ticked each time the page opens
 (`StartSaveTicks`); the pieces still ticked there are what both tabs save (`SavePieces`), so
 a layer of a cloak alone is saved without taking the rest off first. A tick changes neither
-the Dress page's ticks nor the preview, and `Create`, `Create and Apply` and `Update` are
+the Dress page's ticks nor the preview, and `Create` and `Update` are
 greyed with `kNeedPiece` while none is ticked. The page
-writes the library; only Create and Apply gives the outfit a row. Giving an outfit to a
+writes the library; only Create with `Apply Now` ticked (Create and Apply, here and in the
+other docs) gives the outfit a row. Giving an outfit to a
 situation is the Situations page's job (docs/situation-management-ui.md).
 
 - Heading: `Create New Outfit / Update Existing Outfit` in place of the title, in the
@@ -134,8 +135,8 @@ situation is the Situations page's job (docs/situation-management-ui.md).
 - Both tabs start with the name, as the Wardrobe page's field: no label (`Outfit Name` on hover
   while not being typed in; a failed save's error instead). An empty field shows `kNeedName`
   inside it. A name another outfit has (the Update tab's own aside, ASCII case ignored) turns
-  it red as it is typed, `An outfit named "X" already exists.` under it, and greys Create,
-  Create and Apply or Update with that reason, Enter included (`OutfitNameProblem`); a failed
+  it red as it is typed, `An outfit named "X" already exists.` under it, and greys Create or
+  Update with that reason, Enter included (`OutfitNameProblem`); a failed
   save turns it red, its error on hover, until the name is edited (`DrawNameField`). The game's typed characters come in the ANSI code page, a double-byte one
   in several events; the window turns them into UTF-8 (`RecordChar`).
 - `Create New Outfit`: the icon field and the name, as the Wardrobe page's (its `Choose icon`
@@ -143,7 +144,11 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   NNN`, then the Wardrobe page's `Layered outfit (?)` and `Keep items beneath (?)` ticks, off
   as the tab starts and after a Create (`State::createLayer`, `createKeepBeneath`; Create and
   Apply then gives the new outfit as a layer), then the page's tick rows (`DrawSaveTicks`): each piece with the Dress page's icon, in its
-  order, faded when nobody carries it, under `N of M items selected`. Buttons `Create`, `Create and Apply`, `Back`; Enter is Create.
+  order, faded when nobody carries it, under `N of M items selected`, then the `Apply Now`
+  tick (`State::createApplyNow`): on as the window opens, kept while it is open (a target
+  switch included), not in the INI; none in a Save only window, greyed and off for a target
+  Apply cannot dress (`Request::onApply`, docs/target-switching.md §7). Buttons `Create`,
+  `Back`; Enter is Create, Create and Apply with the tick on (`CreateApplies`).
 - The icon follows the page's ticks until the user presses OK in `Choose icon`, which keeps it until
   a Create or the window's close (`OutfitIcons::SuggestKey`): the icon of the first ticked piece on the
   body slot, then head (head, hair, long hair), circlet, hands, feet, amulet, ring, then any,
@@ -164,11 +169,12 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   Cancel saves nothing. The Player's Inventory pieces move first, and those that do not move
   stay out of the one dressing (`SaveRequest::fromPlayer`, `Assignments::Changes::leaveOut`).
 - Opened by `Save to Wardrobe...` in a popup of the Dress page's Apply (§5), the Create tab
-  offers `Create and Apply` and `Back` alone, Enter being Create and Apply, while its Layer tick
-  is off (`State::createApplyRow`, `AutoApplyRow`): Create and Apply then gives the new outfit,
+  remembers that popup's row while its Layer tick is off (`State::createApplyRow`,
+  `AutoApplyRow`): Create and Apply then gives the new outfit,
   with no popup, the row the base they wear is from (`DirectApplyRow`), which that popup named:
-  random off in the place of that base, random on added to the row's list and worn. With the
-  Layer tick on, and on the Update tab, the page is as above. Leaving the page forgets the row.
+  random off in the place of that base, random on added to the row's list and worn; Create
+  with the tick off only saves. With the Layer tick on, and on the Update tab, the page is as
+  above. Leaving the page forgets the row.
 - `Update Existing Outfit`: greyed while the library is empty (`kNoOutfits`). The page widens
   for three equal columns (`kWideWidthRatio`, 1.05 of the screen height) under the name: the
   outfit list (docs/outfit-management-ui.md §1, with its own search and sort), `CURRENT
@@ -202,8 +208,9 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   Apply with the ticks unchanged gives it as that outfit (§5).
 
 Checks: the Save page's ticks start as the Dress page's each time it opens, an untick changes
-neither the Dress page's ticks nor the preview, and Create, Create and Apply and Update save
-only the pieces ticked there and are greyed with none; Create saves, changes no row and goes back to the Dress page, the Create tab then
+neither the Dress page's ticks nor the preview, and Create (Apply Now on or off) and Update
+save only the pieces ticked there and are greyed with none; Create with Apply Now off saves,
+changes no row and goes back to the Dress page, the Create tab then
 named with the next free `New Outfit NNN`, and Apply then dresses the actor in the new outfit
 by name, not as `Outfit (Not in Wardrobe)`; Create and Apply while wearing a Town outfit asks
 (Yes, Apply as Default, Cancel saves nothing), with a Default held asks before replacing it,

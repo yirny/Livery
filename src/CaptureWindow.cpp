@@ -34,8 +34,9 @@
 //                  over to onApply / onRestore
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
-//                  one is chosen (CreateIcon, Choose icon), Create and Apply gives the new
-//                  outfit the row the Wardrobe page's Apply would (its popup first when that asks);
+//                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
+//                  Create also gives the new outfit the row the Wardrobe page's Apply would (its
+//                  popup first when that asks);
 //                  Update shows the wardrobe's outfits, the chosen one's pieces and the ticked
 //                  ones in three columns (ChooseOutfit), its confirm popup before the write
 //                  (Missing items before that for an outfit holding items that are not loaded);
@@ -3312,8 +3313,32 @@ namespace CaptureWindow::Internal
 		bool iconClicked = false;  // the icon field, which opens Choose icon
 	};
 
+	// Whether Create also gives the new outfit a row (BeginCreateAndApply): the Apply Now tick is
+	// on, and the window may dress the target (Request::onApply; docs/target-switching.md §7).
+	bool CreateApplies(const State& a_state)
+	{
+		return !a_state.updateTab && !a_state.request.saveOnly && a_state.request.onApply && a_state.createApplyNow;
+	}
+
+	// The Create tab's Apply Now tick under its items, none in a Save only window; greyed and off
+	// while the window may not dress the target (CreateApplies).
+	void DrawApplyNowTick(State& a_state)
+	{
+		if (a_state.request.saveOnly) {
+			return;
+		}
+		const bool offered = static_cast<bool>(a_state.request.onApply);
+		bool       on = offered && a_state.createApplyNow;
+		ImGui::BeginDisabled(!offered);
+		if (Theme::Checkbox(Strings::Get(Text::kApplyNow), &on)) {
+			QueueMenuSound(kFocusSound);
+			a_state.createApplyNow = on;
+		}
+		ImGui::EndDisabled();
+	}
+
 	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, then the
-	// Save page's ticks under their count line (DrawSaveTicks).
+	// Save page's ticks under their count line (DrawSaveTicks) and the Apply Now tick.
 	CreateTabInput DrawCreateTab(State& a_state)
 	{
 		CreateTabInput input;
@@ -3327,6 +3352,7 @@ namespace CaptureWindow::Internal
 		DrawKeepBeneathTick(a_state.createKeepBeneath, a_state.createLayer, layerLabelX);
 		Theme::AfterFieldGap();
 		DrawSaveTicks(a_state);
+		DrawApplyNowTick(a_state);
 		ImGui::PopID();
 		return input;
 	}
@@ -3402,37 +3428,28 @@ namespace CaptureWindow::Internal
 		kBack
 	};
 
-	// The row the Create tab's Create and Apply gives the new outfit at once, with no popup
+	// The row Create with Apply Now on gives the new outfit at once, with no popup
 	// (State::createApplyRow), or nullopt: none, the Update tab, or the Layer tick on, which
-	// leaves Create and Apply as usual (BeginCreateAndApply).
+	// leaves it to ask as usual (BeginCreateAndApply).
 	std::optional<std::size_t> AutoApplyRow(const State& a_state)
 	{
 		return a_state.updateTab || a_state.createLayer ? std::nullopt : a_state.createApplyRow;
 	}
 
-	// Create and Create and Apply, or Update #{Outfit} on the Update tab, and Back, centred
-	// below a gap; `a_enter` is the name field's Enter, which is Create or Update. With an
-	// AutoApplyRow, Create and Apply and Back alone, Enter being Create and Apply. Escape is Back
-	// unless a popup is open, which has its own, or the outfit search took it (`a_escapeTaken`).
+	// Create, or Update #{Outfit} on the Update tab, and Back, centred below a gap; `a_enter` is
+	// the name field's Enter, which is Create or Update. Create with Apply Now on
+	// (CreateApplies) is Create and Apply. Escape is Back unless a popup is open, which has its
+	// own, or the outfit search took it (`a_escapeTaken`).
 	SaveAction DrawSaveButtons(const State& a_state, bool a_enter, bool a_escapeTaken)
 	{
-		const char* createAndApply = Strings::Get(Text::kCreateAndApply);
 		const char* backLabel = Strings::Get(Text::kBack);
 
 		const bool  chosen = a_state.chosenOutfit >= 0;
-		const bool  offersApply = !a_state.updateTab && !a_state.request.saveOnly;
-		const bool  applyOnly = offersApply && AutoApplyRow(a_state).has_value();
 		std::string save = Strings::Get(Text::kCreate);
 		if (a_state.updateTab) {
 			save = chosen ? Strings::Format(Text::kUpdateOutfit, OutfitAt(a_state, a_state.chosenOutfit).name) : std::string(Strings::Get(Text::kUpdate));
 		}
-		if (applyOnly) {
-			BeginButtonRow({ createAndApply, backLabel });
-		} else if (offersApply) {
-			BeginButtonRow({ save.c_str(), createAndApply, backLabel });
-		} else {
-			BeginButtonRow({ save.c_str(), backLabel });
-		}
+		BeginButtonRow({ save.c_str(), backLabel });
 		const auto  nameProblem = OutfitNameProblem(a_state, ActiveName(a_state), a_state.updateTab ? a_state.chosenOutfit : -1);
 		const auto  saved = SavePieces(a_state);
 		const auto  itemProblem = NpcOnlyProblem(a_state, saved);
@@ -3448,21 +3465,7 @@ namespace CaptureWindow::Internal
 		} else if (!nameProblem.empty()) {
 			reason = nameProblem.c_str();
 		}
-		bool pressed = false;
-		bool apply = false;
-		if (applyOnly) {
-			ImGui::BeginDisabled(!a_state.request.onApply);
-			apply = ReasonButton(createAndApply, reason) || (a_enter && !reason && a_state.request.onApply);
-			ImGui::EndDisabled();
-		} else {
-			pressed = ReasonButton(save.c_str(), reason) || a_enter;
-			if (offersApply) {
-				ImGui::SameLine();
-				ImGui::BeginDisabled(!a_state.request.onApply);  // Create and Apply follows Apply (docs/target-switching.md §7)
-				apply = ReasonButton(createAndApply, reason);
-				ImGui::EndDisabled();
-			}
-		}
+		const bool pressed = ReasonButton(save.c_str(), reason) || a_enter;
 		ImGui::SameLine();
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 		const bool back = Theme::Button(backLabel) || escape;
@@ -3471,16 +3474,13 @@ namespace CaptureWindow::Internal
 			ImGui::TextDisabled("%s", Strings::Get(Text::kSaving));
 			return SaveAction::kNone;
 		}
-		if (apply) {
-			return SaveAction::kSaveAndApply;
-		}
 		if (pressed && !reason) {
-			return SaveAction::kSave;
+			return CreateApplies(a_state) ? SaveAction::kSaveAndApply : SaveAction::kSave;
 		}
 		return back ? SaveAction::kBack : SaveAction::kNone;
 	}
 
-	// Create and Apply's popup, opened when it asks first (ApplyAsksFirst): the Wardrobe page's
+	// The popup of Create with Apply Now on, opened when it asks first (ApplyAsksFirst): the Wardrobe page's
 	// Apply popup for the outfit Create makes first (`Create A, then ...?`, A after the icon
 	// Create gives it). Returns the row the user applies it to, or nullopt; Cancel saves nothing.
 	std::optional<std::size_t> DrawCreateApplyPopup(const State& a_state)
@@ -3537,7 +3537,7 @@ namespace CaptureWindow::Internal
 		a_state.createKeepBeneath = false;
 	}
 
-	// Hands the save to onSave; `a_applyRow` (Create and Apply) is the row the new outfit goes
+	// Hands the save to onSave; `a_applyRow` (Apply Now) is the row the new outfit goes
 	// to and is worn for, the saved pieces under Player's Inventory moving first. An update of
 	// an outfit with pieces that are not loaded was asked about first (State::removeMissing).
 	// Contract: the onSave handler writes the library before it assigns anything, and a
@@ -3564,8 +3564,8 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onSave, save = std::move(save)] { onSave(save); });
 	}
 
-	// Create and Apply gives the new outfit the row the Wardrobe page's Apply would: it asks
-	// first when that offers a situation or replaces the Default (ApplyAsksFirst), else
+	// Create with Apply Now on gives the new outfit the row the Wardrobe page's Apply would: it
+	// asks first when that offers a situation or replaces the Default (ApplyAsksFirst), else
 	// saves at once for the Default. Opened from the Dress page's Apply popup (AutoApplyRow), it
 	// saves at once for the row the base the actor wears is from, which that popup named.
 	// Contract: called in the window's own ID scope, as DrawCreateApplyPopup is.
@@ -3586,8 +3586,8 @@ namespace CaptureWindow::Internal
 	// while none is ticked, which onSave relies on (CLAUDE.md §2.1: no empty outfit); the Dress
 	// page's ticks and the preview never change for a tick. Each tab keeps its name while the
 	// window is open, the Update tab its outfit, the Create tab an icon chosen in Choose icon,
-	// until a Create starts that tab again (SetOutfits). Create saves at once (opened from the
-	// Dress page's Apply popup, Create and Apply alone, AutoApplyRow); Update asks in its
+	// until a Create starts that tab again (SetOutfits). Create saves at once (with Apply Now on,
+	// after its popup when it asks first, BeginCreateAndApply); Update asks in its
 	// confirm popup first, and before that about the outfit's pieces that are not loaded
 	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
@@ -3876,6 +3876,7 @@ namespace CaptureWindow
 			state.charByteCount = 0;
 			state.resetImGui = true;
 			state.page = Page::kCapture;
+			state.createApplyNow = true;  // a Switch keeps it
 			state.recentreFrames = kRecentreFrames;
 			state.placeCentre.reset();  // the start place
 			state.padNav = false;

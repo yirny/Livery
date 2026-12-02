@@ -535,9 +535,12 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitIcons::Icon> createIcon;
 		bool                             createLayer = false;        // the Create tab's Layer tick; a Create unticks it
 		bool                             createKeepBeneath = false;  // the Create tab's Keep items beneath tick, as createLayer
+		// The Create tab's Apply Now tick (CreateApplies): kept while the window is open, a Switch
+		// included, on again at Open.
+		bool createApplyNow = true;
 		// The row the Dress page's Apply popup's Save to Wardrobe... came from (the row the base the
-		// actor wears is from, DirectApplyRow): while the Layer tick is off, the Create tab offers
-		// Create and Apply alone, which gives the new outfit that row with no popup (AutoApplyRow).
+		// actor wears is from, DirectApplyRow): while the Layer tick is off, Create with Apply Now
+		// on gives the new outfit that row with no popup (AutoApplyRow).
 		// nullopt otherwise; leaving the Save page forgets it (GoToPage).
 		std::optional<std::size_t> createApplyRow;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to

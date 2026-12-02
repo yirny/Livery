@@ -172,7 +172,8 @@ window gets no camera input, as at Open. Game thread.
   `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
   `Add from Chest...` as usual. Opened on the player, the player's items alone.
-- `Save to Wardrobe...` works on every target; `Create and Apply` follows this section's Apply.
+- `Save to Wardrobe...` works on every target; the Create tab's `Apply Now` tick (Create and
+  Apply) follows this section's Apply, greyed and off where it is not offered.
 - `Restore Outfit` is hidden on a group and on an actor without 3D.
 - Far actor without 3D: the window names the Default's outfit and layer as the ones they wear
   for the Default (`Request::wornOutfit`, `wornLayer`, `g_awayActor`), the line under their

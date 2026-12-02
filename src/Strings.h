@@ -155,6 +155,7 @@
 	X(kCreateNewOutfit, "Create New Outfit")               \
 	X(kUpdateExistingOutfit, "Update Existing Outfit")     \
 	X(kCreateAndApply, "Create and Apply")                 \
+	X(kApplyNow, "Apply Now")                              \
 	X(kUpdateOutfit, "Update {0}")                         \
 	X(kCurrentItems, "Current Items")                      \
 	X(kNewItems, "New Items")                              \
