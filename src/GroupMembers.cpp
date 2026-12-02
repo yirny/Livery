@@ -10,7 +10,7 @@
 //                 or a change of the library's outfits
 //   Event sinks - TESCellAttachDetachEvent, TESObjectLoadedEvent
 //   API         - RegisterSinks / Hold / OnGameLoaded / OnSettingsChanged / OnOutfitsChanged /
-//                 Reconsider / Resume
+//                 Reconsider / Resume / FindGiver
 #include "PCH.h"
 
 #include "GroupMembers.h"
@@ -143,18 +143,27 @@ namespace
 		return fitting;
 	}
 
+	// The row a group's stored row is for (GroupMerge's `a_rowOf`): a situation this session has
+	// and did not remove.
+	std::optional<std::size_t> MergedRowOf(std::string_view a_key)
+	{
+		const auto situation = Situations::FromKey(a_key);
+		return situation && !SituationStore::IsRemoved(*situation) ? std::optional{ OutfitRows::RowOf(*situation) } : std::nullopt;
+	}
+
+	// A row's outfit a member is dressed from: one in the library, or Nothing.
+	bool InLibrary(std::uint32_t a_outfit)
+	{
+		return Library::IsKnown(a_outfit);
+	}
+
 	// The rows a member of `a_fitting` wears: the groups' rows for the situations this session
 	// has and did not remove, the outfits gone from the library left out, and the picks their
 	// random rows hold kept.
 	OutfitRows::Rows MergedRows(RE::FormID a_actor, const std::vector<std::string>& a_fitting)
 	{
 		const auto choices = Assignments::ChoicesOf(a_actor);
-		const auto rowOf = [](std::string_view a_key) -> std::optional<std::size_t> {
-			const auto situation = Situations::FromKey(a_key);
-			return situation && !SituationStore::IsRemoved(*situation) ? std::optional{ OutfitRows::RowOf(*situation) } : std::nullopt;
-		};
-		const auto inLibrary = [](std::uint32_t a_outfit) { return Library::Find(a_outfit) != nullptr; };
-		return GroupMerge::Merge(GroupStore::Table().rows, a_fitting, choices ? choices->rows : OutfitRows::Rows{}, rowOf, Library::IsLayer, inLibrary);
+		return GroupMerge::Merge(GroupStore::Table().rows, a_fitting, choices ? choices->rows : OutfitRows::Rows{}, MergedRowOf, Library::IsLayer, InLibrary);
 	}
 
 	// Judges one NPC: dresses them as a member of the groups they fit, or releases a member who
@@ -464,5 +473,10 @@ namespace GroupMembers
 	bool AnyWaiting()
 	{
 		return g_anyWaiting;
+	}
+
+	std::optional<std::string> FindGiver(const std::vector<std::string>& a_groups, Situations::Situation a_row, bool a_layer)
+	{
+		return GroupMerge::FindGiver(GroupStore::Table().rows, a_groups, OutfitRows::RowOf(a_row), a_layer, MergedRowOf, Library::IsLayer, InLibrary);
 	}
 }

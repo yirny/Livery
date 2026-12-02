@@ -56,6 +56,10 @@ namespace GroupStore
 	// A user's group at the bottom of the list, named `a_name`, with no conditions and no outfit.
 	std::optional<std::string> Create(const std::string& a_name);
 
+	// A user's group right after group `a_source`, named `a_name`, with its conditions and its rows
+	// (GroupTable::Duplicate); `a_created` gets its key.
+	std::optional<std::string> Duplicate(const std::string& a_source, const std::string& a_name, std::string& a_created);
+
 	// The groups' names and conditions as edited, and with `a_order` not empty the list in that
 	// order: the keys of every group not removed (GroupTable::Reorder).
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order);

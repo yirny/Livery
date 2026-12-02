@@ -3,7 +3,7 @@
 // FILE MAP
 //   Constants   - the player's reference, co-save ids
 //   Records     - one assignment per actor, with its rows (OutfitRows); g_managed mirrors the
-//                 NPCs for the event sinks, g_dressed those with pieces on for OwnOutfitGuard
+//                 NPCs for the event sinks, g_dressed those dressed (Nothing too) for OwnOutfitGuard
 //   Dressing    - which rows a situation resolves to for the base and the layer and the
 //                 outfits they wear (a random row's pick), and putting them on in place of
 //                 those worn
@@ -17,14 +17,14 @@
 //                 or unknown to this version dropped, but a user's situation's kept while
 //                 situations.json cannot be read),
 //                 the items the rows' outfits leave off, their selection chances, the layers,
-//                 the NPC groups' members and the dressings that wait for an actor's 3D in
-//                 records of their own, revert
+//                 the NPC groups' members, the dressings that wait for an actor's 3D and the
+//                 situations' items not in the Wardrobe in records of their own, revert
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetLayerExcludedOn / TakeOffLayerOn / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
-//                 WearFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
+//                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
@@ -76,6 +76,8 @@ namespace
 	constexpr std::uint32_t kMembersVersion = 1;  // the only version read
 	constexpr std::uint32_t kPendingRecord = 'PEND';
 	constexpr std::uint32_t kPendingVersion = 1;  // the only version read
+	constexpr std::uint32_t kPiecesRecord = 'PCES';
+	constexpr std::uint32_t kPiecesVersion = 1;  // the only version read
 
 	// --- Records --------------------------------------------------------------
 
@@ -93,15 +95,12 @@ namespace
 	struct Assignment
 	{
 		RE::FormID                         actor = 0;
-		std::vector<Dressing::Piece>       pieces;        // on them now, for `worn`
-		std::vector<Dressing::InstanceKey> takenOff;      // their own copies, put back on at release
-		std::vector<Dressing::InstanceKey> lockedCopies;  // their outfit copies Livery locked unworn, unlocked at release
-		OutfitRows::Rows                   rows;          // the Default, then the situations
-		// The Default's armor not in the wardrobe, worn while its row wears no outfit; empty
-		// for none (their own clothes).
-		std::vector<RE::FormID> defaultPieces;
-		Situation               worn = Situation::kDefault;  // the row the base of `pieces` is for
-		std::uint32_t           wornOutfit = 0;              // the library outfit the base is from; 0 for none or the Default's pieces
+		std::vector<Dressing::Piece>       pieces;                      // on them now, for `worn`
+		std::vector<Dressing::InstanceKey> takenOff;                    // their own copies, put back on at release
+		std::vector<Dressing::InstanceKey> lockedCopies;                // their outfit copies Livery locked unworn, unlocked at release
+		OutfitRows::Rows                   rows;                        // the Default, then the situations, each with its pieces (OutfitRows::Row::pieces)
+		Situation                          worn = Situation::kDefault;  // the row the base of `pieces` is for
+		std::uint32_t                      wornOutfit = 0;              // the library outfit the base is from, or Nothing; 0 for none or the row's pieces
 		// The row the layer of `pieces` is from (OutfitRows::ResolveLayer); nullopt while no row
 		// has a layer for them. With `layer` 0 that row drew none, which it keeps while it stays
 		// the layer row, as a random row keeps its pick.
@@ -130,7 +129,7 @@ namespace
 	// Contract: game thread only. Draws the random rows' picks.
 	std::mt19937 g_random{ std::random_device{}() };
 
-	// Contract: the assigned NPCs, for the event sinks, and those Livery has pieces on, for
+	// Contract: the assigned NPCs, for the event sinks, and those Livery dresses (IsDressed), for
 	// OwnOutfitGuard. The thread that sends TESObjectLoadedEvent and TESDeathEvent is not
 	// documented, nor is the worn-gear pass's, so the sinks and the hook read only these, under
 	// their lock, and the sinks queue the work as SKSE tasks. Both are sorted (SyncManaged), for
@@ -183,13 +182,36 @@ namespace
 		return a_row.random || OutfitRows::HoldsAny(a_row);
 	}
 
-	// An assignment with nothing on the actor and no row, kept ones included, holding
-	// something is no assignment: they keep what they wear.
+	// Whether their base is Nothing (OutfitRows::kNothing): Livery keeps every item off them, so
+	// they are dressed with no piece on, or with a layer's pieces only.
+	bool WearsNothing(const Assignment& a_assignment)
+	{
+		return a_assignment.wornOutfit == OutfitRows::kNothing;
+	}
+
+	// Whether Livery dresses them: pieces on them, or Nothing.
+	bool IsDressed(const Assignment& a_assignment)
+	{
+		return !a_assignment.pieces.empty() || WearsNothing(a_assignment);
+	}
+
+	// What their dressing does with the armor outside its pieces.
+	Dressing::Others OthersOf(const Assignment& a_assignment)
+	{
+		if (a_assignment.overOwn) {
+			return Dressing::Others::kKeep;
+		}
+		return WearsNothing(a_assignment) ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff;
+	}
+
+	// An assignment that does not dress the actor and with no row, kept ones included, holding
+	// something is no assignment: they keep what they wear. One in Nothing stays until a dressing
+	// puts their clothes back on and unlocks their outfit copies.
 	// Contract: every record dropped as empty goes through this test (DropIfEmpty, the
 	// co-save load, ForgetOutfit, ForgetSituation).
 	bool IsEmpty(const Assignment& a_assignment)
 	{
-		return a_assignment.pieces.empty() && a_assignment.kept.empty() && std::ranges::none_of(a_assignment.rows, HoldsSomething);
+		return !IsDressed(a_assignment) && a_assignment.kept.empty() && std::ranges::none_of(a_assignment.rows, HoldsSomething);
 	}
 
 	void DropIfEmpty(RE::FormID a_actor)
@@ -230,7 +252,7 @@ namespace
 				continue;
 			}
 			g_managed.push_back(assignment.actor);
-			if (!assignment.pieces.empty()) {
+			if (IsDressed(assignment)) {
 				g_dressed.push_back(assignment.actor);
 			}
 		}
@@ -267,9 +289,19 @@ namespace
 		return std::ranges::binary_search(g_managed, a_actor);
 	}
 
-	void Notify(const std::string& text)
+	// NotifyAlways shows the message whatever Show notifications says: for Release everyone,
+	// which opens no window, the HUD is the only answer.
+	void NotifyAlways(const std::string& text)
 	{
 		RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		logger::info("{}", text);
+	}
+
+	void Notify(const std::string& text)
+	{
+		if (Settings::ShowNotifications()) {
+			RE::SendHUDMessage::ShowHUDMessage(text.c_str());
+		}
 		logger::info("{}", text);
 	}
 
@@ -319,27 +351,38 @@ namespace
 		return joined;
 	}
 
-	// The outfit's name in the language's quotes; its words for one the Wardrobe no longer holds.
+	// The outfit's name in the language's quotes; its words for one the Wardrobe no longer holds,
+	// and Nothing's name, unquoted.
 	std::string QuotedOutfitName(std::uint32_t a_outfit)
 	{
+		if (a_outfit == OutfitRows::kNothing) {
+			return Strings::Get(Strings::Text::kNothing);
+		}
 		const auto* stored = Library::Find(a_outfit);
 		return stored ? Strings::Format(Strings::Text::kQuotedName, stored->name) : Strings::Get(Strings::Text::kOutfitGone);
 	}
 
+	// The base they wear as the HUD names it: the outfit (QuotedOutfitName), or with none the
+	// pieces of the row it is from, the Default's items or a situation's items not in the Wardrobe.
+	std::string BaseName(const Assignment& a_assignment)
+	{
+		using Strings::Text;
+		if (a_assignment.wornOutfit != 0) {
+			return QuotedOutfitName(a_assignment.wornOutfit);
+		}
+		return Strings::Get(a_assignment.worn == Situation::kDefault ? Text::kHudDefaultItems : Text::kHudItemsNotInWardrobe);
+	}
+
 	// What they wear as the HUD names it while a layer is on, `"Cloak" over "Guard"`: the layer
-	// over the base's outfit, the default items, or their own clothes. nullopt with no layer on.
+	// over the base (BaseName), or over their own clothes. nullopt with no layer on.
 	std::optional<std::string> LayeredText(RE::Actor& a_actor, const Assignment& a_assignment)
 	{
 		using Strings::Text;
 		if (a_assignment.layer == 0 || a_assignment.pieces.empty()) {
 			return std::nullopt;
 		}
-		std::string base = Strings::Get(Text::kHudDefaultItems);
-		if (a_assignment.overOwn) {
-			base = Strings::Get(a_actor.IsPlayerRef() ? Text::kOwnClothesYour : Text::kOwnClothesTheir);
-		} else if (a_assignment.wornOutfit != 0) {
-			base = QuotedOutfitName(a_assignment.wornOutfit);
-		}
+		const auto base = a_assignment.overOwn ? std::string{ Strings::Get(a_actor.IsPlayerRef() ? Text::kOwnClothesYour : Text::kOwnClothesTheir) } :
+		                                         BaseName(a_assignment);
 		return Strings::Format(Text::kOutfitOver, QuotedOutfitName(a_assignment.layer), base);
 	}
 
@@ -350,6 +393,13 @@ namespace
 		using Strings::Text;
 		const bool player = a_actor.IsPlayerRef();
 		const auto name = NameOf(a_actor);
+		if (a_assignment.pieces.empty() && WearsNothing(a_assignment)) {
+			const auto nothing = QuotedOutfitName(OutfitRows::kNothing);
+			if (a_assignment.worn == Situation::kDefault) {
+				return Strings::Format(player ? Text::kHudYouWearNow : Text::kHudWearsNow, name, nothing);
+			}
+			return Strings::Format(player ? Text::kHudYouWearFor : Text::kHudWearsFor, name, nothing, SituationStore::Name(a_assignment.worn));
+		}
 		if (a_assignment.pieces.empty()) {
 			return Strings::Format(player ? Text::kHudYouWearOwn : Text::kHudWearsOwn, name);
 		}
@@ -362,8 +412,7 @@ namespace
 		if (a_assignment.worn == Situation::kDefault) {
 			return Strings::Format(player ? Text::kHudYouWearDefault : Text::kHudWearsDefault, name);
 		}
-		return Strings::Format(player ? Text::kHudYouWearFor : Text::kHudWearsFor, name, QuotedOutfitName(a_assignment.wornOutfit),
-			SituationStore::Name(a_assignment.worn));
+		return Strings::Format(player ? Text::kHudYouWearFor : Text::kHudWearsFor, name, BaseName(a_assignment), SituationStore::Name(a_assignment.worn));
 	}
 
 	std::vector<RE::FormID> FormIDsOf(const std::vector<RE::TESObjectARMO*>& a_armor)
@@ -386,14 +435,14 @@ namespace
 		return std::uniform_int_distribution<std::size_t>{ 0, a_count - 1 }(g_random);
 	}
 
-	// Locks the outfit copies of an NPC Livery has pieces on that are not locked yet: after a
-	// dressing, and those that came since (another mod's outfit change, the copies a take-off
+	// Locks the outfit copies of an NPC Livery dresses (IsDressed) that are not locked yet: after
+	// a dressing, and those that came since (another mod's outfit change, the copies a take-off
 	// just took off). A log line when it locked any.
 	// Contract: none under a layer over their own clothes (`overOwn`): their outfit items are
 	// those clothes, which PutOwnClothesOn puts on again, and a locked unworn copy cannot go on.
 	void LockNewOutfitCopies(Assignment& a_assignment, RE::Actor& a_actor)
 	{
-		if (a_assignment.pieces.empty() || a_actor.IsPlayerRef() || a_assignment.overOwn) {
+		if (!IsDressed(a_assignment) || a_actor.IsPlayerRef() || a_assignment.overOwn) {
 			return;
 		}
 		if (const auto count = Dressing::LockOutfitCopies(a_actor, a_assignment.pieces, a_assignment.lockedCopies); count > 0) {
@@ -433,9 +482,10 @@ namespace
 		std::vector<Situation>       givenRows;
 	};
 
+	// A row's outfit dressing sees: one in the library, or Nothing.
 	bool InLibrary(std::uint32_t a_outfit)
 	{
-		return Library::Find(a_outfit) != nullptr;
+		return Library::IsKnown(a_outfit);
 	}
 
 	// Whether outfit `a_outfit` has an item loaded (OutfitRows' `a_wearable`): a layer with none
@@ -588,23 +638,21 @@ namespace
 	}
 
 	// The armor row `a_row` wears as `a_outfit`: the library outfit's loaded pieces less those
-	// it leaves off on the row (OutfitRows::WornPieces), or with none the Default's pieces.
-	// Empty for an outfit gone from the library or nothing to wear.
+	// it leaves off on the row (OutfitRows::WornPieces), or with none the row's pieces that are
+	// loaded. Empty for an outfit gone from the library or nothing to wear.
 	std::vector<RE::TESObjectARMO*> ArmorFor(const Assignment& a_assignment, Situation a_row, std::uint32_t a_outfit)
 	{
+		const auto& row = a_assignment.rows[RowOf(a_row)];
 		if (a_outfit != 0) {
 			const auto* outfit = Library::Find(a_outfit);
 			if (!outfit) {
 				return {};
 			}
-			const auto excluded = OutfitRows::ExcludedOf(a_assignment.rows[RowOf(a_row)], a_outfit);
+			const auto excluded = OutfitRows::ExcludedOf(row, a_outfit);
 			return OutfitRows::WornPieces(Library::LoadedPieces(*outfit), excluded, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		}
 		std::vector<RE::TESObjectARMO*> armor;
-		if (a_row != Situation::kDefault) {
-			return armor;
-		}
-		for (const auto id : a_assignment.defaultPieces) {
+		for (const auto id : row.pieces) {
 			if (auto* loaded = RE::TESForm::LookupByID<RE::TESObjectARMO>(id)) {
 				armor.push_back(loaded);
 			}
@@ -617,7 +665,7 @@ namespace
 	struct Worn
 	{
 		Dressing::Result result;
-		bool             baseOn = false;      // a piece of the base went on, or the layer covers all of them
+		bool             baseOn = false;      // a piece of the base went on, the layer covers all of them, or the base is Nothing
 		std::size_t      baseNotCarried = 0;  // the base's pieces left out: not carried and adding was off
 		std::size_t      baseRefused = 0;     // the base's pieces the engine would not put on
 	};
@@ -628,8 +676,9 @@ namespace
 	// a layer that keeps the items beneath leaves out its pieces in the slots of their clothes.
 	// Their own pieces from before go back on first, then under such a layer their outfit items
 	// in the slots left free, so they are what this dressing takes off and notes.
-	// With no armor for the rows they end up in their own clothes. An NPC's outfit copies are
-	// locked again once pieces are on. A random row's picks are recorded as its `chosen` and
+	// With no armor for the rows they end up in their own clothes; with Nothing as the base, in
+	// nothing but the layer. An NPC's outfit copies are locked again once they are dressed
+	// (LockNewOutfitCopies). A random row's picks are recorded as its `chosen` and
 	// `chosenLayer`, which turning random off keeps on (OutfitRows::SetRandom).
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut)
 	{
@@ -645,7 +694,9 @@ namespace
 		};
 		const auto base = without(ArmorFor(a_assignment, a_due.row, a_due.outfit));
 		auto       layer = a_due.layerRow && a_due.layer != 0 ? without(ArmorFor(a_assignment, *a_due.layerRow, a_due.layer)) : std::vector<RE::TESObjectARMO*>{};
-		const bool overOwn = base.empty() && !layer.empty();
+		// Nothing is a base with no armor: everything else comes off, a layer's pieces stay.
+		const bool nothing = a_due.outfit == OutfitRows::kNothing;
+		const bool overOwn = !nothing && base.empty() && !layer.empty();
 		auto       uncovered = base;
 		if (overOwn) {
 			// Their outfit items first, in the slots Release and PutBack left free, as their 3D
@@ -671,12 +722,13 @@ namespace
 		auto armor = uncovered;
 		armor.insert(armor.end(), layer.begin(), layer.end());
 		const bool isPlayer = a_actor.IsPlayerRef();
-		Worn       worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), overOwn) };
+		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
+		Worn       worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others) };
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };
 		const auto baseWorn = [&uncovered](const Dressing::Piece& a_piece) {
 			return std::ranges::any_of(uncovered, [&a_piece](const RE::TESObjectARMO* a_armor) { return a_armor->GetFormID() == a_piece.key.armor; });
 		};
-		worn.baseOn = uncovered.empty() ? !base.empty() : std::ranges::any_of(worn.result.worn, baseWorn);
+		worn.baseOn = nothing || (uncovered.empty() ? !base.empty() : std::ranges::any_of(worn.result.worn, baseWorn));
 		worn.baseNotCarried = static_cast<std::size_t>(std::ranges::count_if(worn.result.notCarried, inBase));
 		worn.baseRefused = static_cast<std::size_t>(std::ranges::count_if(worn.result.refused, inBase));
 		a_assignment.pieces = worn.result.worn;
@@ -717,15 +769,22 @@ namespace
 	};
 
 	// The HUD's clause for a fallback, without "Livery: " or the full stop: "you carry none of
-	// the items of "Noble Robes" for Castle".
+	// the items of "Noble Robes" for Castle", or for the row's pieces (no outfit) "you carry none
+	// of the items for Castle".
 	std::string FallbackText(RE::Actor& a_actor, const Fallback& a_fallback)
 	{
 		using Strings::Text;
-		auto text = Text::kHudFallbackRefused;
+		const bool pieces = a_fallback.outfit == 0;
+		auto       text = pieces ? Text::kHudFallbackItemsRefused : Text::kHudFallbackRefused;
 		if (!a_fallback.loaded) {
-			text = Text::kHudFallbackNotLoaded;
+			text = pieces ? Text::kHudFallbackItemsNotLoaded : Text::kHudFallbackNotLoaded;
 		} else if (a_actor.IsPlayerRef()) {
-			text = a_fallback.notCarried > 0 && a_fallback.refused == 0 ? Text::kHudFallbackNotCarried : Text::kHudFallbackRefusedYou;
+			const bool notCarried = a_fallback.notCarried > 0 && a_fallback.refused == 0;
+			if (pieces) {
+				text = notCarried ? Text::kHudFallbackItemsNotCarried : Text::kHudFallbackItemsRefusedYou;
+			} else {
+				text = notCarried ? Text::kHudFallbackNotCarried : Text::kHudFallbackRefusedYou;
+			}
 		}
 		return Strings::Format(text, QuotedOutfitName(a_fallback.outfit), SituationStore::Name(a_fallback.row), NameOf(a_actor));
 	}
@@ -758,19 +817,40 @@ namespace
 		auto       worn = Wear(a_assignment, a_actor, due, a_options.leaveOut);
 		Redressed  redressed{ .result = std::move(worn.result) };
 		if (!worn.baseOn && due.row != Situation::kDefault) {
+			// With no outfit the row's pieces were the base (ArmorFor).
+			const bool  pieces = due.outfit == 0;
 			const auto* stored = Library::Find(due.outfit);
 			redressed.fallback = Fallback{ .row = due.row,
 				.outfit = due.outfit,
 				.notCarried = worn.baseNotCarried,
 				.refused = worn.baseRefused,
-				.loaded = stored && Library::HasLoadedPiece(*stored) };
+				.loaded = pieces ? !ArmorFor(a_assignment, due.row, 0).empty() : stored && Library::HasLoadedPiece(*stored) };
 			logger::info("No piece of the {} outfit \"{}\" went on {:08X}: {} not carried, {} could not be put on; the default outfit instead", Situations::Name(due.row),
-				stored ? stored->name : "no longer in the Wardrobe", a_actor.GetFormID(), worn.baseNotCarried, worn.baseRefused);
+				pieces ? "items not in the Wardrobe" : (stored ? stored->name : "no longer in the Wardrobe"), a_actor.GetFormID(), worn.baseNotCarried, worn.baseRefused);
 			due.row = Situation::kDefault;
 			due.outfit = defaultOutfit;
 			redressed.result = Wear(a_assignment, a_actor, due, a_options.leaveOut).result;
 		}
 		return redressed;
+	}
+
+	// Whether what their hands hold comes off after a dressing that began on row `a_before`: they
+	// wear another situation now, one that says so (SituationRules::Rules::unequipWeapons), and
+	// are not in combat, where they would take the weapon out again at once. The Default, a
+	// fallback to it included, never does. Read before DropIfEmpty, which may end the record.
+	bool UnequipsWeaponsAfter(const Assignment& a_assignment, RE::Actor& a_actor, Situation a_before)
+	{
+		if (a_assignment.worn == a_before || a_assignment.worn == Situation::kDefault) {
+			return false;
+		}
+		const auto* rules = SituationStore::RulesOf(a_assignment.worn);
+		return rules && rules->unequipWeapons && !a_actor.IsInCombat();
+	}
+
+	void UnequipWeapons(RE::Actor& a_actor, Situation a_row)
+	{
+		const auto taken = Dressing::UnequipHands(a_actor);
+		logger::info("Unequipped {} item(s) in {:08X}'s hands for {}", taken, a_actor.GetFormID(), Situations::Name(a_row));
 	}
 
 	// Children and the dead are never dressed; a HUD message says why.
@@ -787,32 +867,33 @@ namespace
 		return true;
 	}
 
-	// Row `a_row` gets library outfit `a_outfit`, leaving `a_excluded` off (OutfitRows::Give);
-	// a base made the Default's `chosen` with random off drops the Default's pieces (a random
-	// Default keeps them for an empty list; a layer goes over them). Nobody is dressed here.
+	// Row `a_row` gets library outfit `a_outfit`, leaving `a_excluded` off (OutfitRows::Give; a
+	// base drops the row's pieces, a layer goes over them). Nobody is dressed here.
 	void GiveRow(Assignment& a_assignment, Situation a_row, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded = {})
 	{
-		auto& row = a_assignment.rows[RowOf(a_row)];
-		OutfitRows::Give(row, a_outfit, a_excluded, Library::IsLayer);
-		if (a_row == Situation::kDefault && !row.random && row.chosen == a_outfit) {
-			a_assignment.defaultPieces.clear();
-		}
+		OutfitRows::Give(a_assignment.rows[RowOf(a_row)], a_outfit, a_excluded, Library::IsLayer);
 	}
 
-	// The Default Assign makes: library outfit `a_outfit` with all its items (GiveRow), or with
-	// `a_outfit` 0 `a_armor` as the Default's pieces, `chosen` 0 and random off. Nobody is
-	// dressed here.
-	void GiveDefault(Assignment& a_assignment, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	// The row Assign gives: library outfit `a_outfit` to the Default with all its items
+	// (GiveRow); with `a_outfit` 0, `a_armor` as row `a_row`'s pieces (OutfitRows::GivePieces),
+	// or with no `a_row` as the Default's pieces, `chosen` 0 and random off, its other outfits
+	// left on its list (Apply Only under an outfit picked from a random row). Nobody is dressed
+	// here.
+	void GiveAssigned(Assignment& a_assignment, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, std::optional<Situation> a_row)
 	{
 		if (a_outfit != 0) {
 			GiveRow(a_assignment, Situation::kDefault, a_outfit);
 			return;
 		}
-		a_assignment.defaultPieces = FormIDsOf(a_armor);
+		if (a_row) {
+			OutfitRows::GivePieces(a_assignment.rows[RowOf(*a_row)], FormIDsOf(a_armor), Library::IsLayer);
+			return;
+		}
 		auto& row = a_assignment.rows[RowOf(Situation::kDefault)];
 		OutfitRows::SortChosen(row, Library::IsLayer);  // a layer chosen as a base before its flag changed stays
 		row.chosen = 0;
 		row.random = false;
+		row.pieces = FormIDsOf(a_armor);
 	}
 
 	// The rows Change makes: the removed ones lose the outfit, the assigned ones get it.
@@ -879,7 +960,7 @@ namespace
 	Assignments::Picks GainedPicks(const Assignment& a_assignment, const OutfitRows::Rows& a_rows)
 	{
 		Assignments::Picks picks;
-		if (a_assignment.pieces.empty()) {
+		if (!IsDressed(a_assignment)) {
 			return picks;
 		}
 		picks.base = Gained(a_assignment, a_rows, a_assignment.worn, false);
@@ -953,10 +1034,11 @@ namespace
 	// on (ReturnToOwnClothes). A follower going through a door with the player, or an item
 	// taken from them, need not reload their 3D (docs/design.md §6), so this runs at their 3D
 	// load, at a menu's close after the replenish, and at each take-off check after the
-	// worn-gear pass. Returns whether it did; `a_assignment` is stale then.
+	// worn-gear pass. Returns whether it did; `a_assignment` is stale then. One in Nothing stays
+	// in it when the layer's pieces are gone: nothing of their own was due on them.
 	bool ReturnIfPiecesGone(Assignment& a_assignment, RE::Actor& a_actor)
 	{
-		if (a_assignment.pieces.empty() || Dressing::CarriesAny(a_actor, a_assignment.pieces)) {
+		if (a_assignment.pieces.empty() || WearsNothing(a_assignment) || Dressing::CarriesAny(a_actor, a_assignment.pieces)) {
 			return false;
 		}
 		ReturnToOwnClothes(a_assignment, a_actor);
@@ -982,7 +1064,7 @@ namespace
 		// After PutBackOn, so their clothes fill only the slots the layer leaves free.
 		PutOwnClothesOn(*assignment, *actor);
 		// After PutBackOn, so the pieces it put on again count as worn.
-		if (const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, assignment->overOwn); count > 0) {
+		if (const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, OthersOf(*assignment)); count > 0) {
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X}", count, a_actor);
 		}
 		LockNewOutfitCopies(*assignment, *actor);
@@ -1014,7 +1096,7 @@ namespace
 			logger::info("Upgraded {} piece(s) on {:08X} to a better copy", count, a_actor);
 		}
 		// After Upgrade, so a better copy it put on counts as a piece.
-		if (const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, assignment->overOwn); count > 0) {
+		if (const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, OthersOf(*assignment)); count > 0) {
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X}", count, a_actor);
 		}
 		LockNewOutfitCopies(*assignment, *actor);
@@ -1052,7 +1134,7 @@ namespace
 			return true;
 		}
 		const auto putOn = a_afterPass ? PutOwnClothesOn(*assignment, *actor) : 0;
-		const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, assignment->overOwn);
+		const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, OthersOf(*assignment));
 		if (count > 0) {
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X} {}", count, a_actor, a_when);
 			LockNewOutfitCopies(*assignment, *actor);
@@ -1082,7 +1164,7 @@ namespace
 	// worn (wornOutfit), the piece count, per piece its instance key (armor FormID, the
 	// ExtraUniqueID's baseID and uniqueID), added and locked; the count of their own copies
 	// taken off and their instance keys; the count of their outfit copies Livery locked and
-	// their instance keys; the Default's piece count and their armor FormIDs;
+	// their instance keys; the Default's piece count (Row::pieces) and their armor FormIDs;
 	// the situation of the row worn; the row count (one byte), per row its situation, random
 	// (one byte), chosen, the outfit count and the outfit ids. A situation is stored by its key
 	// (Situations::Name): its length (one byte) and its characters, so situations can be
@@ -1177,8 +1259,10 @@ namespace
 			written = written && WriteKey(a_intfc, key) && Write(a_intfc, static_cast<std::uint8_t>(added)) && Write(a_intfc, static_cast<std::uint8_t>(locked));
 		}
 		written = written && WriteKeys(a_intfc, a_assignment.takenOff) && WriteKeys(a_intfc, a_assignment.lockedCopies);
-		written = written && Write(a_intfc, static_cast<std::uint32_t>(a_assignment.defaultPieces.size()));
-		for (const auto armor : a_assignment.defaultPieces) {
+		// The Default's pieces here; a situation's in PCES (SavePieces).
+		const auto& defaultPieces = a_assignment.rows[RowOf(Situation::kDefault)].pieces;
+		written = written && Write(a_intfc, static_cast<std::uint32_t>(defaultPieces.size()));
+		for (const auto armor : defaultPieces) {
 			written = written && Write(a_intfc, armor);
 		}
 		// Every situation's row, an empty one for a row never stored (OutfitRows::Rows), then the
@@ -1198,7 +1282,7 @@ namespace
 	}
 
 	// Calls `a_call(actor, key, row)` for every row stored, kept rows included, as the records
-	// of a row's outfits (EXCL, CHNC, LAYR) name them: by the actor and the situation's key.
+	// of a row's outfits (EXCL, CHNC, LAYR, PCES) name them: by the actor and the situation's key.
 	template <class Call>
 	void ForEachStoredRow(Call&& a_call)
 	{
@@ -1393,6 +1477,39 @@ namespace
 		}
 	}
 
+	// Record PCES v1, written after ASGN while a situation's row has pieces (Row::pieces; the
+	// Default's are in ASGN): entry count; per entry the actor FormID, the row's situation (by its
+	// key, as in ASGN), the armor count and the armor FormIDs. A record of its own, so a Livery
+	// that does not know PCES skips it: those rows hold nothing, and the Default is worn there.
+
+	void SavePieces(SKSE::SerializationInterface* a_intfc)
+	{
+		const auto    defaultKey = Situations::Name(Situation::kDefault);
+		const auto    situational = [&defaultKey](std::string_view a_key, const OutfitRows::Row& a_row) { return a_key != defaultKey && !a_row.pieces.empty(); };
+		std::uint32_t count = 0;
+		ForEachStoredRow([&](RE::FormID, std::string_view a_key, const OutfitRows::Row& a_row) { count += situational(a_key, a_row) ? 1u : 0u; });
+		if (count == 0) {
+			return;
+		}
+		if (!a_intfc->OpenRecord(kPiecesRecord, kPiecesVersion)) {
+			logger::error("Could not open the co-save record of the situations' items not in the Wardrobe");
+			return;
+		}
+		bool written = Write(*a_intfc, count);
+		ForEachStoredRow([&](RE::FormID a_actor, std::string_view a_key, const OutfitRows::Row& a_row) {
+			if (!situational(a_key, a_row)) {
+				return;
+			}
+			written = written && Write(*a_intfc, a_actor) && WriteSituationKey(*a_intfc, a_key) && Write(*a_intfc, static_cast<std::uint32_t>(a_row.pieces.size()));
+			for (const auto armor : a_row.pieces) {
+				written = written && Write(*a_intfc, armor);
+			}
+		});
+		if (!written) {
+			logger::error("Could not write the co-save record of the situations' items not in the Wardrobe");
+		}
+	}
+
 	void OnSave(SKSE::SerializationInterface* a_intfc)
 	{
 		const auto stored = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStored));
@@ -1415,6 +1532,7 @@ namespace
 		SaveLayers(a_intfc);
 		SaveMembers(a_intfc);
 		SavePending(a_intfc);
+		SavePieces(a_intfc);
 	}
 
 	bool ReadPiece(const SKSE::SerializationInterface& a_intfc, Dressing::Piece& a_piece, bool& a_resolved)
@@ -1524,8 +1642,9 @@ namespace
 	// Contract: SituationStore is loaded (kDataLoaded, before any co-save load).
 	bool ReadRows(const SKSE::SerializationInterface& a_intfc, Assignment& a_assignment)
 	{
-		std::uint8_t rows = 0;
-		if (!ReadArmorForms(a_intfc, a_assignment.defaultPieces) || !ReadWornRow(a_intfc, a_assignment) || !Read(a_intfc, rows)) {
+		std::vector<RE::FormID> defaultPieces;
+		std::uint8_t            rows = 0;
+		if (!ReadArmorForms(a_intfc, defaultPieces) || !ReadWornRow(a_intfc, a_assignment) || !Read(a_intfc, rows)) {
 			return false;
 		}
 		for (; rows > 0; --rows) {
@@ -1536,20 +1655,22 @@ namespace
 			}
 			const auto situation = Situations::FromKey(key);
 			if (!situation) {
-				// One with outfits on its list may hold a layer LAYR names (OnLoad drops it if not).
-				if (!HoldsSomething(row) && row.outfits.empty()) {
-					continue;
-				}
+				// One with outfits on its list may hold a layer LAYR names, and an empty one pieces
+				// PCES names: OnLoad drops a kept row that holds nothing once they are attached.
+				const bool empty = !HoldsSomething(row) && row.outfits.empty();
 				if (SituationTable::KeepsUnknownRow(key, SituationStore::WasLoaded())) {
-					logger::warn("Kept the co-save row of situation {} for {:08X}: situations.json could not be read", key, a_assignment.actor);
+					if (!empty) {
+						logger::warn("Kept the co-save row of situation {} for {:08X}: situations.json could not be read", key, a_assignment.actor);
+					}
 					a_assignment.kept.push_back({ .key = std::move(key), .row = std::move(row) });
-				} else {
+				} else if (!empty) {
 					logger::warn("Dropped the co-save row of situation {}, which this version does not have, for {:08X}", key, a_assignment.actor);
 				}
 				continue;
 			}
 			a_assignment.rows[RowOf(*situation)] = std::move(row);
 		}
+		a_assignment.rows[RowOf(Situation::kDefault)].pieces = std::move(defaultPieces);
 		return true;
 	}
 
@@ -1896,6 +2017,56 @@ namespace
 		}
 	}
 
+	// A PCES entry as read, as an EXCL entry is.
+	struct StoredPieces
+	{
+		RE::FormID               actor = 0;
+		std::optional<Situation> row;  // nullopt for a situation this session does not have
+		std::string              key;  // the row's situation as stored, for a kept row (Assignment::kept)
+		std::vector<RE::FormID>  armor;
+	};
+
+	// Reads the PCES record. An entry whose actor's plugin is gone is dropped, and so is an armor
+	// form whose plugin is gone (ReadArmorForms).
+	std::vector<StoredPieces> ReadPieces(const SKSE::SerializationInterface& a_intfc)
+	{
+		std::vector<StoredPieces> entries;
+		std::uint32_t             count = 0;
+		if (!Read(a_intfc, count)) {
+			logger::error("The co-save record of the situations' items not in the Wardrobe is cut short");
+			return entries;
+		}
+		for (; count > 0; --count) {
+			StoredPieces entry;
+			if (!Read(a_intfc, entry.actor) || !ReadSituationKey(a_intfc, entry.key) || !ReadArmorForms(a_intfc, entry.armor)) {
+				logger::error("The co-save record of the situations' items not in the Wardrobe is cut short");
+				return entries;
+			}
+			entry.row = Situations::FromKey(entry.key);
+			if (a_intfc.ResolveFormID(entry.actor, entry.actor)) {
+				entries.push_back(std::move(entry));
+			}
+		}
+		return entries;
+	}
+
+	// Gives the assignments read their situations' pieces, kept rows included. An entry for an
+	// actor without an assignment, a row this session neither has nor kept, the Default (whose
+	// pieces are in ASGN) or a situation removed in situations.json (DropRemovedRows) is dropped.
+	// Contract: after the ASGN record was read, in whichever order the records came.
+	void AttachPieces(std::vector<StoredPieces>& a_entries)
+	{
+		for (auto& entry : a_entries) {
+			if (entry.row && (*entry.row == Situation::kDefault || SituationStore::IsRemoved(*entry.row))) {
+				continue;
+			}
+			auto* assignment = FindAssignment(entry.actor);
+			if (auto* row = assignment ? EntryRow(*assignment, entry) : nullptr) {
+				row->pieces = std::move(entry.armor);
+			}
+		}
+	}
+
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
 	{
 		std::uint32_t                type = 0;
@@ -1906,7 +2077,16 @@ namespace
 		StoredLayers                 layers;
 		std::vector<StoredMember>    members;
 		std::vector<RE::FormID>      pending;
+		std::vector<StoredPieces>    pieces;
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (type == kPiecesRecord) {
+				if (version != kPiecesVersion) {
+					logger::warn("Co-save record PCES version {} is not {}; the situations hold no items not in the Wardrobe", version, kPiecesVersion);
+					continue;
+				}
+				pieces = ReadPieces(*a_intfc);
+				continue;
+			}
 			if (type == kPendingRecord) {
 				if (version != kPendingVersion) {
 					logger::warn("Co-save record PEND version {} is not {}; nobody waits for a dressing at their 3D", version, kPendingVersion);
@@ -1962,6 +2142,7 @@ namespace
 		AttachLayers(layers);
 		AttachMembers(members);
 		AttachPending(pending);
+		AttachPieces(pieces);
 		for (auto& assignment : g_assignments) {
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
 		}
@@ -2135,10 +2316,10 @@ namespace Assignments
 			}
 		}
 		SyncManaged();
-		Notify(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
+		NotifyAlways(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
 	}
 
-	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, std::optional<Situations::Situation> a_row)
 	{
 		if (!CanBeDressed(a_actor) || a_armor.empty()) {
 			return false;
@@ -2147,18 +2328,18 @@ namespace Assignments
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
 		LeaveGroups(assignment);
-		GiveDefault(assignment, a_armor, a_outfit);
+		GiveAssigned(assignment, a_armor, a_outfit, a_row);
 		RedressOptions options;
 		if (a_outfit != 0) {
 			options = GivenTo(a_outfit, { Situation::kDefault });
 			options.leaveOut = PiecesNotIn(a_outfit, a_armor);
 		}
-		// The new Default goes on even when they already wore the Default, as their base or their
-		// layer; a situation outfit they wear stays on and the Default waits for its turn.
+		// The new row goes on even when they already wore it, as their base or their layer; a
+		// situation outfit they wear over a new Default stays on and the Default waits for its turn.
+		const auto given = a_outfit == 0 && a_row ? *a_row : Situation::kDefault;
 		const auto now = Situations::Evaluate(a_actor, assignment.rows);
 		const auto rows = LiveRows(assignment);
-		options.force = OutfitRows::Resolve(rows, now, Library::IsLayer) == Situation::kDefault ||
-		                OutfitRows::ResolveLayer(rows, now, Library::IsLayer, WearableLayer) == Situation::kDefault;
+		options.force = OutfitRows::Resolve(rows, now, Library::IsLayer) == given || OutfitRows::ResolveLayer(rows, now, Library::IsLayer, WearableLayer) == given;
 		const auto result = Redress(assignment, a_actor, now, options);
 		const auto wornFor = assignment.worn;  // read before DropIfEmpty, which may end the record
 		DropIfEmpty(id);
@@ -2190,6 +2371,7 @@ namespace Assignments
 		}
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
+		const auto before = assignment.worn;  // a new record's: the Default
 		LeaveGroups(assignment);
 		ApplyChanges(assignment, a_changes);
 		auto text = ChangeHeadText(a_actor, assignment, a_changes);
@@ -2199,11 +2381,19 @@ namespace Assignments
 		const auto result = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows), options);
 		const auto worn = assignment.worn;  // read before DropIfEmpty, which may end the record
 		const auto pieces = assignment.pieces.size();
+		const bool nothing = WearsNothing(assignment);
+		const bool unequip = result && UnequipsWeaponsAfter(assignment, a_actor, before);
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 
 		using Strings::Text;
-		if (pieces == 0) {
+		if (pieces == 0 && nothing) {
+			text = worn == Situation::kDefault ? Strings::Format(Text::kHudUndressedNow, text) :
+			                                     Strings::Format(Text::kHudUndressedNowFor, text, SituationStore::Name(worn));
+		} else if (pieces == 0) {
 			text = Strings::Format(Text::kHudOwnClothesNow, text);
 		} else if (worn == Situation::kDefault) {
 			text = Strings::Format(Text::kHudDressedNow, text);
@@ -2213,14 +2403,14 @@ namespace Assignments
 		Notify(EndOf(result ? WithRedressNotes(std::move(text), a_actor, *result) : text));
 	}
 
-	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit)
+	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, std::optional<Situations::Situation> a_row)
 	{
 		if (!CanBeDressed(a_actor) || a_armor.empty()) {
 			return;
 		}
 		auto& assignment = FindOrAddAssignment(a_actor.GetFormID());
 		LeaveGroups(assignment);
-		GiveDefault(assignment, a_armor, a_outfit);
+		GiveAssigned(assignment, a_armor, a_outfit, a_row);
 		assignment.pending = true;
 		Situations::SeeAnew(assignment.actor);
 		SyncManaged();
@@ -2254,7 +2444,7 @@ namespace Assignments
 		SyncManaged();
 	}
 
-	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows, bool a_dropDefaultPieces)
+	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
 	{
 		if (!CanBeDressed(a_actor)) {
 			return std::nullopt;
@@ -2268,9 +2458,6 @@ namespace Assignments
 			if (SituationStore::IsRemoved(situation)) {
 				assignment.rows[RowOf(situation)] = {};
 			}
-		}
-		if (a_dropDefaultPieces) {
-			assignment.defaultPieces.clear();
 		}
 		// Contract: no DropIfEmpty here. The record of someone Livery has nothing on yet would
 		// end before the Refresh that dresses them; that dressing ends it if nothing goes on.
@@ -2348,6 +2535,7 @@ namespace Assignments
 			Notify(Strings::Format(Strings::Text::kHudDead, NameOf(a_actor)));
 			return;
 		}
+		const auto     before = assignment->worn;
 		RedressOptions options{ .force = true, .leaveOut = a_leaveOut, .givenBase = a_picks.base, .givenLayer = a_picks.layer, .givenRows = { assignment->worn } };
 		if (assignment->layerRow) {
 			options.givenRows.push_back(*assignment->layerRow);
@@ -2357,15 +2545,20 @@ namespace Assignments
 		const auto outfit = assignment->wornOutfit;
 		const auto pieces = assignment->pieces.size();
 		const auto layered = LayeredText(a_actor, *assignment);
+		const auto base = BaseName(*assignment);
+		const bool unequip = result && UnequipsWeaponsAfter(*assignment, a_actor, before);
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		using Strings::Text;
 		const auto  name = NameOf(a_actor);
 		std::string text;
-		if (pieces == 0) {
+		if (pieces == 0 && outfit != OutfitRows::kNothing) {
 			text = Strings::Format(Text::kHudOwnClothes, name);
 		} else {
-			const auto wears = layered ? *layered : (outfit ? QuotedOutfitName(outfit) : std::string{ Strings::Get(Text::kHudDefaultItems) });
+			const auto wears = layered ? *layered : base;
 			text = Strings::Format(worn == Situation::kDefault ? Text::kHudWearsOutfit : Text::kHudWearsOutfitFor, name, wears, SituationStore::Name(worn));
 		}
 		Notify(EndOf(result ? WithRedressNotes(std::move(text), a_actor, *result) : text));
@@ -2375,7 +2568,7 @@ namespace Assignments
 	{
 		Picks       picks;
 		const auto* assignment = FindAssignment(a_actor);
-		if (!assignment || assignment->pieces.empty()) {
+		if (!assignment || !IsDressed(*assignment)) {
 			return picks;
 		}
 		const auto  rows = LiveRows(*assignment);
@@ -2400,6 +2593,7 @@ namespace Assignments
 			return false;
 		}
 		const bool pending = assignment->pending;  // Wear clears it
+		const auto before = assignment->worn;
 		const auto redressed = Redress(*assignment, a_actor, a_now, { .force = pending });
 		if (!redressed) {
 			return false;
@@ -2411,12 +2605,37 @@ namespace Assignments
 		const auto text = redressed->fallback ? EndOf(Strings::Format(Strings::Text::kHudFallbackAlone, FallbackText(a_actor, *redressed->fallback))) :
 		                                        SituationChangeText(a_actor, *assignment);
 		const bool member = !assignment->groups.empty();  // a group's member changes without a message
+		const bool unequip = UnequipsWeaponsAfter(*assignment, a_actor, before);
+		const auto worn = assignment->worn;
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		if (!member && Settings::NotifySituationChanges()) {
 			Notify(text);
 		}
 		return true;
+	}
+
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations)
+	{
+		// Read first: an unequip runs the engine's equip code, which must not meet the list mid-walk.
+		std::vector<std::pair<RE::FormID, Situation>> wearers;
+		for (const auto& assignment : g_assignments) {
+			// The rules read again: Restore Presets may have turned it off since.
+			const auto* rules = std::ranges::find(a_situations, assignment.worn) != a_situations.end() ? SituationStore::RulesOf(assignment.worn) : nullptr;
+			if (rules && rules->unequipWeapons) {
+				wearers.emplace_back(assignment.actor, assignment.worn);
+			}
+		}
+		for (const auto& [id, worn] : wearers) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || actor->IsInCombat() || Situations::IsPlayerInBeastForm(*actor)) {
+				continue;
+			}
+			UnequipWeapons(*actor, worn);
+		}
 	}
 
 	bool HasMembers()
@@ -2449,13 +2668,19 @@ namespace Assignments
 		auto& assignment = FindOrAddAssignment(id);
 		assignment.groups = std::move(a_groups);
 		assignment.rows = a_rows;
+		const auto before = assignment.worn;  // a new record's: the Default
 		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows));
 		if (redressed) {
 			logger::info("Dressed {:08X} as a member of {} NPC group(s) for {}: {} piece(s) on", id, assignment.groups.size(), Situations::Name(assignment.worn),
 				assignment.pieces.size());
 		}
+		const bool unequip = redressed && UnequipsWeaponsAfter(assignment, a_actor, before);
+		const auto worn = assignment.worn;
 		DropIfEmpty(id);
 		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
 		return redressed.has_value();
 	}
 
@@ -2497,7 +2722,7 @@ namespace Assignments
 		Wearing wearing{ .row = OutfitRows::Resolve(a_rows, now, Library::IsLayer) };
 		wearing.outfit = OutfitRows::Wears(a_rows[RowOf(wearing.row)], 0, RandomBelow, Library::IsLayer);
 		auto base = piecesOf(wearing.outfit);
-		if (base.empty() && wearing.row != Situation::kDefault) {
+		if (base.empty() && wearing.outfit != OutfitRows::kNothing && wearing.row != Situation::kDefault) {
 			wearing.row = Situation::kDefault;  // as Redress falls back
 			wearing.outfit = OutfitRows::Wears(a_rows[RowOf(Situation::kDefault)], 0, RandomBelow, Library::IsLayer);
 			base = piecesOf(wearing.outfit);
@@ -2507,10 +2732,11 @@ namespace Assignments
 			wearing.layer = OutfitRows::WearsLayer(a_rows[RowOf(*wearing.layerRow)], std::nullopt, RandomBelow, Library::IsLayer, WearableLayer);
 		}
 		const auto layer = piecesOf(wearing.layer);
+		const bool nothing = wearing.outfit == OutfitRows::kNothing;  // nothing beneath the layer, not their own clothes
 		if (base.empty() && layer.empty()) {
 			return wearing;
 		}
-		const auto layered = WornOver(base, layer, wearing.layer, OwnClothes(a_actor, FindAssignment(a_actor.GetFormID())));
+		const auto layered = WornOver(base, layer, wearing.layer, nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, FindAssignment(a_actor.GetFormID())));
 		wearing.armor = layered.base;
 		wearing.armor.insert(wearing.armor.end(), layered.layer.begin(), layered.layer.end());
 		return wearing;
@@ -2596,7 +2822,7 @@ namespace Assignments
 		for (auto& assignment : g_assignments) {
 			const bool member = !assignment.groups.empty();  // a member's Default with no outfit is their own clothes
 			const bool baseTaken = (assignment.worn != Situation::kDefault || member) && assignment.wornOutfit == a_outfit;
-			if ((baseTaken || assignment.layer == a_outfit) && !assignment.pieces.empty()) {
+			if ((baseTaken || assignment.layer == a_outfit) && IsDressed(assignment)) {
 				wearing.push_back(assignment.actor);
 			}
 			const auto& defaultRow = assignment.rows[RowOf(Situation::kDefault)];
@@ -2608,8 +2834,8 @@ namespace Assignments
 				OutfitRows::Take(kept.row, a_outfit);
 			}
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
-			if (!a_layer && !member && heldByDefault && !OutfitRows::HoldsAny(defaultRow) && assignment.defaultPieces.empty()) {
-				assignment.defaultPieces = FormIDsOf(a_pieces);
+			if (!a_layer && !member && heldByDefault && !OutfitRows::HoldsAny(defaultRow)) {
+				assignment.rows[RowOf(Situation::kDefault)].pieces = FormIDsOf(a_pieces);
 			}
 			if (!member && assignment.worn == Situation::kDefault && assignment.wornOutfit == a_outfit) {
 				assignment.wornOutfit = 0;
@@ -2628,7 +2854,7 @@ namespace Assignments
 			return wearing;
 		}
 		for (auto& assignment : g_assignments) {
-			if ((assignment.worn == a_situation || assignment.layerRow == a_situation) && !assignment.pieces.empty()) {
+			if ((assignment.worn == a_situation || assignment.layerRow == a_situation) && IsDressed(assignment)) {
 				wearing.push_back(assignment.actor);
 			}
 			assignment.rows[RowOf(a_situation)] = {};
@@ -2666,10 +2892,9 @@ namespace Assignments
 			wornArmor.push_back(piece.key.armor);
 		}
 		return Choices{
-			.dressed = !assignment->pieces.empty(),
+			.dressed = IsDressed(*assignment),
 			.wornArmor = std::move(wornArmor),
 			.rows = assignment->rows,
-			.defaultPieces = !assignment->defaultPieces.empty(),
 			.worn = assignment->worn,
 			.wornOutfit = assignment->wornOutfit,
 			.layerRow = assignment->layerRow,
@@ -2701,19 +2926,19 @@ namespace Assignments
 		}
 		const auto base = ArmorFor(*assignment, Situation::kDefault, outfit);
 		const auto layerArmor = layer != 0 ? ArmorFor(*assignment, Situation::kDefault, layer) : std::vector<RE::TESObjectARMO*>{};
-		const auto layered = WornOver(base, layerArmor, layer, OwnClothes(a_actor, assignment));
+		const bool nothing = outfit == OutfitRows::kNothing;  // nothing beneath the layer, not their own clothes
+		const auto layered = WornOver(base, layerArmor, layer, nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, assignment));
 		auto       livery = base.empty() ? std::vector<RE::TESObjectARMO*>{} : layered.base;
 		livery.insert(livery.end(), layered.layer.begin(), layered.layer.end());
 		AtDefault at{ .choices = {
-						  .dressed = !livery.empty(),
+						  .dressed = !livery.empty() || nothing,
 						  .wornArmor = FormIDsOf(livery),
 						  .rows = assignment->rows,
-						  .defaultPieces = !assignment->defaultPieces.empty(),
 						  .worn = Situation::kDefault,
 						  .wornOutfit = outfit,
 						  .layerRow = layerRow,
 						  .layer = layer,
-						  .overOwn = base.empty() && !livery.empty(),
+						  .overOwn = !nothing && base.empty() && !livery.empty(),
 						  .pending = assignment->pending,
 					  } };
 		at.worn = FormIDsOf(layered.base);

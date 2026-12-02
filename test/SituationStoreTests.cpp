@@ -170,7 +170,7 @@ TEST_CASE("Parse refuses the whole file for an unknown key and leaves the preset
 	CHECK(SituationTable::Parse(R"({ "version": 1, "situations": [ { "key": "Town", "name": 3 } ] })", table));
 	CHECK(SituationTable::Parse(R"({ "version": 1, "situations": [ { "key": "Town", "removed": "yes" } ] })", table));
 	CHECK(SituationTable::Parse(R"({ "version": 1, "situations": [ { "key": "Home", "name": "Town" } ] })", table));
-	CHECK(SituationTable::Parse(R"({ "version": 3, "situations": [] })", table));  // a newer version
+	CHECK(SituationTable::Parse(R"({ "version": 4, "situations": [] })", table));  // a newer version
 	CHECK(SituationTable::Parse(R"({ "version": 1 })", table));
 	CHECK(SituationTable::Parse("not json", table));
 	CHECK(table == SituationTable::Presets());
@@ -450,6 +450,33 @@ TEST_CASE("Serialize writes version 1 until a user's situation is made, then ver
 	CHECK(SituationTable::Serialize(table).find("\"nextKey\": 4") != std::string::npos);
 }
 
+TEST_CASE("Serialize writes version 3 only while a situation unequips weapons, and Parse reads it back", "[situations]")
+{
+	auto table = SituationTable::Presets();
+	table.nextKey = 2;
+	AddUserTo(table, User(1, "Rainy town", kRainyTown));
+	const auto plain = SituationTable::Serialize(table);
+	CHECK(plain.find("\"version\": 2") != std::string::npos);
+	CHECK(plain.find("unequipWeapons") == std::string::npos);
+
+	// A preset's flag alone is enough; every entry then carries the field.
+	At(table, Situation::kTown).rules.unequipWeapons = true;
+	const auto text = SituationTable::Serialize(table);
+	CHECK(text.find("\"version\": 3") != std::string::npos);
+	CHECK(text.find("\"unequipWeapons\": false") != std::string::npos);
+	SituationTable::Table read;
+	REQUIRE_FALSE(SituationTable::Parse(text, read));
+	CHECK(read == table);
+	CHECK(SituationTable::RestoreChanges(read) == Lines{ "Town: conditions reset" });
+
+	// A removed user's situation leaves the file, its flag with it.
+	At(table, Situation::kTown).rules.unequipWeapons = false;
+	table[Situations::kPresetCount].rules.unequipWeapons = true;
+	CHECK(SituationTable::Serialize(table).find("\"version\": 3") != std::string::npos);
+	table[Situations::kPresetCount].removed = true;
+	CHECK(SituationTable::Serialize(table).find("\"version\": 2") != std::string::npos);
+}
+
 TEST_CASE("Parse reads version 2's user's situations after the presets, in the file's order", "[situations]")
 {
 	SituationTable::Table table;
@@ -484,7 +511,8 @@ TEST_CASE("Parse refuses the whole file for a user's situation it cannot read", 
 		return refused && table == SituationTable::Presets();
 	};
 	CHECK(refuses(R"({ "version": 2, "situations": [] })"));  // no nextKey
-	CHECK(refuses(R"({ "version": 3, "nextKey": 1, "situations": [] })"));
+	CHECK(refuses(R"({ "version": 4, "nextKey": 1, "situations": [] })"));
+	CHECK(refuses(R"({ "version": 3, "nextKey": 2, "situations": [ { "key": "user:1", "name": "A", "unequipWeapons": 1, "conditions": [] } ] })"));
 	CHECK(refuses(R"({ "version": 1, "situations": [ { "key": "user:1", "name": "A", "conditions": [] } ] })"));
 	CHECK(refuses(R"({ "version": 2, "nextKey": 2, "situations": [ { "key": "user:2", "name": "A", "conditions": [] } ] })"));
 	CHECK(refuses(R"({ "version": 2, "nextKey": 3, "situations": [ { "key": "user:1", "name": "A", "conditions": [] },

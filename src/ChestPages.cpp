@@ -108,7 +108,7 @@ namespace CaptureWindow::Internal
 		Theme::SectionGap();  // as the label beside it opens (Theme::LabelText)
 		ImGui::TextUnformatted(chest.name.c_str());
 		Theme::AfterFieldGap();
-		Theme::CountText(PieceCountText(chest.pieces.size(), chest.unloadedPieces).c_str());
+		DrawCountLine(PieceCountText(chest.pieces.size(), chest.unloadedPieces).c_str(), chest.unloaded);
 		DrawPieceNames(a_state, chest.pieces);
 	}
 
@@ -555,15 +555,22 @@ namespace CaptureWindow::Internal
 			const float height = EditorListHeight(a_state);
 			putIn = DrawItemsOutside(a_state, height);
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
-			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Theme::HeadingIcon::kWardrobe, Theme::LinkLine::kNext);
+			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddToChestFromWardrobeTip), Theme::HeadingIcon::kWardrobe,
+				Theme::LinkLine::kNext);
 			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 			const auto* noOtherChests = ReasonIf(a_state.request.chests.size() <= 1, Strings::Get(Text::kNoOtherChests));
-			links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noOtherChests, Theme::HeadingIcon::kChest, Theme::LinkLine::kNext);
+			links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noOtherChests, Strings::Get(Text::kAddToChestFromChestTip), Theme::HeadingIcon::kChest,
+				Theme::LinkLine::kNext);
 			NextColumn();
 			ResetCellBaseline();
 			Theme::LabelText(Strings::Get(Text::kInChest), Theme::HeadingIcon::kChest);
 			Theme::AfterFieldGap();
-			Theme::CountText(PieceCountText(form.pieces.size(), form.chest >= 0 ? ChestAt(a_state, form.chest).unloadedPieces : 0).c_str());
+			if (form.chest >= 0) {
+				const auto& chest = ChestAt(a_state, form.chest);
+				DrawCountLine(PieceCountText(form.pieces.size(), chest.unloadedPieces).c_str(), chest.unloaded);
+			} else {
+				Theme::CountText(PieceCountText(form.pieces.size(), 0).c_str());
+			}
 			takeOut = DrawItemsInside(a_state, height);
 			EndColumns();
 		}

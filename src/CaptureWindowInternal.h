@@ -40,6 +40,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kConfirmPopup = "Replace items?";  // IDs shared by OpenPopup and BeginPopupModal
 	constexpr const char* kCreateApplyPopup = "Apply outfit?###createAndApply";
 	constexpr const char* kApplyPopup = "Update the outfit?";
+	// Before a save that updates an outfit with pieces whose form is not found (DrawMissingItemsPopup).
+	constexpr const char* kMissingItemsPopup = "Missing items";
 	// the Wardrobe page's popups.
 	constexpr const char* kDiscardPopup = "Discard changes?###discardSelect";
 	constexpr const char* kManageConfirmPopup = "Save changes?";
@@ -223,6 +225,15 @@ namespace CaptureWindow::Internal
 		std::string itemProblem;
 	};
 
+	// The save on the Wardrobe page the Missing items popup was opened for, which goes on once
+	// Remove or Keep is chosen.
+	enum class MissingThen
+	{
+		kSave,         // Save: its popup (kManageConfirmPopup)
+		kApply,        // Apply to #{Name} with unsaved edits (StartManageApply)
+		kSaveAndLeave  // the unsaved-changes alert's Save Changes (SaveBeforeLeave)
+	};
+
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
 	struct IconPicker
 	{
@@ -264,7 +275,6 @@ namespace CaptureWindow::Internal
 		// order edited.
 		std::vector<std::vector<std::size_t>> neverWornBy;
 		bool                                  neverWornStale = true;
-		bool                                  defaultPieces = false;       // the Default keeps its pieces not in the wardrobe
 		int                                   selected = -1;               // the one the Edit situation popup and Remove's popup are for: index into entries; -1 for none
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
@@ -368,6 +378,7 @@ namespace CaptureWindow::Internal
 		// The group to select once the running save of the edits took (its key; "" lets the
 		// selection go); nullopt for none.
 		std::optional<std::string> selectAfterSave;
+		bool                       duplicateAfterSave = false;  // the selected group is duplicated once the running save took
 		// The Add faction or Add race popup: the condition it adds to (index into
 		// `conditions`; -1 for none), its picker, the entries it lists (indices into
 		// request.groupFactions or groupRaces, the ones offered) and those ticked, in the order
@@ -429,6 +440,7 @@ namespace CaptureWindow::Internal
 		Page                     page = Page::kCapture;
 		std::string              applyTooltip;            // "Dress #{Name} in the selected items."
 		std::string              applyFromPlayerTooltip;  // that, then what happens to the player's items among them
+		std::string              applyNothingTooltip;     // with no item ticked: "Unequip every item #{Name} wears."
 		GroupHeadings            headings;                // over each group's pieces (CaptureWindow::PieceGroup)
 		std::vector<std::size_t> pieceOrder;              // indices into request.pieces as the list shows them (SortPieces)
 		int                      sortColumn = 0;          // the piece list's sorted column: Name, Type or Slot
@@ -452,7 +464,11 @@ namespace CaptureWindow::Internal
 		ChestForm                chest;
 		GroupForm                groupForm;
 		IconPicker               iconPicker;
-		int                      discardFor = -1;             // the outfit to select once Discard changes is chosen: index, -1 for none
+		int                      discardFor = -1;  // the outfit to select once Discard changes is chosen: index, -1 for none
+		// The Missing items popup's Remove (true) or Keep (false), which the save it goes on to
+		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
+		bool                     removeMissing = false;
+		MissingThen              missingThen = MissingThen::kSave;
 		std::string              manageApplyLabel;            // "Apply to #{Name}"
 		std::string              manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
 		std::unique_ptr<bool[]>  editTicked;                  // the Edit page's ticks, one per request.pieces
@@ -514,6 +530,11 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitIcons::Icon> createIcon;
 		bool                             createLayer = false;        // the Create tab's Layer tick; a Create unticks it
 		bool                             createKeepBeneath = false;  // the Create tab's Keep items beneath tick, as createLayer
+		// The row the Dress page's Apply popup's Save to Wardrobe... came from (the row the base the
+		// actor wears is from, DirectApplyRow): while the Layer tick is off, the Create tab offers
+		// Create and Apply alone, which gives the new outfit that row with no popup (AutoApplyRow).
+		// nullopt otherwise; leaving the Save page forgets it (GoToPage).
+		std::optional<std::size_t> createApplyRow;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
 		// the ask made when it last opened (Request::onListTargets), and whether it was open.
 		std::vector<CaptureWindow::TargetChoice> targets;
@@ -536,12 +557,13 @@ namespace CaptureWindow::Internal
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
 
 	// The links under a piece list, which open the Load page: Add from Wardrobe...
-	// (Request::offersWardrobe) and Add from Chest... (with Request::offersChests too). Each is
-	// true the frame it is clicked.
+	// (Request::offersWardrobe) and Add from Chest... (with Request::offersChests too); and on the
+	// Dress page Unequip All, which unticks every item. Each is true the frame it is clicked.
 	struct CountLinks
 	{
 		bool wardrobe = false;
 		bool chest = false;
+		bool unequipAll = false;
 	};
 
 	PieceList                InventoryPieces(const State& a_state);
@@ -550,10 +572,12 @@ namespace CaptureWindow::Internal
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
 	bool       DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece = true);
-	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false);
-	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text):
-	// "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the Chests tab's chest.
-	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, Theme::HeadingIcon a_icon, Theme::LinkLine a_line = Theme::LinkLine::kSame);
+	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false, bool a_unequipAll = false);
+	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text), else with
+	// `a_tip` on hover: "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the
+	// Chests tab's chest.
+	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon,
+		Theme::LinkLine a_line = Theme::LinkLine::kSame);
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
 	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),
@@ -586,6 +610,11 @@ namespace CaptureWindow::Internal
 	const CaptureWindow::ExistingOutfit& OutfitAt(const State& a_state, int a_index);
 	int                                  IndexOfOutfit(const State& a_state, std::uint32_t a_id);
 	bool                                 IsLayerOutfit(const State& a_state, std::uint32_t a_id);  // OutfitRows' `a_isLayer`
+	// Nothing (OutfitRows::kNothing) as the window names and draws it: no library outfit, so on no
+	// list of request.existingOutfits. KnownOutfit: library outfit `a_id` as that list has it, or
+	// Nothing; nullptr for neither.
+	const CaptureWindow::ExistingOutfit& NothingOutfit();
+	const CaptureWindow::ExistingOutfit* KnownOutfit(const State& a_state, std::uint32_t a_id);
 	bool                                 HasPiece(const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece);
 	void                                 QueuePreview(const State& a_state, std::vector<std::size_t> a_pieces);
 	void                                 PreviewOutfitOrTicks(const State& a_state, int a_outfit);
@@ -620,8 +649,8 @@ namespace CaptureWindow::Internal
 	const char*                          RowName(const State& a_state, std::size_t a_row);
 	bool                                 HoldsOutfit(const State& a_state, std::size_t a_row, std::uint32_t a_outfit);
 	// Whether giving row `a_row` library outfit `a_outfit` (0 for one not saved yet), a layer
-	// with `a_layer`, replaces what it wears of that kind: random off, and another base chosen,
-	// or the Default's pieces with none; for a layer, another layer chosen.
+	// with `a_layer`, replaces what it wears of that kind: the row's pieces, random on or off;
+	// else random off and another of its kind chosen (a layer goes over the pieces).
 	bool        IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
 	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer);
 	// The `Layered outfit` tick with its "(?)" (docs/outfit-management-ui.md §4).
@@ -781,6 +810,10 @@ namespace CaptureWindow::Internal
 
 	void DrawGroupsPage(State& a_state);
 
+	// Height of the line under the page's columns that holds Restore Presets (?), with the item
+	// spacing under it, which both columns keep free.
+	float GroupRestoreLineHeight();
+
 	// Starts the page's order and the editor's edits from the request, keeping the order as
 	// dragged when the request lists the groups `a_before` listed, and the edits when the selected
 	// group is in it as `a_before` had it (a change that left them as they were, such as another
@@ -862,6 +895,10 @@ namespace CaptureWindow::Internal
 	// drag grip. Returns true when clicked.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped,
 		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
+	// DrawOutfitRow of `a_outfit`, Nothing (NothingOutfit) too, its situations as the browser
+	// words them `a_situations` (read only off the Situations page).
+	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
+		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
 
 	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as
 	// a one-row list whose grip drags a copy of it (OfferOutfitDrag; the Situations page only),
@@ -873,6 +910,28 @@ namespace CaptureWindow::Internal
 
 	// An outfit's piece count line, the pieces whose plugin is not loaded included.
 	std::string PieceCountText(std::size_t a_loaded, std::size_t a_unloaded);
+
+	// A count line (Theme::CountText) whose hover lists `a_unloaded`, the pieces that are not
+	// loaded, under their plugin's name; no tooltip while that is empty.
+	void DrawCountLine(const char* a_text, const std::vector<CaptureWindow::UnloadedPiece>& a_unloaded, bool a_opensField = true);
+
+	enum class MissingChoice
+	{
+		kNone,
+		kGoOn,  // Remove or Keep: the save goes on to its own confirmation
+		kBack
+	};
+
+	// Opens the Missing items popup when outfit `a_outfit` (index into request.existingOutfits;
+	// -1 for none) has pieces whose form is not found, which a save that updates it asks about
+	// first. Returns whether it opened.
+	// Contract: in the ID scope DrawMissingItemsPopup is drawn in.
+	bool OpenMissingItems(const State& a_state, int a_outfit);
+
+	// Missing items: outfit `a_outfit`'s pieces whose form is not found, under their plugin's
+	// name, then Remove (State::removeMissing true), Keep (false) and Back; Escape is Back.
+	// Nothing is written here.
+	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit);
 
 	// Pieces' names (indices into request.pieces) in read-only rows laid out as the outfit
 	// list's.
@@ -1152,7 +1211,8 @@ namespace CaptureWindow::Internal
 			.rowIconKey = a_icon.key,
 			.badge = a_layer,
 			.rgb = a_layer ? kLayerNameRgb : 0,
-			.iconTooltip = a_layer ? Strings::Get(Strings::Text::kLayerIconTip) : nullptr };
+			.iconTooltip = a_layer ? Strings::Get(Strings::Text::kLayerIconTip) : nullptr,
+			.isName = true };  // Nothing, with no icon, is a name too
 	}
 
 	inline Theme::SubtitleRun OutfitRun(const CaptureWindow::ExistingOutfit& a_outfit)
@@ -1223,7 +1283,8 @@ namespace CaptureWindow::Internal
 	// What row `a_row` wears now with random off, as HeldOutfitName names it, as a line's part.
 	Theme::SubtitleRun HeldOutfitRun(const State& a_state, std::size_t a_row, bool a_layer);
 
-	// The outfit the actor wears now (Request::outfitName), as a line's part; with `a_layer`,
-	// the layer they wear over it when they wear one.
+	// The outfit the actor wears now (Request::outfitName), or `items that are not a saved
+	// outfit` for a row's items, as a line's part; with `a_layer`, the layer they wear over it
+	// when they wear one.
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer = false);
 }

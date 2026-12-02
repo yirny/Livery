@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,16 +33,17 @@ namespace Assignments
 	void ReleaseEveryone();
 
 	// Gives their Default, worn wherever no situation applies, library outfit `a_outfit` with
-	// all its items (OutfitRows::Give; the Default's pieces go when it becomes `chosen`), or with `a_outfit`
-	// 0 makes `a_armor` the Default's pieces, `chosen` 0 and random off. Then dresses them for
-	// their situations now: in the Default, kept on and an NPC locked, or in a situation
-	// outfit they have. A library outfit is read from the library; its pieces not in
-	// `a_armor` stay out of this dressing only (pieces that could not be moved to them). NPCs
-	// get the pieces they lack, the player only when the settings allow it. Their own pieces
-	// that come off are noted and go back on at release. Shows the result as a HUD message.
+	// all its items (OutfitRows::Give; a base drops the Default's pieces), or with `a_outfit` 0
+	// makes `a_armor` row `a_row`'s pieces (OutfitRows::GivePieces: every base leaves that row),
+	// or with no `a_row` the Default's pieces, `chosen` 0 and random off, its other outfits left
+	// on its list. Then dresses them for their situations now: in that row, kept on and an NPC
+	// locked, or in a situation outfit they have. A library outfit is read from the library; its
+	// pieces not in `a_armor` stay out of this dressing only (pieces that could not be moved to
+	// them). NPCs get the pieces they lack, the player only when the settings allow it. Their own
+	// pieces that come off are noted and go back on at release. Shows the result as a HUD message.
 	// Returns whether they were dressed: false while the Default waits under a situation outfit.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
-	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, std::optional<Situations::Situation> a_row);
 
 	// What the capture window changes for one actor (docs/situation-management-ui.md §1): the
 	// rows that get library outfit `outfit` (OutfitRows::Give) and those that lose it
@@ -60,7 +62,8 @@ namespace Assignments
 
 	// Makes every change, then dresses them once, anew, for their situations now, so an
 	// outfit whose pieces changed goes on even for the situation they already wear; a random
-	// row in `assign` worn now wears `outfit` as its pick. Shows one HUD message.
+	// row in `assign` worn now wears `outfit` as its pick. Into another situation, its Unequip
+	// weapons as WearFor's. Shows one HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
 
@@ -72,7 +75,7 @@ namespace Assignments
 
 	// Assign's rows without the dressing, with a HUD message that says when it comes.
 	// Contract: game thread; their 3D is not loaded.
-	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
+	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, std::optional<Situations::Situation> a_row);
 
 	// Change's rows without the dressing (`leaveOut` unused), with one HUD message that says when
 	// it comes.
@@ -102,15 +105,15 @@ namespace Assignments
 		std::optional<std::uint32_t> layer;
 	};
 
-	// the Situations page's save: their rows become `a_rows` (the rows of situations
-	// removed in situations.json stay empty), and with `a_dropDefaultPieces` the Default's
-	// pieces go. Nobody is dressed here: Refresh with the returned picks dresses them for the new
+	// the Situations page's save: their rows become `a_rows`, their pieces included (the rows of
+	// situations removed in situations.json stay empty). Nobody is dressed here: Refresh with the
+	// returned picks dresses them for the new
 	// rows, and ends the record when that leaves nothing on them and no situation row holding
 	// an outfit. Returns the base the random row of their base gained first, and the layer that
 	// row or the random row of their layer gained first, which that dressing wears as the rows'
 	// picks; nullopt when they cannot be dressed (a HUD message says why), with nothing changed.
 	// Contract: game thread.
-	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows, bool a_dropDefaultPieces);
+	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows);
 
 	// From now on the layer they wear leaves `a_excluded` (armor FormIDs) off on the row it is
 	// from (OutfitRows::Exclusion), all its items worn with none. Nobody is dressed here: their
@@ -132,8 +135,8 @@ namespace Assignments
 	// library outfit whose pieces just changed goes on at once; a random row keeps its pick
 	// while it is on the list, or with `a_picks` (SetRows, PickAnother) the rows they wear wear
 	// those while they are on their lists. `a_leaveOut` stays out of this dressing only (pieces
-	// that could not be moved to them). Nothing for an actor Livery does not dress. Shows a HUD
-	// message.
+	// that could not be moved to them). Into another situation, its Unequip weapons as WearFor's.
+	// Nothing for an actor Livery does not dress. Shows a HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
 	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {});
 
@@ -154,7 +157,8 @@ namespace Assignments
 	// with nothing loaded is passed over. An outfit that left the library (another save's row)
 	// counts as not on its row (OutfitRows::WithoutGone). An assignment left with nothing on
 	// them and no situation row holding an outfit ends. A record that waits for a dressing
-	// (MarkPending) is dressed even in what it wears.
+	// (MarkPending) is dressed even in what it wears. A dressing into another situation whose
+	// rules say Unequip weapons takes off what their hands hold, out of combat.
 	// Returns whether they were redressed.
 	// Contract: game thread; no preview is on (the poll checks).
 	bool WearFor(RE::Actor& a_actor, const Situations::Applicable& a_now);
@@ -176,9 +180,16 @@ namespace Assignments
 	// Remove popup. Contract: game thread.
 	std::size_t CountMembers(std::string_view a_group);
 
+	// Takes off what the hands hold of everyone who wears one of `a_situations` now, while their
+	// 3D is loaded and they are alive and out of combat (the player not in beast form): Unequip
+	// weapons was turned on for those situations while they wore them.
+	// Contract: game thread; no preview is on.
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations);
+
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their
-	// situations now when that means another base or layer than they wear, as WearFor does; a
+	// situations now when that means another base or layer than they wear, as WearFor does (its
+	// Unequip weapons too, a new member's dressing from the Default); a
 	// Default with no outfit leaves a new member in their own clothes. Nothing for an actor
 	// assigned by hand. Returns whether they were redressed.
 	// Contract: game thread; no preview is on; the caller checked they can be dressed (an adult
@@ -212,7 +223,8 @@ namespace Assignments
 		std::optional<Situations::Situation> layerRow;                               // nullopt while no row has a layer
 		std::uint32_t                        layer = 0;                              // 0 for none
 		// What they would wear: the base's items the layer leaves uncovered and the layer's, or the
-		// layer over their own clothes; empty for their own clothes alone.
+		// layer over their own clothes, or over nothing for Nothing (OutfitRows::kNothing); empty for
+		// their own clothes alone, or for Nothing with no layer.
 		std::vector<RE::TESObjectARMO*> armor;
 	};
 	// Contract: game thread.
@@ -280,12 +292,11 @@ namespace Assignments
 	// What Livery has chosen for them, for the window's rows, summary line and piece headings.
 	struct Choices
 	{
-		bool                    dressed = false;                         // Livery has pieces on them now
+		bool                    dressed = false;                         // Livery has pieces on them now, or keeps them in Nothing
 		std::vector<RE::FormID> wornArmor;                               // the armor of those pieces
-		OutfitRows::Rows        rows;                                    // the Default, then the situations; gone outfits included (OutfitRows::WithoutGone)
-		bool                    defaultPieces = false;                   // the Default has armor not in the wardrobe
+		OutfitRows::Rows        rows;                                    // the Default, then the situations, with their pieces; gone outfits included (OutfitRows::WithoutGone)
 		Situations::Situation   worn = Situations::Situation::kDefault;  // the row the base they wear is for
-		std::uint32_t           wornOutfit = 0;                          // the library outfit the base is from; 0 for none or the Default's pieces
+		std::uint32_t           wornOutfit = 0;                          // the library outfit the base is from, or Nothing; 0 for none or the row's pieces
 		// The row the layer over the base is from; nullopt while no row has a layer for them.
 		std::optional<Situations::Situation> layerRow;
 		std::uint32_t                        layer = 0;  // the layer they wear; 0 for none

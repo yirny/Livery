@@ -12,10 +12,10 @@
 //               the one before are saved; a drag by its grip moves it
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes)
-//   Page      - the list beside the selected group's editor, New Group... / Exit, Remove at the
-//               row's left end, Restore Presets (?) at its right end; the edits saved shortly
-//               after the last one, each other write handed to the Request's handler once they
-//               are
+//   Page      - the list beside the selected group's editor, Restore Presets (?) at the right end
+//               of a line of its own, then New Group... / Exit, Duplicate Group at the row's left
+//               end and Remove at its right end; the edits saved shortly after the last one, each
+//               other write handed to the Request's handler once they are
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -175,7 +175,7 @@ namespace CaptureWindow::Internal
 			// No gap between rows, as the chest list's; popped before EndList.
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 			std::optional<std::size_t> clicked;
-			if (Theme::BeginList("groups", RowListHeight(form.order.size(), 0.0f))) {
+			if (Theme::BeginList("groups", RowListHeight(form.order.size(), GroupRestoreLineHeight()))) {
 				if (form.order.empty()) {
 					Theme::HintRow(Strings::Get(Text::kNoGroups), Theme::Grip::kEdge);
 				}
@@ -300,6 +300,26 @@ namespace CaptureWindow::Internal
 			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data())] { onCreate(name); });
 		}
 
+		// Hands the selected group and its copy's name (CopyName among the names shown, short
+		// enough for a name field; never a preset's as installed) to onGroupDuplicate.
+		// Contract: after the page's edits were saved, so the copy is of the group as written.
+		void RequestGroupDuplicate(State& a_state)
+		{
+			const auto selected = SelectedGroup(a_state);
+			if (!selected) {
+				return;
+			}
+			const auto& groups = a_state.request.groups;
+			const auto  taken = [&groups](const std::string& a_name) {
+				return GroupTable::IsReservedName({}, a_name) ||
+				       std::ranges::any_of(groups, [&a_name](const CaptureWindow::GroupInfo& a_group) { return ExampleMod::CaseInsensitiveEqual(a_group.name, a_name); });
+			};
+			auto name = ExampleMod::CopyName(groups[*selected].name, kNameCapacity - 1, Strings::Get(Text::kCopyName), Strings::Get(Text::kCopyNameNumbered), taken);
+			BeginWrite(a_state);
+			auto onDuplicate = a_state.request.onGroupDuplicate;
+			SKSE::GetTaskInterface()->AddTask([onDuplicate, key = groups[*selected].key, name = std::move(name)] { onDuplicate(key, name); });
+		}
+
 		void RequestGroupRemove(State& a_state, std::string a_key)
 		{
 			BeginWrite(a_state);
@@ -329,27 +349,21 @@ namespace CaptureWindow::Internal
 		{
 			kNone,
 			kNew,
+			kDuplicate,
 			kRemove,
 			kRestore,
 			kExit
 		};
 
-		// New Group... and Exit centred;
-		// Restore Presets (?) at the row's right end, greyed while every preset is as installed;
-		// Remove at its left end, greyed with no group selected.
-		GroupAction DrawGroupButtons(const State& a_state)
+		// Restore Presets (?) at the right end of a line of its own, as tall as
+		// GroupRestoreLineHeight, greyed while every preset is as installed. Returns true when it
+		// is clicked.
+		bool DrawGroupRestoreLine(const State& a_state)
 		{
-			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
-
 			const auto& request = a_state.request;
-			const bool  selected = SelectedGroup(a_state).has_value();
-			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
-			BeginItemDisabled(a_state, !request.onGroupCreate);
-			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
-			EndItemDisabled();
-			ImGui::SameLine();
-			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
-
+			Theme::PushSmallFont();
+			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));  // the line LineHelpLink ends
+			Theme::PopSmallFont();
 			const bool installed = request.groupRestoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onGroupRestorePresets);
 			bool       helpHovered = false;
@@ -365,12 +379,37 @@ namespace CaptureWindow::Internal
 			} else if (helpHovered) {
 				DrawHelpTooltip(Strings::Get(Text::kRestoreGroupsHelp));
 			}
+			return restore;
+		}
+
+		// Restore Presets' line (DrawGroupRestoreLine), then New Group... and Exit centred, Remove
+		// at the row's right end and Duplicate Group at its left end, both greyed with no group
+		// selected.
+		GroupAction DrawGroupButtons(const State& a_state)
+		{
+			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
+
+			const auto& request = a_state.request;
+			const bool  selected = SelectedGroup(a_state).has_value();
+			const bool  restore = DrawGroupRestoreLine(a_state);
+			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
+			BeginItemDisabled(a_state, !request.onGroupCreate);
+			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
+			EndItemDisabled();
+			ImGui::SameLine();
+			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
 			BeginItemDisabled(a_state, !selected || !request.onGroupRemove);
-			const bool remove = Theme::LeftLineLink(Strings::Get(Text::kRemove));
+			const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
+			EndItemDisabled();
+			BeginItemDisabled(a_state, !selected || !request.onGroupDuplicate);
+			const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
 			EndItemDisabled();
 
 			if (create) {
 				return GroupAction::kNew;
+			}
+			if (duplicate) {
+				return GroupAction::kDuplicate;
 			}
 			if (remove) {
 				return GroupAction::kRemove;
@@ -391,6 +430,14 @@ namespace CaptureWindow::Internal
 				a_state.error.clear();
 				a_state.focusNameField = true;
 				OpenAfterSave(a_state, kNewGroupPopup);
+				break;
+			case GroupAction::kDuplicate:
+				QueueMenuSound(kOkSound);
+				if (SaveGroupEdits(a_state)) {
+					a_state.groupForm.duplicateAfterSave = true;
+				} else {
+					RequestGroupDuplicate(a_state);
+				}
 				break;
 			case GroupAction::kRemove:
 				QueueMenuSound(kOkSound);
@@ -425,6 +472,14 @@ namespace CaptureWindow::Internal
 				RequestLeave(a_state, { .switchTo = CaptureWindow::TargetChoice{ .group = group.key, .name = group.name }, .pageAfterSwitch = a_page });
 			}
 		}
+	}
+
+	float GroupRestoreLineHeight()
+	{
+		Theme::PushSmallFont();
+		const float height = ImGui::GetTextLineHeightWithSpacing();
+		Theme::PopSmallFont();
+		return height;
 	}
 
 	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self)
@@ -508,10 +563,10 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Group List on the left, the selected group's editor on the right (DrawGroupEditor), then
-	// New Group... / Exit with Remove and Restore Presets at the row's ends. A drag moves a group
-	// and the editor edits the selected one; both are saved shortly after the last edit, as
-	// another group is selected, as the page is left, or before a popup opens. No save is made
-	// while the name is typed or cannot be kept.
+	// Restore Presets' line and New Group... / Exit with Remove at the row's right end. A drag
+	// moves a group and the editor edits the selected one; both are saved shortly after the last
+	// edit, as another group is selected, as the page is left, or before a popup opens. No save
+	// is made while the name is typed or cannot be kept.
 	void DrawGroupsPage(State& a_state)
 	{
 		auto& form = a_state.groupForm;
@@ -527,6 +582,12 @@ namespace CaptureWindow::Internal
 				FillGroupEdits(a_state);
 			}
 			form.selectAfterSave.reset();
+		}
+		if (form.duplicateAfterSave && a_state.status == Status::kEditing) {
+			form.duplicateAfterSave = false;
+			if (a_state.error.empty()) {
+				RequestGroupDuplicate(a_state);
+			}
 		}
 		BeginPageDisabled(a_state);
 		GroupEditorResult editor;

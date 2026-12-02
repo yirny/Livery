@@ -4,8 +4,8 @@
 //   Constants - file location and version
 //   State     - the outfits as read, the next id, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
-//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / Create / Update /
-//               Remove
+//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown / Create / Update /
+//               Duplicate / Remove
 //
 // outfits.json, version 1, or 2 while any outfit is a layer:
 //   { "version": 2, "nextId": 3, "outfits": [ { "id": 1, "name": "Guard",
@@ -24,6 +24,7 @@
 
 #include "Library.h"
 
+#include "OutfitRows.h"
 #include "PieceFile.h"
 #include "Strings.h"
 #include "Utils.h"
@@ -100,6 +101,9 @@ namespace
 		if (!ReadId(Field(a_json, "id"), a_outfit.id)) {
 			return "no id from 1 up";
 		}
+		if (a_outfit.id == OutfitRows::kNothing) {
+			return "the id kept for Nothing";
+		}
 		if (!ReadString(Field(a_json, "name"), a_outfit.name)) {
 			return "no name";
 		}
@@ -149,6 +153,9 @@ namespace
 			// An id at or past nextId (an edited file) moves nextId on, so no id is given twice.
 			a_nextId = (std::max)(a_nextId, outfit.id + 1);
 			a_outfits.push_back(std::move(outfit));
+		}
+		if (a_nextId == OutfitRows::kNothing) {
+			return "its nextId is the id kept for Nothing";  // the next outfit would take it
 		}
 		return std::nullopt;
 	}
@@ -266,6 +273,11 @@ namespace Library
 		return outfit && outfit->layer;
 	}
 
+	bool IsKnown(std::uint32_t a_id)
+	{
+		return a_id == OutfitRows::kNothing || Find(a_id) != nullptr;
+	}
+
 	// Contract: every refusal is checked before anything changes, so no outfit is ever
 	// left without pieces.
 	std::optional<std::string> Create(std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon, bool a_layer,
@@ -296,7 +308,7 @@ namespace Library
 
 	// Contract: as Create; the new pieces and the name are checked before anything changes.
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
-		bool a_layer, bool a_keepBeneath)
+		bool a_layer, bool a_keepBeneath, bool a_removeMissing)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -321,9 +333,13 @@ namespace Library
 		updated.icon = a_icon;
 		updated.layer = a_layer;
 		updated.keepBeneath = a_layer && a_keepBeneath;
-		// This load order cannot tell what a piece of a missing plugin was, so it stays.
-		std::erase_if(updated.pieces, [](const PieceRef& piece) { return PieceFile::ArmorOf(piece) != nullptr; });
-		updated.pieces.insert(updated.pieces.begin(), pieces.begin(), pieces.end());
+		if (a_removeMissing) {
+			updated.pieces = std::move(pieces);  // never empty (OutfitPieces)
+		} else {
+			// This load order cannot tell what a piece of a missing plugin was, so it stays.
+			std::erase_if(updated.pieces, [](const PieceRef& piece) { return PieceFile::ArmorOf(piece) != nullptr; });
+			updated.pieces.insert(updated.pieces.begin(), pieces.begin(), pieces.end());
+		}
 
 		auto outfits = g_outfits;
 		outfits[static_cast<std::size_t>(found - g_outfits.begin())] = std::move(updated);
@@ -331,6 +347,36 @@ namespace Library
 			return problem;
 		}
 		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// Contract: as Create. The pieces are copied as stored, not through LoadedPieces, so a piece
+	// of a plugin not loaded is kept in the copy as Update keeps it in the source.
+	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto* source = Find(a_id);
+		if (!source) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_name.empty()) {
+			return Strings::Get(Strings::Text::kNeedName);
+		}
+		if (FindByName(a_name)) {
+			return Strings::Format(Strings::Text::kOutfitNameTaken, a_name);
+		}
+		Outfit copy = *source;
+		copy.id = g_nextId;
+		copy.name = std::string{ a_name };
+		auto outfits = g_outfits;
+		outfits.push_back(std::move(copy));
+		if (auto problem = WriteLibrary(outfits, g_nextId + 1)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		++g_nextId;
 		return std::nullopt;
 	}
 

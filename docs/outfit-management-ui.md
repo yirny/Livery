@@ -127,7 +127,25 @@ makes that sort the one every page's list starts in when the window opens, writt
   Wardrobe page, the Situations page's outfit list); the preview then shows the ticks again.
 - A details pane's count line (the Load page, Update's Current Items, the Wardrobe page, the
   Situations page's outfit details) counts the pieces of plugins that are not loaded and says
-  how many; they have no row and stay in the outfit.
+  how many; they have no row and stay in the outfit until the user removes them (Missing
+  items, below). Hovering the line lists them under their plugin's name as a heading, each by
+  the name `outfits.json` keeps, or its FormID within the plugin when it has none
+  (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines alike).
+- Missing items popup (`kMissingItemsPopup`, `DrawMissingItemsPopup`): before each save that
+  updates an outfit holding pieces whose form is not found (plugin not loaded, or the item
+  gone from a loaded plugin). Title `Missing items` (`Theme::PopupTitle`), `Some items in this
+  outfit are from plugins that are not loaded.`, the pieces as the count line's tooltip lists
+  them, then `Remove` (tooltip `Remove them from #{Outfit}.`), `Keep` (tooltip `Keep them until
+  the plugin is enabled again.`) and `Back` (Escape). Remove or Keep goes on to the path's own
+  confirmation, which hands the choice over (`SaveRequest::removeMissing`, the `removeMissing`
+  of `Request::onApply`; `Library::Update` drops the pieces with Remove); Back returns to the
+  page, writing nothing. The choice is not remembered. The paths: the Wardrobe page's Save
+  (before `Save changes?`), its Apply with unsaved edits (before the items-not-carried alert),
+  the unsaved-changes alert's Save Changes (after the alert, whose leave Back calls off; Save's
+  popup that may follow does not ask again, nor does that popup's Apply), the Save page's
+  Update (before `Replace items?`) and the Dress page's Apply popup's Update (after it; Back
+  returns to the Dress page). HUD: Keep `kHudUpdatedUnloaded` (`... stay in it.`), Remove
+  `kHudUpdated`. Chests are not asked about (autosave, no confirmation).
 - The order and the situation mark text are computed when the list is refreshed, never per
   frame.
 
@@ -139,11 +157,13 @@ makes that sort the one every page's list starts in when the window opens, writt
   list; in Modern it clears the accent rule, as the rows do. The icons: a backpack over
   `Inventory` and
   `#{Player}'s Inventory`, the dressed form of an outfit row's current-outfit mark over the
-  three `Outfit (...)` headings, the bare form over the loaded outfit's, the chest over a
+  three `Outfit (...)` headings, the layer badge's two diamonds, outlined (`kLayers`), over
+  `Layered Outfit ("<layer>")`, the bare form over the loaded outfit's, the chest over a
   loaded chest's (docs/chest-ui.md).
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
-  `kNoOutfits` on hover. Not shown for the player while `Dress yourself from inventory only`
+  `kNoOutfits` on hover, else `Choose an outfit from the Wardrobe and add its items to the
+  list.` (`Add from Chest...`: `Add a chest's items to the list.`). Not shown for the player while `Dress yourself from inventory only`
   is ticked (`Request::offersWardrobe`). The Load page lists the outfits and the selected one's
   details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
@@ -162,9 +182,10 @@ makes that sort the one every page's list starts in when the window opens, writt
   (or `"Apply" gives #{Name} a new copy of each selected item; yours stay with you.`), then
   `Quest items are not listed.` or, with ProtectFavorites, `Quest items and your favorites
   are not listed.`
-- The Apply popup's `Apply Only (?)` help: `Sets the selected items as #{Name}'s default outfit
-  without adding them to the Wardrobe.`, then, while a situation row of #{Name}
-  holds an outfit, `The new default outfit takes effect when no situational outfit applies.` A button
+- The Apply popup's `Apply Only (?)` help: `Dresses #{Name} in the selected items without adding
+  them to the Wardrobe.`, then `"X" is no longer #{Name}'s Town outfit, but stays in the
+  Wardrobe.` (`... default outfit ...` for the Default); not offered while the outfit is picked
+  from a random row (situation-management-ui.md §1). A button
   with a `(?)` (the Apply popup's `Apply Only`) draws it inside its frame.
 - Vanilla and Nordic draw text fields and dropdowns underlined, not framed. A text field has
   a grey pen at its right end, white while the field or the pen is hovered or the field is
@@ -311,7 +332,12 @@ makes that sort the one every page's list starts in when the window opens, writt
   now, less the layer's own pieces among them: the ticks sharing a body slot with one of its
   pieces give way (`OverWorn`, `LayeredOver`).
 - Buttons `Apply to #{Name}` (dressed form before its label), `Exit`, then `Remove` (§5) at the row's right
-  end, a link drawn as Restore is, without the `(?)` (`Theme::LineLink`). `Save` is in the right column, above.
+  end, a link drawn as Restore is, without the `(?)` (`Theme::LineLink`), and `Duplicate Outfit` at its left
+  end (`Theme::LeftLineLink`); both greyed with no outfit selected (`kNeedOutfit`). `Save` is in the right column, above.
+  - Duplicate Outfit: no popup. The selected outfit as saved is copied (`Request::onManageDuplicate`,
+    `Library::Duplicate`) under `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
+    library's names), and the copy is selected and shown on the preview. With unsaved edits, Discard
+    changes / Keep editing first, as before another outfit is selected. HUD: `kHudSaved`.
   - Save: writes the outfit as edited less its unticked pieces: the ticked pieces become its
     pieces in the library, for every actor and row that has it (unlike Apply, which leaves
     them off on one row only). Greyed until that differs from the library (icon, trimmed
@@ -319,8 +345,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     the field red with the reason under it as it is typed (`OutfitNameProblem`, as the Save
     page's). A popup (`Save changes?`) lists
     what changes under `Save your changes to #{Outfit}?`, one line each (`Items: N to M`,
-    `New name: B`, `Icon: changed`, `N items from unloaded plugins stay in it.`); the
-    buttons are `Confirm` / `Cancel`. When the save takes unticked items out of the outfit
+    `New name: B`, `Icon: changed`); the buttons are `Confirm` / `Cancel`. An outfit holding
+    pieces that are not loaded shows the Missing items popup first (§1). When the save takes unticked items out of the outfit
     (library pieces left unticked; those the Edit page took out are not among them), the popup
     is instead titled `Remove items from the outfit?` (`Theme::PopupTitle`), then
     `These unselected items will be removed from #{Outfit}:` (the outfit's icon
@@ -341,7 +367,7 @@ makes that sort the one every page's list starts in when the window opens, writt
     `Assignments::Change`, its unticked pieces left off there (none unticked: all its items),
     the window staying open as after the Dress page's Apply (§6); nothing moves from the
     player's inventory. The Save page's Create and Apply always gives every item. The row, from `Request::wornFor` (what
-    `Request::wornOutfit` is worn for):
+    `Request::wornOutfit`, or a row's items not in the Wardrobe, is worn for):
     - They wear another library outfit for a situation now: a popup (`Apply outfit?`) says
       so, `#{Name} is wearing B for Town.` (random on: `#{Name} is wearing B, one of their
       Town outfits.`), and asks: random off `Make A their new Town outfit?` (B leaves the
@@ -355,6 +381,9 @@ makes that sort the one every page's list starts in when the window opens, writt
       current situational outfit stays equipped.` (`Sets "A" as #{Name}'s default outfit, replacing
       "C". ...` when it replaces the Default's), and `Your changes are saved first.` with
       library edits (a tooltip: the names quoted).
+    - They wear a situation's items not in the Wardrobe now: that popup, B being `items that
+      are not a saved outfit` (never `one of their Town outfits`), and `This replaces items that
+      are not a saved outfit.` after the question; Yes drops the items from that row.
     - They wear it for a situation now: that row, dressed again.
     - Else (the Default, nothing of Livery's, or a situation removed since): the Default.
     - A layer (the tick as edited) goes to a row as its layer, over the row's outfit, and
@@ -367,7 +396,8 @@ makes that sort the one every page's list starts in when the window opens, writt
       popup with no row offered asks `Wear A over their Default outfit?` (`... their Town
       outfit?`), and `This replaces C.` names only a layer the Default has chosen.
     - In the last two cases it asks first (`Apply outfit?`) only with library edits or a
-    Default whose worn outfit it replaces, random off: `Apply #{Outfit} as #{Name}'s
+    Default whose worn outfit it replaces, random off, or whose items not in the Wardrobe it
+    replaces, random on or off: `Apply #{Outfit} as #{Name}'s
     Default?` (`... to #{Name} for Town?`), with library edits `Save changes and apply
     #{Outfit} ...?` and their lines, then `This replaces C.` when it replaces the
     Default's; buttons `Apply` (`Save and Apply` with library edits) /

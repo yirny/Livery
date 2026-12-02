@@ -15,7 +15,7 @@
 // kept in Data/SKSE/Plugins/Livery/outfits.json (see Library.cpp). A piece is stored as
 // the file name of the plugin that defines it and its FormID within that plugin
 // (PieceFile::PieceRef), so the library survives load order changes; a piece whose plugin is
-// not loaded stays in it.
+// not loaded stays in it until the user removes it (Update).
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never
 // calls here. Load runs once at kDataLoaded, before any other function.
@@ -42,8 +42,8 @@ namespace Library
 	// refuses every change, so the file is never overwritten. The file is not written here.
 	void Load();
 
-	// Contract: pointers and references into the library go stale at the next Create, Update
-	// or Remove.
+	// Contract: pointers and references into the library go stale at the next Create, Update,
+	// Duplicate or Remove.
 	const std::vector<Outfit>& Outfits();
 	const Outfit*              Find(std::uint32_t a_id);
 	const Outfit*              FindByName(std::string_view a_name);  // ASCII case ignored
@@ -59,6 +59,10 @@ namespace Library
 	// Whether outfit `a_id` is a layer (Outfit::layer); one not in the library is not.
 	bool IsLayer(std::uint32_t a_id);
 
+	// Whether a row's outfit `a_id` is one dressing and the window see: in the library, or Nothing
+	// (OutfitRows::kNothing), which no file holds.
+	bool IsKnown(std::uint32_t a_id);
+
 	// Adds an outfit with icon `a_icon`, a layer with `a_layer` that keeps the items beneath with
 	// `a_keepBeneath` (ignored for no layer), and writes the file. Returns why it refused, having
 	// changed nothing: an empty or taken name, no armor, armor created in game, or a file it
@@ -66,12 +70,18 @@ namespace Library
 	std::optional<std::string> Create(std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon, bool a_layer,
 		bool a_keepBeneath);
 
-	// Replaces the outfit's loaded pieces with `a_armor` (pieces whose plugin or form is not
-	// loaded stay), its name, its icon and its layer flags (`a_keepBeneath` ignored for no layer),
-	// then writes the file. Refuses as Create does, having changed nothing; a name is taken when
-	// another outfit has it.
+	// Replaces the outfit's loaded pieces with `a_armor`, its name, its icon and its layer flags
+	// (`a_keepBeneath` ignored for no layer), then writes the file. The pieces whose plugin or form
+	// is not loaded stay, or with `a_removeMissing` (the Missing items popup's Remove) go too.
+	// Refuses as Create does, having changed nothing; a name is taken when another outfit has it.
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
-		bool a_layer, bool a_keepBeneath);
+		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
+
+	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
+	// form is not loaded included), its icon and its layer flags, under a new id; then writes the
+	// file. Returns why it refused, having changed nothing: the outfit is gone, an empty or taken
+	// name, or a file it cannot write.
+	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name);
 
 	// Takes the outfit out and writes the file; its id is never given again. Returns why it
 	// refused, having changed nothing: the outfit is gone already, or a file it cannot write.

@@ -710,3 +710,118 @@ TEST_CASE("LayerOver keeps the body armor beneath a layer that has none", "[rows
 	CHECK(robe.base == Ids{ 0b0001 });  // a layer with body armor wins
 	CHECK(robe.layer == Ids{ 0b0100, 0b0010 });
 }
+
+TEST_CASE("Nothing is a base that WithoutGone and KeepGone keep and every rule wears", "[rows][nothing]")
+{
+	constexpr auto kNothing = OutfitRows::kNothing;
+	// As Library::IsKnown and Library::IsLayer: 1 to 9 in the library, 100 up layers, Nothing a base.
+	const auto known = [](std::uint32_t a_outfit) { return a_outfit == kNothing || a_outfit < 10; };
+	const auto isLayer = [](std::uint32_t a_outfit) { return a_outfit != kNothing && a_outfit >= 100; };
+
+	const Row stored{ .outfits = { kNothing, 10 }, .random = true, .chosen = kNothing };
+	const Row shown = OutfitRows::WithoutGone(stored, known);
+	CHECK(shown.outfits == Ids{ kNothing });
+	CHECK(shown.chosen == kNothing);
+	CHECK(OutfitRows::KeepGone(shown, stored, known) == Row{ .outfits = { kNothing, 10 }, .random = true, .chosen = kNothing });
+
+	// Given in the place of the base worn, under the layer, which stays.
+	Row off{ .outfits = { 1, 101 }, .chosen = 1, .chosenLayer = 101 };
+	OutfitRows::Give(off, kNothing, {}, isLayer);
+	CHECK(off == Row{ .outfits = { kNothing, 101 }, .chosen = kNothing, .chosenLayer = 101 });
+	CHECK(OutfitRows::ChosenOf(off, false, isLayer) == kNothing);
+	CHECK(OutfitRows::ChosenOf(off, true, isLayer) == 101);
+
+	// A situation row with Nothing alone has a base: it is worn, and Wears gives Nothing.
+	OutfitRows::Rows rows{};
+	rows[OutfitRows::RowOf(Situation::kDefault)] = { .outfits = { 1 }, .chosen = 1 };
+	rows[OutfitRows::RowOf(Situation::kTown)] = { .outfits = { kNothing }, .chosen = kNothing };
+	Situations::Applicable now;
+	now.Add(Situation::kTown);
+	CHECK(OutfitRows::Resolve(rows, now, isLayer) == Situation::kTown);
+	CHECK(OutfitRows::Wears(rows[OutfitRows::RowOf(Situation::kTown)], 0, NoPick, isLayer) == kNothing);
+
+	// Picked by its chance among the bases of a random row.
+	Row random{ .outfits = { 1, kNothing }, .random = true };
+	OutfitRows::SetChance(random, 1, 0);
+	CHECK(OutfitRows::Wears(random, 0, [](std::size_t) -> std::size_t { return 0; }, isLayer) == kNothing);
+}
+
+TEST_CASE("A row's pieces are held and worn while it has no base, under its layer", "[rows][pieces]")
+{
+	const Row pieces{ .pieces = { 0x800, 0x801 } };
+	CHECK(OutfitRows::HoldsAny(pieces));
+	CHECK(OutfitRows::PicksBase(pieces, IsLayer));
+	CHECK(OutfitRows::Wears(pieces, 0, NoPick, IsLayer) == 0);  // no outfit: the pieces
+
+	// Random on with layers alone: the pieces are the base, a layer goes over them.
+	const Row random{ .outfits = { 101 }, .random = true, .pieces = { 0x800 } };
+	CHECK(OutfitRows::PicksBase(random, IsLayer));
+	CHECK(OutfitRows::PicksLayer(random, IsLayer, Loaded));
+	CHECK(OutfitRows::Wears(random, 0, NoPick, IsLayer) == 0);
+
+	// A situation row with pieces is worn ahead of the Default.
+	OutfitRows::Rows rows{};
+	rows[OutfitRows::RowOf(Situation::kDefault)] = { .outfits = { 1 }, .chosen = 1 };
+	rows[OutfitRows::RowOf(Situation::kTown)] = pieces;
+	Situations::Applicable now;
+	now.Add(Situation::kTown);
+	CHECK(OutfitRows::Resolve(rows, now, IsLayer) == Situation::kTown);
+}
+
+TEST_CASE("GivePieces takes every base off the row and keeps its layers and random", "[rows][pieces]")
+{
+	Row off{ .outfits = { 1, 2, 101 }, .chosen = 1, .chosenLayer = 101 };
+	OutfitRows::SetExcluded(off, 1, { 7 });
+	OutfitRows::SetChance(off, 2, 50);
+	OutfitRows::GivePieces(off, { 0x800 }, IsLayer);
+	CHECK(off == Row{ .outfits = { 101 }, .chosenLayer = 101, .pieces = { 0x800 } });
+
+	Row random{ .outfits = { 1, 101 }, .random = true, .chosen = 1, .pieces = { 0x900 } };
+	OutfitRows::GivePieces(random, { 0x800, 0x801 }, IsLayer);
+	CHECK(random == Row{ .outfits = { 101 }, .random = true, .pieces = { 0x800, 0x801 } });
+
+	// Nothing is a base: the pieces take its place.
+	const auto isLayer = [](std::uint32_t a_outfit) { return a_outfit != OutfitRows::kNothing && a_outfit >= 100; };
+	Row        nothing{ .outfits = { OutfitRows::kNothing }, .chosen = OutfitRows::kNothing };
+	OutfitRows::GivePieces(nothing, { 0x800 }, isLayer);
+	CHECK(nothing == Row{ .pieces = { 0x800 } });
+}
+
+TEST_CASE("A base given to a row drops its pieces; a layer goes over them", "[rows][pieces]")
+{
+	Row layer{ .pieces = { 0x800 } };
+	OutfitRows::Give(layer, 101, {}, IsLayer);
+	CHECK(layer == Row{ .outfits = { 101 }, .chosenLayer = 101, .pieces = { 0x800 } });
+
+	Row off{ .pieces = { 0x800 } };
+	OutfitRows::Give(off, 1, {}, IsLayer);
+	CHECK(off == Row{ .outfits = { 1 }, .chosen = 1 });
+
+	Row random{ .random = true, .pieces = { 0x800 } };
+	OutfitRows::Place(random, 1, 0, IsLayer);
+	CHECK(random == Row{ .outfits = { 1 }, .random = true });
+}
+
+TEST_CASE("SetRandom off keeps the pieces worn, unless a base is kept on", "[rows][pieces]")
+{
+	// No pick recorded: no base is chosen over the pieces (a row from before GivePieces took the bases off).
+	Row fresh{ .outfits = { 1, 101 }, .random = true, .pieces = { 0x800 } };
+	OutfitRows::SetRandom(fresh, false, IsLayer);
+	CHECK(fresh.chosen == 0);
+	CHECK(fresh.chosenLayer == 101);
+	CHECK(fresh.pieces == Ids{ 0x800 });
+
+	// The last pick stays on and drops the pieces.
+	Row picked{ .outfits = { 1 }, .random = true, .chosen = 1, .pieces = { 0x800 } };
+	OutfitRows::SetRandom(picked, false, IsLayer);
+	CHECK(picked == Row{ .outfits = { 1 }, .chosen = 1 });
+}
+
+TEST_CASE("WithoutGone and KeepGone keep a row's pieces", "[rows][pieces]")
+{
+	const auto known = [](std::uint32_t a_outfit) { return a_outfit < 10 || a_outfit >= 100; };
+	const Row  stored{ .outfits = { 101, 10 }, .random = true, .pieces = { 0x800 } };
+	const Row  shown = OutfitRows::WithoutGone(stored, known);
+	CHECK(shown.pieces == Ids{ 0x800 });
+	CHECK(OutfitRows::KeepGone(shown, stored, known) == stored);
+}

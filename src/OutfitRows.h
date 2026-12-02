@@ -12,7 +12,8 @@
 
 // An actor's rows (docs/situation-management-ui.md §1): the Default and one per situation,
 // each a list of library outfits, a random flag, the base and the layer worn with random off,
-// the items each outfit leaves off for this actor and each outfit's selection chance.
+// the items each outfit leaves off for this actor, each outfit's selection chance, and the
+// items not in the Wardrobe worn in place of a base.
 // Assignments keeps them in the co-save and the capture window shows them; the rules here
 // need no game, so the unit tests reach them.
 //
@@ -26,6 +27,11 @@ namespace OutfitRows
 	// on the list, 0 never (Pick). Every outfit has the default until the user moves it.
 	inline constexpr std::uint8_t kDefaultChance = 100;
 	inline constexpr std::uint8_t kMaxChance = 200;
+
+	// Nothing (wear nothing): a built-in base, not a library outfit, that takes every item off.
+	// Rows hold it as any base; the library never gives this id (ids go up from 1) and refuses a
+	// file holding it (Library::Load). 0 stays "no outfit".
+	inline constexpr std::uint32_t kNothing = 0xFFFFFFFF;
 
 	// The items an outfit on a row leaves off for this actor: those unticked in its piece list
 	// on the Wardrobe page (its Apply) or in its details opened from the row on Manage
@@ -65,6 +71,10 @@ namespace OutfitRows
 		// One per outfit on `outfits` whose selection chance is not kDefaultChance, in ascending
 		// outfit order (SetChance keeps it so). Kept with random off, for random on again.
 		std::vector<Chance> chances;
+		// Items not in the Wardrobe (armor FormIDs), worn while the row has no base to wear
+		// (PicksBase), a layer or not over them. A base given to the row drops them, and giving
+		// them takes every base off the list (GivePieces), so the two are never on one row.
+		std::vector<std::uint32_t> pieces;
 
 		friend bool operator==(const Row&, const Row&) = default;
 	};
@@ -256,7 +266,8 @@ namespace OutfitRows
 	// its kind where it is; one not on it takes the place of the one of its kind, which leaves
 	// the list (the user replaces the outfit worn, the items it left off and its chance with
 	// it); with none of its kind, it goes in at `a_index`. Either way it is then the one of its
-	// kind. An outfit on the list keeps the items it leaves off and its chance.
+	// kind. An outfit on the list keeps the items it leaves off and its chance. A base drops the
+	// row's pieces; a layer goes over them.
 	// the Situations page's drop at a place in a row's list.
 	template <class IsLayer>
 	void Place(Row& a_row, std::uint32_t a_outfit, std::size_t a_index, IsLayer&& a_isLayer)
@@ -267,6 +278,9 @@ namespace OutfitRows
 		auto&      outfits = a_row.outfits;
 		const auto found = std::ranges::find(outfits, a_outfit);
 		const bool layer = a_isLayer(a_outfit);
+		if (!layer) {
+			a_row.pieces.clear();
+		}
 		if (!a_row.random) {
 			SortChosen(a_row, a_isLayer);
 			auto& chosen = layer ? a_row.chosenLayer : a_row.chosen;
@@ -310,7 +324,7 @@ namespace OutfitRows
 
 	// Turns random on or off. Off keeps each kind's chosen outfit on: the last pick worn, or the
 	// one chosen before random went on; with none recorded yet, the first of that kind on the
-	// list.
+	// list, but no base on a row with pieces, which stay worn. A base kept on drops the pieces.
 	template <class IsLayer>
 	void SetRandom(Row& a_row, bool a_random, IsLayer&& a_isLayer)
 	{
@@ -323,11 +337,14 @@ namespace OutfitRows
 			const auto found = std::ranges::find_if(a_row.outfits, [&](std::uint32_t a_outfit) { return a_isLayer(a_outfit) == a_layer; });
 			return found != a_row.outfits.end() ? *found : 0;
 		};
-		if (a_row.chosen == 0) {
+		if (a_row.chosen == 0 && a_row.pieces.empty()) {
 			a_row.chosen = firstOf(false);
 		}
 		if (a_row.chosenLayer == 0) {
 			a_row.chosenLayer = firstOf(true);
+		}
+		if (ChosenOf(a_row, false, a_isLayer) != 0) {
+			a_row.pieces.clear();
 		}
 	}
 
@@ -344,6 +361,22 @@ namespace OutfitRows
 		if (a_row.chosenLayer == a_outfit) {
 			a_row.chosenLayer = 0;
 		}
+	}
+
+	// Gives the row `a_pieces` (armor FormIDs, not empty) as its pieces, worn from now on: every
+	// base leaves its list (Take), so none is worn over them, and `chosen` is 0. Its layers stay,
+	// to go over them; random stays as it is.
+	template <class IsLayer>
+	void GivePieces(Row& a_row, std::vector<std::uint32_t> a_pieces, IsLayer&& a_isLayer)
+	{
+		SortChosen(a_row, a_isLayer);
+		const auto bases = a_row.outfits;  // a copy: Take changes the list
+		for (const auto outfit : bases) {
+			if (!a_isLayer(outfit)) {
+				Take(a_row, outfit);
+			}
+		}
+		a_row.pieces = std::move(a_pieces);
 	}
 
 	// The row without the outfits `a_inLibrary` rejects, which a row from another save still
@@ -401,21 +434,24 @@ namespace OutfitRows
 		return a_row.chosen == a_outfit || a_row.chosenLayer == a_outfit;
 	}
 
-	// Whether the row holds any outfit: what the window shows and the record keeps.
+	// Whether the row holds any outfit, or pieces: what the window shows and the record keeps.
 	// Situations::Evaluate reads the conditions of these rows only, a random row's at any chance:
 	// its layers all at 0 still end the walk for a layer (PicksLayer). PicksBase and PicksLayer
 	// tell which kind the row gives.
 	inline bool HoldsAny(const Row& a_row)
 	{
-		return a_row.random ? !a_row.outfits.empty() : a_row.chosen != 0 || a_row.chosenLayer != 0;
+		return !a_row.pieces.empty() || (a_row.random ? !a_row.outfits.empty() : a_row.chosen != 0 || a_row.chosenLayer != 0);
 	}
 
 	// Whether the row has a base to wear: ChosenOf a base with random off, a base on the list
-	// whose chance is above 0 with random on. A situation row is worn as the base only then
-	// (Resolve).
+	// whose chance is above 0 with random on, or else its pieces (Wears gives 0 for them). A
+	// situation row is worn as the base only then (Resolve).
 	template <class IsLayer>
 	bool PicksBase(const Row& a_row, IsLayer&& a_isLayer)
 	{
+		if (!a_row.pieces.empty()) {
+			return true;
+		}
 		if (!a_row.random) {
 			return ChosenOf(a_row, false, a_isLayer) != 0;
 		}
@@ -510,7 +546,7 @@ namespace OutfitRows
 		return 1.0 - none;
 	}
 
-	// The base the row wears, 0 for none (the Default then wears its pieces): ChosenOf a base
+	// The base the row wears, 0 for none (the row then wears its pieces): ChosenOf a base
 	// with random off; with random on `a_kept` while it is a base on `outfits` (the pick worn
 	// now, or an outfit just given to the row), whatever its chance, else a new pick among the
 	// bases (Pick). The caller records a random row's pick in `chosen` once worn (SetRandom

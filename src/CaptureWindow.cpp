@@ -29,14 +29,16 @@
 //                  also freezes or unfreezes the game, with Restore Outfit at its line's right
 //                  end while Livery dresses the actor; Apply / Save to Wardrobe... / Exit; Apply leaves off
 //                  the unticked pieces of the library outfit Livery has on the actor, and asks
-//                  first when the ticks hold others (Yes updates it); Apply and Restore hand
+//                  first when the ticks hold others (Update updates it, Missing items first for
+//                  an outfit holding items that are not loaded); Apply and Restore hand
 //                  over to onApply / onRestore
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon), Create and Apply gives the new
 //                  outfit the row the Wardrobe page's Apply would (its popup first when that asks);
 //                  Update shows the wardrobe's outfits, the chosen one's pieces and the ticked
-//                  ones in three columns (ChooseOutfit), its confirm popup before the write;
+//                  ones in three columns (ChooseOutfit), its confirm popup before the write
+//                  (Missing items before that for an outfit holding items that are not loaded);
 //                  both tabs hand over to onSave, and a save that took goes back to the Dress
 //                  page, the window open (SetOutfits)
 //   Appearance   - Window skin, Restore Original Palette and Play menu sounds, written to the
@@ -88,7 +90,10 @@ namespace CaptureWindow::Internal
 	// of it its editor's, so a Sex condition's values fit on its line.
 	constexpr float kGroupsExtraWidthRatio = 0.11f;
 
-	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";  // the Dress page's Apply on a group (BeginGroupApply)
+	constexpr const char* kGroupApplyPopup = "Apply outfit?###groupApply";   // the Dress page's Apply on a group (BeginGroupApply)
+	constexpr const char* kNothingApplyPopup = "Apply outfit?###nothing";    // its Apply with no item ticked (BeginNothingApply)
+	constexpr const char* kLoadedApplyPopup = "Apply outfit?###loaded";      // its Apply of the loaded outfit (BeginApply)
+	constexpr const char* kOverNothingPopup = "Apply items?###overNothing";  // its Apply of other items over Nothing (BeginApply)
 
 	// --- State ----------------------------------------------------------------
 
@@ -512,6 +517,7 @@ namespace CaptureWindow::Internal
 		a_state.page = a_page;
 		a_state.error.clear();
 		a_state.focusNameField = a_page == Page::kSave;
+		a_state.createApplyRow.reset();  // set again by the Apply popup that opens the Save page
 		HoldCentre(a_state);
 	}
 
@@ -584,6 +590,25 @@ namespace CaptureWindow::Internal
 	{
 		const int index = IndexOfOutfit(a_state, a_id);
 		return index >= 0 && OutfitAt(a_state, index).layer;
+	}
+
+	// No icon: its key is empty, so a line naming it shows its name alone, in the names' colour
+	// (OutfitRun), and its rows and drag draw none (DrawOutfitRowOf).
+	// Contract: first called once Strings is loaded (the window draws only after kDataLoaded); the
+	// language does not change in a session.
+	const CaptureWindow::ExistingOutfit& NothingOutfit()
+	{
+		static const CaptureWindow::ExistingOutfit nothing{ .name = Strings::Get(Text::kNothing), .icon = { .key = {} }, .id = OutfitRows::kNothing };
+		return nothing;
+	}
+
+	const CaptureWindow::ExistingOutfit* KnownOutfit(const State& a_state, std::uint32_t a_id)
+	{
+		if (a_id == OutfitRows::kNothing) {
+			return &NothingOutfit();
+		}
+		const int index = IndexOfOutfit(a_state, a_id);
+		return index >= 0 ? &OutfitAt(a_state, index) : nullptr;
 	}
 
 	// The Dress page's list: its ticks, the pieces nobody carries that a Load listed
@@ -1129,6 +1154,13 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// The actor's summary line that names the outfit and the situation (`a_summary.outfit` set).
+	TextRuns SummaryRuns(const CaptureWindow::ActorSummary& a_summary)
+	{
+		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr, .isName = true };  // Nothing, with no icon, is a name too
+		return RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
+	}
+
 	// Calls `a_draw` with the actor's summary line as a heading's subtitle: its plain lead, or
 	// the parts naming the outfit and the situation. Returns what `a_draw` returns.
 	template <class Draw>
@@ -1137,8 +1169,7 @@ namespace CaptureWindow::Internal
 		if (a_summary.outfit.empty()) {
 			return a_draw(a_summary.lead.c_str());
 		}
-		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr };
-		const auto               runs = RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
+		const auto runs = SummaryRuns(a_summary);
 		return a_draw(runs.Parts());
 	}
 
@@ -1153,31 +1184,47 @@ namespace CaptureWindow::Internal
 	std::uint32_t g_targetAsks = 0;
 
 	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
-	// the Situations page's alone; a group's name after the Groups tab's icon. With
+	// the Situations page's alone; a group's name after the Groups tab's icon. A group's member
+	// has the group named under the Dress page's line and as the Situations page's subtitle. With
 	// `a_dropdownId` the title is a dropdown (Theme::BeginHeadingDropdown, its rows `a_rowsWidth`
 	// wide): returns whether its popup is open, which the caller fills and ends
 	// (Theme::EndHeadingDropdown).
 	bool DrawTargetHeading(const State& a_state, const char* a_dropdownId = nullptr, float a_rowsWidth = 0.0f)
 	{
 		const auto& request = a_state.request;
+		const auto& summary = request.actorSummary;
 		const bool  situations = a_state.page == Page::kSituations;
 		const auto  icon = situations ? Theme::HeadingIcon::kStar : Theme::HeadingIcon::kBareForm;
 		if (!a_dropdownId) {
 			// A group target always has the dropdown (OpenGroupWindow attaches its handlers), so
-			// the plain title names an actor.
+			// the plain title names an actor. Every window has it (AttachTargets), so the plain
+			// title has no member line.
 			if (situations) {
 				Theme::HeadingText(icon, a_state.situationsTitle.c_str());
 			} else {
-				DrawSummaryHeading(a_state.dressTitle.c_str(), request.actorSummary);
+				DrawSummaryHeading(a_state.dressTitle.c_str(), summary);
 			}
 			return false;
 		}
-		const auto name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
-		const auto title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
+		const auto               name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
+		const auto               title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
+		const Theme::SubtitleRun group{ .text = summary.memberOf.c_str(), .icon = Theme::HeadingIcon::kPeople };
+		const auto               memberLine = RunsOf(Text::kSummaryMemberOf, { group });
+		const bool               member = !summary.memberOf.empty() && !summary.outfit.empty();
 		if (situations) {
-			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
+			return member ? Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), memberLine.Parts(), a_rowsWidth) :
+			                Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
 		}
-		return WithSummary(request.actorSummary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
+		if (member) {
+			// Ticks changed since the last dressing or Apply: an Apply would make the actor the
+			// user's (Assignments' LeaveGroups), so the group's line goes. Its room stays, so the
+			// list does not move under the mouse.
+			const bool asApplied = TickedPieces(a_state) == a_state.appliedTicks;
+			const auto line = SummaryRuns(summary);
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), line.Parts(), asApplied ? memberLine.Parts() : std::span<const Theme::SubtitleRun>{},
+				a_rowsWidth);
+		}
+		return WithSummary(summary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
 	}
 
 	// The title of the Dress page and of the Situations page as the target dropdown
@@ -1552,8 +1599,8 @@ namespace CaptureWindow::Internal
 			}
 			SortPieces(a_state);
 		}
-		if (request.wornOutfit == 0) {
-			return;
+		if (request.wornOutfit == 0 || request.wornOutfit == OutfitRows::kNothing) {
+			return;  // Nothing is no library outfit to leave the library
 		}
 		if (const int index = IndexOfOutfit(a_state, request.wornOutfit); index >= 0) {
 			request.outfitName = OutfitAt(a_state, index).name;
@@ -1625,7 +1672,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// A group's icon: a backpack over carried pieces, a dressed form over worn
-	// ones, a bare form over a loaded outfit's.
+	// ones, the layer badge's diamonds over a worn layer's, a bare form over a loaded outfit's.
 	Theme::HeadingIcon GroupIcon(CaptureWindow::PieceGroup a_group)
 	{
 		using Group = CaptureWindow::PieceGroup;
@@ -1635,6 +1682,8 @@ namespace CaptureWindow::Internal
 			return Theme::HeadingIcon::kBackpack;
 		case Group::kNotCarried:
 			return Theme::HeadingIcon::kBareForm;
+		case Group::kLiveryLayer:
+			return Theme::HeadingIcon::kLayers;
 		default:
 			return Theme::HeadingIcon::kDressedForm;
 		}
@@ -1759,9 +1808,9 @@ namespace CaptureWindow::Internal
 		return anyToggled;
 	}
 
-	// A link of the count line, greyed with `a_reason` (shown on hover or keyboard focus).
-	// Returns true when clicked.
-	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, Theme::HeadingIcon a_icon, Theme::LinkLine a_line)
+	// A link of the count line, greyed with `a_reason` (shown on hover or keyboard focus), else
+	// with `a_tip` on hover. Returns true when clicked.
+	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon, Theme::LinkLine a_line)
 	{
 		BeginItemDisabled(a_state, a_reason != nullptr);
 		const bool clicked = Theme::LabelLink(kAddFrom, a_line, a_icon, a_name);
@@ -1771,8 +1820,8 @@ namespace CaptureWindow::Internal
 			hovered = true;
 		}
 		// After EndDisabled, so the tooltip is not drawn faded.
-		if (a_reason && hovered) {
-			Theme::Tooltip(a_reason);
+		if (hovered) {
+			Theme::Tooltip(a_reason ? a_reason : a_tip);
 		}
 		return clicked;
 	}
@@ -1780,22 +1829,53 @@ namespace CaptureWindow::Internal
 	// The count line under the list; on the Dress and Edit pages (`a_withLinks`) it ends in
 	// `Add from Wardrobe...`, which opens the Load page and is greyed while the library is
 	// empty, with Request::offersChests `Add from Chest...` on the line below it, greyed while
-	// there is no chest. Returns which link was clicked.
-	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks)
+	// there is no chest. With `a_unequipAll` (the Dress page), `Unequip All` at the left end of
+	// that line, or of a line of its own without it. Returns which link was clicked.
+	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks, bool a_unequipAll)
 	{
 		const auto ticked = Ticked(a_state, a_list).size();
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ticked, CountListedPieces(a_state, a_list)).c_str(), false);
 		CountLinks links;
+		bool       chestLine = false;
 		if (a_withLinks) {
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
-			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Theme::HeadingIcon::kWardrobe);
+			links.wardrobe = DrawCountLink(a_state, Strings::Get(Text::kAddFromWardrobe), noOutfits, Strings::Get(Text::kAddFromWardrobeTip), Theme::HeadingIcon::kWardrobe);
 			if (a_state.request.offersChests) {
 				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 				const auto* noChests = ReasonIf(a_state.request.chests.empty(), kNoChests);
-				links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noChests, Theme::HeadingIcon::kChest, Theme::LinkLine::kNext);
+				links.chest = DrawCountLink(a_state, Strings::Get(Text::kAddFromChest), noChests, Strings::Get(Text::kAddFromChestTip), Theme::HeadingIcon::kChest,
+					Theme::LinkLine::kNext);
+				chestLine = true;
+			}
+		}
+		if (a_unequipAll) {
+			if (!chestLine) {
+				// A line of its own, as the chest link's would be, for LeftLineLink to sit on.
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
+				ImGui::Dummy(ImVec2(0.0f, 0.0f));
+			}
+			links.unequipAll = Theme::LeftLineLink(Strings::Get(Text::kUnequipAll));
+			if (ImGui::IsItemHovered()) {
+				Theme::Tooltip(Strings::Get(Text::kUnequipAllTip));
 			}
 		}
 		return links;
+	}
+
+	// Unequip All: unticks every item of the list, each untick to onPieceToggled (the live
+	// preview) in its own SKSE task, as a click on its tick would.
+	void UntickAll(const State& a_state, const PieceList& a_list)
+	{
+		const auto& onToggled = a_state.request.onPieceToggled;
+		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
+			if (!a_list.ticked[i]) {
+				continue;
+			}
+			a_list.ticked[i] = false;
+			if (onToggled) {
+				SKSE::GetTaskInterface()->AddTask([onToggled, i] { onToggled(i, false); });
+			}
+		}
 	}
 
 	// Restore Outfit and its "(?)" at the right end of the Live Preview line, while Livery dresses
@@ -2111,9 +2191,18 @@ namespace CaptureWindow::Internal
 		return pieces;
 	}
 
+	// Whether the actor wears Nothing with no layer and nothing else on them: an Apply with no
+	// item ticked would change nothing.
+	bool WearsNothingAsIs(const State& a_state)
+	{
+		const auto& request = a_state.request;
+		return request.wornOutfit == OutfitRows::kNothing && request.wornLayer == 0 && request.extraWorn == 0;
+	}
+
 	// Apply, Save to Wardrobe... and Exit centred below a gap. Apply and Save to Wardrobe... act
-	// on the ticked pieces, so they need at least one; Apply's tooltip says so too when any of
-	// them comes from the player, read only while it is hovered. `a_load`: Add from Wardrobe...
+	// on the ticked pieces, so Save to Wardrobe... needs at least one; Apply with none puts
+	// Nothing on them, but on a group. Apply's tooltip says what it does, and what happens to the
+	// player's items among the ticks, read only while it is hovered. `a_load`: Add from Wardrobe...
 	// or Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
@@ -2125,13 +2214,20 @@ namespace CaptureWindow::Internal
 		} else {
 			BeginButtonRow({ { applyLabel, Theme::HeadingIcon::kDressedForm }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		}
-		const char* noPiece = ReasonIf(CountTickedPieces(a_state) == 0, kNeedPiece);
+		const bool  none = CountTickedPieces(a_state) == 0;
+		const char* noPiece = ReasonIf(none, kNeedPiece);
+		// With no item ticked Apply puts Nothing on them (BeginNothingApply); a group gets none here.
+		const bool  nothing = none && !a_state.request.groupTarget;
+		const char* applyReason = nothing ? ReasonIf(WearsNothingAsIs(a_state), kWornAlready) : noPiece;
 		bool        apply = false;
 		if (!saveOnly) {
 			ImGui::BeginDisabled(!a_state.request.onApply);
-			apply = ReasonButton(applyLabel, noPiece, nullptr, Theme::HeadingIcon::kDressedForm);
-			if (!noPiece && a_state.request.onApply && ImGui::IsItemHovered()) {
-				Theme::Tooltip(TickedFromPlayer(a_state).empty() ? a_state.applyTooltip.c_str() : a_state.applyFromPlayerTooltip.c_str());
+			apply = ReasonButton(applyLabel, applyReason, nullptr, Theme::HeadingIcon::kDressedForm);
+			if (!applyReason && a_state.request.onApply && ImGui::IsItemHovered()) {
+				const auto& tooltip = nothing                           ? a_state.applyNothingTooltip :
+				                      TickedFromPlayer(a_state).empty() ? a_state.applyTooltip :
+				                                                          a_state.applyFromPlayerTooltip;
+				Theme::Tooltip(tooltip.c_str());
 			}
 			ImGui::EndDisabled();
 			ImGui::SameLine();
@@ -2161,14 +2257,17 @@ namespace CaptureWindow::Internal
 	}
 
 	// `a_updateWorn`: Update in the Apply popup, so `a_outfit` is the worn library outfit, which
-	// the handler updates with the ticks before it dresses the actor. The ticked pieces under
+	// the handler updates with the ticks before it dresses the actor, past the Missing items
+	// popup when it has pieces that are not loaded (State::removeMissing). The ticked pieces under
 	// Player's Inventory, as the list shows them now, are those that move. `a_excluded`: the
-	// armor of the worn outfit `a_outfit` left unticked (UntickedOfWorn).
-	void RequestApply(State& a_state, std::uint32_t a_outfit, bool a_updateWorn, std::vector<std::uint32_t> a_excluded = {})
+	// armor of the worn outfit `a_outfit` left unticked (UntickedOfWorn). `a_row`: the row the
+	// loaded outfit `a_outfit` goes to (Request::onApply).
+	void RequestApply(State& a_state, std::uint32_t a_outfit, bool a_updateWorn, std::vector<std::uint32_t> a_excluded = {}, std::optional<std::size_t> a_row = std::nullopt)
 	{
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.applying = true;
+		const bool removeMissing = std::exchange(a_state.removeMissing, false) && a_updateWorn;
 		// Started by the alert's Apply: its leave follows once this took (FinishLeave).
 		if (std::exchange(a_state.applyThenLeave, false) && a_state.leave) {
 			a_state.leaveAfterSave = true;
@@ -2178,17 +2277,29 @@ namespace CaptureWindow::Internal
 		auto layer = LayerApplyOf(a_state);
 		auto onApply = a_state.request.onApply;
 		SKSE::GetTaskInterface()->AddTask(
-			[onApply, pieces = std::move(pieces), fromPlayer = std::move(fromPlayer), a_outfit, a_updateWorn, excluded = std::move(a_excluded), layer = std::move(layer)] {
-				onApply(pieces, fromPlayer, a_outfit, a_updateWorn, excluded, layer);
-			});
+			[onApply, pieces = std::move(pieces), fromPlayer = std::move(fromPlayer), a_outfit, a_updateWorn, removeMissing, excluded = std::move(a_excluded),
+				layer = std::move(layer), a_row] { onApply(pieces, fromPlayer, a_outfit, a_updateWorn, removeMissing, excluded, layer, a_row); });
+	}
+
+	// Whether the row the base the actor wears is from (DirectApplyRow) is random: its Apply popup
+	// then offers no Apply Only, which would take every outfit off that row's list
+	// (OutfitRows::GivePieces), and Save to Wardrobe... adds the new outfit to that list.
+	bool WornRowRandom(const State& a_state)
+	{
+		const auto  row = DirectApplyRow(a_state, false);
+		const auto& rows = a_state.request.assigned;
+		return row < rows.size() && rows[row].row.random;
 	}
 
 	// Apply: when Livery has a library outfit on the actor, the ticks all or some of its pieces
 	// and nothing else go on at once as that outfit, the unticked ones left off (as Manage
 	// Wardrobe's Apply leaves them); ticks that are exactly the loaded outfit (Load, or the
-	// Save page's Create) go on at once as it, for the popup's Update would put them into the
-	// worn one; other ticks ask first in the popup. Else the ticks go on at once.
-	// Contract: called in the window's own ID scope, as DrawApplyPopup is.
+	// Save page's Create) go to the row the Wardrobe page's Apply would give it, after its popup
+	// when that asks first (ApplyAsksFirst). Other ticks become items not in the Wardrobe on the
+	// row the base is worn from (Plugin.cpp PiecesRow): over a library outfit or Nothing after the
+	// popup that offers its Update or Save to Wardrobe... first (from a random row those alone),
+	// over items or their own clothes at once.
+	// Contract: called in the window's own ID scope, as the popups are.
 	void BeginApply(State& a_state)
 	{
 		const int worn = WornOutfitIndex(a_state);
@@ -2198,13 +2309,44 @@ namespace CaptureWindow::Internal
 				return;
 			}
 		}
-		const auto loaded = TickedOutfitId(a_state);
-		// With nothing ticked but the layer's items, there is no outfit to update either.
-		if (worn < 0 || loaded != 0 || BaseTicks(a_state).empty()) {
-			RequestApply(a_state, loaded, false);
+		if (const auto loaded = TickedOutfitId(a_state)) {
+			const bool layer = IsLayerOutfit(a_state, loaded);
+			if (ApplyAsksFirst(a_state, loaded, layer)) {
+				ImGui::OpenPopup(kLoadedApplyPopup);
+			} else {
+				RequestApply(a_state, loaded, false, {}, DirectApplyRow(a_state, layer));
+			}
 			return;
 		}
-		ImGui::OpenPopup(kApplyPopup);
+		// With nothing ticked but the layer's items, there is no outfit to update either.
+		if (BaseTicks(a_state).empty()) {
+			RequestApply(a_state, 0, false);
+		} else if (worn >= 0) {
+			ImGui::OpenPopup(kApplyPopup);
+		} else if (a_state.request.wornOutfit == OutfitRows::kNothing) {
+			ImGui::OpenPopup(kOverNothingPopup);
+		} else {
+			RequestApply(a_state, 0, false);
+		}
+	}
+
+	// BeginApply's popup for the loaded outfit, the Wardrobe page's Apply popup for it. Returns the
+	// row the user applies it to, or nullopt.
+	std::optional<std::size_t> DrawLoadedApplyPopup(const State& a_state)
+	{
+		if (!BeginModal(kLoadedApplyPopup)) {
+			return std::nullopt;
+		}
+		const int index = IndexOfOutfit(a_state, TickedOutfitId(a_state));
+		if (index < 0) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return std::nullopt;
+		}
+		const auto& outfit = OutfitAt(a_state, index);
+		const auto  row = DrawApplyPopupBody(a_state, { .name = outfit.name, .icon = outfit.icon, .id = outfit.id, .applyLabel = Strings::Get(Text::kApply), .layer = outfit.layer });
+		ImGui::EndPopup();
+		return row;
 	}
 
 	enum class ApplyChoice
@@ -2212,19 +2354,57 @@ namespace CaptureWindow::Internal
 		kNone,
 		kUpdate,
 		kJustApply,
+		kSave,
 		kCancel
 	};
 
-	// Whether a situation row of the actor holds an outfit (rows after the Default).
-	bool HasSituationalOutfits(const State& a_state)
+	// What Apply Only does, for its "(?)": the ticks go on in the base's place on the row it is
+	// worn from (random off: WornRowRandom), and library outfit `a_replaced` (nullptr for Nothing)
+	// stays in the Wardrobe.
+	std::string ApplyOnlyHelp(const State& a_state, const CaptureWindow::ExistingOutfit* a_replaced)
 	{
-		const auto& rows = a_state.request.assigned;
-		return std::any_of(rows.begin() + (rows.empty() ? 0 : 1), rows.end(), [](const CaptureWindow::RowAssignment& a_row) { return OutfitRows::HoldsAny(a_row.row); });
+		const auto& name = a_state.request.actorName;
+		auto        help = Strings::Format(Text::kApplyOnlyHelpRow, name);
+		if (a_replaced) {
+			const auto outfit = Strings::Format(Text::kQuotedName, a_replaced->name);
+			const auto row = DirectApplyRow(a_state, false);
+			help += "\n";
+			help += row == 0 ? Strings::Format(Text::kApplyOnlyReplacesDefault, name, outfit) : Strings::Format(Text::kApplyOnlyReplacesFor, name, outfit, RowName(a_state, row));
+		}
+		return help;
+	}
+
+	// The Apply Only button with its "(?)" inside (Theme::HelpButton), the help on hover.
+	bool ApplyOnlyButton(const State& a_state, const CaptureWindow::ExistingOutfit* a_replaced)
+	{
+		bool       helpHovered = false;
+		const bool clicked = Theme::HelpButton(Strings::Get(Text::kApplyOnly), &helpHovered);
+		if (helpHovered) {
+			DrawHelpTooltip(ApplyOnlyHelp(a_state, a_replaced));
+		}
+		return clicked;
+	}
+
+	// What the button row's width is measured on for Apply Only (Theme::HelpButton).
+	std::string ApplyOnlyWidth()
+	{
+		return std::format("{} (?)", Strings::Get(Text::kApplyOnly));
+	}
+
+	// Closes the popup on a choice, with its sound.
+	ApplyChoice EndApplyChoice(ApplyChoice a_choice)
+	{
+		if (a_choice != ApplyChoice::kNone) {
+			QueueMenuSound(a_choice == ApplyChoice::kCancel ? kCancelSound : kOkSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return a_choice;
 	}
 
 	// `Update X with the selected items?`, naming the situation X is worn for, then Update,
-	// Apply Only (its "(?)" inside the button; the help speaks of situational outfits
-	// only when the actor has one) or Cancel.
+	// Apply Only (ApplyOnlyButton) or Cancel; X picked from a random row offers Save to
+	// Wardrobe... (the Save page's Create tab, AutoApplyRow) in Apply Only's place.
 	ApplyChoice DrawApplyPopup(const State& a_state)
 	{
 		if (!BeginModal(kApplyPopup)) {
@@ -2242,21 +2422,14 @@ namespace CaptureWindow::Internal
 		if (!request.wornSituation.empty()) {
 			RunLine(Text::kWornForSituation, { TextRun(request.actorName.c_str()), SituationRun(request.wornSituation.c_str()) });
 		}
-		const char* justApplyLabel = Strings::Get(Text::kApplyOnly);
-		const auto  justApplyWidth = std::format("{} (?)", justApplyLabel);  // what the button's width is measured on (Theme::HelpButton)
-		BeginButtonRow({ Strings::Get(Text::kUpdate), justApplyWidth.c_str(), Strings::Get(Text::kCancel) });
+		const bool  random = WornRowRandom(a_state);
+		const auto  justApplyWidth = ApplyOnlyWidth();
+		const char* middle = random ? kSaveToWardrobe : justApplyWidth.c_str();
+		BeginButtonRow({ Strings::Get(Text::kUpdate), middle, Strings::Get(Text::kCancel) });
 		const bool update = Theme::Button(Strings::Get(Text::kUpdate));
 		ImGui::SameLine();
-		bool       helpHovered = false;
-		const bool justApply = Theme::HelpButton(justApplyLabel, &helpHovered);
-		if (helpHovered) {
-			auto help = Strings::Format(Text::kApplyOnlyHelp, request.actorName);
-			if (HasSituationalOutfits(a_state)) {
-				help += "\n";
-				help += Strings::Get(Text::kApplyOnlyHelpSituations);
-			}
-			DrawHelpTooltip(help);
-		}
+		const bool save = random && Theme::Button(kSaveToWardrobe);
+		const bool justApply = !random && ApplyOnlyButton(a_state, &outfit);
 		ImGui::SameLine();
 		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
@@ -2265,15 +2438,54 @@ namespace CaptureWindow::Internal
 			choice = ApplyChoice::kUpdate;
 		} else if (justApply) {
 			choice = ApplyChoice::kJustApply;
+		} else if (save) {
+			choice = ApplyChoice::kSave;
 		} else if (cancel) {
 			choice = ApplyChoice::kCancel;
 		}
-		if (choice != ApplyChoice::kNone) {
-			QueueMenuSound(choice == ApplyChoice::kCancel ? kCancelSound : kOkSound);
-			ImGui::CloseCurrentPopup();
+		return EndApplyChoice(choice);
+	}
+
+	// BeginApply's popup over Nothing: `Dress Lydia in the selected items instead of Nothing?`,
+	// naming the situation Nothing is worn for, then Apply Only (ApplyOnlyButton; not for Nothing
+	// picked from a random row), Save to Wardrobe... (the Save page's Create tab, AutoApplyRow) or
+	// Cancel.
+	ApplyChoice DrawOverNothingPopup(const State& a_state)
+	{
+		if (!BeginModal(kOverNothingPopup)) {
+			return ApplyChoice::kNone;
 		}
-		ImGui::EndPopup();
-		return choice;
+		const auto& request = a_state.request;
+		RunLine(Text::kApplyInsteadOf, { TextRun(request.actorName.c_str()), OutfitRun(NothingOutfit()) });
+		if (!request.wornSituation.empty()) {
+			RunLine(Text::kWornForSituation, { TextRun(request.actorName.c_str()), SituationRun(request.wornSituation.c_str()) });
+		}
+		const bool  random = WornRowRandom(a_state);
+		const auto  justApplyWidth = ApplyOnlyWidth();
+		const char* saveLabel = kSaveToWardrobe;
+		if (random) {
+			BeginButtonRow({ saveLabel, Strings::Get(Text::kCancel) });
+		} else {
+			BeginButtonRow({ justApplyWidth.c_str(), saveLabel, Strings::Get(Text::kCancel) });
+		}
+		bool justApply = false;
+		if (!random) {
+			justApply = ApplyOnlyButton(a_state, nullptr);
+			ImGui::SameLine();
+		}
+		const bool save = Theme::Button(saveLabel);
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		auto choice = ApplyChoice::kNone;
+		if (justApply) {
+			choice = ApplyChoice::kJustApply;
+		} else if (save) {
+			choice = ApplyChoice::kSave;
+		} else if (cancel) {
+			choice = ApplyChoice::kCancel;
+		}
+		return EndApplyChoice(choice);
 	}
 
 	void RequestRestore(State& a_state)
@@ -2319,6 +2531,16 @@ namespace CaptureWindow::Internal
 		for (const auto piece : a_state.saveShown) {
 			a_state.saveTicked[piece] = true;
 		}
+	}
+
+	// Save to Wardrobe... in BeginApply's popups: the Save page's Create tab, whose Create and
+	// Apply gives the new outfit the row the base the actor wears is from (State::createApplyRow).
+	void SaveFromApplyPopup(State& a_state)
+	{
+		a_state.updateTab = false;
+		StartSaveTicks(a_state);
+		GoToPage(a_state, Page::kSave);
+		a_state.createApplyRow = DirectApplyRow(a_state, false);  // after GoToPage, which forgets it
 	}
 
 	// --- Apply on a group (docs/target-switching.md §7) ---------------------------
@@ -2379,6 +2601,54 @@ namespace CaptureWindow::Internal
 		const auto  row = DrawApplyPopupBody(a_state, { .name = outfit.name, .icon = outfit.icon, .id = outfit.id, .applyLabel = Strings::Get(Text::kApply), .layer = outfit.layer });
 		ImGui::EndPopup();
 		return row ? outfit.id : 0;
+	}
+
+	// --- Apply with no item ticked: Nothing ------------------------------------
+
+	// Hands Nothing and window row `a_row` to onManageApply, as the Wardrobe page's Apply hands an
+	// outfit, which dresses the actor, the layer they wear taken off too, and ends with SetOutfits,
+	// or ends with SetError; until then the page is greyed.
+	void RequestNothingApply(State& a_state, std::size_t a_row)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.applying = true;
+		// Started by the alert's Apply: its leave follows once this took (FinishLeave).
+		if (std::exchange(a_state.applyThenLeave, false) && a_state.leave) {
+			a_state.leaveAfterSave = true;
+		}
+		auto onApply = a_state.request.onManageApply;
+		SKSE::GetTaskInterface()->AddTask([onApply, a_row] { onApply(OutfitRows::kNothing, a_row, {}); });
+	}
+
+	// Apply with no item ticked: Nothing goes on the row the Wardrobe page's Apply would give an
+	// outfit (DirectApplyRow), after its popup when that would ask first (ApplyAsksFirst): the
+	// situation they wear another outfit for now is offered, or the outfit the Default holds is
+	// named before it is replaced (CLAUDE.md §2.1).
+	// Contract: called in the window's own ID scope, as DrawNothingApplyPopup is.
+	void BeginNothingApply(State& a_state)
+	{
+		if (!a_state.request.onManageApply) {
+			return;
+		}
+		if (ApplyAsksFirst(a_state, OutfitRows::kNothing, false)) {
+			ImGui::OpenPopup(kNothingApplyPopup);
+			return;
+		}
+		RequestNothingApply(a_state, DirectApplyRow(a_state, false));
+	}
+
+	// BeginNothingApply's popup, the Wardrobe page's Apply popup for Nothing. Returns the row the
+	// user applies it to, or nullopt.
+	std::optional<std::size_t> DrawNothingApplyPopup(const State& a_state)
+	{
+		if (!BeginModal(kNothingApplyPopup)) {
+			return std::nullopt;
+		}
+		const auto& nothing = NothingOutfit();
+		const auto  row = DrawApplyPopupBody(a_state, { .name = nothing.name, .icon = nothing.icon, .id = nothing.id, .applyLabel = Strings::Get(Text::kApply) });
+		ImGui::EndPopup();
+		return row;
 	}
 
 	// The alert's change list: `a_pieces` under the heading `a_heading`, each after its icon as
@@ -2460,7 +2730,11 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		const auto list = InventoryPieces(a_state);
 		DrawPieceRows(a_state, list);
-		const auto links = DrawPieceCount(a_state, list, a_state.request.offersWardrobe);
+		const auto links = DrawPieceCount(a_state, list, a_state.request.offersWardrobe, !a_state.request.saveOnly && !a_state.request.groupTarget);
+		if (links.unequipAll) {
+			QueueMenuSound(kFocusSound);
+			UntickAll(a_state, list);
+		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
@@ -2473,17 +2747,43 @@ namespace CaptureWindow::Internal
 
 		switch (DrawApplyPopup(a_state)) {
 		case ApplyChoice::kUpdate:
-			RequestApply(a_state, a_state.request.wornOutfit, true);
+			if (!OpenMissingItems(a_state, WornOutfitIndex(a_state))) {
+				RequestApply(a_state, a_state.request.wornOutfit, true);
+			}
 			break;
 		case ApplyChoice::kJustApply:
-			RequestApply(a_state, TickedOutfitId(a_state), false);
+			RequestApply(a_state, 0, false);
+			break;
+		case ApplyChoice::kSave:
+			SaveFromApplyPopup(a_state);
 			break;
 		case ApplyChoice::kCancel:
 		case ApplyChoice::kNone:
 			break;
 		}
+		switch (DrawOverNothingPopup(a_state)) {
+		case ApplyChoice::kJustApply:
+			RequestApply(a_state, 0, false);
+			break;
+		case ApplyChoice::kSave:
+			SaveFromApplyPopup(a_state);
+			break;
+		case ApplyChoice::kUpdate:
+		case ApplyChoice::kCancel:
+		case ApplyChoice::kNone:
+			break;
+		}
+		if (const auto row = DrawLoadedApplyPopup(a_state)) {
+			RequestApply(a_state, TickedOutfitId(a_state), false, {}, row);
+		}
+		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
+			RequestApply(a_state, a_state.request.wornOutfit, true);
+		}
 		if (const auto outfit = DrawGroupApplyPopup(a_state)) {
 			RequestApply(a_state, outfit, false);
+		}
+		if (const auto row = DrawNothingApplyPopup(a_state)) {
+			RequestNothingApply(a_state, *row);
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
@@ -2522,6 +2822,8 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			if (a_state.request.groupTarget) {
 				BeginGroupApply(a_state);
+			} else if (CountTickedPieces(a_state) == 0) {
+				BeginNothingApply(a_state);
 			} else {
 				BeginApply(a_state);
 			}
@@ -2537,9 +2839,12 @@ namespace CaptureWindow::Internal
 			break;
 		}
 		// An Apply the alert started takes its leave (RequestApply) at once or from its popup
-		// (DrawApplyPopup, DrawGroupApplyPopup); cancelled there, or gone to the Save page instead
-		// (BeginGroupApply), it leaves nothing to follow.
-		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup)) {
+		// (DrawApplyPopup and Missing items after its Update, DrawOverNothingPopup,
+		// DrawLoadedApplyPopup, DrawGroupApplyPopup, DrawNothingApplyPopup); cancelled or backed
+		// out of there, or gone to the Save page instead (BeginGroupApply, DrawOverNothingPopup),
+		// it leaves nothing to follow.
+		if (a_state.applyThenLeave && !ImGui::IsPopupOpen(kApplyPopup) && !ImGui::IsPopupOpen(kMissingItemsPopup) && !ImGui::IsPopupOpen(kGroupApplyPopup) &&
+			!ImGui::IsPopupOpen(kNothingApplyPopup) && !ImGui::IsPopupOpen(kOverNothingPopup) && !ImGui::IsPopupOpen(kLoadedApplyPopup)) {
 			a_state.applyThenLeave = false;
 			a_state.leave.reset();
 		}
@@ -2679,23 +2984,22 @@ namespace CaptureWindow::Internal
 
 	bool IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer)
 	{
-		const auto& [row, pieces] = a_state.request.assigned[a_row];
+		const auto& row = a_state.request.assigned[a_row].row;
+		if (!a_layer && !row.pieces.empty()) {
+			return true;  // a base drops the row's pieces, random on or off
+		}
 		if (row.random) {
 			return false;  // the outfit joins the list
 		}
 		const auto chosen = ChosenOnRow(a_state, a_row, a_layer);
-		if (a_layer) {
-			return chosen != 0 && chosen != a_outfit;  // a layer goes over the Default's pieces
-		}
-		return chosen != 0 ? chosen != a_outfit : pieces;
+		return chosen != 0 && chosen != a_outfit;  // a layer goes over the row's pieces, if any
 	}
 
-	// A library outfit as a tooltip names it, quoted, or says it is gone.
+	// A library outfit, or Nothing, as a tooltip names it, quoted, or says it is gone.
 	std::string QuotedOutfitName(const State& a_state, std::uint32_t a_outfit)
 	{
-		const auto& outfits = a_state.request.existingOutfits;
-		const auto  found = std::ranges::find(outfits, a_outfit, &CaptureWindow::ExistingOutfit::id);
-		return found != outfits.end() ? Strings::Format(Text::kQuotedName, found->name) : std::string(Strings::Get(Text::kOutfitGone));
+		const auto* found = KnownOutfit(a_state, a_outfit);
+		return found ? Strings::Format(Text::kQuotedName, found->name) : std::string(Strings::Get(Text::kOutfitGone));
 	}
 
 	// What row `a_row` wears now with random off, as Apply as Default's help names it.
@@ -2711,9 +3015,8 @@ namespace CaptureWindow::Internal
 		if (outfit == 0) {
 			return TextRun(Strings::Get(Text::kItemsNotSaved));
 		}
-		const auto& outfits = a_state.request.existingOutfits;
-		const auto  found = std::ranges::find(outfits, outfit, &CaptureWindow::ExistingOutfit::id);
-		return found != outfits.end() ? OutfitRun(*found) : TextRun(Strings::Get(Text::kOutfitGone));
+		const auto* found = KnownOutfit(a_state, outfit);
+		return found ? OutfitRun(*found) : TextRun(Strings::Get(Text::kOutfitGone));
 	}
 
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer)
@@ -2722,9 +3025,11 @@ namespace CaptureWindow::Internal
 			const auto& outfit = OutfitAt(a_state, layer);
 			return OutfitRun(outfit);
 		}
-		if (const int worn = WornOutfitIndex(a_state); worn >= 0) {
-			const auto& outfit = OutfitAt(a_state, worn);
-			return OutfitRun(outfit);
+		if (a_state.request.wornOutfit == 0) {
+			return TextRun(Strings::Get(Text::kItemsNotSaved));  // a row's items (Request::wornFor)
+		}
+		if (const auto* worn = KnownOutfit(a_state, a_state.request.wornOutfit)) {
+			return OutfitRun(*worn);
 		}
 		return { .text = a_state.request.outfitName.c_str(), .rowIconKey = OutfitIcons::kDefaultKey };
 	}
@@ -2885,16 +3190,16 @@ namespace CaptureWindow::Internal
 	};
 
 	// One piece column of the Update tab: `a_label` where the outfit search is beside it, then
-	// the pieces under their count line, as the Load page's details lay them out.
-	void DrawPieceColumn(const State& a_state, const char* a_label, const std::vector<std::size_t>& a_pieces, std::size_t a_unloaded)
+	// the outfit's pieces under their count line, as the Load page's details lay them out.
+	void DrawPieceColumn(const State& a_state, const char* a_label, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		NextColumn();
 		ResetCellBaseline();
 		ImGui::PushID(a_label);
 		Theme::LabelText(a_label);
 		Theme::AfterFieldGap();
-		Theme::CountText(PieceCountText(a_pieces.size(), a_unloaded).c_str());
-		DrawPieceNames(a_state, a_pieces);
+		DrawCountLine(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str(), a_outfit.unloaded);
+		DrawPieceNames(a_state, a_outfit.pieces);
 		ImGui::PopID();
 	}
 
@@ -2923,8 +3228,7 @@ namespace CaptureWindow::Internal
 			input.escapeTaken = controls.escapeTaken;
 			input.clicked = DrawOutfitList(a_state, a_state.updateBrowser, a_state.chosenOutfit);
 			if (chosen) {
-				const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
-				DrawPieceColumn(a_state, Strings::Get(Text::kCurrentItems), outfit.pieces, outfit.unloadedPieces);
+				DrawPieceColumn(a_state, Strings::Get(Text::kCurrentItems), OutfitAt(a_state, a_state.chosenOutfit));
 			} else {
 				NextColumn();
 				ResetCellBaseline();
@@ -2949,8 +3253,17 @@ namespace CaptureWindow::Internal
 		kBack
 	};
 
+	// The row the Create tab's Create and Apply gives the new outfit at once, with no popup
+	// (State::createApplyRow), or nullopt: none, the Update tab, or the Layer tick on, which
+	// leaves Create and Apply as usual (BeginCreateAndApply).
+	std::optional<std::size_t> AutoApplyRow(const State& a_state)
+	{
+		return a_state.updateTab || a_state.createLayer ? std::nullopt : a_state.createApplyRow;
+	}
+
 	// Create and Create and Apply, or Update #{Outfit} on the Update tab, and Back, centred
-	// below a gap; `a_enter` is the name field's Enter, which is Create or Update. Escape is Back
+	// below a gap; `a_enter` is the name field's Enter, which is Create or Update. With an
+	// AutoApplyRow, Create and Apply and Back alone, Enter being Create and Apply. Escape is Back
 	// unless a popup is open, which has its own, or the outfit search took it (`a_escapeTaken`).
 	SaveAction DrawSaveButtons(const State& a_state, bool a_enter, bool a_escapeTaken)
 	{
@@ -2959,11 +3272,14 @@ namespace CaptureWindow::Internal
 
 		const bool  chosen = a_state.chosenOutfit >= 0;
 		const bool  offersApply = !a_state.updateTab && !a_state.request.saveOnly;
+		const bool  applyOnly = offersApply && AutoApplyRow(a_state).has_value();
 		std::string save = Strings::Get(Text::kCreate);
 		if (a_state.updateTab) {
 			save = chosen ? Strings::Format(Text::kUpdateOutfit, OutfitAt(a_state, a_state.chosenOutfit).name) : std::string(Strings::Get(Text::kUpdate));
 		}
-		if (offersApply) {
+		if (applyOnly) {
+			BeginButtonRow({ createAndApply, backLabel });
+		} else if (offersApply) {
 			BeginButtonRow({ save.c_str(), createAndApply, backLabel });
 		} else {
 			BeginButtonRow({ save.c_str(), backLabel });
@@ -2983,13 +3299,20 @@ namespace CaptureWindow::Internal
 		} else if (!nameProblem.empty()) {
 			reason = nameProblem.c_str();
 		}
-		const bool pressed = ReasonButton(save.c_str(), reason) || a_enter;
-		bool       apply = false;
-		if (offersApply) {
-			ImGui::SameLine();
-			ImGui::BeginDisabled(!a_state.request.onApply);  // Create and Apply follows Apply (docs/target-switching.md §7)
-			apply = ReasonButton(createAndApply, reason);
+		bool pressed = false;
+		bool apply = false;
+		if (applyOnly) {
+			ImGui::BeginDisabled(!a_state.request.onApply);
+			apply = ReasonButton(createAndApply, reason) || (a_enter && !reason && a_state.request.onApply);
 			ImGui::EndDisabled();
+		} else {
+			pressed = ReasonButton(save.c_str(), reason) || a_enter;
+			if (offersApply) {
+				ImGui::SameLine();
+				ImGui::BeginDisabled(!a_state.request.onApply);  // Create and Apply follows Apply (docs/target-switching.md §7)
+				apply = ReasonButton(createAndApply, reason);
+				ImGui::EndDisabled();
+			}
 		}
 		ImGui::SameLine();
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
@@ -3038,9 +3361,6 @@ namespace CaptureWindow::Internal
 		const auto  current = std::to_string(outfit.pieces.size());
 		const auto  selected = std::to_string(SavePieces(a_state).size());
 		RunLine(Text::kReplaceItems, { OutfitRun(outfit), TextRun(current.c_str()), TextRun(selected.c_str()) });
-		if (outfit.unloadedPieces) {
-			ImGui::TextDisabled("%s", Strings::Format(Text::kUnloadedItemsStay, outfit.unloadedPieces).c_str());
-		}
 		if (const auto name = Trimmed(a_state.updateName.data()); name != outfit.name) {
 			RunLine(Text::kNewName, { OutfitRun(name, outfit.icon, outfit.layer) });
 		}
@@ -3069,7 +3389,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// Hands the save to onSave; `a_applyRow` (Create and Apply) is the row the new outfit goes
-	// to and is worn for, the saved pieces under Player's Inventory moving first.
+	// to and is worn for, the saved pieces under Player's Inventory moving first. An update of
+	// an outfit with pieces that are not loaded was asked about first (State::removeMissing).
 	// Contract: the onSave handler writes the library before it assigns anything, and a
 	// refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
@@ -3080,6 +3401,7 @@ namespace CaptureWindow::Internal
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
 			.applyRow = a_applyRow };
+		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
 		if (!a_state.updateTab) {
 			save.icon = CreateIcon(a_state, save.pieces);
 			save.layer = a_state.createLayer;
@@ -3095,10 +3417,15 @@ namespace CaptureWindow::Internal
 
 	// Create and Apply gives the new outfit the row the Wardrobe page's Apply would: it asks
 	// first when that offers a situation or replaces the Default (ApplyAsksFirst), else
-	// saves at once for the Default.
+	// saves at once for the Default. Opened from the Dress page's Apply popup (AutoApplyRow), it
+	// saves at once for the row the base the actor wears is from, which that popup named.
 	// Contract: called in the window's own ID scope, as DrawCreateApplyPopup is.
 	void BeginCreateAndApply(State& a_state)
 	{
+		if (const auto row = AutoApplyRow(a_state)) {
+			RequestSave(a_state, *row);
+			return;
+		}
 		if (ApplyAsksFirst(a_state, 0, a_state.createLayer)) {
 			ImGui::OpenPopup(kCreateApplyPopup);
 			return;
@@ -3110,8 +3437,10 @@ namespace CaptureWindow::Internal
 	// while none is ticked, which onSave relies on (CLAUDE.md §2.1: no empty outfit); the Dress
 	// page's ticks and the preview never change for a tick. Each tab keeps its name while the
 	// window is open, the Update tab its outfit, the Create tab an icon chosen in Choose icon,
-	// until a Create starts that tab again (SetOutfits). Create saves at once; Update asks in its
-	// confirm popup first. A save that took goes back to the Dress page (SetOutfits).
+	// until a Create starts that tab again (SetOutfits). Create saves at once (opened from the
+	// Dress page's Apply popup, Create and Apply alone, AutoApplyRow); Update asks in its
+	// confirm popup first, and before that about the outfit's pieces that are not loaded
+	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
@@ -3135,6 +3464,9 @@ namespace CaptureWindow::Internal
 		if (const auto row = DrawCreateApplyPopup(a_state)) {
 			RequestSave(a_state, *row);
 		}
+		if (DrawMissingItemsPopup(a_state, a_state.updateTab ? a_state.chosenOutfit : -1) == MissingChoice::kGoOn) {
+			ImGui::OpenPopup(kConfirmPopup);
+		}
 		if (DrawConfirmPopup(a_state)) {
 			RequestSave(a_state, std::nullopt);
 		}
@@ -3157,7 +3489,9 @@ namespace CaptureWindow::Internal
 		} else if (action == SaveAction::kSave) {
 			QueueMenuSound(kOkSound);
 			if (a_state.updateTab) {
-				ImGui::OpenPopup(kConfirmPopup);
+				if (!OpenMissingItems(a_state, a_state.chosenOutfit)) {
+					ImGui::OpenPopup(kConfirmPopup);
+				}
 			} else {
 				RequestSave(a_state, std::nullopt);
 			}
@@ -3290,6 +3624,7 @@ namespace CaptureWindow
 			} else {
 				state.applyTooltip = Strings::Format(Text::kApplyTooltip, name);
 				state.applyFromPlayerTooltip = Strings::Format(state.request.movesFromPlayer ? Text::kApplyTooltipMove : Text::kApplyTooltipCopy, name);
+				state.applyNothingTooltip = Strings::Format(Text::kApplyTooltipNothing, name);
 			}
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
 			state.dressTitle = Strings::Format(Text::kDressFor, name);
@@ -3319,6 +3654,7 @@ namespace CaptureWindow
 			state.updateName.fill('\0');
 			state.updateTab = false;
 			state.chosenOutfit = -1;
+			state.createApplyRow.reset();
 			state.error.clear();
 			state.focusNameField = false;
 			state.status = Status::kEditing;
@@ -3557,7 +3893,8 @@ namespace CaptureWindow
 		// A Create's new outfit is held as loaded, as Load holds one, so Apply gives it by id.
 		const auto loaded = a_list.created != 0 ? a_list.created : idOf(state.loadedOutfit);
 		const auto chosen = idOf(state.chosenOutfit);
-		const auto managed = idOf(state.manage.outfit);
+		// A Duplicate's copy is selected in place of its source, as alike as it.
+		const auto managed = a_list.duplicatedOutfit != 0 ? a_list.duplicatedOutfit : idOf(state.manage.outfit);
 		const auto chestIdOf = [&state](int a_index) { return a_index >= 0 ? ChestAt(state, a_index).id : std::uint32_t{ 0 }; };
 		const auto previewedChest = chestIdOf(state.previewedChest);
 		const auto editedChest = chestIdOf(state.chest.chest);
@@ -3612,6 +3949,9 @@ namespace CaptureWindow
 			OutfitBrowser::Rebuild(*browser, request);
 		}
 		FillSituationForm(state, situationsBefore);
+		if (!a_list.createdGroup.empty()) {
+			state.groupForm.selected = std::move(a_list.createdGroup);  // FillGroupForm fills its edits: it was not in groupsBefore
+		}
 		FillGroupForm(state, groupsBefore);
 		if (a_list.createdSituation) {
 			SelectSituation(state, *a_list.createdSituation);
@@ -3651,6 +3991,8 @@ namespace CaptureWindow
 		const bool managedGone = managed != 0 && state.manage.outfit < 0;
 		if (!redressed && (managedGone || showedOutfit || (dropped && !PagePreview(state, state.page)))) {
 			QueuePreview(state, TickedPieces(state));
+		} else if (!redressed && a_list.duplicatedOutfit != 0 && state.manage.outfit >= 0) {
+			QueuePreview(state, ManagedPreview(state));  // the copy with every item ticked: no row leaves one off
 		}
 		state.discardFor = -1;
 		state.status = Status::kEditing;

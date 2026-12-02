@@ -208,7 +208,8 @@ namespace Situations
 	// The situations of `a_rows` (the actor's rows) whose row has an outfit to wear
 	// (OutfitRows::HoldsAny) and whose rules (SituationStore::RulesOf) hold now, read from the end of Order(): a situation they have no
 	// outfit for cannot be worn, so its conditions are not read. A situation for wading ends later
-	// for an actor last told in water (hysteresis on a shore).
+	// for an actor last told in water (hysteresis on a shore). None while the settings turn
+	// situations off (Settings::SituationsEnabled).
 	// Contract: game thread; reads Order() as it is, allocating nothing.
 	Applicable Evaluate(RE::Actor& a_actor, const OutfitRows::Rows& a_rows);
 
@@ -263,8 +264,9 @@ namespace Situations
 
 	// Forgets what the poll last saw of everyone, so its next passes dress each actor for their
 	// situations as they are now (one redress per poll, as ever). For the close of a window that
-	// saved the situations' conditions or order, or restored the presets: those pass the poll
-	// by, so what it last saw may match now while another row's outfit is due.
+	// saved the situations' conditions or order, or restored the presets, and for the settings
+	// page turning situations on or off: those pass the poll by, so what it last saw may match
+	// now while another row's outfit is due.
 	// Contract: game thread.
 	void SeeAnew();
 

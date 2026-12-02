@@ -120,7 +120,8 @@ polled.
   leaves a file a later session refuses. After `Library::Remove` took an outfit out of the
   library, `GroupStore::ForgetOutfit` takes it off the groups' rows; a failed write there is
   logged and undoes nothing, as the id left on a row gives nothing (§5).
-- Writers: the Groups tab's New popup (a name, no conditions, no outfit), the tab's save of the
+- Writers: the Groups tab's New popup (a name, no conditions, no outfit), its Duplicate Group (a
+  user's group right after the source with its conditions and rows, `GroupTable::Duplicate`), the tab's save of the
   user's edits (the selected group's name and conditions, the order dragged in the list; one
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
@@ -183,7 +184,7 @@ polled.
 
 A member is an ordinary assignment (`Assignments.cpp`) with the keys of the groups they fit:
 its rows are those groups' rows merged (§5), with its own picks (`chosen`, `chosenLayer`) for a
-random row, its Default with no outfit is their own clothes (no `defaultPieces`), and the
+random row, its Default with no outfit is their own clothes (no row has `pieces`), and the
 situation poll, the locks, the death release and the trade filter treat it as any other. No HUD
 message tells of a member's dressings; the log does.
 
@@ -200,7 +201,8 @@ message tells of a member's dressings; the log does.
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. There is no other way to
-  leave someone out.
+  leave someone out. Until then the Dress and Situations pages name the group under the title
+  (docs/ui-redesign.md §1).
 - Release everyone releases members as it releases anyone, and groups dress no one from then
   until a save is loaded, so the save made for an uninstall holds no one dressed again.
 - Lifetime: a member wears Livery's items only while their cell is attached. As it detaches
@@ -263,10 +265,16 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   wide as the Situations page's. On the left the Group List label, its help (?) saying which
   group wins and that a grip drags; the list, top to bottom, each group dragged by its grip
   to another place; a click selects a group, another click on it lets it go. On the right the
-  selected group's editor, or a line saying to select one. `New Group...` (a name, as the New
-  situation popup) and Exit centred; Remove at the button row's left end for the selected
-  group (a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets
-  brings back), Restore Presets (?) at its right end. A
+  selected group's editor, or a line saying to select one. Under both columns, Restore
+  Presets (?) at the right end of a line of its own (both columns end above it). `New Group...`
+  (a name, as the New situation popup) and Exit centred; `Duplicate Group` at the button row's
+  left end and Remove at its right end, both for the selected group (Remove: a popup naming how
+  many NPCs it dresses now and, for a preset, what Restore Presets brings back). Duplicate Group
+  has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
+  `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
+  conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
+  names shown, never a preset's); being lower, it takes the source's members, in the same
+  outfits. The copy is selected. A
   group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
   hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.

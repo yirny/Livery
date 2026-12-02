@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -551,6 +552,30 @@ namespace GroupTable
 	{
 		auto key = SituationTable::UserKey(a_table.nextKey++);
 		a_table.entries.push_back({ .key = key, .name = std::move(a_name) });
+		return key;
+	}
+
+	// Adds a user's group right after the group with key `a_source` under the next key, named
+	// `a_name`, with the source's conditions and a copy of each of its rows. A preset may be the
+	// source; the copy is a user's group. Returns its key, or "" with the table unchanged when the
+	// list holds no such group not removed.
+	inline std::string Duplicate(Table& a_table, const std::string& a_source, std::string a_name)
+	{
+		const auto found = std::ranges::find(a_table.entries, a_source, &Entry::key);
+		if (found == a_table.entries.end() || found->removed) {
+			return {};
+		}
+		auto  key = SituationTable::UserKey(a_table.nextKey++);
+		Entry copy{ .key = key, .name = std::move(a_name), .conditions = found->conditions };
+		a_table.entries.insert(std::next(found), std::move(copy));  // `found` goes stale here
+		std::vector<StoredRow> rows;
+		for (const auto& stored : a_table.rows) {
+			if (stored.group == a_source) {
+				rows.push_back({ .group = key, .situation = stored.situation, .row = stored.row });
+			}
+		}
+		a_table.rows.insert(a_table.rows.end(), rows.begin(), rows.end());
+		Detail::SortRows(a_table);
 		return key;
 	}
 

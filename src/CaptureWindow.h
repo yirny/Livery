@@ -28,14 +28,15 @@ namespace RE
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
-// the row it is worn for) to Request::onSave, the Wardrobe page's Save and Remove the outfit to
-// Request::onManageUpdate and onManageRemove and its Apply the outfit and a row to onManageApply,
+// the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
+// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
+// and a row to onManageApply,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
 // the Situation List's asks what applies now to onCheckSituations, the Groups page's New Group...,
-// edits as they are saved, Remove and Restore Presets to onGroupCreate, onGroupsSave,
-// onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
+// Duplicate, edits as they are saved, Remove and Restore Presets to onGroupCreate,
+// onGroupDuplicate, onGroupsSave, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
 // page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
 // onSwitchTarget,
 // Apply and Restore go to
@@ -90,6 +91,14 @@ namespace CaptureWindow
 	// for the preview camera.
 	using ViewInput = FreeCamera::ViewInput;
 
+	// A piece of an outfit or a chest whose form is not found (its plugin is not loaded), as the
+	// file keeps it, for the count line's tooltip.
+	struct UnloadedPiece
+	{
+		std::string plugin;
+		std::string name;  // as saved; its FormID within the plugin when the file has no name
+	};
+
 	// An outfit already in the library, listed on the outfit pages.
 	struct ExistingOutfit
 	{
@@ -97,11 +106,12 @@ namespace CaptureWindow
 		OutfitIcons::Icon        icon;
 		std::vector<std::size_t> pieces;  // indices into Request::pieces of its loaded pieces, ascending, no repeats
 		// Its pieces whose plugin is not loaded. They have no armor form to list, so an
-		// update leaves them in the outfit.
-		std::size_t   unloadedPieces = 0;
-		std::uint32_t id = 0;               // the library's id, handed back in SaveRequest::outfit
-		bool          layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
-		bool          keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
+		// update leaves them in the outfit unless the user removes them (Missing items popup).
+		std::size_t                unloadedPieces = 0;
+		std::vector<UnloadedPiece> unloaded;             // the same pieces, by plugin (ASCII case ignored)
+		std::uint32_t              id = 0;               // the library's id, handed back in SaveRequest::outfit
+		bool                       layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
+		bool                       keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
@@ -111,10 +121,11 @@ namespace CaptureWindow
 	// Chest...; never worn.
 	struct ChestInfo
 	{
-		std::string              name;
-		std::vector<std::size_t> pieces;              // indices into Request::pieces of its loaded items, ascending, no repeats
-		std::size_t              unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
-		std::uint32_t            id = 0;              // Chests' id, handed back in ChestEdit::chest
+		std::string                name;
+		std::vector<std::size_t>   pieces;              // indices into Request::pieces of its loaded items, ascending, no repeats
+		std::size_t                unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
+		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
+		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
 	};
 
 	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's
@@ -176,8 +187,7 @@ namespace CaptureWindow
 	// Default, or a situation.
 	struct RowAssignment
 	{
-		OutfitRows::Row row;
-		bool            pieces = false;  // the Default only: it has armor not in the wardrobe, worn while the row wears no outfit
+		OutfitRows::Row row;  // its items not in the Wardrobe included (OutfitRows::Row::pieces)
 	};
 
 	// A row of Request::assigned: the Default or a situation not removed, as situations.json
@@ -215,8 +225,7 @@ namespace CaptureWindow
 		// The situations of Request::situations after the Default, in the order the user left
 		// them, when it changed; else empty.
 		std::vector<Situations::Situation> order;
-		std::vector<RowEdit>               rows;                       // every row of Request::assigned when any changed, else empty
-		bool                               dropDefaultPieces = false;  // with `rows`: the Default's pieces not in the wardrobe go
+		std::vector<RowEdit>               rows;  // every row of Request::assigned when any changed, else empty
 		// The outfit whose details show, less the items the row they were opened from leaves
 		// off, as indices into Request::pieces: a preview begun again after the redress shows
 		// it; nullopt for what the actor wears then.
@@ -268,6 +277,9 @@ namespace CaptureWindow
 		// row, the items unticked in its piece list; empty wears all its items, as Create and
 		// Apply always does.
 		std::vector<std::uint32_t> excluded;
+		// An update only: the outfit's pieces whose form is not found (ExistingOutfit::unloaded)
+		// leave it, by the Missing items popup's Remove; false keeps them.
+		bool removeMissing = false;
 	};
 
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
@@ -285,6 +297,10 @@ namespace CaptureWindow
 		std::string   situation;
 		bool          situationIsDefault = false;  // marked with the Default's form, not the situations' star
 		std::string   gaps;                        // `, 1 item not worn`, `, 2 extra items worn`, both, or ""
+		// With `outfit`: the NPC group it is from, the actor being the group's member, named on a
+		// line of its own under the Dress page's line and as the Situations page's subtitle; "" for
+		// none.
+		std::string memberOf;
 	};
 
 	struct Request
@@ -348,6 +364,9 @@ namespace CaptureWindow
 		// The Situations page offers New Situation..., the order's drag and the condition editor
 		// (Settings::CustomSituations at Open); off, `places` and the spells are empty.
 		bool customSituations = false;
+		// Situations dress anyone (Settings::SituationsEnabled at Open); off, the Situations page
+		// stays editable and says so in a line over its columns.
+		bool situationsEnabled = true;
 		// The actor is the player: a condition's target dropdown names both the wearer and the
 		// player after them, so its help says which is which.
 		bool actorIsPlayer = false;
@@ -407,15 +426,18 @@ namespace CaptureWindow
 		// into `pieces` (ascending, never empty), those of them the window lists under
 		// Player's Inventory now (PieceGroup::kPlayer) in `fromPlayer`, and `outfit`: with
 		// `updateWorn` (Update in the Apply popup) `wornOutfit`, which the ticks are to replace the
-		// pieces of first; else `wornOutfit` when the ticks are all or some of its pieces and
+		// pieces of first, its pieces whose form is not found leaving it too with `removeMissing`
+		// (SaveRequest::removeMissing); else `wornOutfit` when the ticks are all or some of its pieces and
 		// nothing else, `excluded` holding the armor (FormIDs) of those left unticked, which it
 		// is to leave off on the row it is worn for; else the outfit last loaded when the ticks
-		// are exactly its pieces, or 0. While they wear a layer (`wornLayer`), `pieces` and all of
+		// are exactly its pieces, with `row` the row of `assigned` it goes to (the Wardrobe page's
+		// Apply popup's choice; nullopt for a group, which gets its Default), or 0: the ticks
+		// become items not in the Wardrobe. While they wear a layer (`wornLayer`), `pieces` and all of
 		// that are the ticks less the layer's pieces, which may leave none, and `layer` says what
 		// the layer's ticks ask (LayerApply). The window stays open: it must end by calling
 		// SetOutfits(), with the actor's pieces as they are dressed now, or SetError().
 		std::function<void(const std::vector<std::size_t>& pieces, const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
-			const std::vector<std::uint32_t>& excluded, const LayerApply& layer)>
+			bool removeMissing, const std::vector<std::uint32_t>& excluded, const LayerApply& layer, std::optional<std::size_t> row)>
 			onApply;
 
 		// Runs on the game thread when the user presses Restore, shown while
@@ -435,6 +457,13 @@ namespace CaptureWindow
 		// outfit `outfit`. As onManageUpdate, it must end by calling SetOutfits() or SetError().
 		// Empty greys Remove.
 		std::function<void(std::uint32_t outfit)> onManageRemove;
+
+		// Runs on the game thread when the user presses the Wardrobe page's Duplicate Outfit:
+		// library outfit `outfit` as the library has it (its unsaved edits given up first) is
+		// copied under `name`, an unused one; no row changes. The library write comes first. As
+		// onManageUpdate, it must end by calling SetOutfits(), with OutfitList::duplicatedOutfit
+		// naming the copy, or SetError(). Empty greys the link.
+		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
 
 		// Runs on the game thread when the user presses the Wardrobe page's "Apply to #{Name}"
 		// with no unsaved edits: library outfit `outfit`, as the library has it, goes to the
@@ -487,6 +516,8 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
+		// onGroupDuplicate with the group Duplicate Group was pressed on and the copy's name (its
+		// conditions and rows, right after it; OutfitList::createdGroup names it),
 		// onGroupsSave with the page's edits, shortly after the last one, as another group is
 		// selected or as the page is left: the selected group as its editor left it (`edit`;
 		// nullopt when it is as written) and the keys of `groups` in the order the user dragged
@@ -495,6 +526,7 @@ namespace CaptureWindow
 		// Each writes groups.json first; a refused or failed write changes nothing. Each must end
 		// by calling SetOutfits(), with `groups` as written, or SetError(). Empty greys the button.
 		std::function<void(const std::string& name)>                                                     onGroupCreate;
+		std::function<void(const std::string& key, const std::string& name)>                             onGroupDuplicate;
 		std::function<void(const std::optional<GroupEdit>& edit, const std::vector<std::string>& order)> onGroupsSave;
 		std::function<void(const std::string& key)>                                                      onGroupRemove;
 		std::function<void()>                                                                            onGroupRestorePresets;
@@ -592,9 +624,13 @@ namespace CaptureWindow
 		// After the Save page's Create: the new outfit's id, which the Dress page then holds as
 		// its loaded outfit, as Load does; 0 otherwise.
 		std::uint32_t created = 0;
+		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
+		std::uint32_t duplicatedOutfit = 0;
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;
+		// After onGroupDuplicate: the copy's key, which the Groups page then selects; "" otherwise.
+		std::string createdGroup;
 		// The target's name (Request::actorName) when a group target was renamed since, on the
 		// Groups page or by Restore Presets; "" leaves it as it is.
 		std::string targetName;

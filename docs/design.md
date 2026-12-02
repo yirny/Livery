@@ -83,6 +83,21 @@ the take-off had just taken off again at the pass's next run (2026-11-10, log); 
 given to them for a slot where other armor may stay is what the step puts on. An actor in
 their own clothes (no pieces) keeps every slot the engine's, their outfit items included.
 
+Nothing (`OutfitRows::kNothing`, id 0xFFFFFFFF, which no library outfit takes: `Library::Load`
+refuses a file holding it) is a base with no items that a row holds as it holds an outfit: the
+Situations page lists it first in its Outfit List, and the Dress page's Apply with no item ticked
+gives it (docs/ui-redesign.md §5). Every filter of outfits gone from the library lets it through
+(`Library::IsKnown`); the co-save and `groups.json` keep its id as any outfit's. Dressed in it
+(`Assignments` `Wear`: `wornOutfit` Nothing, no piece, or a layer's pieces alone), an NPC has
+every worn armor taken off, step 4 even with no piece on and whatever `UnusedSlots` says
+(`Dressing::Others::kTakeOffAll`), what came off recorded as in step 4, and their outfit copies
+locked; they stay in the own-outfit guard's list (`IsDressed`), so the take-offs at a 3D load,
+a menu's close and after the worn-gear pass keep them so (§6). A layer still goes over it, with
+nothing beneath. It never falls back to the Default, and a random row records it as any pick.
+The player has everything taken off once, unlocked. The HUD and the summary line name it
+(`Livery: Lydia now wears Nothing for Home.`, `Wearing Nothing for Home.`), the window's lines in
+the names' colour with no icon.
+
 Pieces from the player's inventory (the window's `Player's Inventory`) move to an NPC
 at Apply, before the dressing, when `[Transfer] MoveFromPlayer` is on
 (`Dressing::MoveFromPlayer`): `TESObjectREFR::RemoveItem(armor, 1, kStoreInContainer,
@@ -101,14 +116,23 @@ replaces it while the situation lasts, by the same steps: the worn pieces are re
 actor wears a library outfit and the ticks are all or some of its items and nothing else,
 Apply gives it the row it is worn for (`Assignments::Change`), the unticked ones left off
 there, as the Wardrobe page's Apply does, without asking and without a library write. Ticks
-that are exactly the outfit last loaded (Load, or the Save page's Create) give the Default
-that outfit without asking. When
-the ticks hold an item it does not have otherwise, Apply asks first: Update updates
-that outfit's pieces (`Library::Update`, name kept), then the Default
-gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the updated
-outfit with the Default untouched; Apply Only makes the ticks the Default's pieces,
-not a saved outfit, with `chosen` 0 and random off. The library write comes first; a
-failed one moves and assigns nothing.
+that are exactly the outfit last loaded (Load, or the Save page's Create) go to a row as the
+Wardrobe page's Apply gives an outfit, after its popup when that asks first (the situation
+they wear another outfit for now, or the outfit of its kind the Default holds named;
+`Assignments::Change`). Other ticks become items not in the Wardrobe (`OutfitRows::Row::pieces`)
+of the row the base they wear is from, the Default for their own clothes (`Assignments::Assign`
+with that row, Plugin.cpp `PiecesRow`): every base leaves that row's list and `chosen` is 0
+(`OutfitRows::GivePieces`); its layers and random flag stay. Over a library outfit Apply asks
+first: Update updates that outfit's pieces (`Library::Update`, name kept), then the Default
+gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the updated outfit
+with the Default untouched; Apply Only gives the row the ticks, the outfit staying in the
+Wardrobe. Over Nothing it asks too: Apply Only, or Save to Wardrobe.... While the base is picked
+from a random row neither popup offers Apply Only, which would empty that row's list; Save to
+Wardrobe... takes its place beside Update. Save to Wardrobe... opens the Save page's Create tab
+with Create and Apply alone, which saves the ticks as a new outfit and gives it that row with no
+further popup: random off in the base's place, random on added to its list and worn
+(docs/ui-redesign.md §4). Over items or their own clothes the ticks go on at once. The library
+write comes first; a failed one moves and assigns nothing.
 
 Never through `TESNPC::defaultOutfit` (DOFT): `Actor::SetDefaultOutfit` writes an NPC_
 change form into the save, a runtime 0xFF outfit does not survive a load,
@@ -125,7 +149,7 @@ says so), so a lock would be needed anyway.
   the piece off and clears its lock (§6), after which the pass's best-armor step fills the
   slot. `src/OwnOutfitGuard.cpp` hooks that first call (SPID's `24234+0x1C3` on SE,
   `418622+0x25E` on AE, found as in §3; the 1.5.97, 1.6.1170, 1.6.1179, 1.7.99 and 1.7.104
-  tables hold the ID) and leaves it out for every NPC Livery has pieces on
+  tables hold the ID) and leaves it out for every NPC Livery has pieces on or keeps in Nothing
   (`Assignments::IsDressedNpc`; an NPC in their own clothes whose situation rows wait is not
   one) and for the NPC the window's Live Preview shows, assigned or not
   (`OutfitPreview::IsPreviewedNpc`, an atomic id), so their outfit items stay off while they
@@ -152,7 +176,7 @@ says so), so a lock would be needed anyway.
   build where the signature is not found run without it; there `Dressing::TakeOffExtras`
   takes their outfit items off again at a trade or 3D load (below), and their pieces go back
   on at the next 3D load.
-- Their outfit copies are locked while Livery has pieces on an NPC (`Dressing::LockOutfitCopies`):
+- Their outfit copies are locked while Livery has pieces on an NPC or keeps them in Nothing (`Dressing::LockOutfitCopies`):
   every copy of an outfit item they carry (any `ExtraOutfitItem`) that is unworn, unlocked and
   none of the pieces gets `ExtraCannotWear` and a tag, and its key goes into the co-save (§5),
   so the best-armor step leaves it in the inventory (§6) and the pass needs no take-off. They
@@ -286,6 +310,12 @@ restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults
 
 The tier is read only there: outfits an NPC already wears stay on when their tier changes,
 and a Save only NPC in a Livery outfit is released by Full management or Release everyone.
+
+With `[General] ShowNotifications` off (in game `Show notifications`, on by default), Livery's
+HUD messages go to the log only (the two `Notify` wrappers, `src/Plugin.cpp` and
+`src/Assignments.cpp`), `NotifyChanges` included. `NotifyAlways` still shows those that answer
+an action that opens no window: not ready, no window available, the hotkey's refusal, Release
+everyone's refusal and result, and uninstall mode.
 
 ### Items
 
@@ -432,6 +462,9 @@ would have to be kept in step).
 - `Library::Update` replaces pieces, name, icon and the layer flags; a name is taken when
   another outfit has it (ASCII case ignored). The Save page's Update keeps the icon and the
   flags.
+- `Library::Duplicate` adds a copy of an outfit as stored (every piece, those of plugins not
+  loaded included, the icon and the layer flags) under a new id and an unused name; the
+  Wardrobe page's Duplicate Outfit names it `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName`).
 - `Library::Remove` takes an outfit out; ids are never reused. `Assignments::ForgetOutfit`
   then takes it off every row in this save (a `chosen` or `chosenLayer` that was it becomes
   0), and a Default this leaves wearing nothing gets the outfit's pieces, read before the
@@ -440,7 +473,8 @@ would have to be kept in step).
 - Situation data: `situations.json` beside the library (`src/SituationStore.cpp`; the
   presets, the file's parse and write and the name rules in `src/SituationTable.h`): every
   situation's name, removed flag and conditions, the presets' and those the user defines, in
-  the window's order (version 2, docs/custom-situations.md §6; version 1, the presets' names and
+  the window's order (version 2, docs/custom-situations.md §6; version 3 while a situation has
+  Unequip weapons on; version 1, the presets' names and
   removed flags alone, while nothing else differs from as installed); a missing or empty file is every preset as
   installed and is not written at load. The same load and write rules as the library (docs/situation-management-ui.md
   §2); an empty `outfits.json` is an empty library too. Loaded at `kDataLoaded`, before the library and any co-save load.
@@ -475,7 +509,7 @@ would have to be kept in step).
 
 ## 5. Co-save
 
-Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1) and `PEND` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
+Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `PCES` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
 callback, cleared on revert; a record of another version is skipped with a log line. A
 situation is stored by its key (`Situations::Name`, the key `situations.json` uses): a
 length byte and its characters, so situations can be added or removed without a new
@@ -487,22 +521,22 @@ known rows, so the row returns once the file can be read again. `ForgetOutfit` t
 outfit off kept rows too, and a kept row then holding nothing goes.
 
 - Per assigned actor, the player included (FormID, fixed with `ResolveFormID`): the
-  library outfit the pieces on them are from (`wornOutfit`, 0 for none or the Default's
+  library outfit the pieces on them are from (`wornOutfit`, 0 for none or a row's
   pieces), the pieces Livery has on them, each as its instance key `(armor FormID,
   ExtraUniqueID baseID, uniqueID)` and two flags: Livery added the copy, Livery set its
   lock. NPCs are locked, the player never, so no per-actor lock flag is stored. Then the
   instance keys of their own copies Livery took off (§2 step 4), and those of their outfit
   copies Livery locked unworn (§2 Keeping the outfit on), each a count and the keys.
-- The Default's pieces: armor FormIDs not in the wardrobe, worn while the Default's row
-  wears no outfit (docs/situation-management-ui.md §1). Then the situation of the row the
+- The Default's pieces (`OutfitRows::Row::pieces`; a situation's are in `PCES`): armor FormIDs
+  not in the Wardrobe, worn while its row has no base (docs/situation-management-ui.md §1). Then the situation of the row the
   base is for, and the rows (`OutfitRows`): a count, and per row its situation, random,
   `chosen` and its library outfit ids. `wornOutfit` is the base; the layer's pieces are among
   the pieces, and the rest of the layer is in `LAYR`. Every row
   reads its outfit from the library each time it goes on; the window names the outfits
   from the ids. A row for a situation the session does not know is dropped with a log line,
   or kept as above.
-- A piece, own copy, locked outfit copy or Default piece whose plugin is gone is dropped at load, and an
-  assignment with nothing on the actor, no row (the Default's included) holding an outfit,
+- A piece, own copy, locked outfit copy or a row's piece whose plugin is gone is dropped at load, and an
+  assignment with nothing on the actor, no row (the Default's included) holding an outfit or pieces,
   no row random and no kept row (`IsEmpty`; a row holding an outfit none of whose items is loaded keeps it). Before that
   check, the row of a situation removed in `situations.json` (§4) is dropped, with a log
   line; pieces worn for it stay on until the poll's next dressing. A key whose
@@ -537,6 +571,13 @@ outfit off kept rows too, and a kept row then holding nothing goes.
   record of its own, so a Livery that does not know `PEND` skips it: they keep what they wear
   until their next change of situation. At load, after `ASGN`, an actor without an assignment
   is dropped.
+- `PCES`, written after `ASGN` while a situation's row has pieces (the Default's are in `ASGN`):
+  a count, and per entry the actor FormID, the row's situation and the armor FormIDs. A record
+  of its own, so a Livery that does not know `PCES` skips it: those rows hold nothing, and the
+  Default is worn there. At load, after `ASGN`, an entry for an actor without an assignment, a
+  row the session neither knows nor kept, the Default or a situation removed in
+  `situations.json` is dropped, and so is an armor form whose plugin is gone. A kept row is
+  read even when `ASGN` gives it nothing, since `PCES` may give it pieces.
 
 Per character and per save by construction. An export/import of assignment sets (JSON)
 can come later if sharing across characters is wanted.
@@ -601,6 +642,15 @@ can come later if sharing across characters is wanted.
   stayed unclothed until then.
 - An NPC's own outfit copy taken off and equipped again, the same instance in a later
   frame, goes back on (live preview).
+- An NPC in the own-outfit guard with no piece on (2026-12-01, a trial build for Nothing): with
+  every worn item taken off and their outfit copies locked, a follower stayed undressed through
+  3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the
+  take-offs that followed found nothing to take off.
+- An NPC's hands emptied by `ActorEquipManager::UnequipObject` (2026-12-01, a trial build for
+  Unequip weapons; a left-hand weapon or torch with the left-hand equip slot, the rest with
+  none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight; left
+  behind through a load door and met again, they were still unarmed after the 3D load
+  (2026-12-02).
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -635,10 +685,10 @@ can come later if sharing across characters is wanted.
 An assigned actor has a row per situation, the presets Town, Castle, Home, Cold, Sleep and
 those the user defines, in the window's order (docs/custom-situations.md §8,
 `Situations::Order()`), and the Default, what the window's Apply gives, worn where
-none of them applies. A row is a list of library outfit ids, a random flag, the base and the
+none of them applies. A row is a list of library outfit ids (Nothing among them, §2), a random flag, the base and the
 layer chosen and each outfit's selection chance (docs/situation-management-ui.md §1,
-`src/OutfitRows.h`); the Default also keeps
-pieces not in the wardrobe. Every row reads its outfit from the library each time it goes
+`src/OutfitRows.h`), and the items not in the Wardrobe it wears while it has no base
+(`Row::pieces`). Every row reads its outfit from the library each time it goes
 on. Each situation's name comes from `situations.json` (§4), a preset still named as installed
 shown in the chosen language (`SituationStore::Name`): the window and the HUD show it as a
 value of whole texts (`Wearing {0} for {1}{2}.`, `Wearing {0} as {1}{2}.` for the Default;
@@ -736,7 +786,21 @@ weather turns for everyone, the others follow at the next polls. The poll redres
 actor at most once in 3 seconds; a change it holds back is not marked seen, so it is
 evaluated again at a later poll. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
-again until the situations change. With `[Situations] NotifyChanges` on (off by default),
+again until the situations change. A situation with `Unequip weapons` on
+(`SituationRules::Rules::unequipWeapons`, not the Default's) takes off what both hands hold
+(`Dressing::UnequipHands`: weapons, a torch, a shield; a spell stays) once, when a dressing
+changes `worn` to it: the poll's (`WearFor`), a group's member's (`DressMember`, a new member
+from the Default), or the window's (`Refresh`, `Change`: an outfit put on the row of the
+situation they are in). When the Situations page's save turns the flag on, those who wear that
+situation have their hands emptied as the window closes or switches target
+(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Never while the actor is in
+combat; a fallback to the Default never does, and a dressing that keeps `worn` and a 3D load do
+not. With `[Situations] Enable` off (in game `Enable situations`,
+on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
+(the player, group members, the member preview and the Situations page's colours included); no
+row or file changes, and the Situations page stays editable with a line saying situations are
+disabled. A flip on the settings page queues `Situations::SeeAnew` as an SKSE task and the poll
+redresses at its usual pace. With `[Situations] NotifyChanges` on (off by default),
 each such redress shows a HUD message naming what they wear now; after a fallback to the
 default it says why instead (they carry none of the outfit's items, none could be put on, or
 none is loaded). The window's messages add the same reason, and the log always has it. Apply and the Save page
@@ -788,7 +852,7 @@ layer comes off when its situation ends, and a layer never goes over a layer.
   either is never put on, so `PutBackOn` at 3D load cannot put it back and push the other
   off. The items a row leaves off apply to the layer as to a base, before `LayerOver`. A layer
   whose pieces all stay off still counts as worn (the summary line and the HUD name it).
-- No base (no row has one, and the Default has no pieces): the layer goes over their own
+- No base (no row has one, nor pieces): the layer goes over their own
   clothes (`overOwn`). `LayerOver` reads as the base the armor they wear once their own pieces
   from before and then their outfit items, in the slots left free (`Dressing::PutOnOutfitItems`),
   are back on (`Dressing::WornArmor`), less Livery's pieces from before and the layer's own

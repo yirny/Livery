@@ -12,6 +12,10 @@ dressing itself.
 - Title: `Dress for #{Name}`, the actor's name. The summary line under it stays; for the
   player it names an outfit or is left out (no `Not dressed by Livery right now.` or
   `Dressed by Livery, 1 extra item worn.`).
+- A group's member wearing a library outfit of a group has a second line,
+  `Dressed as a member of #{Group}.`, the group after the Groups tab's icon: the one giving the
+  base worn now, else the layer (`GroupMembers::FindGiver`). While the ticks differ from those
+  last dressed or applied the line is blank, its room kept so the list does not move.
 - The piece list is grouped under headings, in this fixed order, a heading with no piece hidden:
   1. `Outfit ("#{Outfit}")`: worn pieces Livery put on from a library outfit,
      named by the outfit worn now (the default's or the worn situation's).
@@ -56,8 +60,11 @@ dressing itself.
   window closes and the order every item list starts in when the window opens; Name ascending until one is clicked,
   and while it is Slot, on a list without that column.
 - The count line `x of y items selected` sits under the list, ending in `Add from
-  Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). Live Preview follows it.
-- Buttons: `Apply` (needs a ticked piece), `Save to Wardrobe...` (needs a ticked piece; opens the Save page),
+  Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). `Unequip All` sits at the left
+  end of the line below it (`Add from Chest...`'s, or a line of its own without it), tooltip
+  `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
+  its tick, and nothing else. Live Preview follows them.
+- Buttons: `Apply` (with no ticked piece it gives Nothing, §5), `Save to Wardrobe...` (needs a ticked piece; opens the Save page),
   `Exit` (Escape too: closes the window and changes nothing). `Restore Outfit` at the right end of the Live Preview line: a borderless text
   button lit on hover, with a `(?)`, shown only while Livery dresses the actor. It ends
   Livery's dressing of them. Its `(?)`: "Takes Livery's outfit off #{Name} and forgets their
@@ -147,15 +154,21 @@ situation is the Situations page's job (docs/situation-management-ui.md).
 - Create and Apply saves as Create does and gives the new outfit the row the Wardrobe page's
   Apply would (docs/outfit-management-ui.md §4), through the same popup body
   (`ApplySubject`), its question starting `Create #{Outfit}, then`:
-  - while the actor wears another outfit for a situation: `Lydia is wearing B for Town.`,
-    `Create A, then make it their new Town outfit?` (random on: `Create A, add it to their
-    Town outfits, and dress them in it?`); Yes gives it that row, Apply as Default (?) the
-    Default;
+  - while the actor wears another outfit, or a row's items not in the Wardrobe, for a
+    situation: `Lydia is wearing B for Town.`, `Create A, then make it their new Town outfit?`
+    (random on: `Create A, add it to their Town outfits, and dress them in it?`); Yes gives it
+    that row, Apply as Default (?) the Default;
   - else the Default; when the Default holds an outfit or pieces it asks first: `Create A,
     then apply it as Lydia's Default?`, `This replaces B.`,
     `Create and Apply` / `Cancel`; else it saves at once.
   Cancel saves nothing. The Player's Inventory pieces move first, and those that do not move
   stay out of the one dressing (`SaveRequest::fromPlayer`, `Assignments::Changes::leaveOut`).
+- Opened by `Save to Wardrobe...` in a popup of the Dress page's Apply (§5), the Create tab
+  offers `Create and Apply` and `Back` alone, Enter being Create and Apply, while its Layer tick
+  is off (`State::createApplyRow`, `AutoApplyRow`): Create and Apply then gives the new outfit,
+  with no popup, the row the base they wear is from (`DirectApplyRow`), which that popup named:
+  random off in the place of that base, random on added to the row's list and worn. With the
+  Layer tick on, and on the Update tab, the page is as above. Leaving the page forgets the row.
 - `Update Existing Outfit`: greyed while the library is empty (`kNoOutfits`). The page widens
   for three equal columns (`kWideWidthRatio`, 1.05 of the screen height) under the name: the
   outfit list (docs/outfit-management-ui.md §1, with its own search and sort), `CURRENT
@@ -173,8 +186,9 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   (CLAUDE.md §2.1); `Library::Update` takes the name. The Update tab keeps the outfit's
   layer flags.
 - Update's confirm popup (`Replace items?`): `Replace A's N items with the M selected
-  items?`, a line for the pieces of unloaded plugins that stay in it and one for a
-  rename (`New name: B`), then `Confirm` / `Cancel`. No row changes.
+  items?` and a line for a rename (`New name: B`), then `Confirm` / `Cancel`. No row changes.
+  An outfit holding pieces that are not loaded shows the Missing items popup first
+  (docs/outfit-management-ui.md §1).
 - Order: Create and Apply on an actor no longer there sets its error before any write; then
   the library write, on failure `SetError` and nothing assigned. On success Create and
   Apply's row in one call that redresses once, or after Update the captured actor dressed
@@ -208,19 +222,29 @@ and stays on the Save page with its error.
   else, Apply asks nothing: X goes to the row it is worn for in one `Assignments::Change`,
   the unticked pieces left off there (`OutfitRows::Exclusion`, as the Wardrobe page's Apply
   leaves them; none unticked wears all its items). The library does not change.
-- Ticks that are exactly the loaded outfit's pieces ask nothing either: it goes to the Default,
-  as with no library outfit worn.
+- Ticks that are exactly the loaded outfit's pieces go to a row as the Wardrobe page's Apply
+  gives an outfit (docs/outfit-management-ui.md §4), after its popup when that asks first
+  (`ApplyAsksFirst`; `Request::onApply`'s `row`, `Assignments::Change`).
+- Other ticks become items not in the Wardrobe of the row the base they wear is from
+  (situation-management-ui.md §1 `pieces`; the Default for their own clothes). Over items or
+  their own clothes they go on at once.
 - Modal `Update X with the selected items?` when the ticks hold a piece X does not and are not
   exactly the loaded outfit. For a situation it adds `This is #{Name}'s Town outfit.`
-  - `Update`: `Library::Update(X, pieces = ticks, name kept)`. Default
+  - `Update`: `Library::Update(X, pieces = ticks, name kept)`, after the Missing items popup
+    when X holds pieces that are not loaded (docs/outfit-management-ui.md §1). Default
     worn: then `Assign(ticks, X)`. Situation worn: the default is not touched; a forced
     redress puts the updated outfit on (`Assignments::Refresh`; `WearFor` only redresses on a
     change).
-  - `Apply Only`: `Assign(ticks, 0)`: the ticks become the Default's pieces, `chosen`
-    0, random off. Its `(?)`: the pieces become #{Name}'s Default without a
-    saved outfit, so editing the library does not change them; when a situation row holds an
-    outfit, it adds that the new Default takes effect when no situational outfit applies.
+  - `Apply Only`: the ticks take X's place on the row X is worn from as its `pieces`
+    (`OutfitRows::GivePieces`), X staying in the Wardrobe; its `(?)` says both. Offered only
+    with random off on that row: with random on it would take every outfit off the row's list,
+    and `Save to Wardrobe...` takes its place (the Save page's Create tab, §4 `AutoApplyRow`:
+    Create and Apply adds the new outfit to that list and dresses them in it).
   - `Cancel`: back to the window.
+- Modal `Dress #{Name} in the selected items instead of Nothing?` over Nothing, with `This is
+  #{Name}'s Town outfit.` for a situation: `Apply Only (?)` as above (random off only), `Save
+  to Wardrobe...` (the Save page's Create tab, §4 `AutoApplyRow`: Create and Apply puts the new
+  outfit in Nothing's place, or with random on adds it to the row's list) and `Cancel`.
 - While they wear a layer (`Request::wornLayer`, design.md §7 Layers), its items are listed
   under a heading of their own, `Layered Outfit ("<layer>")` (`PieceGroup::kLiveryLayer`), and Apply
   takes them apart from the rest (`LayerApplyOf`): the layer's items left unticked are left
@@ -235,8 +259,18 @@ and stays on the Save page with its error.
   unticked, unless that row leaves it off already; Update and Apply Only take the ticks less
   the layer's. With no library outfit under the layer and the other ticks
   as they wear them, only the layer changes and nothing is made their Default.
-- Apply is greyed with no ticked piece (`kNeedPiece`).
+- With no ticked piece Apply gives Nothing (design.md §2) as the Wardrobe page's Apply gives an
+  outfit (`Request::onManageApply`, docs/outfit-management-ui.md §4): to the situation they wear
+  another outfit for now after Yes on its popup (Apply as Default for the Default), else to the
+  row it would go to, after the popup names what it replaces there when it holds something; the
+  layer they wear comes off as with its items all unticked. Its tooltip is `Unequip every item
+  #{Name} wears.`; greyed (`Already worn as is.`) while they wear Nothing with no layer and
+  nothing else. On a group it is greyed with no ticked piece (`kNeedPiece`).
 
 Checks: no modal on a dressed NPC with one piece unticked, which comes off and stays unticked
 on the Wardrobe page; the modal with a piece of another outfit ticked; Update while a Town outfit is worn updates that outfit and the NPC wears it at once; Apply Only
-in a town changes nothing visible until the NPC leaves.
+on a Town outfit with random off dresses them in the ticks at once, and the Situations page shows
+Town's `Items not in the Wardrobe` line; over a Town outfit with random on the modal offers
+Update, Save to Wardrobe... and Cancel, and Save to Wardrobe... then Create and Apply adds the new
+outfit to Town's list and dresses them in it; over Nothing with random off the same puts it in
+Nothing's place.
