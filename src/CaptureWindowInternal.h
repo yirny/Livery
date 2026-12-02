@@ -438,6 +438,9 @@ namespace CaptureWindow::Internal
 		// The Dress page's ticks last handed to Request::onDressTicks (indices, ascending), so each
 		// change goes once (HandOverTicks); wornPieces as a request starts.
 		std::vector<std::size_t> handedTicks;
+		// A tab left the Dress page with ticks to go on (Request::onDressCommit): the page opened
+		// shows its own preview once that dressing's SetOutfits refreshed it, not from the rows before.
+		bool                     previewAfterRedress = false;
 		std::uint32_t            memberLayer = 0;    // ActorPieces::memberLayer as the last SetOutfits with pieces left it
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none

@@ -1137,10 +1137,13 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		// A tab leaves the Dress page's ticks dressed for real first (Request::onDressCommit), so
-		// the page opened writes to the rows and the library as that dressing left them. Queued
-		// before the page's own preview, which then shows over it.
+		// the page opened writes to the rows and the library as that dressing left them. With ticks
+		// to go on, the page's own preview waits for that dressing's SetOutfits (previewAfterRedress),
+		// which refreshes what it shows (the Wardrobe page's left-off items).
+		bool committing = false;
 		if (a_state.page == Page::kCapture && a_leave.page != Page::kCapture && a_state.request.onDressCommit) {
 			HandOverTicks(a_state);
+			committing = a_state.handedTicks != a_state.wornPieces;
 			SKSE::GetTaskInterface()->AddTask([onCommit = a_state.request.onDressCommit] { onCommit(); });
 		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
@@ -1159,7 +1162,11 @@ namespace CaptureWindow::Internal
 			LoadChest(a_state, chest);
 		}
 		if (auto pieces = PagePreview(a_state, a_leave.page)) {
-			QueuePreview(a_state, std::move(*pieces));
+			if (committing) {
+				a_state.previewAfterRedress = true;
+			} else {
+				QueuePreview(a_state, std::move(*pieces));
+			}
 		} else if (ownPreview) {
 			QueuePreview(a_state, TickedPieces(a_state));
 		}
@@ -3870,6 +3877,7 @@ namespace CaptureWindow
 			}
 			state.appliedTicks = state.wornPieces;  // the ticks just set
 			state.handedTicks = state.wornPieces;
+			state.previewAfterRedress = false;
 			state.applying = false;
 			state.memberLayer = 0;
 			// The Update tab's name is filled when an outfit is chosen (ChooseOutfit).
@@ -4217,6 +4225,13 @@ namespace CaptureWindow
 			QueuePreview(state, TickedPieces(state));
 		} else if (!redressed && a_list.duplicatedOutfit != 0 && state.manage.outfit >= 0) {
 			QueuePreview(state, ManagedPreview(state));  // the copy with every item ticked: no row leaves one off
+		}
+		// The page a tab opened over the Dress page's ticks going on (Leave) shows its own preview
+		// now, from what this refreshed.
+		if (redressed && std::exchange(state.previewAfterRedress, false)) {
+			if (auto pieces = PagePreview(state, state.page)) {
+				QueuePreview(state, std::move(*pieces));
+			}
 		}
 		state.discardFor = -1;
 		state.status = Status::kEditing;
