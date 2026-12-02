@@ -96,6 +96,23 @@ namespace Assignments
 	bool SetLayerExcludedOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer, const std::vector<RE::FormID>& a_excluded);
 	bool TakeOffLayerOn(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_layer);
 
+	// The Dress page's temporary change to what their rows put on (docs/memo-realtime-dress.md):
+	// from now on a dressing of what `a_adjustment` was made for (OutfitRows::IsFor) wears its
+	// added items, those that are loaded, over the rows' and leaves its left-off items and
+	// whatever shares a body slot with an added one off; a dressing of another base, layer or row
+	// erases it. One naming no item ends theirs. Kept in the co-save (record ADJS). Nobody is
+	// dressed here, and a group's member stays a member. Returns whether it was set: false for
+	// the player, who has none, an actor Livery does not dress, or one made for something else
+	// than they wear now.
+	// Contract: game thread. A dressing that runs even in what is due follows (Refresh).
+	bool SetAdjustment(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
+
+	// SetAdjustment for an NPC whose 3D is not loaded, made for what AtDefaultOf shows, not for
+	// what they wear now: the record waits for a dressing (MarkPending), which wears it when that
+	// is what is due then and erases it otherwise.
+	// Contract: game thread; their 3D is not loaded.
+	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.

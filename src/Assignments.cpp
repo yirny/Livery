@@ -18,12 +18,13 @@
 //                 situations.json cannot be read),
 //                 the items the rows' outfits leave off, their selection chances, the layers,
 //                 the NPC groups' members, the dressings that wait for an actor's 3D and the
-//                 situations' items not in the Wardrobe in records of their own, revert
+//                 situations' items not in the Wardrobe and the Dress page's adjustments in
+//                 records of their own, revert
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetLayerExcludedOn / TakeOffLayerOn / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
+//                 SetLayerExcludedOn / TakeOffLayerOn / SetAdjustment / SetAdjustmentAway / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
@@ -78,6 +79,8 @@ namespace
 	constexpr std::uint32_t kPendingVersion = 1;  // the only version read
 	constexpr std::uint32_t kPiecesRecord = 'PCES';
 	constexpr std::uint32_t kPiecesVersion = 1;  // the only version read
+	constexpr std::uint32_t kAdjustmentsRecord = 'ADJS';
+	constexpr std::uint32_t kAdjustmentsVersion = 1;  // the only version read
 
 	// --- Records --------------------------------------------------------------
 
@@ -121,6 +124,10 @@ namespace
 		// the poll watches them (ActorsWithSituations), and their next dressing runs even in what
 		// is due (WearFor). Any dressing clears it (Wear).
 		bool pending = false;
+		// The Dress page's temporary change to what the rows put on (SetAdjustment); none while it
+		// names no item (HasAdjustment). A dressing of what it was made for puts it on again, any
+		// other erases it (Wear). It keeps no record alive (IsEmpty), and the player has none.
+		OutfitRows::Adjustment adjustment;
 	};
 
 	// Contract: game thread only.
@@ -660,12 +667,42 @@ namespace
 		return armor;
 	}
 
+	bool HasAdjustment(const OutfitRows::Adjustment& a_adjustment)
+	{
+		return !a_adjustment.added.empty() || !a_adjustment.leftOff.empty();
+	}
+
+	// `a_armor`, what the rows put on for `a_due`, with their adjustment when it was made for that
+	// (OutfitRows::IsFor, Adjusted): its added items that are loaded and not in `a_leaveOut` go
+	// first, since Dressing::Dress leaves off a piece whose slot an earlier one holds. An
+	// adjustment made for anything else is erased.
+	std::vector<RE::TESObjectARMO*> WithAdjustment(Assignment& a_assignment, const Due& a_due, std::vector<RE::TESObjectARMO*> a_armor,
+		const std::vector<RE::TESObjectARMO*>& a_leaveOut)
+	{
+		auto& adjustment = a_assignment.adjustment;
+		if (!HasAdjustment(adjustment)) {
+			return a_armor;
+		}
+		if (!OutfitRows::IsFor(adjustment, a_due.row, a_due.outfit, a_due.layerRow, a_due.layer)) {
+			adjustment = {};
+			return a_armor;
+		}
+		std::vector<RE::TESObjectARMO*> added;
+		for (const auto id : adjustment.added) {
+			auto* loaded = RE::TESForm::LookupByID<RE::TESObjectARMO>(id);
+			if (loaded && std::ranges::find(a_leaveOut, loaded) == a_leaveOut.end()) {
+				added.push_back(loaded);
+			}
+		}
+		return OutfitRows::Adjusted(a_armor, added, adjustment.leftOff, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); }, SlotsOf);
+	}
+
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
 	// when a situation's base put nothing on.
 	struct Worn
 	{
 		Dressing::Result result;
-		bool             baseOn = false;      // a piece of the base went on, the layer covers all of them, or the base is Nothing
+		bool             baseOn = false;      // a piece of the base went on, the layer or the adjustment leaves none of them, or the base is Nothing
 		std::size_t      baseNotCarried = 0;  // the base's pieces left out: not carried and adding was off
 		std::size_t      baseRefused = 0;     // the base's pieces the engine would not put on
 	};
@@ -679,7 +716,8 @@ namespace
 	// With no armor for the rows they end up in their own clothes; with Nothing as the base, in
 	// nothing but the layer. An NPC's outfit copies are locked again once they are dressed
 	// (LockNewOutfitCopies). A random row's picks are recorded as its `chosen` and
-	// `chosenLayer`, which turning random off keeps on (OutfitRows::SetRandom).
+	// `chosenLayer`, which turning random off keeps on (OutfitRows::SetRandom). Their adjustment
+	// changes what goes on when it was made for `a_due`, and is erased otherwise (WithAdjustment).
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut)
 	{
 		Dressing::Release(a_actor, a_assignment.pieces, true);
@@ -721,6 +759,11 @@ namespace
 		}
 		auto armor = uncovered;
 		armor.insert(armor.end(), layer.begin(), layer.end());
+		armor = WithAdjustment(a_assignment, a_due, std::move(armor), a_leaveOut);
+		// The base's pieces the adjustment takes out count as covered, as those under a layer do: a
+		// situation's base it leaves nothing of is on (`baseOn`), so Redress does not fall back to
+		// the Default's, which would erase the adjustment.
+		std::erase_if(uncovered, [&armor](const RE::TESObjectARMO* a_piece) { return std::ranges::find(armor, a_piece) == armor.end(); });
 		const bool isPlayer = a_actor.IsPlayerRef();
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
 		Worn       worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others) };
@@ -1510,6 +1553,55 @@ namespace
 		}
 	}
 
+	// Record ADJS v1, written after ASGN while an assignment has an adjustment
+	// (Assignment::adjustment): the count of those assignments; per assignment the actor FormID,
+	// the base's row (by its key, as in ASGN) and outfit id, whether it has a layer row (one byte)
+	// and with one that row's key, the layer's outfit id, then the added items and the items left
+	// off, each an armor count and the armor FormIDs. A record of its own, so a Livery that does
+	// not know ADJS skips it and dresses them as their rows say.
+
+	bool IsStoredAdjusted(const Assignment& a_assignment)
+	{
+		return IsStored(a_assignment) && HasAdjustment(a_assignment.adjustment);
+	}
+
+	bool WriteArmorForms(const SKSE::SerializationInterface& a_intfc, const std::vector<std::uint32_t>& a_forms)
+	{
+		bool written = Write(a_intfc, static_cast<std::uint32_t>(a_forms.size()));
+		for (const auto armor : a_forms) {
+			written = written && Write(a_intfc, armor);
+		}
+		return written;
+	}
+
+	void SaveAdjustments(SKSE::SerializationInterface* a_intfc)
+	{
+		const auto count = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStoredAdjusted));
+		if (count == 0) {
+			return;
+		}
+		if (!a_intfc->OpenRecord(kAdjustmentsRecord, kAdjustmentsVersion)) {
+			logger::error("Could not open the co-save record of the Dress page's adjustments");
+			return;
+		}
+		bool written = Write(*a_intfc, count);
+		for (const auto& assignment : g_assignments) {
+			if (!IsStoredAdjusted(assignment)) {
+				continue;
+			}
+			const auto& adjustment = assignment.adjustment;
+			written = written && Write(*a_intfc, assignment.actor) && WriteSituation(*a_intfc, adjustment.row) && Write(*a_intfc, adjustment.outfit) &&
+			          Write(*a_intfc, static_cast<std::uint8_t>(adjustment.layerRow.has_value()));
+			if (adjustment.layerRow) {
+				written = written && WriteSituation(*a_intfc, *adjustment.layerRow);
+			}
+			written = written && Write(*a_intfc, adjustment.layer) && WriteArmorForms(*a_intfc, adjustment.added) && WriteArmorForms(*a_intfc, adjustment.leftOff);
+		}
+		if (!written) {
+			logger::error("Could not write the co-save record of the Dress page's adjustments");
+		}
+	}
+
 	void OnSave(SKSE::SerializationInterface* a_intfc)
 	{
 		const auto stored = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStored));
@@ -1533,6 +1625,7 @@ namespace
 		SaveMembers(a_intfc);
 		SavePending(a_intfc);
 		SavePieces(a_intfc);
+		SaveAdjustments(a_intfc);
 	}
 
 	bool ReadPiece(const SKSE::SerializationInterface& a_intfc, Dressing::Piece& a_piece, bool& a_resolved)
@@ -2067,18 +2160,91 @@ namespace
 		}
 	}
 
+	// An ADJS entry as read, its actor's FormID fixed for the current load order.
+	struct StoredAdjustment
+	{
+		RE::FormID             actor = 0;
+		std::string            key;  // the base's row as stored
+		bool                   hasLayerRow = false;
+		std::string            layerKey;    // the layer's row as stored, with `hasLayerRow`
+		OutfitRows::Adjustment adjustment;  // its rows set by AttachAdjustments
+	};
+
+	bool ReadAdjustment(const SKSE::SerializationInterface& a_intfc, StoredAdjustment& a_entry)
+	{
+		std::uint8_t hasLayerRow = 0;
+		if (!Read(a_intfc, a_entry.actor) || !ReadSituationKey(a_intfc, a_entry.key) || !Read(a_intfc, a_entry.adjustment.outfit) || !Read(a_intfc, hasLayerRow)) {
+			return false;
+		}
+		a_entry.hasLayerRow = hasLayerRow != 0;
+		if (a_entry.hasLayerRow && !ReadSituationKey(a_intfc, a_entry.layerKey)) {
+			return false;
+		}
+		return Read(a_intfc, a_entry.adjustment.layer) && ReadArmorForms(a_intfc, a_entry.adjustment.added) && ReadArmorForms(a_intfc, a_entry.adjustment.leftOff);
+	}
+
+	// Reads the ADJS record. An entry whose actor's plugin is gone is dropped, and so is an armor
+	// form whose plugin is gone (ReadArmorForms).
+	std::vector<StoredAdjustment> ReadAdjustments(const SKSE::SerializationInterface& a_intfc)
+	{
+		std::vector<StoredAdjustment> entries;
+		std::uint32_t                 count = 0;
+		if (!Read(a_intfc, count)) {
+			logger::error("The co-save record of the Dress page's adjustments is cut short");
+			return entries;
+		}
+		for (; count > 0; --count) {
+			StoredAdjustment entry;
+			if (!ReadAdjustment(a_intfc, entry)) {
+				logger::error("The co-save record of the Dress page's adjustments is cut short");
+				return entries;
+			}
+			if (a_intfc.ResolveFormID(entry.actor, entry.actor)) {
+				entries.push_back(std::move(entry));
+			}
+		}
+		return entries;
+	}
+
+	// Gives the assignments read their adjustments. An entry for an actor without an assignment,
+	// or made for a row this session does not have, is dropped: no dressing of that row can come.
+	// Contract: after the ASGN record was read, in whichever order the records came.
+	void AttachAdjustments(std::vector<StoredAdjustment>& a_entries)
+	{
+		for (auto& entry : a_entries) {
+			auto*      assignment = FindAssignment(entry.actor);
+			const auto row = Situations::FromKey(entry.key);
+			const auto layerRow = entry.hasLayerRow ? Situations::FromKey(entry.layerKey) : std::optional<Situation>{};
+			if (!assignment || !row || (entry.hasLayerRow && !layerRow)) {
+				continue;
+			}
+			entry.adjustment.row = *row;
+			entry.adjustment.layerRow = layerRow;
+			assignment->adjustment = std::move(entry.adjustment);
+		}
+	}
+
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
 	{
-		std::uint32_t                type = 0;
-		std::uint32_t                version = 0;
-		std::uint32_t                length = 0;
-		std::vector<StoredExclusion> exclusions;
-		std::vector<StoredChance>    chances;
-		StoredLayers                 layers;
-		std::vector<StoredMember>    members;
-		std::vector<RE::FormID>      pending;
-		std::vector<StoredPieces>    pieces;
+		std::uint32_t                 type = 0;
+		std::uint32_t                 version = 0;
+		std::uint32_t                 length = 0;
+		std::vector<StoredExclusion>  exclusions;
+		std::vector<StoredChance>     chances;
+		StoredLayers                  layers;
+		std::vector<StoredMember>     members;
+		std::vector<RE::FormID>       pending;
+		std::vector<StoredPieces>     pieces;
+		std::vector<StoredAdjustment> adjustments;
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (type == kAdjustmentsRecord) {
+				if (version != kAdjustmentsVersion) {
+					logger::warn("Co-save record ADJS version {} is not {}; nobody has an adjustment from the Dress page", version, kAdjustmentsVersion);
+					continue;
+				}
+				adjustments = ReadAdjustments(*a_intfc);
+				continue;
+			}
 			if (type == kPiecesRecord) {
 				if (version != kPiecesVersion) {
 					logger::warn("Co-save record PCES version {} is not {}; the situations hold no items not in the Wardrobe", version, kPiecesVersion);
@@ -2143,6 +2309,7 @@ namespace
 		AttachMembers(members);
 		AttachPending(pending);
 		AttachPieces(pieces);
+		AttachAdjustments(adjustments);
 		for (auto& assignment : g_assignments) {
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
 		}
@@ -2442,6 +2609,30 @@ namespace Assignments
 			Situations::SeeAnew(a_actor);
 		}
 		SyncManaged();
+	}
+
+	bool SetAdjustment(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment)
+	{
+		auto* assignment = FindAssignment(a_actor);
+		if (!assignment || a_actor == kPlayerRef ||
+			!OutfitRows::IsFor(a_adjustment, assignment->worn, assignment->wornOutfit, assignment->layerRow, assignment->layer)) {
+			return false;
+		}
+		assignment->adjustment = a_adjustment;
+		return true;
+	}
+
+	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment)
+	{
+		auto* assignment = FindAssignment(a_actor);
+		if (!assignment || a_actor == kPlayerRef) {
+			return false;
+		}
+		assignment->adjustment = a_adjustment;
+		assignment->pending = true;
+		Situations::SeeAnew(a_actor);
+		SyncManaged();
+		return true;
 	}
 
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
