@@ -1759,26 +1759,79 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// The Dress page's ticks Reset gives (docs/memo-realtime-dress.md): the listed pieces of the
+	// library outfit they wear and of the layer over it, as they are worn together (LayeredOver);
+	// nullopt where Reset is not offered: another list, ticks that do not dress the actor
+	// (Request::onDressTicks), no library outfit as their base, or those ticks already.
+	std::optional<std::vector<std::size_t>> ResetTicks(const State& a_state, const PieceList& a_list)
+	{
+		const auto& request = a_state.request;
+		const int   base = IndexOfOutfit(a_state, request.wornOutfit);
+		if (a_list.ticked != a_state.pieceTicked.get() || !request.onDressTicks || request.saveOnly || base < 0) {
+			return std::nullopt;
+		}
+		const auto listed = [&](std::vector<std::size_t> a_pieces) {
+			std::erase_if(a_pieces, [&](std::size_t a_piece) { return !IsListed(a_state, a_list, a_piece); });
+			return a_pieces;
+		};
+		const int  layer = IndexOfOutfit(a_state, request.wornLayer);
+		const auto layerPieces = layer >= 0 ? listed(OutfitAt(a_state, layer).pieces) : std::vector<std::size_t>{};
+		auto       worn = LayeredOver(a_state, listed(OutfitAt(a_state, base).pieces), layerPieces, layer >= 0 && OutfitAt(a_state, layer).keepBeneath);
+		return worn == Ticked(a_state, a_list) ? std::nullopt : std::optional{ std::move(worn) };
+	}
+
+	// Reset: the list's ticks become `a_ticks`, each change to onPieceToggled (the live preview) in
+	// its own SKSE task, the unticks first, so no piece goes on over another in its slot.
+	void ResetTicksTo(const State& a_state, const PieceList& a_list, const std::vector<std::size_t>& a_ticks)
+	{
+		const auto& onToggled = a_state.request.onPieceToggled;
+		for (const bool on : { false, true }) {
+			for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
+				if (a_list.ticked[i] == on || std::ranges::binary_search(a_ticks, i) != on) {
+					continue;
+				}
+				a_list.ticked[i] = on;
+				if (onToggled) {
+					SKSE::GetTaskInterface()->AddTask([onToggled, i, on] { onToggled(i, on); });
+				}
+			}
+		}
+	}
+
 	// A group's heading inside the list: greyed, in the label font, left of the names, its icon
 	// first (GroupIcon). The player's group explains, on hover of its "(?)" or with the heading
-	// in the keyboard focus, what Apply does with its pieces and what it leaves out.
-	void DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group)
+	// in the keyboard focus, what Apply does with its pieces and what it leaves out. The worn
+	// outfit's ends in Reset while `a_reset` (ResetTicks) offers it, which names the outfit on
+	// hover. Returns true when Reset is clicked.
+	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset)
 	{
 		const bool  notCarried = a_group == CaptureWindow::PieceGroup::kNotCarried;
 		const auto& heading = notCarried ? *a_list.heading : a_state.headings[GroupIndex(a_group)];
 		const auto  icon = notCarried ? a_list.shownIcon : GroupIcon(a_group);
+		if (a_group == CaptureWindow::PieceGroup::kLiveryOutfit && a_reset) {
+			bool       hovered = false;
+			const bool reset = Theme::ListHeadingLink(heading.c_str(), icon, Strings::Get(Text::kReset), &hovered);
+			if (hovered) {
+				Theme::BeginTooltip();
+				RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, IndexOfOutfit(a_state, a_state.request.wornOutfit))) });
+				ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
+				Theme::EndTooltip();
+			}
+			return reset;
+		}
 		if (a_group != CaptureWindow::PieceGroup::kPlayer) {
 			Theme::ListHeading(heading.c_str(), icon);
-			return;
+			return false;
 		}
 		const bool hovered = Theme::ListHeadingHelp(heading.c_str(), icon);
 		if (!FocusStandIn("##playerHelp") && !hovered) {
-			return;
+			return false;
 		}
 		const auto& name = a_state.request.actorName;
 		const auto  apply = Strings::Format(a_state.request.movesFromPlayer ? Text::kPlayerHelpMove : Text::kPlayerHelpCopy, name);
 		const auto* notListed = Strings::Get(a_state.request.protectsFavorites ? Text::kPlayerHelpNotListedFavorites : Text::kPlayerHelpNotListed);
 		DrawHelpTooltip(apply + "\n" + notListed);
+		return false;
 	}
 
 	// Height of the piece list with every listed piece and heading in view, capped as
@@ -1800,7 +1853,8 @@ namespace CaptureWindow::Internal
 	// The column labels, then the listed pieces under their groups' headings, a tick row
 	// each; unticked pieces are left out of the outfit. A click on a label sorts by its
 	// column, a second one reverses the order (both pages share the order). Each tick goes
-	// to onPieceToggled (the live preview) in its own SKSE task, queued in click order.
+	// to onPieceToggled (the live preview) in its own SKSE task, queued in click order; so does
+	// each change of Reset on the worn outfit's heading (ResetTicks), which counts as a toggle.
 	// Contract: a piece that is not listed is never ticked: on the Dress page only Load
 	// ticks a piece nobody carries, and the next Load sets every tick again; the Edit page
 	// lists every edited piece it opened with.
@@ -1822,6 +1876,8 @@ namespace CaptureWindow::Internal
 			SortPieces(a_state);
 			Settings::SetItemSort({ a_state.sortColumn, a_state.sortDescending });
 		}
+		const auto reset = ResetTicks(a_state, a_list);
+		bool       resetClicked = false;
 		PushListRowSpacing();  // popped before EndList, so the gap below the list is the normal one
 		if (Theme::BeginList("pieces", PieceListHeight(a_state, a_list))) {
 			std::size_t group = kPieceGroupCount;  // none drawn yet
@@ -1831,7 +1887,7 @@ namespace CaptureWindow::Internal
 				}
 				if (GroupIndex(pieces[i].group) != group) {
 					group = GroupIndex(pieces[i].group);
-					DrawGroupHeading(a_state, a_list, pieces[i].group);
+					resetClicked = DrawGroupHeading(a_state, a_list, pieces[i].group, reset.has_value()) || resetClicked;
 				}
 				ImGui::PushID(static_cast<int>(i));
 				const std::array<const char*, 3> cells{ pieces[i].name.c_str(), pieces[i].type.c_str(), pieces[i].slotText.c_str() };
@@ -1881,6 +1937,11 @@ namespace CaptureWindow::Internal
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
+		if (resetClicked && reset) {
+			QueueMenuSound(kFocusSound);
+			ResetTicksTo(a_state, a_list, *reset);
+			anyToggled = true;
+		}
 		return anyToggled;
 	}
 

@@ -60,8 +60,8 @@ namespace CaptureWindow
 	// group, in this order.
 	enum class PieceGroup
 	{
-		kLiveryOutfit,  // worn, put on by Livery from the library outfit Request::outfitName names
-		kLiveryLayer,   // worn, put on by Livery from the library layer Request::layerName names, over that outfit
+		kLiveryOutfit,  // worn, put on by Livery from the library outfit Request::outfitName names, or a piece of it they do not wear
+		kLiveryLayer,   // as kLiveryOutfit for the library layer Request::layerName names, over that outfit
 		kNotInLibrary,  // worn, put on by Livery, not a library outfit (outfit id 0, or the outfit left the library); "Not in Wardrobe"
 		kUnmanaged,     // worn, not put on by Livery, an outfit item (ExtraOutfitItem of any outfit)
 		kCarried,       // in the actor's inventory, not worn, or worn but neither put on by Livery nor an outfit item

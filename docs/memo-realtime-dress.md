@@ -1,6 +1,6 @@
 # Real-time Dress page (plan)
 
-Decided 2026-12-02. Stages 1 to 3 are on `feat/realtime-dress` (from `main`), merged at the end;
+Decided 2026-12-02. Stages 1 to 4 are on `feat/realtime-dress` (from `main`), merged at the end;
 no release before the last stage. Every stage needs the
 CLAUDE.md §1 approval (per file) before any edit and ends with a build and `ctest`. Function
 names below are where the work starts; line numbers are left out because they move.
@@ -10,8 +10,11 @@ Player-facing wording is drafted and approved with the stage that adds it.
 
 The Dress page has no Apply: a tick dresses the actor.
 
-- **A row keeps its outfit.** Unticked items of the worn outfit stay listed and persist on the
-  row it is worn for (`EXCL`, `OutfitRows::ExcludedByTicks`): a ticked item is worn; an unticked
+- **A row keeps its outfit.** Every loaded item of the worn outfit and layer is listed under its
+  heading, worn or not, carried or not (Plugin.cpp `UnwornOutfitGroup`), so an item left off
+  (`EXCL` included) stays in view after the ticks go on and when the window opens again; while
+  the player dresses from their inventory only, one they do not carry stays unlisted. Unticked
+  items persist on the row it is worn for (`EXCL`, `OutfitRows::ExcludedByTicks`): a ticked item is worn; an unticked
   one that no ticked item outside the outfit covers (body slot) is left off; an unticked one
   such an item covers keeps the state it had. An outfit with every item unticked writes nothing
   (the last non-empty state stays), so the next evaluation wears the outfit again.
@@ -59,8 +62,13 @@ The Dress page has no Apply: a tick dresses the actor.
   no outfit may hold is ticked, or the ticks equal the outfit (`No changes to save.`). Tooltip:
   `Update {0} with the equipped items.`, `{0}` the outfit's icon and name in the emphasis
   colour; Japanese `{0}を現在の装備で更新する`. Not shown on a group target.
-- **Restore button** at the right of the OUTFIT heading (wording open; `Restore Outfit` is
-  taken): the row's outfit as stored, no adjustment. Hidden when it would change nothing.
+- **Reset** link at the right end of the OUTFIT heading (`Theme::ListHeadingLink`), where the
+  ticks dress the actor and a library outfit is their base: the ticks become the listed items of
+  the outfit and the layer as worn together (`LayeredOver`), so as they go on `EXCL` empties and
+  the adjustment goes (a base item a ticked layer item covers keeps its `EXCL` state). Hidden
+  when it would change nothing. Tooltip `Equips {0} as saved in the Wardrobe.` /
+  `Items you added here are unequipped.`; Japanese `{0}をワードローブの保存内容で装備する` /
+  `ここで追加したアイテムは外す`.
 
 ## Mechanism
 
@@ -96,7 +104,7 @@ The Dress page has no Apply: a tick dresses the actor.
 | 2 | Engine (done): the adjustment on the record, applied or erased in `Wear()`, the co-save record, `SetAdjustment` and its variant for an NPC without 3D | `src/Assignments.cpp/.h` | load a save, dress as before (no caller yet) |
 | 3 | Dress page for a target with 3D (done): no Apply and none of its popups, the Update button, ticks dress with Live Preview off, the commit for an NPC, a member, the player and an NPC with no Default outfit | `src/CaptureWindow.cpp/.h`, `src/CaptureWindowInternal.h`, `src/Plugin.cpp`, `src/OutfitPreview.cpp/.h`, `src/Assignments.cpp/.h`, `src/Strings.h`, translations | in game, the main session |
 | 3d | The Create tab's Apply Now tick (done): Create and Apply's button gone, Create with the tick on is Create and Apply, Save to Wardrobe... of the old Apply popups included | `src/CaptureWindow.cpp`, `src/CaptureWindowInternal.h`, `src/Strings.h`, translations | in game |
-| 4 | Restore button on the OUTFIT heading | `src/CaptureWindow.cpp`, `src/Strings.h`, translations | in game |
+| 4 | Reset on the OUTFIT heading (done), the worn outfit's and layer's unworn items listed | `src/CaptureWindow.cpp`, `src/Plugin.cpp`, `src/Strings.h`, translations, sarrai-common `Theme` | in game |
 | 5 | NPC without 3D and group target: `ApplyAway` replaced, the group's Apply gone, discard popup | `src/Plugin.cpp`, `src/CaptureWindow.cpp` | in game: the NPC's next load |
 | 6 | Situation-row items removed: `PCES`, `GivePieces` on a situation, `PiecesRow`, `AutoApplyRow`; the Situations page's items line; the drop confirmation on the Default | `src/Assignments.cpp`, `src/OutfitRows.h`, `src/SituationPage.cpp`, `src/Plugin.cpp`, tests | load a 1.2.0 save with Default items |
 | 7 | Unused strings and their translations, docs, README, the Nexus page | docs | `ctest` |
@@ -113,6 +121,5 @@ stage 7: members with own rows need a lifetime rule for the adjustment.
   left off by the adjustment; their own clothes stay); whether it is kept for good is decided
   with stage 6: an empty record is dropped at load today (`IsEmpty`).
 - The Player's Inventory heading's help still names Apply (`kPlayerHelpMove`, `kPlayerHelpCopy`).
-- Wording: the Restore button.
 - Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
   list order.

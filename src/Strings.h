@@ -114,6 +114,9 @@
 	X(kAddToChestFromChestTip, "Put another chest's items in this chest.")                                                                               \
 	X(kUnequipAll, "Unequip All")                                                                                                                        \
 	X(kUnequipAllTip, "Unequip every item.")                                                                                                             \
+	X(kReset, "Reset")                                                                                                                                   \
+	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                 \
+	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                            \
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \

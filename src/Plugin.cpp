@@ -788,6 +788,11 @@ namespace
 	// carried, worn or not: an item they were given and put on is listed with their inventory.
 	// A piece Livery put on from the layer over that outfit (`layer`, WornLibraryLayer) is listed
 	// under the layer's own heading.
+	bool OutfitHolds(const Library::Outfit* outfit, const RE::TESObjectARMO* armor)
+	{
+		return outfit && std::ranges::any_of(outfit->pieces, [armor](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == armor; });
+	}
+
 	CaptureWindow::PieceGroup OwnPieceGroup(const InventoryArmor& piece, const std::optional<Assignments::Choices>& choices, const Library::Outfit* livery,
 		const Library::Outfit* layer)
 	{
@@ -799,10 +804,27 @@ namespace
 		if (!byLivery) {
 			return piece.wornOutfitItem ? Group::kUnmanaged : Group::kCarried;
 		}
-		if (layer && std::ranges::any_of(layer->pieces, [&piece](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == piece.armor; })) {
+		if (OutfitHolds(layer, piece.armor)) {
 			return Group::kLiveryLayer;
 		}
 		return livery ? Group::kLiveryOutfit : Group::kNotInLibrary;
+	}
+
+	// The heading a piece of the library outfit `livery` or the layer `layer` they wear is listed
+	// under while they do not wear it (docs/memo-realtime-dress.md): an item the Dress page left off
+	// stays in view, unticked, carried or not. nullopt for armor of neither.
+	std::optional<CaptureWindow::PieceGroup> UnwornOutfitGroup(const RE::TESObjectARMO* armor, const Library::Outfit* livery, const Library::Outfit* layer)
+	{
+		if (OutfitHolds(layer, armor)) {
+			return CaptureWindow::PieceGroup::kLiveryLayer;
+		}
+		return OutfitHolds(livery, armor) ? std::optional{ CaptureWindow::PieceGroup::kLiveryOutfit } : std::nullopt;
+	}
+
+	// The player dressing from what they carry only (CaptureWindow::Request::carriedOnly).
+	bool DressesFromCarried(const RE::Actor& actor)
+	{
+		return actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
 	}
 
 	// Index of the armor in `armors`; armor not there yet is appended to both
@@ -1703,14 +1725,17 @@ namespace
 
 	// The pieces the open window lists (CaptureWindow::ActorPieces) for `choices`, what Livery has
 	// on them, and `inventory`, their armor: each piece of `armors` in the group Open would give it
-	// (`offered`: the player's armor the window lists), the worn ones ticked. Armor they carry
-	// that `armors` does not have stays unlisted, since the window's indices are fixed.
+	// (`offered`: the player's armor the window lists; the worn outfit's and layer's unworn pieces
+	// under their headings, UnwornOutfitGroup, but those the player does not carry while
+	// `carriedOnly`), the worn ones ticked. Armor they carry that `armors` does not have stays
+	// unlisted, since the window's indices are fixed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
 	CaptureWindow::ActorPieces ActorPiecesOf(const std::optional<Assignments::Choices>& choices, const std::vector<InventoryArmor>& inventory,
-		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered)
+		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool carriedOnly)
 	{
 		using Group = CaptureWindow::PieceGroup;
 		const auto*                livery = WornLibraryOutfit(choices);
+		const auto*                layer = WornLibraryLayer(choices);
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
 		if (auto base = WornBaseOf(choices); base || WearsRowPieces(choices)) {
 			if (base) {
@@ -1722,7 +1747,7 @@ namespace
 				pieces.wornSituation = SituationStore::Name(choices->worn);
 			}
 		}
-		if (const auto* layer = WornLibraryLayer(choices)) {
+		if (layer) {
 			pieces.wornLayer = layer->id;
 			pieces.layerName = layer->name;
 		}
@@ -1731,13 +1756,18 @@ namespace
 		}
 		for (std::size_t i = 0; i < armors.size(); ++i) {
 			const auto own = std::ranges::find(inventory, armors[i], &InventoryArmor::armor);
-			if (own == inventory.end()) {
+			const bool carried = own != inventory.end();
+			if (!carried) {
 				pieces.groups[i] = std::ranges::find(offered, armors[i]) != offered.end() ? Group::kPlayer : Group::kNotCarried;
-				continue;
+			} else {
+				pieces.groups[i] = OwnPieceGroup(*own, choices, livery, layer);
+				if (own->worn) {
+					pieces.ticked.push_back(i);
+					continue;
+				}
 			}
-			pieces.groups[i] = OwnPieceGroup(*own, choices, livery, WornLibraryLayer(choices));
-			if (own->worn) {
-				pieces.ticked.push_back(i);
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer); group && (carried || !carriedOnly)) {
+				pieces.groups[i] = *group;
 			}
 		}
 		return pieces;
@@ -1749,7 +1779,7 @@ namespace
 	CaptureWindow::ActorPieces CurrentActorPieces(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<RE::TESObjectARMO*>& offered)
 	{
-		return ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered);
+		return ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered, DressesFromCarried(actor));
 	}
 
 	// `inventory` (CollectArmor) as a dressing for the Default alone would leave it
@@ -1801,7 +1831,7 @@ namespace
 		if (at) {
 			inventory = AtDefaultInventory(std::move(inventory), *at);
 		}
-		return ActorPiecesOf(at ? std::optional{ at->choices } : std::nullopt, inventory, armors, offered);
+		return ActorPiecesOf(at ? std::optional{ at->choices } : std::nullopt, inventory, armors, offered, false);
 	}
 
 	// What Livery has on them as the window shows it: for an NPC whose 3D is not loaded
@@ -2134,7 +2164,7 @@ namespace
 		request.movesFromPlayer = !unloaded && Settings::MoveFromPlayer();
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
-		request.carriedOnly = actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
+		request.carriedOnly = DressesFromCarried(actor);
 		request.onApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](const std::vector<std::size_t>& pieces,
 							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn, bool removeMissing,
 							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer, std::optional<std::size_t> row) {
@@ -2979,7 +3009,16 @@ namespace
 			armors.push_back(piece.armor);
 		}
 		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces);
-		request.existingOutfits = ExistingOutfits(armors, request.pieces);
+		request.existingOutfits = ExistingOutfits(armors, request.pieces);  // every loaded piece of the worn outfit and layer in `armors` now
+		// As ActorPiecesOf lists them; a Save only window lists what they wear alone.
+		const bool carriedOnly = DressesFromCarried(actor);
+		for (std::size_t i = 0; i < request.pieces.size() && !saveOnly; ++i) {
+			auto&      piece = request.pieces[i];
+			const bool carried = piece.group != CaptureWindow::PieceGroup::kNotCarried;
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, WornLibraryLayer(listed)); group && !piece.selected && (carried || !carriedOnly)) {
+				piece.group = *group;
+			}
+		}
 		// The chests' items join the list only while the window offers them, so a window
 		// without the Chests tab lists nothing of theirs.
 		g_chestsOffered = !saveOnly && Settings::ItemChests();
