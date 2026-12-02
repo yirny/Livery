@@ -1,8 +1,8 @@
 # NPC groups
 
-A group is a named set of conditions on who an NPC is (faction, sex, race). Every NPC that fits
-wears the outfit rows (the Default and the situations) of the groups they fit, merged per row
-(§5), without being assigned one by one:
+A group is a named set of conditions on who an NPC is (faction, sex, race, level). Every NPC
+that fits wears the outfit rows (the Default and the situations) of the groups they fit, merged
+per row (§5), without being assigned one by one:
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
@@ -14,8 +14,8 @@ situation registry) and layer outfits (docs/design.md §7 Layers).
 
 ## 1. Scope
 
-- In: non-unique NPCs (bandits, guards) as well as unique ones; conditions Faction, Sex, Race;
-  presets; the Groups tab; a group's outfit rows edited on the Situations page.
+- In: non-unique NPCs (bandits, guards) as well as unique ones; conditions Faction, Sex, Race,
+  Level; presets; the Groups tab; a group's outfit rows edited on the Situations page.
 - Not in the first version: items left off per row (`OutfitRows::Exclusion`) for a group's rows;
   what a corpse's loot becomes; any limit on what enemies may wear; factions a mod adds, beyond
   what the picker reads from the window's NPC; a faction whose hostility changes in play.
@@ -42,9 +42,15 @@ polled.
 | Faction | forms (`PieceFile::PieceRef`), any of    | `Actor::IsInFaction`               |
 | Sex     | `male`, `female`                         | `Actor::GetActorBase()->GetSex()`  |
 | Race    | forms, any of                            | `Actor::GetRace()`                 |
+| Level   | a range, both ends included              | `Actor::GetLevel()`                |
 
 - Faction rows may repeat (a Whiterun guard: `IsGuardFaction` AND `CrimeFactionWhiterun`, two
-  rows); Sex and Race once each.
+  rows); Sex, Race and Level once each.
+- Level: a minimum from 1 to `GroupRules::kMaxLevel` (100) and a maximum from it to 100 or none
+  (`kNoMaxLevel`), which holds for any level from the minimum up; the file keeps
+  `{ "kind": "level", "not": false, "min": 10, "max": 30 }`, `max` left out for none. A level
+  that changes in play (an NPC who levels with the player) is seen at their next attach or 3D
+  load (§5), as any condition.
 - Current Follower (`GroupFactions::kCurrentFollower`, stored as Skyrim.esm's
   CurrentFollowerFaction) holds while the NPC is the player's teammate
   (`Actor::IsPlayerTeammate`, as the hotkey's access tiers tell followers), not by the faction:
@@ -53,8 +59,8 @@ polled.
   load (§5); a follower assigned by hand fits no group.
 - A form whose plugin is not loaded stays in the file and never holds, as a situation's.
 - A group with no row fits no one. A group for everyone holds `Sex is any of male, female`.
-- Evaluation takes the sex, the race and a faction predicate as plain values, so the tests need
-  no engine (`test/GroupRulesTests.cpp`).
+- Evaluation takes the sex, the race, the level and a faction predicate as plain values, so the
+  tests need no engine (`test/GroupRulesTests.cpp`).
 
 ## 4. Data
 
@@ -289,8 +295,10 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - **Group editor** (`src/GroupEditor.cpp`), the right column: the name and the conditions, in
   the condition editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` /
   `is in none of` for a faction, `is` / `is not` / `is any of` / `is none of` for Sex and
-  Race; forms with ×, `Add Faction...` / `Add Race...`; `Add Condition...`, Sex and Race
-  greyed once held), the conditions in an area that scrolls to keep the window's height. A
+  Race, `The level is between` / `not between` with two dropdowns, 1 to 100, the second with
+  `Max` (no maximum) first, a bound chosen past the other taking it along; forms with ×,
+  `Add Faction...` / `Add Race...`; `Add Condition...`, Sex, Race and Level greyed once
+  held), the conditions in an area that scrolls to keep the window's height. A
   name taken or reserved turns the field red as it is typed, with the reason under it; the
   group's own name always stays. Under the conditions, `Dress` and `Set Situations`, each
   with its icon: the window's target becomes the group (docs/target-switching.md §4) and the

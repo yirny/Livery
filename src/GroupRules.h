@@ -21,21 +21,34 @@
 // from groups.json and resolves their forms. The file's keys and the reasons a file cannot be read
 // stay English.
 //
-// A group fits an NPC while every row holds; a row holds while any of its values does, `negated`
-// inverts it, and a row with nothing selected never holds. A group with no row fits no one.
-// Faction rows may repeat; Sex and Race once each.
+// A group fits an NPC while every row holds; a row holds while any of its values does (a Level row
+// while the NPC's level is in its range), `negated` inverts it, and a row with nothing selected
+// never holds. A group with no row fits no one. Faction rows may repeat; Sex, Race and Level once
+// each.
 namespace GroupRules
 {
 	enum class Kind : std::uint8_t
 	{
 		kFaction,
 		kSex,
-		kRace
+		kRace,
+		kLevel
 	};
 
 	// Sex's values, bits of Row::values.
 	inline constexpr std::uint32_t kMale = 1u << 0;
 	inline constexpr std::uint32_t kFemale = 1u << 1;
+
+	// A Level row's bounds go from 1 to kMaxLevel, the window's last choice; no maximum
+	// (kNoMaxLevel) holds for any level from the minimum up.
+	inline constexpr std::uint16_t kMaxLevel = 100;
+	inline constexpr std::uint16_t kNoMaxLevel = 0;
+
+	// Whether a row of `a_kind` lists forms (a faction or race each).
+	inline bool HasForms(Kind a_kind)
+	{
+		return a_kind == Kind::kFaction || a_kind == Kind::kRace;
+	}
 
 	// A faction or race a row lists, kept as a piece is (plugin and local FormID), so it survives
 	// load order changes; one whose plugin is not loaded stays and never holds.
@@ -58,24 +71,30 @@ namespace GroupRules
 	struct Row
 	{
 		Kind              kind = Kind::kFaction;
-		bool              negated = false;  // the row's `not`
-		std::uint32_t     values = 0;       // Sex: the bits of those ticked
-		std::vector<Form> forms;            // Faction, Race: in the order added
+		bool              negated = false;         // the row's `not`
+		std::uint32_t     values = 0;              // Sex: the bits of those ticked
+		std::vector<Form> forms;                   // Faction, Race: in the order added
+		std::uint16_t     minLevel = 1;            // Level: the lowest level that holds, 1 to kMaxLevel
+		std::uint16_t     maxLevel = kNoMaxLevel;  // Level: the highest, minLevel to kMaxLevel, or kNoMaxLevel
 
 		friend bool operator==(const Row&, const Row&) = default;
 	};
 
 	// Whether the row has nothing to hold by: Sex with no value ticked, Faction or Race with no
-	// form.
+	// form. A Level row always has its range.
 	inline bool NothingSelected(const Row& a_row)
 	{
+		if (a_row.kind == Kind::kLevel) {
+			return false;
+		}
 		return a_row.kind == Kind::kSex ? a_row.values == 0 : a_row.forms.empty();
 	}
 
 	// Whether the row holds for an NPC who is female or not (`a_female`), of race `a_race` (a
-	// FormID), in the factions `a_inFaction(formID)` accepts. A form not loaded matches no one.
+	// FormID) and level `a_level`, in the factions `a_inFaction(formID)` accepts. A form not loaded
+	// matches no one.
 	template <class InFaction>
-	bool RowHolds(const Row& a_row, bool a_female, std::uint32_t a_race, InFaction&& a_inFaction)
+	bool RowHolds(const Row& a_row, bool a_female, std::uint32_t a_race, std::uint16_t a_level, InFaction&& a_inFaction)
 	{
 		if (NothingSelected(a_row)) {
 			return false;
@@ -84,6 +103,9 @@ namespace GroupRules
 		switch (a_row.kind) {
 		case Kind::kSex:
 			any = (a_row.values & (a_female ? kFemale : kMale)) != 0;
+			break;
+		case Kind::kLevel:
+			any = a_level >= a_row.minLevel && (a_row.maxLevel == kNoMaxLevel || a_level <= a_row.maxLevel);
 			break;
 		case Kind::kRace:
 			any = std::ranges::any_of(a_row.forms, [a_race](const Form& a_form) { return a_form.formID != 0 && a_form.formID == a_race; });
@@ -97,17 +119,18 @@ namespace GroupRules
 
 	// Whether a group with these rows fits the NPC (RowHolds): every row holds; no row fits no one.
 	template <class InFaction>
-	bool Fits(const std::vector<Row>& a_rows, bool a_female, std::uint32_t a_race, InFaction&& a_inFaction)
+	bool Fits(const std::vector<Row>& a_rows, bool a_female, std::uint32_t a_race, std::uint16_t a_level, InFaction&& a_inFaction)
 	{
 		return !a_rows.empty() &&
-		       std::ranges::all_of(a_rows, [&](const Row& a_row) { return RowHolds(a_row, a_female, a_race, a_inFaction); });
+		       std::ranges::all_of(a_rows, [&](const Row& a_row) { return RowHolds(a_row, a_female, a_race, a_level, a_inFaction); });
 	}
 
 	// --- groups.json ------------------------------------------------------------
 	//
 	// A row: { "kind": "faction", "not": false, "forms": [ ... ] } (forms as PieceFile::ToJson:
 	// plugin, formId, name); Race's the same; Sex's { "kind": "sex", "not": false, "values":
-	// ["male", "female"] }. Other fields are ignored.
+	// ["male", "female"] }; Level's { "kind": "level", "not": false, "min": 10, "max": 30 }, "max"
+	// left out for no maximum. Other fields are ignored.
 
 	namespace Detail
 	{
@@ -117,10 +140,11 @@ namespace GroupRules
 			const char* key;
 		};
 
-		inline constexpr std::array<KindKey, 3> kKindKeys{ {
+		inline constexpr std::array<KindKey, 4> kKindKeys{ {
 			{ Kind::kFaction, "faction" },
 			{ Kind::kSex, "sex" },
 			{ Kind::kRace, "race" },
+			{ Kind::kLevel, "level" },
 		} };
 
 		struct SexKey
@@ -137,6 +161,27 @@ namespace GroupRules
 		inline const char* KeyOf(Kind a_kind)
 		{
 			return std::ranges::find(kKindKeys, a_kind, &KindKey::kind)->key;
+		}
+
+		// A Level row's bounds: "min" 1 to kMaxLevel, and "max" from it to kMaxLevel or left out.
+		// Returns why they cannot be read, as the end of a sentence, or nullopt.
+		inline std::optional<std::string> ParseLevels(const nlohmann::json& a_json, Row& a_row)
+		{
+			const auto inRange = [](const nlohmann::json& a_value, std::uint64_t a_least) {
+				return a_value.is_number_unsigned() && a_value.get<std::uint64_t>() >= a_least && a_value.get<std::uint64_t>() <= kMaxLevel;
+			};
+			const auto min = a_json.find("min");
+			if (min == a_json.end() || !inRange(*min, 1)) {
+				return std::format("has no min from 1 to {}.", kMaxLevel);
+			}
+			a_row.minLevel = static_cast<std::uint16_t>(min->get<std::uint64_t>());
+			if (const auto max = a_json.find("max"); max != a_json.end()) {
+				if (!inRange(*max, a_row.minLevel)) {
+					return std::format("has a max that is not from its min to {}.", kMaxLevel);
+				}
+				a_row.maxLevel = static_cast<std::uint16_t>(max->get<std::uint64_t>());
+			}
+			return std::nullopt;
 		}
 
 		// Reads one row. Returns why it cannot, as the end of a sentence, or nullopt.
@@ -160,6 +205,9 @@ namespace GroupRules
 					return "has a not that is not true or false.";
 				}
 				a_row.negated = negated->get<bool>();
+			}
+			if (a_row.kind == Kind::kLevel) {
+				return ParseLevels(a_json, a_row);
 			}
 			if (a_row.kind == Kind::kSex) {
 				const auto values = a_json.find("values");
@@ -198,7 +246,12 @@ namespace GroupRules
 		for (const auto& row : a_rows) {
 			nlohmann::ordered_json json{ { "kind", Detail::KeyOf(row.kind) }, { "not", row.negated } };
 			auto                   values = nlohmann::ordered_json::array();
-			if (row.kind == Kind::kSex) {
+			if (row.kind == Kind::kLevel) {
+				json["min"] = row.minLevel;
+				if (row.maxLevel != kNoMaxLevel) {
+					json["max"] = row.maxLevel;
+				}
+			} else if (row.kind == Kind::kSex) {
 				for (const auto& sex : Detail::kSexKeys) {
 					if (row.values & sex.bit) {
 						values.push_back(sex.key);
@@ -217,7 +270,7 @@ namespace GroupRules
 	}
 
 	// Reads the rows ToJson wrote into `a_rows`. All or nothing: returns why one cannot be read,
-	// a second Sex or Race row included, as a sentence ("Its condition 2 has the unknown kind
+	// a second Sex, Race or Level row included, as a sentence ("Its condition 2 has the unknown kind
 	// ..."), or nullopt.
 	inline std::optional<std::string> ParseRows(const nlohmann::json& a_list, std::vector<Row>& a_rows)
 	{
