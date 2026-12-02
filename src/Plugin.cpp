@@ -299,34 +299,45 @@ namespace
 		request.previewOn = PreviewWanted(opening);
 	}
 
-	// Wires the live preview into the window about to open, and starts it when
-	// `opening` wants it (PreviewWanted). While it is on, ticks change the pieces OutfitPreview
-	// dresses the actor in; the window's Live Preview tick starts and ends it.
-	// When the preview cannot start, the window greys the tick and says why.
+	// Wires the live preview into the window about to open. On the actor the window opens on (not
+	// `opening.away`) it begins at once and stays on while the window shows them, so the ticks
+	// dress them with Live Preview on or off (docs/memo-realtime-dress.md): the tick only lets the
+	// game run (PreviewWanted) or halts it. On a far actor's actor in view the tick under Live
+	// Preview starts and ends it (GreyFarPreview). While it is on, ticks change the pieces
+	// OutfitPreview dresses the actor in. When the preview cannot start, the window greys the tick
+	// and says why.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachPreview(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const Opening& opening)
 	{
-		request.onPreviewOn = [handle = actor.GetHandle(), armors](const std::vector<std::size_t>& pieces) -> std::string {
+		const bool stays = !opening.away;
+		request.onPreviewOn = [handle = actor.GetHandle(), armors, stays](const std::vector<std::size_t>& pieces) -> std::string {
+			if (stays && OutfitPreview::IsActive()) {
+				return {};  // on since the window took them: only the game runs again
+			}
 			const auto target = handle.get();
 			if (!target) {
 				return Strings::Get(Strings::Text::kPreviewCharacterGone);
 			}
 			return OutfitPreview::Begin(*target, PickPieces(armors, pieces));
 		};
-		request.onPreviewOff = [] { OutfitPreview::End(true); };  // the window freezes the game next
-		// These two do nothing while Live Preview is off: no preview.
+		request.onPreviewOff = [stays] {
+			if (!stays) {
+				OutfitPreview::End(true);  // the window freezes the game next
+			}
+		};
+		// These two do nothing while no preview is on.
 		request.onPieceToggled = [armors](std::size_t index, bool on) { OutfitPreview::SetPiece(armors[index], on); };
 		request.onPreviewPieces = [armors](const std::vector<std::size_t>& pieces) { OutfitPreview::Show(PickPieces(armors, pieces)); };
 
-		if (PreviewWanted(opening)) {
+		if (stays) {
 			std::vector<std::size_t> ticked;
 			for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 				if (request.pieces[i].selected) {
 					ticked.push_back(i);
 				}
 			}
-			request.previewNote = request.onPreviewOn(ticked);
-			request.previewOn = request.previewNote.empty();
+			request.previewNote = OutfitPreview::Begin(actor, PickPieces(armors, ticked));
+			request.previewOn = request.previewNote.empty() && PreviewWanted(opening);
 		}
 	}
 
