@@ -95,11 +95,10 @@ Changes:
   ...` for the Default); over Nothing by `Apply Only (?)` in the popup `Dress #{Name} in the
   selected items instead of Nothing?`, which offers `Save to Wardrobe...` too; over items or
   their own clothes at once.
-- While the base is an outfit or Nothing picked from a random row, the Dress page's `Apply Only
-  (?)` and an Apply over Nothing make the ticks the Default's `pieces`, `chosen` 0, random off;
-  `outfits` stays, hidden. Its help: `Sets the selected items as #{Name}'s default outfit
-  without adding them to the Wardrobe.`, then, while a situation row holds an outfit, `The new
-  default outfit takes effect when no situational outfit applies.`
+- While the base is an outfit or Nothing picked from a random row, the Dress page's popups offer
+  no `Apply Only (?)`, so no row with random on loses its `outfits` to `pieces` there:
+  `Save to Wardrobe...` takes its place, whose Create and Apply adds the new outfit to that
+  row's `outfits` (docs/ui-redesign.md §4).
 - Remove (`Assignments::ForgetOutfit`): the outfit leaves every row's `outfits`; a `chosen`
   or `chosenLayer` that was it becomes 0, so an outfit hidden behind it is not worn. When this
   leaves the Default wearing nothing (random off: `chosen` was it; random on: it was the only

@@ -1175,14 +1175,15 @@ namespace CaptureWindow::Internal
 		return a_layer ? a_state.request.wornLayer : a_state.request.wornOutfit;
 	}
 
-	// The row of the situation the actor wears a library outfit for now (Request::wornFor), or
-	// nullopt: they wear the Default, nothing of Livery's, or a situation removed since. With
-	// `a_layer`, the situation their layer is from (Request::wornLayerFor), or while they wear
-	// no layer, the one their outfit is worn for: a layer given there goes over it.
+	// The row of the situation the actor wears a library outfit, Nothing or a row's items for now
+	// (Request::wornFor), or nullopt: they wear the Default, nothing of Livery's, or a situation
+	// removed since. With `a_layer`, the situation their layer is from (Request::wornLayerFor),
+	// or while they wear no layer, the one their outfit is worn for: a layer given there goes
+	// over it.
 	std::optional<std::size_t> WornSituationRow(const State& a_state, bool a_layer)
 	{
 		const auto& request = a_state.request;
-		auto        situation = request.wornOutfit != 0 ? request.wornFor : Situations::Situation::kDefault;
+		auto        situation = request.wornFor;
 		if (a_layer && request.wornLayer != 0 && request.wornLayerFor) {
 			situation = *request.wornLayerFor;
 		}
@@ -1199,7 +1200,8 @@ namespace CaptureWindow::Internal
 	std::optional<std::size_t> OfferedRow(const State& a_state, std::uint32_t a_outfit, bool a_layer)
 	{
 		const auto row = WornSituationRow(a_state, a_layer);
-		return row && WornOfKind(a_state, a_layer) != a_outfit ? row : std::nullopt;
+		// A new outfit (0) is never the one worn, though a row's items read as 0 too (WornOfKind).
+		return row && (a_outfit == 0 || WornOfKind(a_state, a_layer) != a_outfit) ? row : std::nullopt;
 	}
 
 	std::size_t DirectApplyRow(const State& a_state, bool a_layer)
@@ -1560,17 +1562,23 @@ namespace CaptureWindow::Internal
 
 	// Apply's popup when it offers row `a_row`, the situation the actor wears another outfit
 	// for now: `Lydia is wearing B for Town.` (`Lydia is wearing B, one of their Town outfits.`
-	// with random on), the question (DrawOfferQuestion), the lines of what is saved first, then Yes, Apply as
-	// Default (its "(?)" says what that does, AsDefaultHelp) and Cancel. Returns `a_row` on
-	// Yes, the Default (0) on Apply as Default.
+	// with random on; the row's items are never one of them), the question (DrawOfferQuestion),
+	// the lines of what is saved first, `This replaces items that are not a saved outfit.` when a
+	// base takes the row's items' place, then Yes, Apply as Default (its "(?)" says what that
+	// does, AsDefaultHelp) and Cancel. Returns `a_row` on Yes, the Default (0) on Apply as Default.
+	// Contract: the replaced items are named here, before Yes (CLAUDE.md §2.1).
 	std::optional<std::size_t> DrawOfferPopupBody(const State& a_state, const ApplySubject& a_subject, std::size_t a_row)
 	{
 		const auto& request = a_state.request;
-		const bool  random = request.assigned[a_row].row.random;
+		const auto& row = request.assigned[a_row].row;
+		const bool  random = row.random && WornOfKind(a_state, a_subject.layer && request.wornLayer != 0) != 0;
 		RunLine(random ? Text::kWearingOneOf : Text::kWearingFor, { TextRun(request.actorName.c_str()), WornOutfitRun(a_state, a_subject.layer), RowRun(a_state, a_row) });
 		DrawOfferQuestion(a_state, a_subject, a_row);
 		if (a_subject.drawSaveLines) {
 			a_subject.drawSaveLines(a_state);
+		}
+		if (!a_subject.layer && !row.pieces.empty()) {
+			RunLine(Text::kThisReplaces, { TextRun(Strings::Get(Text::kItemsNotSaved)) });
 		}
 		const char* asDefaultLabel = Strings::Get(Text::kApplyAsDefault);
 		const auto  asDefaultWidth = std::format("{} (?)", asDefaultLabel);  // what the button's width is measured on (Theme::HelpButton)

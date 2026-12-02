@@ -135,8 +135,6 @@
 	X(kUpdateWithSelected, "Update {0} with the selected items?")                                                                                        \
 	X(kWornForSituation, "This is {0}'s {1} outfit.")                                                                                                    \
 	X(kApplyOnly, "Apply Only")                                                                                                                          \
-	X(kApplyOnlyHelp, "Sets the selected items as {0}'s default outfit without adding them to the Wardrobe.")                                            \
-	X(kApplyOnlyHelpSituations, "The new default outfit takes effect when no situational outfit applies.")                                               \
 	X(kApplyOnlyHelpRow, "Dresses {0} in the selected items without adding them to the Wardrobe.")                                                       \
 	X(kApplyOnlyReplacesFor, "{1} is no longer {0}'s {2} outfit, but stays in the Wardrobe.")                                                            \
 	X(kApplyOnlyReplacesDefault, "{1} is no longer {0}'s default outfit, but stays in the Wardrobe.")                                                    \

@@ -184,10 +184,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   are not listed.`
 - The Apply popup's `Apply Only (?)` help: `Dresses #{Name} in the selected items without adding
   them to the Wardrobe.`, then `"X" is no longer #{Name}'s Town outfit, but stays in the
-  Wardrobe.` (`... default outfit ...` for the Default); while the outfit is picked from a random
-  row, `Sets the selected items as #{Name}'s default outfit without adding them to the Wardrobe.`,
-  then, while a situation row of #{Name} holds an outfit, `The new default outfit takes effect
-  when no situational outfit applies.` (situation-management-ui.md §1). A button
+  Wardrobe.` (`... default outfit ...` for the Default); not offered while the outfit is picked
+  from a random row (situation-management-ui.md §1). A button
   with a `(?)` (the Apply popup's `Apply Only`) draws it inside its frame.
 - Vanilla and Nordic draw text fields and dropdowns underlined, not framed. A text field has
   a grey pen at its right end, white while the field or the pen is hovered or the field is
@@ -369,7 +367,7 @@ makes that sort the one every page's list starts in when the window opens, writt
     `Assignments::Change`, its unticked pieces left off there (none unticked: all its items),
     the window staying open as after the Dress page's Apply (§6); nothing moves from the
     player's inventory. The Save page's Create and Apply always gives every item. The row, from `Request::wornFor` (what
-    `Request::wornOutfit` is worn for):
+    `Request::wornOutfit`, or a row's items not in the Wardrobe, is worn for):
     - They wear another library outfit for a situation now: a popup (`Apply outfit?`) says
       so, `#{Name} is wearing B for Town.` (random on: `#{Name} is wearing B, one of their
       Town outfits.`), and asks: random off `Make A their new Town outfit?` (B leaves the
@@ -383,6 +381,9 @@ makes that sort the one every page's list starts in when the window opens, writt
       current situational outfit stays equipped.` (`Sets "A" as #{Name}'s default outfit, replacing
       "C". ...` when it replaces the Default's), and `Your changes are saved first.` with
       library edits (a tooltip: the names quoted).
+    - They wear a situation's items not in the Wardrobe now: that popup, B being `items that
+      are not a saved outfit` (never `one of their Town outfits`), and `This replaces items that
+      are not a saved outfit.` after the question; Yes drops the items from that row.
     - They wear it for a situation now: that row, dressed again.
     - Else (the Default, nothing of Livery's, or a situation removed since): the Default.
     - A layer (the tick as edited) goes to a row as its layer, over the row's outfit, and
@@ -395,7 +396,8 @@ makes that sort the one every page's list starts in when the window opens, writt
       popup with no row offered asks `Wear A over their Default outfit?` (`... their Town
       outfit?`), and `This replaces C.` names only a layer the Default has chosen.
     - In the last two cases it asks first (`Apply outfit?`) only with library edits or a
-    Default whose worn outfit it replaces, random off: `Apply #{Outfit} as #{Name}'s
+    Default whose worn outfit it replaces, random off, or whose items not in the Wardrobe it
+    replaces, random on or off: `Apply #{Outfit} as #{Name}'s
     Default?` (`... to #{Name} for Town?`), with library edits `Save changes and apply
     #{Outfit} ...?` and their lines, then `This replaces C.` when it replaces the
     Default's; buttons `Apply` (`Save and Apply` with library edits) /

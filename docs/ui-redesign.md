@@ -154,15 +154,21 @@ situation is the Situations page's job (docs/situation-management-ui.md).
 - Create and Apply saves as Create does and gives the new outfit the row the Wardrobe page's
   Apply would (docs/outfit-management-ui.md §4), through the same popup body
   (`ApplySubject`), its question starting `Create #{Outfit}, then`:
-  - while the actor wears another outfit for a situation: `Lydia is wearing B for Town.`,
-    `Create A, then make it their new Town outfit?` (random on: `Create A, add it to their
-    Town outfits, and dress them in it?`); Yes gives it that row, Apply as Default (?) the
-    Default;
+  - while the actor wears another outfit, or a row's items not in the Wardrobe, for a
+    situation: `Lydia is wearing B for Town.`, `Create A, then make it their new Town outfit?`
+    (random on: `Create A, add it to their Town outfits, and dress them in it?`); Yes gives it
+    that row, Apply as Default (?) the Default;
   - else the Default; when the Default holds an outfit or pieces it asks first: `Create A,
     then apply it as Lydia's Default?`, `This replaces B.`,
     `Create and Apply` / `Cancel`; else it saves at once.
   Cancel saves nothing. The Player's Inventory pieces move first, and those that do not move
   stay out of the one dressing (`SaveRequest::fromPlayer`, `Assignments::Changes::leaveOut`).
+- Opened by `Save to Wardrobe...` in a popup of the Dress page's Apply (§5), the Create tab
+  offers `Create and Apply` and `Back` alone, Enter being Create and Apply, while its Layer tick
+  is off (`State::createApplyRow`, `AutoApplyRow`): Create and Apply then gives the new outfit,
+  with no popup, the row the base they wear is from (`DirectApplyRow`), which that popup named:
+  random off in the place of that base, random on added to the row's list and worn. With the
+  Layer tick on, and on the Update tab, the page is as above. Leaving the page forgets the row.
 - `Update Existing Outfit`: greyed while the library is empty (`kNoOutfits`). The page widens
   for three equal columns (`kWideWidthRatio`, 1.05 of the screen height) under the name: the
   outfit list (docs/outfit-management-ui.md §1, with its own search and sort), `CURRENT
@@ -229,16 +235,16 @@ and stays on the Save page with its error.
     worn: then `Assign(ticks, X)`. Situation worn: the default is not touched; a forced
     redress puts the updated outfit on (`Assignments::Refresh`; `WearFor` only redresses on a
     change).
-  - `Apply Only`: random off on the row X is worn from, the ticks take X's place there as its
-    `pieces` (`OutfitRows::GivePieces`), X staying in the Wardrobe; its `(?)` says both. Random
-    on, they become the Default's pieces, `chosen` 0, random off; its `(?)` says so and, when a
-    situation row holds an outfit, that the new Default takes effect when no situational outfit
-    applies.
+  - `Apply Only`: the ticks take X's place on the row X is worn from as its `pieces`
+    (`OutfitRows::GivePieces`), X staying in the Wardrobe; its `(?)` says both. Offered only
+    with random off on that row: with random on it would take every outfit off the row's list,
+    and `Save to Wardrobe...` takes its place (the Save page's Create tab, §4 `AutoApplyRow`:
+    Create and Apply adds the new outfit to that list and dresses them in it).
   - `Cancel`: back to the window.
-- Modal `Dress #{Name} in the selected items instead of Nothing?` over Nothing worn from a row
-  with random off, with `This is #{Name}'s Town outfit.` for a situation: `Apply Only (?)` as
-  above, `Save to Wardrobe...` (the Save page's Create tab) and `Cancel`. Over Nothing from a
-  random row the ticks become the Default's pieces at once.
+- Modal `Dress #{Name} in the selected items instead of Nothing?` over Nothing, with `This is
+  #{Name}'s Town outfit.` for a situation: `Apply Only (?)` as above (random off only), `Save
+  to Wardrobe...` (the Save page's Create tab, §4 `AutoApplyRow`: Create and Apply puts the new
+  outfit in Nothing's place, or with random on adds it to the row's list) and `Cancel`.
 - While they wear a layer (`Request::wornLayer`, design.md §7 Layers), its items are listed
   under a heading of their own, `Layered Outfit ("<layer>")` (`PieceGroup::kLiveryLayer`), and Apply
   takes them apart from the rest (`LayerApplyOf`): the layer's items left unticked are left
@@ -264,4 +270,7 @@ and stays on the Save page with its error.
 Checks: no modal on a dressed NPC with one piece unticked, which comes off and stays unticked
 on the Wardrobe page; the modal with a piece of another outfit ticked; Update while a Town outfit is worn updates that outfit and the NPC wears it at once; Apply Only
 on a Town outfit with random off dresses them in the ticks at once, and the Situations page shows
-Town's `Items not in the Wardrobe` line.
+Town's `Items not in the Wardrobe` line; over a Town outfit with random on the modal offers
+Update, Save to Wardrobe... and Cancel, and Save to Wardrobe... then Create and Apply adds the new
+outfit to Town's list and dresses them in it; over Nothing with random off the same puts it in
+Nothing's place.

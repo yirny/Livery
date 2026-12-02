@@ -530,6 +530,11 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitIcons::Icon> createIcon;
 		bool                             createLayer = false;        // the Create tab's Layer tick; a Create unticks it
 		bool                             createKeepBeneath = false;  // the Create tab's Keep items beneath tick, as createLayer
+		// The row the Dress page's Apply popup's Save to Wardrobe... came from (the row the base the
+		// actor wears is from, DirectApplyRow): while the Layer tick is off, the Create tab offers
+		// Create and Apply alone, which gives the new outfit that row with no popup (AutoApplyRow).
+		// nullopt otherwise; leaving the Save page forgets it (GoToPage).
+		std::optional<std::size_t> createApplyRow;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
 		// the ask made when it last opened (Request::onListTargets), and whether it was open.
 		std::vector<CaptureWindow::TargetChoice> targets;
@@ -644,8 +649,8 @@ namespace CaptureWindow::Internal
 	const char*                          RowName(const State& a_state, std::size_t a_row);
 	bool                                 HoldsOutfit(const State& a_state, std::size_t a_row, std::uint32_t a_outfit);
 	// Whether giving row `a_row` library outfit `a_outfit` (0 for one not saved yet), a layer
-	// with `a_layer`, replaces what it wears of that kind: random off, and another base chosen,
-	// or the row's pieces with none; for a layer, another layer chosen.
+	// with `a_layer`, replaces what it wears of that kind: the row's pieces, random on or off;
+	// else random off and another of its kind chosen (a layer goes over the pieces).
 	bool        IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
 	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer);
 	// The `Layered outfit` tick with its "(?)" (docs/outfit-management-ui.md §4).
@@ -1278,7 +1283,8 @@ namespace CaptureWindow::Internal
 	// What row `a_row` wears now with random off, as HeldOutfitName names it, as a line's part.
 	Theme::SubtitleRun HeldOutfitRun(const State& a_state, std::size_t a_row, bool a_layer);
 
-	// The outfit the actor wears now (Request::outfitName), as a line's part; with `a_layer`,
-	// the layer they wear over it when they wear one.
+	// The outfit the actor wears now (Request::outfitName), or `items that are not a saved
+	// outfit` for a row's items, as a line's part; with `a_layer`, the layer they wear over it
+	// when they wear one.
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer = false);
 }

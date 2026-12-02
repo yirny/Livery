@@ -126,11 +126,13 @@ with that row, Plugin.cpp `PiecesRow`): every base leaves that row's list and `c
 first: Update updates that outfit's pieces (`Library::Update`, name kept), then the Default
 gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the updated outfit
 with the Default untouched; Apply Only gives the row the ticks, the outfit staying in the
-Wardrobe. Over Nothing it asks too: Apply Only, or Save to Wardrobe... (the Save page's Create
-tab). Over items or their own clothes the ticks go on at once. While the base is an outfit or
-Nothing picked from a random row, Apply Only, and an Apply over Nothing, make the ticks the
-Default's pieces instead, with `chosen` 0 and random off, its other outfits left on its list.
-The library write comes first; a failed one moves and assigns nothing.
+Wardrobe. Over Nothing it asks too: Apply Only, or Save to Wardrobe.... While the base is picked
+from a random row neither popup offers Apply Only, which would empty that row's list; Save to
+Wardrobe... takes its place beside Update. Save to Wardrobe... opens the Save page's Create tab
+with Create and Apply alone, which saves the ticks as a new outfit and gives it that row with no
+further popup: random off in the base's place, random on added to its list and worn
+(docs/ui-redesign.md §4). Over items or their own clothes the ticks go on at once. The library
+write comes first; a failed one moves and assigns nothing.
 
 Never through `TESNPC::defaultOutfit` (DOFT): `Actor::SetDefaultOutfit` writes an NPC_
 change form into the save, a runtime 0xFF outfit does not survive a load,

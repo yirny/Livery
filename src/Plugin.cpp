@@ -1398,22 +1398,25 @@ namespace
 		return std::nullopt;
 	}
 
+	// Whether the base they wear is the items not in the Wardrobe of the row it is from
+	// (OutfitRows::Row::pieces), which the window offers as Request::wornFor too.
+	bool WearsRowPieces(const std::optional<Assignments::Choices>& choices)
+	{
+		return choices && choices->dressed && choices->wornOutfit == 0 && !choices->rows[OutfitRows::RowOf(choices->worn)].pieces.empty();
+	}
+
 	// The row the Dress page's Apply gives items that are not a library outfit (Assignments::Assign's
 	// `a_row`, docs/design.md §2): the row the base they wear is from (`choices`, the Default for
-	// their own clothes or a situation removed since); nullopt while that base is an outfit or
-	// Nothing picked from a random row, whose Apply Only makes them the Default's.
-	std::optional<Situations::Situation> PiecesRow(const std::optional<Assignments::Choices>& choices)
+	// their own clothes or a situation removed since). The window offers no Apply Only over a base
+	// picked from a random row (WornRowRandom), whose list this would empty (OutfitRows::GivePieces).
+	Situations::Situation PiecesRow(const std::optional<Assignments::Choices>& choices)
 	{
 		using Situations::Situation;
 		if (!choices || !choices->dressed) {
 			return Situation::kDefault;
 		}
 		// As the window reads it (DirectApplyRow), so its popup said what this does.
-		const auto row = SituationStore::IsRemoved(choices->worn) ? Situation::kDefault : choices->worn;
-		if (choices->wornOutfit != 0 && choices->rows[OutfitRows::RowOf(row)].random) {
-			return std::nullopt;
-		}
-		return row;
+		return SituationStore::IsRemoved(choices->worn) ? Situation::kDefault : choices->worn;
 	}
 
 	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
@@ -1674,9 +1677,11 @@ namespace
 		using Group = CaptureWindow::PieceGroup;
 		const auto*                livery = WornLibraryOutfit(choices);
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
-		if (auto base = WornBaseOf(choices)) {
-			pieces.outfitName = std::move(base->name);
-			pieces.wornOutfit = base->id;
+		if (auto base = WornBaseOf(choices); base || WearsRowPieces(choices)) {
+			if (base) {
+				pieces.outfitName = std::move(base->name);
+				pieces.wornOutfit = base->id;
+			}
 			pieces.wornFor = choices->worn;
 			if (choices->worn != Situations::Situation::kDefault) {
 				pieces.wornSituation = SituationStore::Name(choices->worn);
@@ -1810,7 +1815,7 @@ namespace
 		} else {
 			// Contract: a loaded outfit goes to the Default: the window offers them no situation
 			// (Request::wornFor is the Default's).
-			Assignments::AssignAway(target, picked, outfit, outfit == 0 ? PiecesRow(at ? std::optional{ at->choices } : std::nullopt) : std::nullopt);
+			Assignments::AssignAway(target, picked, outfit, outfit == 0 ? std::optional{ PiecesRow(at ? std::optional{ at->choices } : std::nullopt) } : std::nullopt);
 		}
 		return true;
 	}
@@ -2160,7 +2165,7 @@ namespace
 				}
 				// A new Default waits for its turn under a situation's outfit, so nothing was
 				// dressed: the layer's change goes on now.
-				if (!AssignMoved(*target, picked, notMoved, outfit, outfit == 0 ? PiecesRow(current) : std::nullopt) && layerChanged) {
+				if (!AssignMoved(*target, picked, notMoved, outfit, outfit == 0 ? std::optional{ PiecesRow(current) } : std::nullopt) && layerChanged) {
 					Assignments::Refresh(*target, notMoved);
 				}
 			};
@@ -2856,9 +2861,11 @@ namespace
 		g_awayActor = opening.unloaded ? actor.GetFormID() : 0;
 		request.unloaded = opening.unloaded;
 		const auto* livery = WornLibraryOutfit(listed);
-		if (auto base = WornBaseOf(listed)) {
-			request.outfitName = std::move(base->name);
-			request.wornOutfit = base->id;
+		if (auto base = WornBaseOf(listed); base || WearsRowPieces(listed)) {
+			if (base) {
+				request.outfitName = std::move(base->name);
+				request.wornOutfit = base->id;
+			}
 			request.wornFor = listed->worn;
 			if (listed->worn != Situations::Situation::kDefault) {
 				request.wornSituation = SituationStore::Name(listed->worn);
