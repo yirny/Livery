@@ -45,10 +45,12 @@ The Dress page has no Apply: a tick dresses the actor.
   - Group: ticks are ignored, with a discard popup on leaving. The Wardrobe page's Apply and
     Save to Wardrobe... give the group its Default.
 - **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour.
-  Pressed, it updates that outfit with the ticked items at once (`Library::Update`, no popup
-  but Missing items). Greyed without the icon while no library outfit is worn; greyed with the
-  icon while the ticks equal the outfit. Tooltip: the outfit's icon and name in the emphasis
-  colour, "Update X with the equipped items" (wording open).
+  Pressed, it updates that outfit with the ticked items, the layer's left out, at once
+  (`Library::Update`, no popup but Missing items; CLAUDE.md §2.1 gains this path in stage 3).
+  Greyed without the icon while no library outfit is worn; greyed with the icon while the ticks
+  equal the outfit or nothing is ticked. Tooltip, approved: `Update {0} with the equipped
+  items.`, `{0}` the outfit's icon and name in the emphasis colour; Japanese
+  `{0}を現在の装備で更新する`. Not shown on a group target.
 - **Restore button** at the right of the OUTFIT heading (wording open; `Restore Outfit` is
   taken): the row's outfit as stored, no overlay. Hidden when it would change nothing.
 
@@ -91,9 +93,8 @@ stage 7: members with own rows need a lifetime rule for the overlay.
 
 ## Open
 
-- Update on a group target: shown or not.
 - How "dressed for the Default, every item unticked" is stored: an empty record is dropped at
   load today (`IsEmpty`).
-- Wording: the Update button's tooltips (also the two greyed states), the Restore button.
+- Wording: the Update button's tooltips for its greyed states, the Restore button.
 - Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
   list order.
