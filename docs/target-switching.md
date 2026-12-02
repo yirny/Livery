@@ -144,19 +144,18 @@ window gets no camera input, as at Open. Game thread.
   group's name reads `Previewing A for Town.` (`Previewing A as Default.`; `B over A` with a
   layer). With nothing the group gives them now, the preview starts on the ticks and the line
   stays. Off, the Dress page lists their armor again as the window opened and the line is the
-  group's. Apply stays the group's (§7); the ticks of the previewed layer's items are left out
-  of it (`State::memberLayer`).
+  group's. The ticks dress nobody on a group (§7).
 - Nothing the preview does reaches the target or the actor in view's rows.
 - On a group this replaces docs/npc-groups.md's "no Live Preview"; dice and reroll stay off.
 
 ## 7. Dress page on a far actor or a group
 
-| Target | Item list | Apply |
+| Target | Item list | Ticks |
 | --- | --- | --- |
-| Near actor | as today | as today |
-| Far, 3D loaded | theirs, as today | as today; only the camera stays |
-| Far, without 3D (in memory) | theirs, as dressed for the Default | rows at once, dressed at their 3D load |
-| Group | the actor in view's and the player's | to the group's rows |
+| Near actor | as today | dress them (docs/realtime-dress.md) |
+| Far, 3D loaded | theirs, as today | as a near actor's; only the camera stays |
+| Far, without 3D (in memory) | theirs, as dressed for the Default | written for the Default, worn at their 3D load |
+| Group | the actor in view's and the player's | dress nobody |
 
 - "Theirs, as dressed for the Default": as a near actor's list would be after a dressing for
   the Default alone, worked out without dressing them (`Assignments::AtDefaultOf`, read again
@@ -172,17 +171,18 @@ window gets no camera input, as at Open. Game thread.
   `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
   `Add from Chest...` as usual. Opened on the player, the player's items alone.
-- `Save to Wardrobe...` works on every target; the Create tab's `Apply Now` tick (Create and
-  Apply) follows this section's Apply, greyed and off where it is not offered.
+- `Save to Wardrobe...` works on every target, and so does the Create tab's `Apply Now` tick
+  (Create and Apply; on a group it gives the group's Default).
 - `Restore Outfit` is hidden on a group and on an actor without 3D.
 - Far actor without 3D: the window names the Default's outfit and layer as the ones they wear
   for the Default (`Request::wornOutfit`, `wornLayer`, `g_awayActor`), the line under their
   name included, and every page acts as on a near actor dressed so, but no die is a button
-  (`Request::unloaded`). Apply changes their rows as it would there (`ApplyAway` in
-  `src/Plugin.cpp`): ticks that are all or some of the Default's outfit keep it, the unticked
-  ones left off on the row (`ChangeAway`); the layer's ticks leave its items off or take it off
-  the Default's row (`Assignments::SetLayerExcludedOn`, `TakeOffLayerOn`); other ticks become
-  their Default (`AssignAway`). Apply, the Wardrobe page's Apply and Save, `Create and Apply`
+  (`Request::unloaded`). The Dress page's ticks go on as on a near actor, read against that
+  Default (`Assignments::WearTicksAway`, docs/realtime-dress.md): the unticked items of its
+  outfit and layer are left off on the Default, and the rest is an adjustment their next
+  dressing wears when the Default is due with that outfit and layer; over their own clothes or
+  the Default's items the ticks become the Default's items (`AssignAway`). Update and Reset
+  work as on a near actor. The ticks, the Wardrobe page's Apply and Save, `Create and Apply`
   and the Situations page's save write their rows at once (`Assignments::AssignAway`,
   `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on them. The HUD is hidden while the window is open, so the line under their name says it
   while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or
@@ -193,13 +193,12 @@ window gets no camera input, as at Open. Game thread.
   at that dressing. Nothing moves from the player's inventory (docs/ui-redesign.md §3); those
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
-- Group: a group's row holds outfit ids only. Ticks that are exactly a library outfit's items
-  (the one last loaded, else the first in the list) give that outfit to the group's Default
-  (the popup asks first when the Default holds another of its kind, as on an actor:
-  `Apply A as this group's Default?`, the title naming the group). Any other ticks go to the
-  Save page: `Apply` opens its Create tab, and `Create and Apply` saves the outfit and gives it
-  to the group's Default; the Wardrobe page's Apply, and its Save and Apply, give the outfit to
-  the group's Default too, and its item list has no ticks (a group's row leaves no item off).
+- Group: a group's row holds outfit ids only. The Dress page's ticks give it nothing, and it
+  has no Update; Exit or a switch with them changed asks `Discard your changes?`
+  (docs/ui-redesign.md §1). `Create and Apply` saves the outfit and gives it to the group's
+  Default (the popup asks first when the Default holds another of its kind, as on an actor:
+  `Apply A as this group's Default?`, the title naming the group); the Wardrobe page's Apply,
+  and its Save and Apply, give the outfit to the group's Default too, and its item list has no ticks (a group's row leaves no item off).
   Nothing moves from the player's inventory; members get copies as they are dressed. The write
   to `groups.json` comes first, and a refused or failed one changes no member; a Create and
   Apply or a Save and Apply the group cannot take (groups.json unreadable, the group gone) is
@@ -222,7 +221,7 @@ it and the actor, is not seen by the ray.
   off; someone just inside and just outside `kNearUnits`, outdoors across a cell border.
 - Where `GetPosition` is for an actor riding, seated, in a bed, swimming or ragdolled; a
   camera that jumps there needs a rule of its own.
-- An Apply on an NPC without 3D, a save and a load, then a visit: they are dressed once their
+- The Dress page's ticks or an Apply on an NPC without 3D, a save and a load, then a visit: they are dressed once their
   3D loads (`Dressed <FormID> for ..., their rows changed while away`), and not again after
   the next load.
 - The player's third-person model after a switch to them from first person, and after `End`.

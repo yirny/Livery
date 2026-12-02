@@ -87,7 +87,7 @@ namespace Assignments
 	// Contract: game thread.
 	void MarkPending(RE::FormID a_actor);
 
-	// The Dress page's temporary change to what their rows put on (docs/memo-realtime-dress.md)
+	// The Dress page's temporary change to what their rows put on (docs/realtime-dress.md)
 	// for an NPC whose 3D is not loaded, made for what AtDefaultOf shows, not for what they wear
 	// now: from their next dressing, when that is what is due then, it wears its added items, those
 	// that are loaded, over the rows' and leaves its left-off items and whatever shares a body slot
@@ -99,7 +99,7 @@ namespace Assignments
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
 
 	// The Dress page's ticks `a_ticked`, as the window leaves the Dress page or the actor
-	// (docs/memo-realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
+	// (docs/realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
 	// them), then one dressing in what they make: their own clothes or the Default's items
 	// become the Default's items (with none ticked their own clothes stay, the Default's items
 	// are left off for now); otherwise the items of the outfit and the layer they wear left

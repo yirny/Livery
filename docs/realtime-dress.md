@@ -1,10 +1,7 @@
-# Real-time Dress page (plan)
+# Real-time Dress page
 
-Decided 2026-12-02. Stages 1 to 6 are on `feat/realtime-dress` (from `main`), merged at the end;
-no release before the last stage. Every stage needs the
-CLAUDE.md §1 approval (per file) before any edit and ends with a build and `ctest`. Function
-names below are where the work starts; line numbers are left out because they move.
-Player-facing wording is drafted and approved with the stage that adds it.
+The Dress page's ticks dress the actor; this is the spec of what they change and how. Other
+docs point here for the Dress page's dressing.
 
 ## Behaviour
 
@@ -101,30 +98,10 @@ The Dress page has no Apply: a tick dresses the actor.
   Preview off, rebuilding an NPC's model while the game is halted. Any other dressing in the
   window drops the ticks not yet gone on (the Dress page follows what they wear); Update makes
   them go on after its write. Restore and a load drop them.
-- **Co-save**: one new record for the adjustment, added as `PCES` was (constants, `SaveX` at the
-  end of `OnSave`, `ReadX`, `AttachX` after `ASGN`). `ASGN`, `EXCL`, `LAYR` keep their versions.
-
-## Stages
-
-| # | Content | Files | Check |
-| --- | --- | --- | --- |
-| 1 | Pure rules (done): `Adjustment`, `IsFor`, `SetTicks`, `Adjusted`, `ExcludedByTicks` | `src/OutfitRows.h`, `test/OutfitRowsTests.cpp` | unit tests; no behaviour change |
-| 2 | Engine (done): the adjustment on the record, applied or erased in `Wear()`, the co-save record, `SetAdjustment` and its variant for an NPC without 3D | `src/Assignments.cpp/.h` | load a save, dress as before (no caller yet) |
-| 3 | Dress page for a target with 3D (done): no Apply and none of its popups, the Update button, ticks dress with Live Preview off, the commit for an NPC, a member, the player and an NPC with no Default outfit | `src/CaptureWindow.cpp/.h`, `src/CaptureWindowInternal.h`, `src/Plugin.cpp`, `src/OutfitPreview.cpp/.h`, `src/Assignments.cpp/.h`, `src/Strings.h`, translations | in game, the main session |
-| 3d | The Create tab's Apply Now tick (done): Create and Apply's button gone, Create with the tick on is Create and Apply, Save to Wardrobe... of the old Apply popups included | `src/CaptureWindow.cpp`, `src/CaptureWindowInternal.h`, `src/Strings.h`, translations | in game |
-| 4 | Reset on the OUTFIT heading (done), the worn outfit's and layer's unworn items listed | `src/CaptureWindow.cpp`, `src/Plugin.cpp`, `src/Strings.h`, translations, sarrai-common `Theme` | in game |
-| 5a | NPC without 3D and group target (done): `WearTicksAway`, the group's Apply hidden, discard popup | `src/Assignments.cpp/.h`, `src/Plugin.cpp`, `src/CaptureWindow.cpp`, `src/Strings.h`, translations | in game: the NPC's next load |
-| 5b | The Dress page's Apply removed (done), which no button called any more: its popups, `Request::onApply`, `LayerApply`, `ApplyAway`, `ApplyNothing`, `PiecesRow`, `AutoApplyRow`, `SetLayerExcludedOn` / `TakeOffLayerOn` and the rest, their strings | `src/CaptureWindow.cpp/.h`, `src/CaptureWindowInternal.h`, `src/Plugin.cpp`, `src/Assignments.cpp/.h`, `src/Strings.h`, translations | build; in game as 5a |
-| 6 | Situation-row items removed (done): `PCES`, `GivePieces` on a situation; the Situations page's items line; the drop confirmation on the Default | `src/Assignments.cpp`, `src/OutfitRows.h`, `src/SituationPage.cpp`, `src/Plugin.cpp`, tests | load a 1.2.0 save with Default items |
-| 7 | Unused strings and their translations, docs, README, the Nexus page | docs | `ctest` |
-
-CLAUDE.md §2.1 is rewritten with the stage that changes the rule (3, 5a, 6).
-
-Group inheritance (an NPC's own rows override the group's per row) is separate work after
-stage 7: members with own rows need a lifetime rule for the adjustment.
+- **Co-save**: the adjustment has a record of its own, `ADJS` (design.md §5), attached after
+  `ASGN`. `ASGN`, `EXCL`, `LAYR` keep their versions.
 
 ## Open
 
-- The Player's Inventory heading's help still names Apply (`kPlayerHelpMove`, `kPlayerHelpCopy`).
 - Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
   list order.

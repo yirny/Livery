@@ -38,7 +38,7 @@ Dress for your favorite home, for your favorite spell, for crafting, for bathing
 [center][img]https://raw.githubusercontent.com/yirny/Livery/main/docs/assets/nexus/h2_philosophy.png[/img][/center]
 [font=Roboto][b][size=4][color=#a7c17b]◆ Simple and Streamlined ◆[/color][/size][/b]
 
-✧ Intuitive interface: aim, press the hotkey, select the items, Apply.
+✧ Intuitive interface: aim, press the hotkey, select the items.
 ✧ Lightweight by design: an SKSE plugin only. No ESP or ESM in your load order, no Papyrus scripts in the background.
 
 [b][size=4][color=#a7c17b]◆ Immersion-Conscious ◆[/color][/size][/b]
@@ -81,10 +81,11 @@ Other NPCs are off limits. (Configurable)
 
 [list=1]
 [*][font=Roboto]Open Livery on the NPC.[/font][/*]
-[*][font=Roboto]Select the items you want them to wear.[/font][/*]
-[*][font=Roboto][b][color=#EAD08F]Apply[/color][/b], then [b][color=#EAD08F]Exit[/color][/b].[/font][/*]
+[*][font=Roboto]Select the items you want them to wear. They change at once.[/font][/*]
+[*][font=Roboto][b][color=#EAD08F]Exit[/color][/b].[/font][/*]
 [/list]
 [font=Roboto]- [b][color=#EAD08F]Add from Wardrobe...[/color][/b] puts a saved outfit's items on the list.
+- [b][color=#EAD08F]Update[/color][/b] saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; [b][color=#EAD08F]Reset[/color][/b] puts the outfit back on as saved.
 
 [b][size=4][color=#a7c17b]◆ Save an outfit ◆[/color][/size][/b][/font]
 
@@ -126,7 +127,7 @@ Turn on [b][color=#EAD08F]Enable chests[/color][/b] in the settings first.[/font
 [list=1]
 [*][font=Roboto]Pick the [b][color=#EAD08F]Chests[/color][/b] tab, press [b][color=#EAD08F]Create New Chest...[/color][/b] and name it.[/font][/*]
 [*][font=Roboto]Click items from your inventory or the NPC's to put them in. [b][color=#EAD08F]Add from Wardrobe...[/color][/b] puts in a whole outfit.[/font][/*]
-[*][font=Roboto]When dressing, press [b][color=#EAD08F]Add from Chest...[/color][/b], select the chest, [b][color=#EAD08F]Load[/color][/b]. Select the items you want, then [b][color=#EAD08F]Apply[/color][/b].[/font][/*]
+[*][font=Roboto]When dressing, press [b][color=#EAD08F]Add from Chest...[/color][/b], select the chest, [b][color=#EAD08F]Load[/color][/b]. Select the items you want.[/font][/*]
 [/list]
 [font=Roboto]- From the chest editor, [b][color=#EAD08F]Dress with Chest...[/color][/b] takes you straight to the Dress page with its items already on the list.[/font]
 
@@ -256,9 +257,9 @@ NPCs won't replace gear assigned by Livery. To change it, edit their outfit in L
 Empty slots work differently: by default, NPCs can equip extra gear there, except headgear, so a shield goes on and a helmet comes off again.
 You can change this under [b][color=#EAD08F]Gear in unused slots[/color][/b] in the settings.
 
-[b][color=#a7c17b]I applied an outfit of just a wig (or a single item), and now the NPC is naked.[/color][/b]
-By design. An NPC dressed by Livery wears only the items in the outfit you applied, plus gear you can see in their inventory. Their own clothes stay off.
-To keep them dressed, open Livery on them while they wear their clothes and the wig, and Apply all of it together.
+[b][color=#a7c17b]I dressed an NPC in just a wig (or a single item), and now the NPC is naked.[/color][/b]
+By design. An NPC dressed by Livery wears only the items you selected, plus gear you can see in their inventory. Their own clothes stay off.
+To keep them dressed, open Livery on them while they wear their clothes and the wig, and keep all of it selected.
 
 [b][color=#a7c17b]My Sleep outfit never goes on.[/color][/b]
 The game's own beds just pass the time. It goes on with a mod that actually puts you into bed.

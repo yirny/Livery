@@ -138,12 +138,12 @@ makes that sort the one every page's list starts in when the window opens, writt
   them, then `Remove` (tooltip `Remove them from #{Outfit}.`), `Keep` (tooltip `Keep them until
   the plugin is enabled again.`) and `Back` (Escape). Remove or Keep goes on to the path's own
   confirmation, which hands the choice over (`SaveRequest::removeMissing`, the `removeMissing`
-  of `Request::onApply`; `Library::Update` drops the pieces with Remove); Back returns to the
+  of `Request::onUpdateWorn`; `Library::Update` drops the pieces with Remove); Back returns to the
   page, writing nothing. The choice is not remembered. The paths: the Wardrobe page's Save
   (before `Save changes?`), its Apply with unsaved edits (before the items-not-carried alert),
   the unsaved-changes alert's Save Changes (after the alert, whose leave Back calls off; Save's
   popup that may follow does not ask again, nor does that popup's Apply), the Save page's
-  Update (before `Replace items?`) and the Dress page's Apply popup's Update (after it; Back
+  Update (before `Replace items?`) and the Dress page's Update (before its write; Back
   returns to the Dress page). HUD: Keep `kHudUpdatedUnloaded` (`... stay in it.`), Remove
   `kHudUpdated`. Chests are not asked about (autosave, no confirmation).
 - The order and the situation mark text are computed when the list is refreshed, never per
@@ -167,9 +167,9 @@ makes that sort the one every page's list starts in when the window opens, writt
   is ticked (`Request::offersWardrobe`). The Load page lists the outfits and the selected one's
   details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
-  returns with the ticks unchanged (its chest mode: docs/chest-ui.md). The buttons are `Apply` (dressed form before its label), `Save to Wardrobe...` (wardrobe), `Exit`.
+  returns with the ticks unchanged (its chest mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group), `Save to Wardrobe...` (wardrobe), `Exit`.
 - Tooltips on hover while enabled; a greyed button shows its reason instead:
-  - Apply: `Dress #{Name} in the selected items.`; with a piece under `#{Player}'s Inventory` ticked, a second line: `Items from your inventory move to #{Name}.` (or `#{Name} gets a new copy of each item from your inventory; yours stay with you.`).
+  - Update: `Update #{Outfit} with the equipped items.`, the outfit's icon and name in the emphasis colour; greyed: `No outfit to update.`, `Select at least one item.`, the NPC-only item's line, or `No changes to save.` (docs/realtime-dress.md).
   - Save to Wardrobe...: `Save the selected items as a new outfit, or into an existing one.`
   - Exit: none.
 - `Restore Outfit (?)`, while Livery dresses the actor, sits at the right end of the Live
@@ -178,15 +178,10 @@ makes that sort the one every page's list starts in when the window opens, writt
   shows the help. A click asks `Restore #{Name}'s original outfit?` / `Their situational
   outfits are cleared too.` with `Restore` / `Cancel`.
 - The `Player's Inventory` heading ends in a `(?)`; the tooltip shows while the mouse
-  is over that mark alone: `"Apply" moves the selected items from your inventory to #{Name}.`
-  (or `"Apply" gives #{Name} a new copy of each selected item; yours stay with you.`), then
+  is over that mark alone: `Selected items move to #{Name} as you leave this page.`
+  (or `#{Name} gets a new copy of each selected item; yours stay with you.`), then
   `Quest items are not listed.` or, with ProtectFavorites, `Quest items and your favorites
   are not listed.`
-- The Apply popup's `Apply Only (?)` help: `Dresses #{Name} in the selected items without adding
-  them to the Wardrobe.`, then `"X" is no longer #{Name}'s Town outfit, but stays in the
-  Wardrobe.` (`... default outfit ...` for the Default); not offered while the outfit is picked
-  from a random row (situation-management-ui.md §1). A button
-  with a `(?)` (the Apply popup's `Apply Only`) draws it inside its frame.
 - Vanilla and Nordic draw text fields and dropdowns underlined, not framed. A text field has
   a grey pen at its right end, white while the field or the pen is hovered or the field is
   being typed in; a click on the pen starts typing, so the click area is the field's. A
@@ -365,9 +360,9 @@ makes that sort the one every page's list starts in when the window opens, writt
     selected (found by id), and the captured actor is redressed when they wear it (§6).
   - Apply to #{Name}: changes what the actor wears now. The outfit goes to one row in one
     `Assignments::Change`, its unticked pieces left off there (none unticked: all its items),
-    the window staying open as after the Dress page's Apply (§6); nothing moves from the
+    the window staying open (§6); nothing moves from the
     player's inventory. The Save page's Create and Apply always gives every item. The row, from `Request::wornFor` (what
-    `Request::wornOutfit`, or a row's items not in the Wardrobe, is worn for):
+    `Request::wornOutfit`, or the Default's items not in the Wardrobe, is worn for):
     - They wear another library outfit for a situation now: a popup (`Apply outfit?`) says
       so, `#{Name} is wearing B for Town.` (random on: `#{Name} is wearing B, one of their
       Town outfits.`), and asks: random off `Make A their new Town outfit?` (B leaves the
@@ -381,9 +376,6 @@ makes that sort the one every page's list starts in when the window opens, writt
       current situational outfit stays equipped.` (`Sets "A" as #{Name}'s default outfit, replacing
       "C". ...` when it replaces the Default's), and `Your changes are saved first.` with
       library edits (a tooltip: the names quoted).
-    - They wear a situation's items not in the Wardrobe now: that popup, B being `items that
-      are not a saved outfit` (never `one of their Town outfits`), and `This replaces items that
-      are not a saved outfit.` after the question; Yes drops the items from that row.
     - They wear it for a situation now: that row, dressed again.
     - Else (the Default, nothing of Livery's, or a situation removed since): the Default.
     - A layer (the tick as edited) goes to a row as its layer, over the row's outfit, and
@@ -493,7 +485,7 @@ adds them (an NPC gets a copy of a piece they lack); nothing moves from the play
 inventory. Not worn now: nothing, since every row reads its outfit from the library each
 time it goes on. Remove: §5.
 
-An Apply (the Dress page's, Apply to #{Name}, Save and Apply, the Save page's Create and
+An Apply (Apply to #{Name}, Save and Apply, the Save page's Create and
 Apply) dresses the captured actor at once, Live Preview on or off, as above, and the window
 stays on its page, the Save page going back to the Dress page as after each of its saves
 (docs/ui-redesign.md §4); with Live Preview on the preview begins again on what they wear

@@ -44,12 +44,12 @@ By default you can dress your followers and spouse, and save what your friends w
 ### Dress a follower or your spouse
 
 1. Open Livery on the NPC.
-2. Select the items you want them to wear. Selecting an item deselects those on the same body slot.
-3. **Apply**, then **Exit**.
+2. Select the items you want them to wear. They change at once; selecting an item deselects those on the same body slot.
+3. **Exit**.
 
-**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC at Apply, enchantments and tempering included.
+**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC as you leave the page, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
 
-Items Livery put on stay on: the NPC no longer swaps them for better armor you give them. Give them an enchanted or more tempered copy of an item they wear, and they put it on as the trade menu closes. An NPC Livery dresses wears only the items in the outfit you applied and gear you can see in their inventory, so apply the whole look at once: a wig on its own leaves them in nothing but the wig. **Restore Outfit** gives them back their own clothes.
+Items Livery put on stay on: the NPC no longer swaps them for better armor you give them. Give them an enchanted or more tempered copy of an item they wear, and they put it on as the trade menu closes. An NPC Livery dresses wears only the items you selected and gear you can see in their inventory, so select the whole look: a wig on its own leaves them in nothing but the wig. **Restore Outfit** gives them back their own clothes.
 
 ### Save an outfit
 
@@ -109,7 +109,7 @@ Turn on **Enable chests** in the settings first.
 
 1. Pick the **Chests** tab, press **Create New Chest...** and name it.
 2. Click items from your inventory or the NPC's to put them in. **Add from Wardrobe...** puts in a whole outfit.
-3. When dressing, press **Add from Chest...**, select the chest, **Load**. Select the items you want, then **Apply**.
+3. When dressing, press **Add from Chest...**, select the chest, **Load**. Select the items you want.
 
 A chest can hold several items for one body slot, such as the variants of one armor. It is never worn or given to a situation.
 
@@ -155,7 +155,7 @@ Settings live in `Data\SKSE\Plugins\Livery.ini`, created with defaults on first 
 | `Window`     | `OutfitSortDescending` | `0`              | `1` reverses that order.                                                                                                                                                                                                         |
 | `Window`     | `ItemSort`             | `Name`           | How the item lists are sorted: `Name`, `Type` or `Slot`, saved the same way. Without `ShowSlotColumn`, and in an outfit's details, `Slot` sorts by name.                                                                         |
 | `Window`     | `ItemSortDescending`   | `0`              | `1` reverses that order.                                                                                                                                                                                                         |
-| `Transfer`   | `MoveFromPlayer`       | `1`              | `1`: Apply moves the selected items of that list to the NPC; `0` gives the NPC new copies.                                                                                                                                       |
+| `Transfer`   | `MoveFromPlayer`       | `1`              | `1`: items selected from that list move to the NPC; `0` gives the NPC new copies.                                                                                                                                                |
 | `Transfer`   | `ProtectFavorites`     | `1`              | `1` leaves your favorites out of that list.                                                                                                                                                                                      |
 | `Situations` | `NotifyChanges`        | `0`              | `1` shows a HUD message when a character changes outfit because a situation began or ended.                                                                                                                                      |
 | `Uninstall`  | `ReleaseEveryone`      | `0`              | `1` releases everyone at every save load, to uninstall without SKSE Menu Framework (see [Uninstall](#uninstall)); not on the settings page.                                                                                      |

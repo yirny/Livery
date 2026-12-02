@@ -35,7 +35,7 @@ namespace OutfitPreview
 	void Show(const std::vector<RE::TESObjectARMO*>& pieces);
 
 	// After the engine's worn-gear pass on this NPC (OwnOutfitGuard), whose
-	// best-armor step can put on armor the preview does not show (a hat Apply
+	// best-armor step can put on armor the preview does not show (a hat the ticks
 	// took off, their outfit boots): when the preview shows them, dresses them
 	// in its pieces again, which takes that armor off. Returns whether the
 	// preview shows them; false leaves them to Assignments.

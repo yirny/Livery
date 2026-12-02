@@ -100,8 +100,8 @@
 	X(kGroupInventory, "Inventory")                                                                                                                      \
 	X(kGroupPlayerInventory, "{0}'s Inventory")                                                                                                          \
 	X(kPlayer, "Player")                                                                                                                                 \
-	X(kPlayerHelpMove, "\"Apply\" moves the selected items from your inventory to {0}.")                                                                 \
-	X(kPlayerHelpCopy, "\"Apply\" gives {0} a new copy of each selected item; yours stay with you.")                                                     \
+	X(kPlayerHelpMove, "Selected items move to {0} as you leave this page.")                                                                             \
+	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                \
 	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                               \
 	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                   \
 	X(kItemsSelected, "{0} of {1} items selected")                                                                                                       \
@@ -286,7 +286,6 @@
 	X(kDefaultConditions, "Worn where no situation applies,\nand in combat.")                                                                                                                                                                        \
 	X(kDefaultHasItems, "The Default has items that are not a saved outfit.")                                                                                                                                                                        \
 	X(kReplaceThemWith, "Replace them with {0}?")                                                                                                                                                                                                    \
-	X(kItemsNotInWardrobe, "Items not in the Wardrobe")                                                                                                                                                                                              \
 	X(kOutfitAllCarriedHint, "All items in this outfit are in your inventory.")                                                                                                                                                                      \
 	X(kOutfitNotCarriedHint, "Some items in this outfit aren't in your inventory.\nWith \"Dress yourself from inventory only\" on, they won't be equipped.")                                                                                         \
 	X(kOutfitNoneCarriedHint, "None of this outfit's items are in your inventory.\nWith \"Dress yourself from inventory only\" on, nothing will be equipped.")                                                                                       \
@@ -792,7 +791,6 @@
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
-	X(kHudItemsNotInWardrobe, "items not in the Wardrobe")                                                           \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
 	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \
@@ -884,7 +882,7 @@
 	X(kSetNpcReaction, "NPC reaction")                                                                                                                                                                                                                                                                       \
 	X(kSetNpcReactionTip, "With Live Preview on, the NPC turns toward you and greets you when the window opens.")                                                                                                                                                                                            \
 	X(kSetTransfer, "Transfer items to NPCs")                                                                                                                                                                                                                                                                \
-	X(kSetTransferTip, "On Apply, transfers items from your inventory to the NPC, preserving enchantments and tempering.\n\nOff: the NPC receives plain copies, and you keep yours.")                                                                                                                        \
+	X(kSetTransferTip, "Moves the items you select from your inventory to the NPC, preserving enchantments and tempering.\n\nOff: the NPC receives plain copies, and you keep yours.")                                                                                                                       \
 	X(kSetInventoryOnly, "Dress yourself from inventory only")                                                                                                                                                                                                                                               \
 	X(kSetInventoryOnlyTip, "Dressing yourself uses only items you carry.\nNPCs always get what they need, but you can't take those items from them.\n\nOff: missing items are created in your inventory for free, which can break game balance.\nKeeping this on is strongly recommended.")                 \
 	X(kSetLivePreviewOnOpen, "Live Preview on open")                                                                                                                                                                                                                                                         \

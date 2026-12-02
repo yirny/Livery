@@ -205,7 +205,7 @@ namespace
 		{ kWindowSection, kItemSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
 		{ kTransferSection, kMoveFromPlayerKey, L"1",
-			L"1 = Apply on an NPC transfers the selected items from your inventory, enchantments and tempering included.\n"
+			L"1 = items you select from your inventory move to the NPC, enchantments and tempering included.\n"
 			L"0 = the NPC gets plain copies and you keep yours." },
 		{ kTransferSection, kProtectFavoritesKey, L"1",
 			L"1 = your inventory list in an NPC's window leaves out your favorites. Quest items are always left out." },
@@ -1361,7 +1361,7 @@ namespace
 
 		SettingGap();
 
-		// Takes effect at the next Apply.
+		// Takes effect as the next ticks go on.
 		bool moveFromPlayer = g_moveFromPlayer.load();
 		if (ImGuiMCP::Checkbox(PageText(Text::kSetTransfer), &moveFromPlayer)) {
 			g_moveFromPlayer = moveFromPlayer;

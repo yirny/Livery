@@ -641,7 +641,7 @@ namespace CaptureWindow::Internal
 		return ticked;
 	}
 
-	// The Dress page's ticks, which Save and Apply act on.
+	// The Dress page's ticks, which dress the actor and which Save to Wardrobe... saves.
 	std::vector<std::size_t> TickedPieces(const State& a_state)
 	{
 		return Ticked(a_state, InventoryPieces(a_state));
@@ -653,7 +653,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Whether a group target's Dress page ticks, which give the group nothing
-	// (docs/memo-realtime-dress.md), changed from those shown (State::appliedTicks): Exit or a
+	// (docs/realtime-dress.md), changed from those shown (State::appliedTicks): Exit or a
 	// switch of the target asks to discard them first then, from any page. Never for an actor,
 	// whose ticks go on as the window leaves them (Request::onDressTicks).
 	bool HasUnappliedTicks(const State& a_state)
@@ -1755,7 +1755,7 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The Dress page's ticks Reset gives (docs/memo-realtime-dress.md): the listed pieces of the
+	// The Dress page's ticks Reset gives (docs/realtime-dress.md): the listed pieces of the
 	// library outfit they wear and of the layer over it, as they are worn together (LayeredOver);
 	// nullopt where Reset is not offered: another list, ticks that do not dress the actor
 	// (Request::onDressTicks), no library outfit as their base, or those ticks already.
@@ -1796,7 +1796,7 @@ namespace CaptureWindow::Internal
 
 	// A group's heading inside the list: greyed, in the label font, left of the names, its icon
 	// first (GroupIcon). The player's group explains, on hover of its "(?)" or with the heading
-	// in the keyboard focus, what Apply does with its pieces and what it leaves out. The worn
+	// in the keyboard focus, what becomes of its pieces ticked and what it leaves out. The worn
 	// outfit's ends in Reset while `a_reset` (ResetTicks) offers it, which names the outfit on
 	// hover. Returns true when Reset is clicked.
 	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset)
@@ -2174,7 +2174,7 @@ namespace CaptureWindow::Internal
 		return layer >= 0 ? OutfitAt(a_state, layer).pieces : none;
 	}
 
-	// `a_pieces` less the pieces of the layer they wear: what Apply takes as their outfit.
+	// `a_pieces` less the pieces of the layer they wear: what Update takes as their outfit.
 	std::vector<std::size_t> WithoutLayer(const State& a_state, std::vector<std::size_t> a_pieces)
 	{
 		const auto& layer = WornLayerPieces(a_state);
@@ -2265,7 +2265,7 @@ namespace CaptureWindow::Internal
 	// Update (DrawUpdateButton), Save to Wardrobe... and Exit centred below a gap; Save to
 	// Wardrobe... acts on the ticked pieces, so it needs at least one. Update shows where the
 	// ticks dress the actor (Request::onDressTicks): not on a group, which the ticks give nothing
-	// (docs/memo-realtime-dress.md), nor in a Save only window. `a_load`: Add from Wardrobe... or
+	// (docs/realtime-dress.md), nor in a Save only window. `a_load`: Add from Wardrobe... or
 	// Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
@@ -3514,7 +3514,7 @@ namespace CaptureWindow
 		}
 		const auto idOf = [&state](int a_index) { return a_index >= 0 ? OutfitAt(state, a_index).id : std::uint32_t{ 0 }; };
 		const auto previewed = idOf(state.previewedOutfit);
-		// A Create's new outfit is held as loaded, as Load holds one, so Apply gives it by id.
+		// A Create's new outfit is held as loaded, as Load holds one, so its items nobody carries stay listed.
 		const auto loaded = a_list.created != 0 ? a_list.created : idOf(state.loadedOutfit);
 		const auto chosen = idOf(state.chosenOutfit);
 		// A Duplicate's copy is selected in place of its source, as alike as it.

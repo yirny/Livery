@@ -325,7 +325,7 @@ namespace CaptureWindow
 		// `actorName` is its name, `assigned` its rows, and no one wears anything for it here, so a
 		// random row's die is no button, and an outfit's details opened from a row and the Wardrobe
 		// page's items have no ticks (a group's rows leave no item off). The Dress page's ticks give
-		// it nothing (docs/memo-realtime-dress.md); the Wardrobe page's Apply and Create and Apply
+		// it nothing (docs/realtime-dress.md); the Wardrobe page's Apply and Create and Apply
 		// give the Default (no outfit is worn for a group), and their popups name "this group".
 		bool groupTarget = false;
 		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
@@ -416,7 +416,7 @@ namespace CaptureWindow
 		// tab, or SetError().
 		std::function<void(const SaveRequest& save)> onSave;
 
-		// Run on the game thread for an actor target (docs/memo-realtime-dress.md), where the ticks
+		// Run on the game thread for an actor target (docs/realtime-dress.md), where the ticks
 		// dress the actor and the Dress page has no Apply: onDressTicks each time the Dress page's
 		// ticks change, with them, or nullopt once they are what the actor wears (a pick of
 		// `pieces`' `selected`, or the ticks of the last SetOutfits with OutfitList::actorPieces);

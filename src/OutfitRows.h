@@ -621,7 +621,7 @@ namespace OutfitRows
 	}
 
 	// A temporary change to what the actor's rows put on, made on the Dress page
-	// (docs/memo-realtime-dress.md): items worn over them and items of theirs left off for now.
+	// (docs/realtime-dress.md): items worn over them and items of theirs left off for now.
 	// It holds while a dressing puts on what it was made for, the same base row and outfit and
 	// the same layer row and layer (IsFor); a dressing of anything else drops it.
 	struct Adjustment

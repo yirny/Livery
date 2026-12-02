@@ -3,7 +3,7 @@
 // FILE MAP
 //   Library writes - SaveOutfit adds the outfit to Livery's library (Library); UpdateOutfit
 //                    replaces a confirmed existing outfit's pieces and name;
-//                    UpdateWornPieces only its pieces (the Apply popup's Update)
+//                    UpdateWornPieces only its pieces (the Dress page's Update)
 //   Preview        - the captured actor wears the ticked pieces, or the outfit selected on the
 //                    outfit pages, through OutfitPreview, while the window's Live Preview tick
 //                    is on; FreeCamera shows them, saving is off and an NPC is held where they
@@ -17,10 +17,10 @@
 //                    their pieces nobody carries), then open the window with the worn pieces ticked; the window's Save
 //                    writes the library, then Create and Apply gives the outfit a row (Assignments::Change)
 //                    and Update dresses the actor again when they wear it, with the window open
-//                    (DressCaptured), which shows the rebuilt list; Apply moves
-//                    the ticked pieces from the player's inventory to an NPC (Dressing::MoveFromPlayer)
-//                    and dresses them (Assignments) with the window open (DressCaptured), as
-//                    the Wardrobe page's Apply does; Restore goes to Assignments;
+//                    (DressCaptured), which shows the rebuilt list; the Dress page's ticks, as
+//                    they go on, move the ticked pieces from the player's inventory to an NPC
+//                    (Dressing::MoveFromPlayer) and dress them (Assignments::WearTicks);
+//                    Restore goes to Assignments;
 //                    the Wardrobe page's Save writes the library and redresses the actor when they
 //                    wear the outfit; its Duplicate writes the library only; its Remove writes the library, clears the outfit from the
 //                    assignments (Assignments::ForgetOutfit) and takes those wearing it for a
@@ -196,7 +196,7 @@ namespace
 		return std::nullopt;
 	}
 
-	// Contract: game thread; the user chose Update in the Apply popup for the library outfit
+	// Contract: game thread; the user pressed the Dress page's Update for the library outfit
 	// Livery has on the actor. Only its pieces change (`removeMissing` as UpdateOutfit takes it);
 	// its name stays.
 	// Returns an error message, or nullopt on success (HUD message shown).
@@ -301,7 +301,7 @@ namespace
 
 	// Wires the live preview into the window about to open. On the actor the window opens on (not
 	// `opening.away`) it begins at once and stays on while the window shows them, so the ticks
-	// dress them with Live Preview on or off (docs/memo-realtime-dress.md): the tick only lets the
+	// dress them with Live Preview on or off (docs/realtime-dress.md): the tick only lets the
 	// game run (PreviewWanted) or halts it. On a far actor's actor in view the tick under Live
 	// Preview starts and ends it (GreyFarPreview). While it is on, ticks change the pieces
 	// OutfitPreview dresses the actor in. When the preview cannot start, the window greys the tick
@@ -811,7 +811,7 @@ namespace
 	}
 
 	// The heading a piece of the library outfit `livery` or the layer `layer` they wear is listed
-	// under while they do not wear it (docs/memo-realtime-dress.md): an item the Dress page left off
+	// under while they do not wear it (docs/realtime-dress.md): an item the Dress page left off
 	// stays in view, unticked, carried or not. nullopt for armor of neither.
 	std::optional<CaptureWindow::PieceGroup> UnwornOutfitGroup(const RE::TESObjectARMO* armor, const Library::Outfit* livery, const Library::Outfit* layer)
 	{
@@ -1277,7 +1277,7 @@ namespace
 	std::function<void()> g_refreshCapturedWorn;
 
 	// The Dress page's ticks on the window's actor as it last handed them over
-	// (Request::onDressTicks, docs/memo-realtime-dress.md): the armor ticked, and those of it
+	// (Request::onDressTicks, docs/realtime-dress.md): the armor ticked, and those of it
 	// under Player's Inventory.
 	struct PendingTicks
 	{
@@ -2057,7 +2057,7 @@ namespace
 
 	// The Dress page's ticks, Update and Restore, and the line under the actor's name. The window
 	// shows an actor no Apply: the ticks dress them (onDressTicks, onDressCommit,
-	// docs/memo-realtime-dress.md), the player's items among them moved to an NPC first. The
+	// docs/realtime-dress.md), the player's items among them moved to an NPC first. The
 	// window stays open: they are dressed with no preview on (DressCaptured), and the Dress page
 	// follows what they wear. Restore, shown while Livery has pieces on them, ends what Livery
 	// chose for them; it closes the window first, so the preview has put back what they wore
@@ -2078,7 +2078,7 @@ namespace
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = DressesFromCarried(actor);
-		// The ticks dress them (docs/memo-realtime-dress.md): handed over as they change, and
+		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
 		// dressed in for real as the window leaves the Dress page for a tab, or leaves them
 		// (LeaveTarget); for an NPC whose 3D is not loaded they go on their rows for their next
 		// dressing (WearAwayTicks).
@@ -3084,7 +3084,7 @@ namespace
 	// `#{Name}'s Inventory` (the player's alone when they are the one), then the player's other
 	// armor; shows and saves the group's rows (AttachGroupRows); greys Live Preview and offers
 	// the preview on the actor in view only, as the group's member (Preview on #{Name},
-	// AttachMemberPreview). Apply, Create and Apply and the
+	// AttachMemberPreview). Create and Apply and the
 	// Wardrobe page's Apply give the group's Default (AttachGroupApply, AttachSave, AttachManage),
 	// Restore is hidden. The camera and the movement hold stay on the actor in view; nobody is
 	// dressed and nothing moves.

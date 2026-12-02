@@ -503,7 +503,7 @@ namespace
 	// --- API ------------------------------------------------------------------
 
 	// Contract: an NPC's model is rebuilt too while the game is halted (Live Preview off, which
-	// keeps the preview on: docs/memo-realtime-dress.md), as the halted game skips their actor update.
+	// keeps the preview on: docs/realtime-dress.md), as the halted game skips their actor update.
 	void Redress(RE::Actor& actor)
 	{
 		Dress(actor);

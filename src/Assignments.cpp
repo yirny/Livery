@@ -799,7 +799,7 @@ namespace
 	// What the rows put on for what they wear now (`worn`, `wornOutfit`, `layerRow`, `layer`), as
 	// Wear puts it together, without their adjustment: the base's armor and the layer's that
 	// LayerOver keeps. Under a layer over their own clothes (`overOwn`) their clothes count as the
-	// base, as the Dress page ticks them (docs/memo-realtime-dress.md).
+	// base, as the Dress page ticks them (docs/realtime-dress.md).
 	// Contract: game thread; no preview is on, so what they wear is what Livery left on them.
 	std::vector<RE::TESObjectARMO*> WornRowsArmor(const Assignment& a_assignment, RE::Actor& a_actor)
 	{
@@ -1143,8 +1143,8 @@ namespace
 	// an inventory reset, a script that took their items): the guard would keep their outfit
 	// items off and leave them naked, so their own clothes go back on, as Restore leaves them.
 	// The record keeps their rows: a situation row dresses them again at their next change of
-	// situation; with no row holding an outfit or random it ends (DropIfEmpty), and the next
-	// Apply dresses them.
+	// situation; with no row holding an outfit or random it ends (DropIfEmpty), and the window
+	// dresses them next.
 	// Contract: `a_assignment` is stale after this.
 	void ReturnToOwnClothes(Assignment& a_assignment, RE::Actor& a_actor)
 	{
