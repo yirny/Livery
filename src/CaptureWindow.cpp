@@ -1284,14 +1284,9 @@ namespace CaptureWindow::Internal
 			                Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
 		}
 		if (member) {
-			// Ticks changed since the last dressing or Apply: an Apply would make the actor the
-			// user's (Assignments' LeaveGroups), so the group's line goes. Its room stays, so the
-			// list does not move under the mouse. Ticks that dress them keep them a member
-			// (Request::onDressTicks).
-			const bool asApplied = request.onDressTicks || TickedPieces(a_state) == a_state.appliedTicks;
+			// The ticks keep them a member (Request::onDressTicks), so the group's line stays.
 			const auto line = SummaryRuns(summary);
-			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), line.Parts(), asApplied ? memberLine.Parts() : std::span<const Theme::SubtitleRun>{},
-				a_rowsWidth);
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), line.Parts(), memberLine.Parts(), a_rowsWidth);
 		}
 		return WithSummary(summary, [&](auto a_subtitle) { return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), a_subtitle, a_rowsWidth); });
 	}
