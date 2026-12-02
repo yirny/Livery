@@ -2436,7 +2436,7 @@ namespace
 		request.placeFacts = Situations::PlaceFacts(PlacesToTell(request.places));
 		// The rows are made at once, so the window shows them, and dressed for in one Refresh,
 		// at once, Live Preview on or off (RedressCaptured, the preview begun again on the
-		// outfit whose details show, else on what they wear). The row they wear, when random,
+		// outfit selected on the page, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
 		// random.
 		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {

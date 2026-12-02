@@ -278,8 +278,10 @@ namespace CaptureWindow::Internal
 		int                                   selected = -1;               // the one the Edit situation popup and Remove's popup are for: index into entries; -1 for none
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
-		std::uint32_t                         viewedOutfit = 0;            // the library outfit whose details the right pane shows, clicked in either pane; 0 for none
-		int                                   viewedRow = -1;              // the entry under whose heading it was clicked, whose row its piece list's ticks edit; -1 for the outfit list's (read only)
+		std::uint32_t                         viewedOutfit = 0;            // the library outfit selected in either list, on the preview and in the third column while that is open; 0 for none
+		bool                                  detailsOpen = false;         // the third column is open (a row's chevron): it shows `viewedOutfit`'s details
+		bool                                  detailsShown = false;        // that column is drawn this frame: set by Draw, which widens the window for it and keeps its left edge as it opens or closes
+		int                                   viewedRow = -1;              // the entry under whose heading it was selected, whose row its piece list's ticks edit; -1 for the outfit list's (read only)
 		bool                                  scrollToSelected = false;    // the Situation List scrolls to the selected heading on its next draw
 		int                                   nameEditing = -1;            // the entry whose name field is active: index into entries; -1 for none
 		ImGuiID                               nameField = 0;               // that field's ImGui ID
@@ -291,8 +293,8 @@ namespace CaptureWindow::Internal
 		// The Place or Spell row the Add place or Add spell popup adds to: index into the selected
 		// entry's rules.rows.
 		int formRow = -1;
-		// The Edit situation popup: the page's right pane's width and the gap between its
-		// columns, last drawn, which its columns take; the condition clicked in its Applies text
+		// The Edit situation popup: the width of a column of the page and the gap between two,
+		// last drawn, which its columns take; the condition clicked in its Applies text
 		// (index into the selected entry's rules.rows; -1 for none), lit from `editorFocusFrom`
 		// (ImGui::GetTime() seconds) and scrolled to while `editorScroll` frames remain, its
 		// height as last drawn; whether a popup was open over it at the end of the last frame (its
@@ -886,23 +888,30 @@ namespace CaptureWindow::Internal
 
 	// The outfit list under the browser. Returns the index into request.existingOutfits of the
 	// outfit clicked, or -1. `a_draggable`: the Situations page's list, whose rows have a grip
-	// and drag a copy of their outfit.
-	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false);
+	// and drag a copy of their outfit, and a chevron (OutfitChevron) whose click sets
+	// `*a_chevronClicked` to that index (-1 for none; null to ignore).
+	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr);
+
+	// The chevron of a Situations page outfit row (Theme::OutfitMarks::chevron): pointing left on
+	// the selected row (`a_selected`) while its details are open, which it closes; else right.
+	Theme::RowChevron OutfitChevron(const State& a_state, bool a_selected);
 
 	// One outfit of a list, `a_index` into request.existingOutfits, with its marks (the star of
 	// one chosen for a situation only with `a_situationMark`; on the Situations page the dot of how
 	// many of its items the player has, less `a_excluded`, the row's left off); `a_grip` places the
-	// drag grip. Returns true when clicked.
+	// drag grip, `a_chevron` the chevron after the marks, whose click sets `*a_chevronClicked`.
+	// Returns true when clicked.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped,
-		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
+		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
+		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
 	// DrawOutfitRow of `a_outfit`, Nothing (NothingOutfit) too, its situations as the browser
 	// words them `a_situations` (read only off the Situations page).
 	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
-		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
+		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
+		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
 
 	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as
-	// a one-row list whose grip drags a copy of it (OfferOutfitDrag; the Situations page only),
-	// `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
+	// a one-row list with no grip (the Situations page only), `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
 	// over their count line, which ends by screen Y `a_bottom`; the list scrolls when it needs
 	// more (one row shows at least). Returns true when `a_excluded` changed.
 	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom,
@@ -1158,9 +1167,9 @@ namespace CaptureWindow::Internal
 	// `a_outfit` by their edited names; "" for none.
 	std::string EditedSituationsText(const State& a_state, std::uint32_t a_outfit);
 
-	// The pieces of the outfit whose details show (SituationForm::viewedOutfit), less those its
-	// row leaves off when they were opened from a row that holds it, a layer's over what the
-	// actor wears now (OverWorn): what the preview shows. Empty with none showing.
+	// The pieces of the outfit selected (SituationForm::viewedOutfit), less those its row leaves
+	// off when it was selected under a row that holds it, a layer's over what the actor wears now
+	// (OverWorn): what the preview shows. Empty with none selected.
 	std::vector<std::size_t> ViewedOutfitPieces(const State& a_state);
 
 	// What the preview shows of the Wardrobe page's selected outfit: as edited, less its unticked
