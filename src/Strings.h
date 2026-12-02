@@ -581,15 +581,19 @@
 	X(kKindFaction, "Faction")                                                                                                                                                 \
 	X(kKindSex, "Sex")                                                                                                                                                         \
 	X(kKindRace, "Race")                                                                                                                                                       \
+	X(kKindLevel, "Level")                                                                                                                                                     \
 	X(kTipFaction, "Who the NPC works for or belongs to, such as the guards, a hold or a trade.")                                                                              \
+	X(kTipLevel, "The NPC's level when they come into view.")                                                                                                                  \
 	X(kSubjectNpc, "The NPC")                                                                                                                                                  \
 	X(kSubjectRace, "The race")                                                                                                                                                \
+	X(kSubjectLevel, "The level is")                                                                                                                                           \
 	X(kOperatorIn, "is in")                                                                                                                                                    \
 	X(kOperatorNotIn, "is not in")                                                                                                                                             \
 	X(kOperatorInAnyOf, "is in any of")                                                                                                                                        \
 	X(kOperatorInNoneOf, "is in none of")                                                                                                                                      \
 	X(kValueMale, "Male")                                                                                                                                                      \
 	X(kValueFemale, "Female")                                                                                                                                                  \
+	X(kLevelNoMax, "Max")                                                                                                                                                      \
 	X(kAddFaction, "Add Faction...")                                                                                                                                           \
 	X(kAddRace, "Add Race...")                                                                                                                                                 \
 	X(kRemoveThisFaction, "Remove this faction.")                                                                                                                              \

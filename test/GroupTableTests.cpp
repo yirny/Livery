@@ -179,8 +179,8 @@ TEST_CASE("Commoners, right under Everyone, leaves out the hostile factions, sol
 	for (auto& form : resolved.forms) {
 		form.formID = form.ref.localID;  // as if every plugin loaded at index 00
 	}
-	CHECK(GroupRules::Fits({ resolved }, true, 0, [](std::uint32_t) { return false; }));
-	CHECK_FALSE(GroupRules::Fits({ resolved }, true, 0, inGuards));
+	CHECK(GroupRules::Fits({ resolved }, true, 0, 1, [](std::uint32_t) { return false; }));
+	CHECK_FALSE(GroupRules::Fits({ resolved }, true, 0, 1, inGuards));
 }
 
 TEST_CASE("Every faction the presets hold is shipped with a label, each once", "[groups]")
