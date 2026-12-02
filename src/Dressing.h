@@ -55,8 +55,9 @@ namespace Dressing
 
 	// Puts `outfit` on them, per piece the instance they carry (enchanted, else the most
 	// tempered, else the one they wear, else plain), else a new plain copy when `addMissing`.
-	// A worn copy another mod locked stays. With `lock`, every piece gets PreventRemoval. Once
-	// a piece is on, worn armor outside the outfit comes off, except non-playable armor that is
+	// A piece sharing a body slot with one put on before it stays off. A worn copy another mod
+	// locked stays. With `lock`, every piece gets PreventRemoval. Once a piece is on, worn
+	// armor outside the outfit comes off, except non-playable armor that is
 	// no outfit item and pieces another mod locked; with Others::kKeep (a layer over their own
 	// clothes) it stays, but for what the engine takes off for a slot a piece filled; with
 	// Others::kTakeOffAll it comes off even when no piece is on (an empty `outfit` too). Every copy

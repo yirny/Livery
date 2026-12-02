@@ -356,9 +356,15 @@ namespace
 		}
 		const std::array<const std::vector<CopyKey>*, 3> known{ &worn, &g_snapshot.worn, &g_snapshot.added };
 		std::vector<CopyKey>                             chosen;
+		std::uint32_t                                    taken = 0;  // the body slots of the pieces on so far
 		for (auto* armor : g_pieces) {
 			const auto form = armor->GetFormID();
 			if (std::ranges::any_of(chosen, [form](const CopyKey& key) { return key.form == form; })) {
+				continue;
+			}
+			// As Dressing::Dress: a piece sharing a body slot with one put on before it stays off.
+			const auto slots = armor->GetSlotMask().underlying();
+			if ((slots & taken) != 0) {
 				continue;
 			}
 			std::optional<CopyKey> pick;
@@ -373,7 +379,7 @@ namespace
 					break;
 				}
 			}
-			if ((armor->GetSlotMask().underlying() & g_snapshot.lockedSlots) && !(pick && Contains(worn, *pick))) {
+			if ((slots & g_snapshot.lockedSlots) && !(pick && Contains(worn, *pick))) {
 				logger::info("Preview leaves armor {:08X} out: a piece another mod locked has its slot", form);
 				continue;
 			}
@@ -405,6 +411,7 @@ namespace
 			}
 			if (pick) {
 				chosen.push_back(*pick);
+				taken |= slots;
 			} else {
 				logger::warn("Preview could not put armor {:08X} on {:08X}", form, actor.GetFormID());
 			}
