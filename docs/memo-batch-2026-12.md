@@ -1,6 +1,6 @@
 # Improvement batch, December 2026 (plan)
 
-Decided 2026-12-01. Steps 1 to 8 are built on stacked branches, not checked in game yet. Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
+Decided 2026-12-01. Steps 1 to 8 are in main (merged 2026-12-02, built, checked in game in sessions 1 and 2). Each step is its own branch, needs the CLAUDE.md §1 approval (per file)
 before any edit, and ends with a build and `ctest`. Function names below are where the work
 starts; line numbers are left out because they move.
 Player-facing English below is approved wording; Japanese lines are written with each step.
