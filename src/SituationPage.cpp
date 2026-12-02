@@ -2556,12 +2556,16 @@ namespace CaptureWindow::Internal
 		// Contract: the handler writes situations.json first and changes no row for a refused
 		// or failed write (CLAUDE.md §2.1).
 		// A die's click on entry `a_entry`'s heading (DiceOf): the page's edits are saved with it,
-		// then that row's picks are made again and go on. An outfit's details close; one selected
-		// stays so, and the redress puts it on the preview again (SituationSave::previewPieces).
+		// then that row's picks are made again and go on. An outfit's details close and the outfit
+		// is deselected, without a preview of its own: the redress begins the preview again on
+		// what they wear.
 		void RequestReroll(State& a_state, std::size_t a_entry)
 		{
+			auto& form = a_state.situationForm;
 			EndNameEditing(a_state);
-			a_state.situationForm.detailsOpen = false;
+			form.viewedOutfit = 0;
+			form.viewedRow = -1;
+			form.detailsOpen = false;
 			RequestSituationsSave(a_state, a_state.request.situations[a_entry].situation);
 		}
 

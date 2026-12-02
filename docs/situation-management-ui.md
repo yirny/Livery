@@ -239,7 +239,7 @@ outfit for Town any more`.
   with it (Saving below), then puts on an outfit of the list picked anew by the chances
   (§1), the one worn included, never one at 0 (a row their layer is from draws the layer anew,
   none or the same one included; the die is lit for a row their base is from with two bases on its
-  list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close, and the preview shows the outfit selected, else what they wear. Else a click
+  list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close and the outfit is deselected, so the preview shows what they wear. Else a click
   there does nothing, the die stays grey, and hovering it shows the same first sentence, then
   why: `#{Name} is not wearing one of them now.` or `Add another to pick from.`
 - Random off, a heading shows the base it wears, then the layer over it; a row holding no
@@ -269,7 +269,7 @@ outfit for Town any more`.
 - An outfit row, here or in the outfit list, ends in a chevron after its marks
   (`OutfitMarks::chevron`, drawn as a heading's folded chevron: grey, lit while hovered, never
   faded), the marks moved left for it; its click area is a square of the row's height at the
-  row's right end, an item of its own that the keyboard and controller reach by Right from the
+  right end of the row's fills, on to the row's end where the list reaches past them, an item of its own that the keyboard and controller reach by Right from the
   row. `Nothing`'s rows keep its room empty (`RowChevron::kRoom`); the pieces line has none.
 - A click on an outfit row selects it and puts it on the preview, the details staying open
   (now on that outfit) or closed; a click on the outfit selected deselects it and closes the
@@ -310,16 +310,16 @@ Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 
 The second column always shows the outfit list. The third shows the selected outfit's
 details while it is open (§4: a chevron opens it): its chevron pointing left, Escape (once a
-search is cleared), a die's click, opening the Edit situation, New situation or Restore
-Presets popup close it and leave the outfit selected; a click on the outfit selected or
-leaving the page closes it and deselects the outfit. Nothing else does: a click on another
+search is cleared), opening the Edit situation, New situation or Restore Presets popup close
+it and leave the outfit selected; a click on the outfit selected, a die's click or leaving
+the page closes it and deselects the outfit. Nothing else does: a click on another
 outfit (the details follow it), a drag and its drop, a tick or sort of the details' pieces,
 the outfit list's search, sort and scroll, a save.
 
 The outfit list: the label `Outfit List (?)`, level with `Situation List (?)`, its help `Drag
 an outfit onto a situation to add it, or between outfits to set its position.` / `Drag it to
-another situation to move it, or back here to remove it.` / `Click an outfit to see its
-items.`, a line each; under it the shared outfit list (docs/outfit-management-ui.md §1) with
+another situation to move it, or back here to remove it.` / `Click an outfit to preview it,
+or its arrow to see its items.`, a line each; under it the shared outfit list (docs/outfit-management-ui.md §1) with
 its own search and sort, each row with the drag grip, and nothing under the list. Its star and
 Default marks (and the star's `For Town, Cold`) follow the page's edits, saved or not, at
 once; in the Situation List too, the Default mark does. `Nothing` comes first, whatever the
