@@ -140,7 +140,7 @@ namespace CaptureWindow::Internal
 			return false;
 		}
 
-		// A row differs from the actor's, or the Default's pieces were dropped.
+		// A row differs from the actor's, its pieces included.
 		bool RowsChanged(const State& a_state)
 		{
 			const auto& form = a_state.situationForm;
@@ -149,7 +149,7 @@ namespace CaptureWindow::Internal
 					return true;
 				}
 			}
-			return !form.entries.empty() && form.defaultPieces != a_state.request.assigned[0].pieces;
+			return false;
 		}
 
 		// Why the trimmed name `a_name` cannot be given to entry `a_entry` (nullopt for a new
@@ -247,8 +247,8 @@ namespace CaptureWindow::Internal
 				(std::max)(1.0f, kLineWidth * Theme::Scale()));
 		}
 
-		// Accepts the drag over the drop target just begun when it carries an outfit (the
-		// Default's pieces go only to the outfit list), with the line at `a_lineY` while it
+		// Accepts the drag over the drop target just begun when it carries an outfit (a row's
+		// pieces go only to the outfit list), with the line at `a_lineY` while it
 		// hovers, and ends the target. Returns the payload once dropped.
 		// Contract: right after a BeginDragDropTarget that returned true.
 		std::optional<OutfitPayload> AcceptOnSituation(float a_lineY)
@@ -284,8 +284,8 @@ namespace CaptureWindow::Internal
 		// items worn, with the default chance; from a situation moved, off its row first (its
 		// `chosen` 0 if it was that) with the items it left off there and its chance, which it
 		// keeps on the new row unless that has it already, its details following it; or within
-		// its own row reordered. An outfit made the Default's `chosen` drops its pieces, as
-		// Assignments does.
+		// its own row reordered. A base drops the row's pieces (OutfitRows::Place), as Assignments
+		// does.
 		void DropOnSituation(State& a_state, std::size_t a_target, std::size_t a_index, const OutfitPayload& a_payload)
 		{
 			auto&                      form = a_state.situationForm;
@@ -308,10 +308,6 @@ namespace CaptureWindow::Internal
 			}
 			if (moved && form.viewedOutfit == a_payload.outfit && form.viewedRow == a_payload.from) {
 				form.viewedRow = static_cast<int>(a_target);
-			}
-			// A base made the Default's `chosen` drops its pieces; a layer goes over them.
-			if (a_target == 0 && !row.random && !IsLayerOutfit(a_state, a_payload.outfit)) {
-				form.defaultPieces = false;
 			}
 			FollowViewedPieces(a_state, before);
 			ScheduleAutosave(a_state);
@@ -384,7 +380,7 @@ namespace CaptureWindow::Internal
 		}
 
 		// A drag from the Situation List dropped on the outfit list: the outfit leaves its row
-		// (its `chosen` 0 if it was that), or the Default's pieces go.
+		// (its `chosen` 0 if it was that), or the row's pieces go.
 		void DropOnOutfitList(State& a_state, const OutfitPayload& a_payload)
 		{
 			auto& form = a_state.situationForm;
@@ -392,12 +388,13 @@ namespace CaptureWindow::Internal
 				return;
 			}
 			ScheduleAutosave(a_state);
+			auto& row = form.entries[static_cast<std::size_t>(a_payload.from)].row;
 			if (a_payload.outfit == 0) {
-				form.defaultPieces = false;
+				row.pieces.clear();
 				return;
 			}
 			const auto before = ViewedOutfitPieces(a_state);
-			OutfitRows::Take(form.entries[static_cast<std::size_t>(a_payload.from)].row, a_payload.outfit);
+			OutfitRows::Take(row, a_payload.outfit);
 			FollowViewedPieces(a_state, before);
 		}
 
@@ -733,24 +730,23 @@ namespace CaptureWindow::Internal
 			return shown;
 		}
 
-		// The Default wears its pieces not in the wardrobe: it has them and holds no base, a
+		// Situation `a_entry` wears its pieces not in the Wardrobe: it has them and holds no base, a
 		// layer or not (random on: no base on its list).
 		bool ShowsPieces(const State& a_state, std::size_t a_entry)
 		{
-			const auto& form = a_state.situationForm;
-			if (a_entry != 0 || !form.defaultPieces) {
+			const auto& row = a_state.situationForm.entries[a_entry].row;
+			if (row.pieces.empty()) {
 				return false;
 			}
-			const auto& row = form.entries[0].row;
-			const auto  isLayer = [&a_state](std::uint32_t a_outfit) { return IsLayer(a_state, a_outfit); };
+			const auto isLayer = [&a_state](std::uint32_t a_outfit) { return IsLayer(a_state, a_outfit); };
 			if (row.random) {
 				return std::ranges::all_of(row.outfits, isLayer);
 			}
 			return OutfitRows::ChosenOf(row, false, isLayer) == 0;
 		}
 
-		// Something shows under situation `a_entry`'s heading: an outfit, or the Default's
-		// pieces. One with nothing wears nothing: its heading has a greyed name.
+		// Something shows under situation `a_entry`'s heading: an outfit, or its pieces. One with
+		// nothing wears nothing: its heading has a greyed name.
 		bool ShowsAnything(const State& a_state, std::size_t a_entry)
 		{
 			return OutfitRows::HoldsAny(a_state.situationForm.entries[a_entry].row) || ShowsPieces(a_state, a_entry);
@@ -785,7 +781,7 @@ namespace CaptureWindow::Internal
 
 		// The outfits situation `a_entry` shows, each with a grip, dragged to move it, and a drop
 		// place: before it on its upper half, after it on its lower half (random on; the front
-		// with it off). Before them, while the Default holds no base, its pieces line, which drags
+		// with it off). Before them, while the row holds no base, its pieces line, which drags
 		// to the outfit list and takes a drop at the front.
 		void DrawShownOutfits(State& a_state, std::size_t a_entry)
 		{
@@ -796,7 +792,7 @@ namespace CaptureWindow::Internal
 				DrawLineRow(kPiecesLine, Theme::Grip::kLine);
 				// The copy greyed as the line is.
 				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-				OfferOutfitDrag({ .from = 0 }, kPiecesLine, Theme::Grip::kLine, nullptr);
+				OfferOutfitDrag({ .from = static_cast<int>(a_entry) }, kPiecesLine, Theme::Grip::kLine, nullptr);
 				ImGui::PopStyleColor();
 				if (ImGui::BeginDragDropTarget()) {
 					if (const auto dropped = AcceptOnSituation(top)) {
@@ -1990,12 +1986,9 @@ namespace CaptureWindow::Internal
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
 			if (Theme::Checkbox(randomLabel.c_str(), &random)) {
 				QueueMenuSound(kFocusSound);
-				OutfitRows::SetRandom(entry.row, random, [&a_state](std::uint32_t a_outfit) { return IsLayerOutfit(a_state, a_outfit); });  // off keeps the last picks on
+				// Off keeps the last picks on; a base kept on drops the row's pieces, as a drop does.
+				OutfitRows::SetRandom(entry.row, random, [&a_state](std::uint32_t a_outfit) { return IsLayerOutfit(a_state, a_outfit); });
 				ScheduleAutosave(a_state);
-				// An outfit the Default wears with random off drops its pieces, as a drop does.
-				if (isDefault && !random && entry.row.chosen != 0) {
-					form.defaultPieces = false;
-				}
 			}
 			ImGui::SameLine();
 			ImGui::TextDisabled("(?)");
@@ -2516,7 +2509,6 @@ namespace CaptureWindow::Internal
 				for (std::size_t i = 0; i < form.entries.size(); ++i) {
 					save.rows.push_back({ .situation = request.situations[i].situation, .row = form.entries[i].row });
 				}
-				save.dropDefaultPieces = request.assigned[0].pieces && !form.defaultPieces;
 			}
 			if (IndexOfOutfit(a_state, form.viewedOutfit) >= 0) {
 				save.previewPieces = ViewedOutfitPieces(a_state);
@@ -2826,7 +2818,6 @@ namespace CaptureWindow::Internal
 			form.order.push_back(i);  // as saved: request.situations' order
 		}
 		form.neverWornStale = true;
-		form.defaultPieces = !request.assigned.empty() && request.assigned[0].pieces;
 		form.nameEditing = -1;
 		form.dragHover = -1;
 	}

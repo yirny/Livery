@@ -216,8 +216,12 @@ and stays on the Save page with its error.
   else, Apply asks nothing: X goes to the row it is worn for in one `Assignments::Change`,
   the unticked pieces left off there (`OutfitRows::Exclusion`, as the Wardrobe page's Apply
   leaves them; none unticked wears all its items). The library does not change.
-- Ticks that are exactly the loaded outfit's pieces ask nothing either: it goes to the Default,
-  as with no library outfit worn.
+- Ticks that are exactly the loaded outfit's pieces go to a row as the Wardrobe page's Apply
+  gives an outfit (docs/outfit-management-ui.md §4), after its popup when that asks first
+  (`ApplyAsksFirst`; `Request::onApply`'s `row`, `Assignments::Change`).
+- Other ticks become items not in the Wardrobe of the row the base they wear is from
+  (situation-management-ui.md §1 `pieces`; the Default for their own clothes). Over items or
+  their own clothes they go on at once.
 - Modal `Update X with the selected items?` when the ticks hold a piece X does not and are not
   exactly the loaded outfit. For a situation it adds `This is #{Name}'s Town outfit.`
   - `Update`: `Library::Update(X, pieces = ticks, name kept)`, after the Missing items popup
@@ -225,11 +229,16 @@ and stays on the Save page with its error.
     worn: then `Assign(ticks, X)`. Situation worn: the default is not touched; a forced
     redress puts the updated outfit on (`Assignments::Refresh`; `WearFor` only redresses on a
     change).
-  - `Apply Only`: `Assign(ticks, 0)`: the ticks become the Default's pieces, `chosen`
-    0, random off. Its `(?)`: the pieces become #{Name}'s Default without a
-    saved outfit, so editing the library does not change them; when a situation row holds an
-    outfit, it adds that the new Default takes effect when no situational outfit applies.
+  - `Apply Only`: random off on the row X is worn from, the ticks take X's place there as its
+    `pieces` (`OutfitRows::GivePieces`), X staying in the Wardrobe; its `(?)` says both. Random
+    on, they become the Default's pieces, `chosen` 0, random off; its `(?)` says so and, when a
+    situation row holds an outfit, that the new Default takes effect when no situational outfit
+    applies.
   - `Cancel`: back to the window.
+- Modal `Dress #{Name} in the selected items instead of Nothing?` over Nothing worn from a row
+  with random off, with `This is #{Name}'s Town outfit.` for a situation: `Apply Only (?)` as
+  above, `Save to Wardrobe...` (the Save page's Create tab) and `Cancel`. Over Nothing from a
+  random row the ticks become the Default's pieces at once.
 - While they wear a layer (`Request::wornLayer`, design.md §7 Layers), its items are listed
   under a heading of their own, `Layered Outfit ("<layer>")` (`PieceGroup::kLiveryLayer`), and Apply
   takes them apart from the rest (`LayerApplyOf`): the layer's items left unticked are left
@@ -254,4 +263,5 @@ and stays on the Save page with its error.
 
 Checks: no modal on a dressed NPC with one piece unticked, which comes off and stays unticked
 on the Wardrobe page; the modal with a piece of another outfit ticked; Update while a Town outfit is worn updates that outfit and the NPC wears it at once; Apply Only
-in a town changes nothing visible until the NPC leaves.
+on a Town outfit with random off dresses them in the ticks at once, and the Situations page shows
+Town's `Items not in the Wardrobe` line.

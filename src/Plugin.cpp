@@ -1398,14 +1398,33 @@ namespace
 		return std::nullopt;
 	}
 
+	// The row the Dress page's Apply gives items that are not a library outfit (Assignments::Assign's
+	// `a_row`, docs/design.md §2): the row the base they wear is from (`choices`, the Default for
+	// their own clothes or a situation removed since); nullopt while that base is an outfit or
+	// Nothing picked from a random row, whose Apply Only makes them the Default's.
+	std::optional<Situations::Situation> PiecesRow(const std::optional<Assignments::Choices>& choices)
+	{
+		using Situations::Situation;
+		if (!choices || !choices->dressed) {
+			return Situation::kDefault;
+		}
+		// As the window reads it (DirectApplyRow), so its popup said what this does.
+		const auto row = SituationStore::IsRemoved(choices->worn) ? Situation::kDefault : choices->worn;
+		if (choices->wornOutfit != 0 && choices->rows[OutfitRows::RowOf(row)].random) {
+			return std::nullopt;
+		}
+		return row;
+	}
+
 	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
-	// library outfit (0 for none), without the pieces that did not move (MovePlayerPieces).
-	// Returns whether they were dressed (Assignments::Assign).
+	// library outfit, or with `outfit` 0 as row `row`'s items (PiecesRow), without the pieces
+	// that did not move (MovePlayerPieces). Returns whether they were dressed (Assignments::Assign).
 	// Contract: game thread; no preview is on (DressCaptured, or the window closed).
-	bool AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit)
+	bool AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit,
+		std::optional<Situations::Situation> row)
 	{
 		std::erase_if(picked, [&notMoved](const RE::TESObjectARMO* armor) { return std::ranges::find(notMoved, armor) != notMoved.end(); });
-		return Assignments::Assign(target, picked, outfit);
+		return Assignments::Assign(target, picked, outfit, row);
 	}
 
 	// Moves `moving`, the pieces ticked under Player's Inventory, to the NPC, when
@@ -1452,7 +1471,7 @@ namespace
 		std::vector<CaptureWindow::RowAssignment> rows(offered.size() + 1);
 		if (choices) {
 			const auto shown = [&choices](Situations::Situation situation) { return OutfitRows::WithoutGone(choices->rows[OutfitRows::RowOf(situation)], InLibrary); };
-			rows[0] = { .row = shown(Situations::Situation::kDefault), .pieces = choices->defaultPieces };
+			rows[0] = { .row = shown(Situations::Situation::kDefault) };
 			for (std::size_t i = 0; i < offered.size(); ++i) {
 				rows[i + 1] = { .row = shown(offered[i]) };
 			}
@@ -1789,7 +1808,9 @@ namespace
 				Assignments::MarkPending(id);
 			}
 		} else {
-			Assignments::AssignAway(target, picked, outfit);
+			// Contract: a loaded outfit goes to the Default: the window offers them no situation
+			// (Request::wornFor is the Default's).
+			Assignments::AssignAway(target, picked, outfit, outfit == 0 ? PiecesRow(at ? std::optional{ at->choices } : std::nullopt) : std::nullopt);
 		}
 		return true;
 	}
@@ -2045,9 +2066,10 @@ namespace
 	}
 
 	// The window's Apply and Restore, and the line under the actor's name.
-	// Apply dresses them in the ticked pieces as their default, the player's as an NPC's,
+	// Apply dresses them in the ticked pieces as the items of the row the base they wear is from
+	// (PiecesRow), or the loaded outfit on the row its popup gave it, the player's as an NPC's,
 	// those the window lists under Player's Inventory moved to an NPC first (a piece
-	// Livery put on them while the window was open is listed as theirs); with Yes in its
+	// Livery put on them while the window was open is listed as theirs); with Update in its
 	// popup the worn library outfit takes the ticks before. Ticks that are all or some of the
 	// worn library outfit's items keep it on the row it is worn for, the unticked ones left
 	// off there (Assignments::Change with `excluded`). The window stays open: they are
@@ -2072,7 +2094,7 @@ namespace
 		request.carriedOnly = actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
 		request.onApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](const std::vector<std::size_t>& pieces,
 							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn, bool removeMissing,
-							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer) {
+							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer, std::optional<std::size_t> row) {
 			const auto target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
@@ -2123,16 +2145,22 @@ namespace
 					return;
 				}
 				// Only the layer's items changed, over what is no library outfit (their own
-				// clothes, the Default's items): nothing is made their Default.
+				// clothes, a row's items): nothing is made their Default.
 				if (layer.only || picked.empty()) {
 					if (layerChanged) {
 						Assignments::Refresh(*target, notMoved);
 					}
 					return;
 				}
+				// The loaded outfit goes to the row its Apply popup gave it, as the Wardrobe page's
+				// Apply gives one.
+				if (!updateWorn && outfit != 0 && row) {
+					Assignments::Change(*target, { .outfit = outfit, .assign = { RowSituation(*row) }, .leaveOut = notMoved });
+					return;
+				}
 				// A new Default waits for its turn under a situation's outfit, so nothing was
 				// dressed: the layer's change goes on now.
-				if (!AssignMoved(*target, picked, notMoved, outfit) && layerChanged) {
+				if (!AssignMoved(*target, picked, notMoved, outfit, outfit == 0 ? PiecesRow(current) : std::nullopt) && layerChanged) {
 					Assignments::Refresh(*target, notMoved);
 				}
 			};
@@ -2424,13 +2452,13 @@ namespace
 			if (target && unloaded) {
 				// No die is a button for them (Request::unloaded), so `reroll` is unset. The Dress page
 				// follows their Default as saved.
-				if (!save.rows.empty() && Assignments::SetRows(*target, RowsWith(actorID, save.rows), save.dropDefaultPieces)) {
+				if (!save.rows.empty() && Assignments::SetRows(*target, RowsWith(actorID, save.rows))) {
 					Assignments::MarkPending(actorID);
 					redressed = AwayActorPieces(*target, armors, offered);
 				}
 			} else if (target && (!save.rows.empty() || save.reroll)) {
 				auto picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
-				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows), save.dropDefaultPieces);
+				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows));
 				if (picks && save.reroll) {
 					picks = Assignments::PickAnother(actorID, *save.reroll);  // after SetRows, from the rows as saved
 				}
@@ -2572,7 +2600,7 @@ namespace
 			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
 		};
 		request.onApply = [give](const std::vector<std::size_t>&, const std::vector<std::size_t>&, std::uint32_t outfit, bool, bool, const std::vector<std::uint32_t>&,
-							  const CaptureWindow::LayerApply&) { give(outfit); };
+							  const CaptureWindow::LayerApply&, std::optional<std::size_t>) { give(outfit); };
 		request.onManageApply = [give](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) { give(outfit); };
 	}
 

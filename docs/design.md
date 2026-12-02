@@ -116,14 +116,21 @@ replaces it while the situation lasts, by the same steps: the worn pieces are re
 actor wears a library outfit and the ticks are all or some of its items and nothing else,
 Apply gives it the row it is worn for (`Assignments::Change`), the unticked ones left off
 there, as the Wardrobe page's Apply does, without asking and without a library write. Ticks
-that are exactly the outfit last loaded (Load, or the Save page's Create) give the Default
-that outfit without asking. When
-the ticks hold an item it does not have otherwise, Apply asks first: Update updates
-that outfit's pieces (`Library::Update`, name kept), then the Default
-gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the updated
-outfit with the Default untouched; Apply Only makes the ticks the Default's pieces,
-not a saved outfit, with `chosen` 0 and random off. The library write comes first; a
-failed one moves and assigns nothing.
+that are exactly the outfit last loaded (Load, or the Save page's Create) go to a row as the
+Wardrobe page's Apply gives an outfit, after its popup when that asks first (the situation
+they wear another outfit for now, or the outfit of its kind the Default holds named;
+`Assignments::Change`). Other ticks become items not in the Wardrobe (`OutfitRows::Row::pieces`)
+of the row the base they wear is from, the Default for their own clothes (`Assignments::Assign`
+with that row, Plugin.cpp `PiecesRow`): every base leaves that row's list and `chosen` is 0
+(`OutfitRows::GivePieces`); its layers and random flag stay. Over a library outfit Apply asks
+first: Update updates that outfit's pieces (`Library::Update`, name kept), then the Default
+gets the outfit, or, for a situation outfit, `Assignments::Refresh` dresses the updated outfit
+with the Default untouched; Apply Only gives the row the ticks, the outfit staying in the
+Wardrobe. Over Nothing it asks too: Apply Only, or Save to Wardrobe... (the Save page's Create
+tab). Over items or their own clothes the ticks go on at once. While the base is an outfit or
+Nothing picked from a random row, Apply Only, and an Apply over Nothing, make the ticks the
+Default's pieces instead, with `chosen` 0 and random off, its other outfits left on its list.
+The library write comes first; a failed one moves and assigns nothing.
 
 Never through `TESNPC::defaultOutfit` (DOFT): `Actor::SetDefaultOutfit` writes an NPC_
 change form into the save, a runtime 0xFF outfit does not survive a load,
@@ -500,7 +507,7 @@ would have to be kept in step).
 
 ## 5. Co-save
 
-Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1) and `PEND` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
+Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `PCES` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
 callback, cleared on revert; a record of another version is skipped with a log line. A
 situation is stored by its key (`Situations::Name`, the key `situations.json` uses): a
 length byte and its characters, so situations can be added or removed without a new
@@ -512,22 +519,22 @@ known rows, so the row returns once the file can be read again. `ForgetOutfit` t
 outfit off kept rows too, and a kept row then holding nothing goes.
 
 - Per assigned actor, the player included (FormID, fixed with `ResolveFormID`): the
-  library outfit the pieces on them are from (`wornOutfit`, 0 for none or the Default's
+  library outfit the pieces on them are from (`wornOutfit`, 0 for none or a row's
   pieces), the pieces Livery has on them, each as its instance key `(armor FormID,
   ExtraUniqueID baseID, uniqueID)` and two flags: Livery added the copy, Livery set its
   lock. NPCs are locked, the player never, so no per-actor lock flag is stored. Then the
   instance keys of their own copies Livery took off (§2 step 4), and those of their outfit
   copies Livery locked unworn (§2 Keeping the outfit on), each a count and the keys.
-- The Default's pieces: armor FormIDs not in the wardrobe, worn while the Default's row
-  wears no outfit (docs/situation-management-ui.md §1). Then the situation of the row the
+- The Default's pieces (`OutfitRows::Row::pieces`; a situation's are in `PCES`): armor FormIDs
+  not in the Wardrobe, worn while its row has no base (docs/situation-management-ui.md §1). Then the situation of the row the
   base is for, and the rows (`OutfitRows`): a count, and per row its situation, random,
   `chosen` and its library outfit ids. `wornOutfit` is the base; the layer's pieces are among
   the pieces, and the rest of the layer is in `LAYR`. Every row
   reads its outfit from the library each time it goes on; the window names the outfits
   from the ids. A row for a situation the session does not know is dropped with a log line,
   or kept as above.
-- A piece, own copy, locked outfit copy or Default piece whose plugin is gone is dropped at load, and an
-  assignment with nothing on the actor, no row (the Default's included) holding an outfit,
+- A piece, own copy, locked outfit copy or a row's piece whose plugin is gone is dropped at load, and an
+  assignment with nothing on the actor, no row (the Default's included) holding an outfit or pieces,
   no row random and no kept row (`IsEmpty`; a row holding an outfit none of whose items is loaded keeps it). Before that
   check, the row of a situation removed in `situations.json` (§4) is dropped, with a log
   line; pieces worn for it stay on until the poll's next dressing. A key whose
@@ -562,6 +569,13 @@ outfit off kept rows too, and a kept row then holding nothing goes.
   record of its own, so a Livery that does not know `PEND` skips it: they keep what they wear
   until their next change of situation. At load, after `ASGN`, an actor without an assignment
   is dropped.
+- `PCES`, written after `ASGN` while a situation's row has pieces (the Default's are in `ASGN`):
+  a count, and per entry the actor FormID, the row's situation and the armor FormIDs. A record
+  of its own, so a Livery that does not know `PCES` skips it: those rows hold nothing, and the
+  Default is worn there. At load, after `ASGN`, an entry for an actor without an assignment, a
+  row the session neither knows nor kept, the Default or a situation removed in
+  `situations.json` is dropped, and so is an armor form whose plugin is gone. A kept row is
+  read even when `ASGN` gives it nothing, since `PCES` may give it pieces.
 
 Per character and per save by construction. An export/import of assignment sets (JSON)
 can come later if sharing across characters is wanted.
@@ -671,8 +685,8 @@ those the user defines, in the window's order (docs/custom-situations.md §8,
 `Situations::Order()`), and the Default, what the window's Apply gives, worn where
 none of them applies. A row is a list of library outfit ids (Nothing among them, §2), a random flag, the base and the
 layer chosen and each outfit's selection chance (docs/situation-management-ui.md §1,
-`src/OutfitRows.h`); the Default also keeps
-pieces not in the wardrobe. Every row reads its outfit from the library each time it goes
+`src/OutfitRows.h`), and the items not in the Wardrobe it wears while it has no base
+(`Row::pieces`). Every row reads its outfit from the library each time it goes
 on. Each situation's name comes from `situations.json` (§4), a preset still named as installed
 shown in the chosen language (`SituationStore::Name`): the window and the HUD show it as a
 value of whole texts (`Wearing {0} for {1}{2}.`, `Wearing {0} as {1}{2}.` for the Default;
@@ -836,7 +850,7 @@ layer comes off when its situation ends, and a layer never goes over a layer.
   either is never put on, so `PutBackOn` at 3D load cannot put it back and push the other
   off. The items a row leaves off apply to the layer as to a base, before `LayerOver`. A layer
   whose pieces all stay off still counts as worn (the summary line and the HUD name it).
-- No base (no row has one, and the Default has no pieces): the layer goes over their own
+- No base (no row has one, nor pieces): the layer goes over their own
   clothes (`overOwn`). `LayerOver` reads as the base the armor they wear once their own pieces
   from before and then their outfit items, in the slots left free (`Dressing::PutOnOutfitItems`),
   are back on (`Dressing::WornArmor`), less Livery's pieces from before and the layer's own

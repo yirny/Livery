@@ -137,6 +137,10 @@
 	X(kApplyOnly, "Apply Only")                                                                                                                          \
 	X(kApplyOnlyHelp, "Sets the selected items as {0}'s default outfit without adding them to the Wardrobe.")                                            \
 	X(kApplyOnlyHelpSituations, "The new default outfit takes effect when no situational outfit applies.")                                               \
+	X(kApplyOnlyHelpRow, "Dresses {0} in the selected items without adding them to the Wardrobe.")                                                       \
+	X(kApplyOnlyReplacesFor, "{1} is no longer {0}'s {2} outfit, but stays in the Wardrobe.")                                                            \
+	X(kApplyOnlyReplacesDefault, "{1} is no longer {0}'s default outfit, but stays in the Wardrobe.")                                                    \
+	X(kApplyInsteadOf, "Dress {0} in the selected items instead of {1}?")                                                                                \
 	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                          \
 	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
 	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
@@ -774,6 +778,10 @@
 	X(kHudFallbackNotCarried, "you carry none of the items of {0} for {1}")                                          \
 	X(kHudFallbackRefusedYou, "none of the items of {0} for {1} could be put on you")                                \
 	X(kHudFallbackRefused, "none of the items of {0} for {1} could be put on {2}")                                   \
+	X(kHudFallbackItemsNotLoaded, "no item for {1} is loaded")                                                       \
+	X(kHudFallbackItemsNotCarried, "you carry none of the items for {1}")                                            \
+	X(kHudFallbackItemsRefusedYou, "none of the items for {1} could be put on you")                                  \
+	X(kHudFallbackItemsRefused, "none of the items for {1} could be put on {2}")                                     \
 	X(kHudFallbackAlone, "Livery: {0}")                                                                              \
 	X(kHudWillWearDefault, "Livery: {0} will wear these by default; dressed now.")                                   \
 	X(kHudWillWearDefaultFor, "Livery: {0} will wear these by default; dressed now for {1}.")                        \
@@ -785,6 +793,7 @@
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
+	X(kHudItemsNotInWardrobe, "items not in the Wardrobe")                                                           \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
 	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \

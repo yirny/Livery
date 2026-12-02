@@ -275,7 +275,6 @@ namespace CaptureWindow::Internal
 		// order edited.
 		std::vector<std::vector<std::size_t>> neverWornBy;
 		bool                                  neverWornStale = true;
-		bool                                  defaultPieces = false;       // the Default keeps its pieces not in the wardrobe
 		int                                   selected = -1;               // the one the Edit situation popup and Remove's popup are for: index into entries; -1 for none
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
@@ -646,7 +645,7 @@ namespace CaptureWindow::Internal
 	bool                                 HoldsOutfit(const State& a_state, std::size_t a_row, std::uint32_t a_outfit);
 	// Whether giving row `a_row` library outfit `a_outfit` (0 for one not saved yet), a layer
 	// with `a_layer`, replaces what it wears of that kind: random off, and another base chosen,
-	// or the Default's pieces with none; for a layer, another layer chosen.
+	// or the row's pieces with none; for a layer, another layer chosen.
 	bool        IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
 	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer);
 	// The `Layered outfit` tick with its "(?)" (docs/outfit-management-ui.md §4).

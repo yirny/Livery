@@ -184,7 +184,7 @@ polled.
 
 A member is an ordinary assignment (`Assignments.cpp`) with the keys of the groups they fit:
 its rows are those groups' rows merged (§5), with its own picks (`chosen`, `chosenLayer`) for a
-random row, its Default with no outfit is their own clothes (no `defaultPieces`), and the
+random row, its Default with no outfit is their own clothes (no row has `pieces`), and the
 situation poll, the locks, the death release and the trade filter treat it as any other. No HUD
 message tells of a member's dressings; the log does.
 

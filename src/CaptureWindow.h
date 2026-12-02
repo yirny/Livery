@@ -187,8 +187,7 @@ namespace CaptureWindow
 	// Default, or a situation.
 	struct RowAssignment
 	{
-		OutfitRows::Row row;
-		bool            pieces = false;  // the Default only: it has armor not in the wardrobe, worn while the row wears no outfit
+		OutfitRows::Row row;  // its items not in the Wardrobe included (OutfitRows::Row::pieces)
 	};
 
 	// A row of Request::assigned: the Default or a situation not removed, as situations.json
@@ -226,8 +225,7 @@ namespace CaptureWindow
 		// The situations of Request::situations after the Default, in the order the user left
 		// them, when it changed; else empty.
 		std::vector<Situations::Situation> order;
-		std::vector<RowEdit>               rows;                       // every row of Request::assigned when any changed, else empty
-		bool                               dropDefaultPieces = false;  // with `rows`: the Default's pieces not in the wardrobe go
+		std::vector<RowEdit>               rows;  // every row of Request::assigned when any changed, else empty
 		// The outfit whose details show, less the items the row they were opened from leaves
 		// off, as indices into Request::pieces: a preview begun again after the redress shows
 		// it; nullopt for what the actor wears then.
@@ -432,12 +430,14 @@ namespace CaptureWindow
 		// (SaveRequest::removeMissing); else `wornOutfit` when the ticks are all or some of its pieces and
 		// nothing else, `excluded` holding the armor (FormIDs) of those left unticked, which it
 		// is to leave off on the row it is worn for; else the outfit last loaded when the ticks
-		// are exactly its pieces, or 0. While they wear a layer (`wornLayer`), `pieces` and all of
+		// are exactly its pieces, with `row` the row of `assigned` it goes to (the Wardrobe page's
+		// Apply popup's choice; nullopt for a group, which gets its Default), or 0: the ticks
+		// become items not in the Wardrobe. While they wear a layer (`wornLayer`), `pieces` and all of
 		// that are the ticks less the layer's pieces, which may leave none, and `layer` says what
 		// the layer's ticks ask (LayerApply). The window stays open: it must end by calling
 		// SetOutfits(), with the actor's pieces as they are dressed now, or SetError().
 		std::function<void(const std::vector<std::size_t>& pieces, const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
-			bool removeMissing, const std::vector<std::uint32_t>& excluded, const LayerApply& layer)>
+			bool removeMissing, const std::vector<std::uint32_t>& excluded, const LayerApply& layer, std::optional<std::size_t> row)>
 			onApply;
 
 		// Runs on the game thread when the user presses Restore, shown while

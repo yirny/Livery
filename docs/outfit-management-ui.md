@@ -182,9 +182,12 @@ makes that sort the one every page's list starts in when the window opens, writt
   (or `"Apply" gives #{Name} a new copy of each selected item; yours stay with you.`), then
   `Quest items are not listed.` or, with ProtectFavorites, `Quest items and your favorites
   are not listed.`
-- The Apply popup's `Apply Only (?)` help: `Sets the selected items as #{Name}'s default outfit
-  without adding them to the Wardrobe.`, then, while a situation row of #{Name}
-  holds an outfit, `The new default outfit takes effect when no situational outfit applies.` A button
+- The Apply popup's `Apply Only (?)` help: `Dresses #{Name} in the selected items without adding
+  them to the Wardrobe.`, then `"X" is no longer #{Name}'s Town outfit, but stays in the
+  Wardrobe.` (`... default outfit ...` for the Default); while the outfit is picked from a random
+  row, `Sets the selected items as #{Name}'s default outfit without adding them to the Wardrobe.`,
+  then, while a situation row of #{Name} holds an outfit, `The new default outfit takes effect
+  when no situational outfit applies.` (situation-management-ui.md §1). A button
   with a `(?)` (the Apply popup's `Apply Only`) draws it inside its frame.
 - Vanilla and Nordic draw text fields and dropdowns underlined, not framed. A text field has
   a grey pen at its right end, white while the field or the pen is hovered or the field is

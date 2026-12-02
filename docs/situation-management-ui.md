@@ -25,8 +25,9 @@ Per actor, per row:
 - `chosenLayer`: the layer worn with random off over the base, 0 for none; with random on,
   the last layer picked (a draw of none leaves it). Always on `outfits` or 0. Which of the two
   an outfit is, is read from the library each time (design.md §7 Layers).
-- The Default only: `pieces`, armor not in the wardrobe (what `Assign(pieces, 0)` gives
-  today).
+- `pieces`: armor FormIDs not in the Wardrobe (`Items not in the Wardrobe`), worn while the
+  row has no base on it; a layer goes over them. A row never holds both: giving a base drops
+  them, and giving them takes every base off `outfits` (Changes below).
 - `excluded`: per outfit on `outfits`, the armor FormIDs it leaves off for this actor
   (`OutfitRows::Exclusion`; design.md §2). Set by Apply to #{Name} from the Wardrobe page's
   ticks and by the ticks of an outfit's details opened from the row (§5); the Dress
@@ -43,7 +44,7 @@ Per actor, per row:
 
 What a row wears (the base and the layer apart; design.md §7 Layers):
 
-- Random off: `chosen` and `chosenLayer`. The Default with no base chosen: its `pieces`.
+- Random off: `chosen` and `chosenLayer`. With no base chosen: its `pieces`.
 - Random on: one of `outfits`, picked when the actor starts wearing the row (the resolved
   row changes, edge-triggered as the poll is) and kept until it changes again; the record
   holds the picked id (`wornOutfit`, since `chosen` cannot tell it). The pick is in
@@ -51,23 +52,23 @@ What a row wears (the base and the layer apart; design.md §7 Layers):
   list's, so 200 is picked twice as often as 100 and 0 never; repeats are possible. A row
   with an outfit above 0 always wears one: the chances are ratios, never a chance of
   nothing. The bases are picked among the bases, the layers apart (a list whose layers are
-  all below 100 may wear none: design.md §7 Layers). The Default with no base on its list, or
-  every base at 0: its `pieces`.
-- A row *has a base* when it wears one by these rules (`OutfitRows::PicksBase`: a random row
-  needs a base above 0); `Situations::Applicable` is walked as today, the first row that has
-  one is worn, else the Default, else their own clothes. A pick worn stays on when its chance
+  all below 100 may wear none: design.md §7 Layers). With no base on its list, or every base
+  at 0: its `pieces`.
+- A row *has a base* when it wears one by these rules, or has `pieces` (`OutfitRows::PicksBase`:
+  a random row needs a base above 0); `Situations::Applicable` is walked as today, the first
+  row that has one is worn, else the Default, else their own clothes. A pick worn stays on when its chance
   is set to 0 while other bases of the row are above it; with every one at 0 the row is
   passed over at the next dressing. A random row with a layer on its list gives the layer at
   any chance, so layers all at 0 draw none and end the walk for a layer
   (`OutfitRows::PicksLayer`, design.md §7 Layers). `Situations::Evaluate` reads the conditions
-  of every row that holds an outfit (`OutfitRows::HoldsAny`).
+  of every row that holds an outfit or `pieces` (`OutfitRows::HoldsAny`).
 - A row *holds* an outfit when it is `chosen` or `chosenLayer` (random off) or on `outfits`
   (random on).
   "Holds" is what the outfit list's Situation headings and star mark, and Remove's popup
   show.
 
 Every row reads its outfit from the library each time it goes on, the Default included;
-only the Default's `pieces` are kept as given.
+only the rows' `pieces` are kept as given.
 
 Changes:
 
@@ -79,17 +80,26 @@ Changes:
   front (a drop: the drop place). Either way it is the one of its kind, with no question.
   Apply, Apply to #{Name} and Create and Apply then dress the actor; with random on and the row
   worn now, it is worn as the pick.
-- A library outfit made the Default's `chosen` with random off drops the Default's `pieces`.
+- A base given to a row, random on or off, drops its `pieces`; a layer goes over them.
 - Turning random off (`OutfitRows::SetRandom`) keeps `chosen` and `chosenLayer` on: the last
   picks worn, or the outfits chosen before random went on; with none, the first base and the
-  first layer of the list.
+  first layer of the list, but no base on a row with `pieces`. A base kept on drops them.
 - Taking an outfit off a row (a drag off it on the page; `OutfitRows::Take`) takes it off
   `outfits`; `chosen` or `chosenLayer` becomes 0 if it was that.
-- The Dress page's Apply popup: `Apply Only (?)`. The ticks
-  become the Default's `pieces`, `chosen` 0, random off; `outfits` stays, hidden. Its help:
-  `Sets the selected items as #{Name}'s default outfit without adding them to the Wardrobe.`,
-  then, while a situation row holds an outfit, `The new default outfit takes effect when no
-  situational outfit applies.`
+- Giving a row `pieces` (`OutfitRows::GivePieces`): every base leaves `outfits`, with the items
+  it left off and its chance, and `chosen` is 0; the layers and `random` stay. The Dress page's
+  Apply gives them to the row the base the actor wears is from, the Default for their own
+  clothes (design.md §2): over a library outfit by `Apply Only (?)` in its popup, whose help
+  reads `Dresses #{Name} in the selected items without adding them to the Wardrobe.`, then
+  `"X" is no longer #{Name}'s Town outfit, but stays in the Wardrobe.` (`... default outfit
+  ...` for the Default); over Nothing by `Apply Only (?)` in the popup `Dress #{Name} in the
+  selected items instead of Nothing?`, which offers `Save to Wardrobe...` too; over items or
+  their own clothes at once.
+- While the base is an outfit or Nothing picked from a random row, the Dress page's `Apply Only
+  (?)` and an Apply over Nothing make the ticks the Default's `pieces`, `chosen` 0, random off;
+  `outfits` stays, hidden. Its help: `Sets the selected items as #{Name}'s default outfit
+  without adding them to the Wardrobe.`, then, while a situation row holds an outfit, `The new
+  default outfit takes effect when no situational outfit applies.`
 - Remove (`Assignments::ForgetOutfit`): the outfit leaves every row's `outfits`; a `chosen`
   or `chosenLayer` that was it becomes 0, so an outfit hidden behind it is not worn. When this
   leaves the Default wearing nothing (random off: `chosen` was it; random on: it was the only
@@ -107,9 +117,9 @@ Changes:
 - A redress forced by a change (`Assignments::Change`, `Refresh`) keeps a random row's pick
   while it is still on the list, else picks again; a layer row's draw of none is kept too.
 
-The co-save keeps the rows in the `ASGN` record (version 6, situations by key), the
-items left off in `EXCL`, the selection chances in `CHNC` and `chosenLayer` in `LAYR`; the
-layout is in design.md §5.
+The co-save keeps the rows in the `ASGN` record (version 6, situations by key; the Default's
+`pieces` too), the items left off in `EXCL`, the selection chances in `CHNC`, `chosenLayer` in
+`LAYR` and the situations' `pieces` in `PCES`; the layout is in design.md §5.
 
 ## 2. Situation data
 
@@ -229,7 +239,7 @@ outfit for Town any more`.
   list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close, so the preview shows what they wear. Else a click
   there does nothing, the die stays grey, and hovering it shows the same first sentence, then
   why: `#{Name} is not wearing one of them now.` or `Add another to pick from.`
-- Random off, a heading shows the base it wears, then the layer over it; a Default holding no
+- Random off, a heading shows the base it wears, then the layer over it; a row holding no
   base shows its `Items not in the Wardrobe` line first, a layer or not. A drop replaces only
   the outfit of its own kind (§1).
 - Under a heading, its outfits as rows of the outfit list (name, the form marks but no
@@ -237,7 +247,7 @@ outfit for Town any more`.
   dots, in LabelText's grey at low alpha, here level with the headings' names (`Theme::Grip::kName`), in the right pane's
   outfit list where its fold headings' text starts, after the chevron (`kEdge`); the name
   starts 12px past the dots. Random on: every outfit on the list. Random off: `chosen`
-  only. A row that wears nothing shows nothing under its heading; the Default wearing its
+  only. A row that wears nothing shows nothing under its heading; a row wearing its
   `pieces` shows a `Items not in the Wardrobe` line with no grip; an id the library no longer
   has (another save's) shows nothing (§1).
 - While the player dresses from their inventory only (`Request::carriedOnly`), an outfit row
