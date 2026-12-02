@@ -448,16 +448,25 @@ namespace Dressing
 		}
 		// Contract: no InitInventoryIfRequired here. On an NPC who wears outfit items it took
 		// ExtraWorn off every outfit copy (seen in game), and PickInstance and TakeOffOthers read it.
-		const auto before = WornKeys(actor);
+		const auto    before = WornKeys(actor);
+		std::uint32_t taken = 0;  // the body slots of the pieces on so far
 		for (auto* armor : outfit) {
 			const auto wornAlready = [armor](const Piece& piece) { return piece.key.armor == armor->GetFormID(); };
 			if (!armor || std::ranges::any_of(result.worn, wornAlready)) {
+				continue;
+			}
+			// An outfit can hold two pieces on one slot: a piece of a plugin not loaded stays through
+			// an update and comes back with its plugin. The earlier one stays on; the engine would
+			// otherwise swap it out for the later one while it is still recorded as worn.
+			const auto slots = armor->GetSlotMask().underlying();
+			if ((slots & taken) != 0) {
 				continue;
 			}
 			Piece piece;
 			switch (PutOn(actor, *armor, lock, addMissing, *equipManager, piece)) {
 			case Outcome::kWorn:
 				result.worn.push_back(piece);
+				taken |= slots;
 				break;
 			case Outcome::kNotCarried:
 				result.notCarried.push_back(armor);

@@ -40,7 +40,10 @@ An outfit is a list of armor base forms. Dressing an actor in it:
    skips that slot, so better armor the player gives later stays in the inventory, as
    long as the NPC's own outfit items do not take the piece off first (Keeping the outfit
    on). A piece already worn gets the flag added directly (`ExtraDataList::Add(new
-   RE::ExtraCannotWear())` + `AddChange(kInventory)`), Tailor's way for wigs.
+   RE::ExtraCannotWear())` + `AddChange(kInventory)`), Tailor's way for wigs. A piece
+   sharing a body slot with one already put on stays off, in the outfit's order (an
+   outfit can hold two: a piece of a plugin not loaded stays through an update and comes
+   back with its plugin); the live preview does the same.
 4. Take off worn armor that is not part of the outfit, except non-playable armor and
    pieces another mod locked (a lock already on a worn piece is never claimed). A
    non-playable outfit item counts as clothing here and in every step that reads what the
