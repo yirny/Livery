@@ -2753,6 +2753,9 @@ namespace Assignments
 		const bool ownDefault = !dressed || (assignment->worn == Situation::kDefault && assignment->wornOutfit == 0 && assignment->layer == 0);
 		if (ownDefault && !member) {
 			if (!a_ticked.empty()) {
+				if (assignment) {
+					assignment->adjustment = {};  // the ticks are the Default's items whole
+				}
 				Assign(a_actor, a_ticked, 0, Situation::kDefault);
 				return;
 			}
