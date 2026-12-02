@@ -258,6 +258,19 @@ TEST_CASE("RestoreChanges names each situation that differs, under its name now"
 	At(table, Situation::kCastle).rules.rows.clear();
 	CHECK(SituationTable::RestoreChanges(table) ==
 		  Lines{ "Everyday: name reset", "Town: restored", "Castle: conditions reset", "Cottage: name reset", "Chill: name and conditions reset" });
+
+	// Unequip weapons has a line of its own, after the situation's other one; a removed preset has one line.
+	At(table, Situation::kTown).rules.unequipWeapons = true;
+	At(table, Situation::kCastle).rules.unequipWeapons = true;
+	At(table, Situation::kSleep).rules.unequipWeapons = true;
+	const auto lines = SituationTable::RestoreChanges(table);
+	CHECK(std::ranges::count(lines, "Town: restored") == 1);
+	CHECK(std::ranges::count(lines, "Town: Unequip weapons off") == 0);
+	CHECK(std::ranges::count(lines, "Sleep: Unequip weapons off") == 1);
+	const auto castle = std::ranges::find(lines, "Castle: conditions reset");
+	REQUIRE(castle != lines.end());
+	REQUIRE(castle + 1 != lines.end());
+	CHECK(*(castle + 1) == "Castle: Unequip weapons off");
 }
 
 namespace
@@ -467,7 +480,7 @@ TEST_CASE("Serialize writes version 3 only while a situation unequips weapons, a
 	SituationTable::Table read;
 	REQUIRE_FALSE(SituationTable::Parse(text, read));
 	CHECK(read == table);
-	CHECK(SituationTable::RestoreChanges(read) == Lines{ "Town: conditions reset" });
+	CHECK(SituationTable::RestoreChanges(read) == Lines{ "Town: Unequip weapons off" });
 
 	// A removed user's situation leaves the file, its flag with it.
 	At(table, Situation::kTown).rules.unequipWeapons = false;

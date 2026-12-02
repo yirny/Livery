@@ -427,10 +427,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   (`Theme::LineHelpLink`).
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
-  and a renamed or edited one gets its name and conditions back. Their order and nobody's
-  outfits change.` It always asks: `Restore the preset situations?`, then the changes (`Town: restored`,
-  `Home: name reset`, `Cold: conditions reset`, `Sleep: name and conditions reset`; Unequip
-  weapons and Allow during combat count as conditions and go back off); `Restore` / `Cancel`. The page's edits are
+  and a renamed or edited one gets its name and conditions back. Unequip weapons is turned
+  off. Their order and nobody's outfits change.` It always asks: `Restore the preset situations?`,
+  then the changes (`Town: restored`, `Home: name reset`, `Cold: conditions reset`,
+  `Sleep: name and conditions reset`, Allow during combat counting as a condition; an Unequip
+  weapons that is on has a line of its own after them, `Cold: Unequip weapons off`); `Restore` / `Cancel`. The page's edits are
   saved first, and a refused save opens no popup. Restore writes `situations.json` (a refused
   or failed write changes nothing and shows the error) and keeps the selection.
 - Saving: each edit (a drop, Random Outfit, a tick of an outfit's details, a selection
