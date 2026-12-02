@@ -1079,6 +1079,7 @@ namespace CaptureWindow::Internal
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
+		a_state.situationForm.detailsShown = false;  // so Draw keeps GoToPage's centre, not the left edge
 		const int target = a_leave.page == Page::kManage ? IndexOfOutfit(a_state, a_leave.manageOutfit) : -1;
 		if (target >= 0) {
 			// Contract: the Wardrobe page has no unsaved edits now: leaving it with any went through
@@ -4142,6 +4143,12 @@ namespace CaptureWindow
 		if (state.page == Page::kGroups) {
 			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
 		}
+		// The Situations page's outfit details: a third column as wide as the other two.
+		const bool details = state.page == Page::kSituations && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		if (details) {
+			const float gap = kColumnGap * Theme::Scale();
+			width += (width - ImGui::GetStyle().WindowPadding.x * 2.0f - gap) * 0.5f + gap;
+		}
 		if (state.page == Page::kCapture) {
 			width = (std::max)(width, CaptureButtonsWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {
@@ -4150,6 +4157,14 @@ namespace CaptureWindow
 		const bool tabs = HasTabs(state.page);
 		if (tabs) {
 			width += Theme::TabColumnWidth();  // the page keeps its own width beside the column
+		}
+		// That column opens and closes on the right: the window keeps its left edge, and its
+		// centre at the last height (PlaceWindow keeps it on the screen), so the row clicked stays
+		// under the mouse. The page reads `detailsShown` for its columns, as wide as this width.
+		if (details != state.situationForm.detailsShown) {
+			state.situationForm.detailsShown = details;
+			state.placeCentre = ImVec2(state.windowPos.x + width * 0.5f, state.windowPos.y + state.windowSize.y * 0.5f);
+			state.recentreFrames = kRecentreFrames;
 		}
 		const bool pinned = PlaceWindow(state, io, width);
 		// Width is fixed every frame; the height follows the content (a zero

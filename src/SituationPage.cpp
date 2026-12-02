@@ -17,17 +17,17 @@
 //                     folds, the die of the row worn puts on another of its outfits) over the
 //                     outfits it shows, the one worn now green, one met but outranked faint
 //                     green (CheckSituations), its Applies text with its conditions coloured
-//                     as a tooltip; a click on an outfit row of either pane shows its details
-//                     and puts it on the preview
+//                     as a tooltip; a click on an outfit row of either list shows its details
+//                     in a third column and puts it on the preview
 //   Condition editor - a situation's conditions (docs/custom-situations.md §7): per condition a
 //                     heading with its Remove and a row that reads as a sentence (whose state or
 //                     the subject, an operator dropdown and its values), places or spells under it
 //                     with a × each, the one clicked in the Applies text lit; Add Condition...,
 //                     Allow during combat. The dropdowns, the form list and the box are
 //                     ConditionParts.cpp's
-//   Right pane      - the outfit list with what a drag does under it; or an outfit's details with
-//                     Open in Wardrobe and Back, its pieces ticked as the row it was clicked under
-//                     wears them
+//   Right pane      - the outfit list; beside it, while an outfit is viewed, its details with
+//                     Open in Wardrobe, its pieces ticked as the row it was clicked under wears
+//                     them; a drag from the Situation List dropped on either takes it off
 //   Buttons, popups - New Situation..., Exit, Restore Presets (?); the New situation, Remove's and
 //                     Restore Presets' popups, each handing its write to the Request's handler;
 //                     the Edit situation popup (name, never worn, the Applies text with a link per
@@ -677,18 +677,21 @@ namespace CaptureWindow::Internal
 			EndHelpTooltip();
 		}
 
-		// Back from an outfit's details: the right pane shows what it showed before them, and
-		// the preview the Dress page's ticks again.
+		// An outfit's details close: their column goes (Draw narrows the window), and the preview
+		// shows the Dress page's ticks again. Nothing with none showing.
 		void CloseOutfitView(State& a_state)
 		{
+			if (a_state.situationForm.viewedOutfit == 0) {
+				return;
+			}
 			a_state.situationForm.viewedOutfit = 0;
 			a_state.situationForm.viewedRow = -1;
 			QueuePreview(a_state, TickedPieces(a_state));
 		}
 
-		// A click on an outfit row of either pane, under situation `a_row`'s heading or on the
-		// outfit list (-1): its details on the right and the outfit, less the items that row
-		// leaves off, on the preview; on the row whose details show, back, as Back does.
+		// A click on an outfit row of either list, under situation `a_row`'s heading or on the
+		// outfit list (-1): its details in the third column and the outfit, less the items that
+		// row leaves off, on the preview; on the row whose details show, they close.
 		void ViewOutfit(State& a_state, int a_index, int a_row)
 		{
 			auto&       form = a_state.situationForm;
@@ -761,9 +764,9 @@ namespace CaptureWindow::Internal
 		}
 
 		// The Situation List's height with every heading open, capped as ListHeight caps it, and
-		// at least to the bottom of the right pane with the outfit list, `a_top` (pixels) below
-		// the pane's top, so neither folding nor the right pane moves the buttons. An outfit's
-		// details may be taller, moving them (DrawOutfitView).
+		// at least to the bottom of the outfit list's column, `a_top` (pixels) below the
+		// column's top, so folding does not move the buttons. An outfit's details may be taller,
+		// moving them (DrawOutfitView).
 		// Contract: with no item spacing pushed.
 		float SituationListHeight(const State& a_state, float a_top)
 		{
@@ -1634,23 +1637,18 @@ namespace CaptureWindow::Internal
 
 		// --- Right pane: the outfit list --------------------------------------
 
-		// The right pane shows the details of the outfit clicked last (`a_viewed`, its index into
-		// request.existingOutfits, -1 for none) until Back; else, and while a drag from the
-		// Situation List is on, the outfit list.
-		bool ShowsOutfitView(int a_viewed)
+		// What the outfit list's column drew: its rect on the screen, and whether Escape cleared
+		// its search.
+		struct OutfitPane
 		{
-			const auto* dragged = DraggedOutfit();
-			return a_viewed >= 0 && !(dragged && dragged->from >= 0);
-		}
+			ImRect rect;
+			bool   escapeTaken = false;
+		};
 
 		// The Outfit List (?) label over the outfit list with its own search and sort, its rows
-		// dragged as copies and a click on one showing its details (`a_viewed`'s row selected). A
-		// drag from the Situation List dropped anywhere on it takes that outfit, or the Default's
-		// pieces, off its row. Returns whether Escape cleared the search.
-		bool DrawOutfitPane(State& a_state, int a_viewed)
+		// dragged as copies and a click on one showing its details (`a_viewed`'s row selected).
+		OutfitPane DrawOutfitPane(State& a_state, int a_viewed)
 		{
-			constexpr float kFrameWidth = 2.0f;  // pixels at 1080p, around the pane while a drop would take an outfit off
-
 			const ImVec2 top = ImGui::GetCursorScreenPos();
 			const float  width = ImGui::GetContentRegionAvail().x;
 			Theme::LabelText(Strings::Get(Text::kOutfitList));
@@ -1662,24 +1660,32 @@ namespace CaptureWindow::Internal
 			const int   clicked = DrawOutfitList(a_state, a_state.situationBrowser, a_viewed, true);
 			const float bottom = ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y;
 			a_state.situationForm.outfitPaneHeight = bottom - top.y;
-			const ImRect pane(top, ImVec2(top.x + width, bottom));
-			if (ImGui::BeginDragDropTargetCustom(pane, ImGui::GetID("outfitListDrop"))) {
-				const auto* dragged = DraggedOutfit();
-				if (dragged && dragged->from >= 0) {
-					if (const auto* payload = ImGui::AcceptDragDropPayload(kOutfitPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
-						ImGui::GetWindowDrawList()->AddRect(pane.Min, pane.Max, ImGui::GetColorU32(ImGuiCol_CheckMark), 0.0f, ImDrawFlags_None,
-							(std::max)(1.0f, kFrameWidth * Theme::Scale()));
-						if (payload->IsDelivery()) {
-							DropOnOutfitList(a_state, *static_cast<const OutfitPayload*>(payload->Data));
-						}
-					}
-				}
-				ImGui::EndDragDropTarget();
-			}
 			if (clicked >= 0) {
 				ViewOutfit(a_state, clicked, -1);  // DrawOutfitList played the focus sound
 			}
-			return controls.escapeTaken;
+			return { .rect = ImRect(top, ImVec2(top.x + width, bottom)), .escapeTaken = controls.escapeTaken };
+		}
+
+		// A drag from the Situation List dropped anywhere on `a_pane` (the outfit list's column,
+		// with the details' beside it) takes that outfit, or the row's pieces, off its row.
+		void AcceptTakeOff(State& a_state, const ImRect& a_pane)
+		{
+			constexpr float kFrameWidth = 2.0f;  // pixels at 1080p, around the pane while a drop would take an outfit off
+
+			if (!ImGui::BeginDragDropTargetCustom(a_pane, ImGui::GetID("outfitListDrop"))) {
+				return;
+			}
+			const auto* dragged = DraggedOutfit();
+			if (dragged && dragged->from >= 0) {
+				if (const auto* payload = ImGui::AcceptDragDropPayload(kOutfitPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
+					ImGui::GetWindowDrawList()->AddRect(a_pane.Min, a_pane.Max, ImGui::GetColorU32(ImGuiCol_CheckMark), 0.0f, ImDrawFlags_None,
+						(std::max)(1.0f, kFrameWidth * Theme::Scale()));
+					if (payload->IsDelivery()) {
+						DropOnOutfitList(a_state, *static_cast<const OutfitPayload*>(payload->Data));
+					}
+				}
+			}
+			ImGui::EndDragDropTarget();
 		}
 
 		// --- Edit situation: settings -----------------------------------------
@@ -2011,7 +2017,7 @@ namespace CaptureWindow::Internal
 		{
 			kNone,
 			kOpenWardrobe,
-			kBack
+			kClose
 		};
 
 		// The rows the page's edits give outfit `a_outfit`, named as the Wardrobe page's dropdown
@@ -2030,21 +2036,17 @@ namespace CaptureWindow::Internal
 		// The outfit clicked last (`a_viewed`, its index into request.existingOutfits) as Manage
 		// Wardrobe lays it out (DrawOutfitSummary), its rows as the page's edits have them, its
 		// pieces ticked as the row it was clicked under wears them, a tick an edit of that row
-		// (read only from the outfit list, or once the row lost it); then Open in Wardrobe and Back
-		// centred, one over the other when the pane leaves them no item spacing on either side,
-		// as far apart as buttons side by side are.
+		// (read only from the outfit list, or once the row lost it); then Open in Wardrobe centred.
 		// It grows with the pieces, moving the page's buttons when taller than the Situation
 		// List; its pieces' list scrolls only to keep the window within kMaxWindowHeightRatio of
-		// the screen, as every list does (ListBottom). Escape is Back, and sets `a_escapeTaken` so it is not also Exit.
-		// Contract: ShowsOutfitView is true; called at the top of the right pane.
+		// the screen, as every list does (ListBottom). Escape, unless the outfit list's search
+		// took it (`a_escapeTaken`), closes it, and sets `a_escapeTaken` so it is not also Exit.
+		// Contract: called at the top of the third column.
 		OutfitViewAction DrawOutfitView(State& a_state, int a_viewed, bool& a_escapeTaken)
 		{
-			const float     spacing = ImGui::GetStyle().ItemSpacing.x;
 			const RowButton open{ Strings::Get(Text::kOpenInWardrobe), Theme::HeadingIcon::kWardrobe };
-			const bool      stacked = ButtonRowWidth({ open, Strings::Get(Text::kBack) }) + spacing * 2.0f > ImGui::GetContentRegionAvail().x;
-			const float     buttonRow = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight() +
-			                            (stacked ? spacing + Theme::ButtonHeight() : 0.0f);  // under the pieces' list
-			const float     bottom = ListBottom();                                           // the view's lowest
+			const float     buttonRow = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight();  // under the pieces' list
+			const float     bottom = ListBottom();                                                                 // the view's lowest
 			ImGui::PushID("outfitView");
 			auto&      form = a_state.situationForm;
 			const auto edited = EditedRow(form);
@@ -2056,26 +2058,15 @@ namespace CaptureWindow::Internal
 				QueuePreview(a_state, ViewedOutfitPieces(a_state));
 				ScheduleAutosave(a_state);
 			}
-			if (stacked) {
-				BeginButtonRow({ open });
-			} else {
-				BeginButtonRow({ open, Strings::Get(Text::kBack) });
-			}
+			BeginButtonRow({ open });
 			const bool openWardrobe = Theme::Button(open.icon, open.label);
-			if (stacked) {
-				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + spacing - ImGui::GetStyle().ItemSpacing.y);
-				CentreButtonRow({ Strings::Get(Text::kBack) });
-			} else {
-				ImGui::SameLine();
-			}
-			const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-			const bool back = Theme::Button(Strings::Get(Text::kBack)) || escape;
+			const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 			ImGui::PopID();
 			a_escapeTaken = a_escapeTaken || escape;
 			if (openWardrobe) {
 				return OutfitViewAction::kOpenWardrobe;
 			}
-			return back ? OutfitViewAction::kBack : OutfitViewAction::kNone;
+			return escape ? OutfitViewAction::kClose : OutfitViewAction::kNone;
 		}
 
 		// --- Buttons, popups --------------------------------------------------
@@ -2650,7 +2641,7 @@ namespace CaptureWindow::Internal
 		// The Edit situation popup (docs/situation-management-ui.md §5, docs/custom-situations.md
 		// §7), centred as its height changes until dragged: `Edit` and the situation's name as its
 		// heading (the name as last entered, not while it is typed); the situation's settings
-		// (DrawSituationSettings) as wide as the page's right pane, and while the page offers the
+		// (DrawSituationSettings) as wide as a column of the page, and while the page offers the
 		// editor (Request::customSituations), for every situation but the Default, the conditions
 		// (DrawConditionsColumn) in a column of their own beside them, as wide as the editor's
 		// widest row (EditorContentWidth); then Done, with Remove Situation at the row's
@@ -2894,11 +2885,12 @@ namespace CaptureWindow::Internal
 		ImGui::EndDragDropSource();
 	}
 
-	// The Situation List on the left; on the right the outfit list or an outfit's details
-	// (ShowsOutfitView); a situation's settings in the Edit situation popup, opened by its
-	// heading's Edit. Every change is an edit, saved shortly after the last one, as the page is
-	// left, or once that popup closes; Remove and Restore Presets save them, then write after
-	// their popups. The preview shows the Dress page's ticks, or the outfit whose details show.
+	// The Situation List on the left, the outfit list beside it, and while an outfit is viewed
+	// its details in a third column (SituationForm::detailsShown); a situation's settings in the
+	// Edit situation popup, opened by its heading's Edit. The details close as a popup opens.
+	// Every change is an edit, saved shortly after the last one, as the page is left, or once
+	// that popup closes; Remove and Restore Presets save them, then write after their popups.
+	// The preview shows the Dress page's ticks, or the outfit whose details show.
 	void DrawSituationPage(State& a_state)
 	{
 		auto& form = a_state.situationForm;
@@ -2924,20 +2916,32 @@ namespace CaptureWindow::Internal
 		if (!a_state.request.situationsEnabled) {
 			DrawError(Strings::Get(Text::kSituationsDisabled));  // the rows stay editable but dress no one
 		}
-		if (BeginColumns("situations")) {
+		// The same table either way, so the columns' items keep their IDs (and the focus) as the
+		// third opens and closes.
+		const int columns = form.detailsShown ? 3 : 2;  // as Draw widened the window this frame
+		if (BeginColumns("situations", columns)) {
 			NextColumn();
 			list = DrawSituationList(a_state);
 			NextColumn();
 			ResetCellBaseline();
 			form.paneWidth = ImGui::GetContentRegionAvail().x;
-			form.columnGap = pageWidth - form.paneWidth * 2.0f;
-			const int viewed = IndexOfOutfit(a_state, form.viewedOutfit);  // after the Situation List, whose clicks change it
-			if (ShowsOutfitView(viewed)) {
-				outfitView = DrawOutfitView(a_state, viewed, escapeTaken);
-			} else {
-				escapeTaken = DrawOutfitPane(a_state, viewed);
+			form.columnGap = (pageWidth - form.paneWidth * static_cast<float>(columns)) / static_cast<float>(columns - 1);
+			const auto pane = DrawOutfitPane(a_state, IndexOfOutfit(a_state, form.viewedOutfit));  // after the Situation List, whose clicks change it
+			escapeTaken = pane.escapeTaken;
+			ImRect takeOff = pane.rect;
+			if (form.detailsShown) {
+				NextColumn();
+				ResetCellBaseline();
+				const ImVec2 top = ImGui::GetCursorScreenPos();
+				const float  width = ImGui::GetContentRegionAvail().x;
+				// None for a frame once a click closed them; they open a frame after the click.
+				if (const int viewed = IndexOfOutfit(a_state, form.viewedOutfit); viewed >= 0) {
+					outfitView = DrawOutfitView(a_state, viewed, escapeTaken);
+				}
+				takeOff.Add(ImVec2(top.x + width, ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y));
 			}
-			EndColumns();
+			AcceptTakeOff(a_state, takeOff);
+			EndColumns(columns);
 		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
@@ -2945,7 +2949,7 @@ namespace CaptureWindow::Internal
 		const auto action = DrawSituationButtons(a_state, escapeTaken);
 		EndButtonRow();
 		EndPageDisabled();
-		// While a write runs (Status::kSaving) only Escape, as Back or Exit, gets past
+		// While a write runs (Status::kSaving) only Escape, closing the details or as Exit, gets past
 		// BeginDisabled; it does nothing then, as the greyed buttons do nothing.
 		if (a_state.status != Status::kEditing) {
 			DrawSituationPopups(a_state);
@@ -2958,7 +2962,7 @@ namespace CaptureWindow::Internal
 			DrawSituationPopups(a_state);
 			return;
 		}
-		if (outfitView == OutfitViewAction::kBack) {
+		if (outfitView == OutfitViewAction::kClose) {
 			QueueMenuSound(kCancelSound);
 			CloseOutfitView(a_state);
 		} else if (outfitView == OutfitViewAction::kOpenWardrobe) {
@@ -2967,12 +2971,14 @@ namespace CaptureWindow::Internal
 		}
 		if (list.edit >= 0) {
 			QueueMenuSound(kOkSound);
+			CloseOutfitView(a_state);
 			form.selected = list.edit;
 			OpenAfterSave(a_state, kEditSituationPopup);
 		}
 		switch (action) {
 		case SituationAction::kNew:
 			QueueMenuSound(kOkSound);
+			CloseOutfitView(a_state);
 			form.newName.fill('\0');
 			a_state.error.clear();
 			a_state.focusNameField = true;
@@ -2980,6 +2986,7 @@ namespace CaptureWindow::Internal
 			break;
 		case SituationAction::kRestore:
 			QueueMenuSound(kOkSound);
+			CloseOutfitView(a_state);
 			OpenAfterSave(a_state, kRestorePresetsPopup);
 			break;
 		case SituationAction::kExit:

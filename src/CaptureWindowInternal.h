@@ -278,7 +278,8 @@ namespace CaptureWindow::Internal
 		int                                   selected = -1;               // the one the Edit situation popup and Remove's popup are for: index into entries; -1 for none
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
-		std::uint32_t                         viewedOutfit = 0;            // the library outfit whose details the right pane shows, clicked in either pane; 0 for none
+		std::uint32_t                         viewedOutfit = 0;            // the library outfit whose details the third column shows, clicked in either list; 0 for none
+		bool                                  detailsShown = false;        // that column is drawn this frame: set by Draw, which widens the window for it and keeps its left edge as it opens or closes
 		int                                   viewedRow = -1;              // the entry under whose heading it was clicked, whose row its piece list's ticks edit; -1 for the outfit list's (read only)
 		bool                                  scrollToSelected = false;    // the Situation List scrolls to the selected heading on its next draw
 		int                                   nameEditing = -1;            // the entry whose name field is active: index into entries; -1 for none
@@ -291,8 +292,8 @@ namespace CaptureWindow::Internal
 		// The Place or Spell row the Add place or Add spell popup adds to: index into the selected
 		// entry's rules.rows.
 		int formRow = -1;
-		// The Edit situation popup: the page's right pane's width and the gap between its
-		// columns, last drawn, which its columns take; the condition clicked in its Applies text
+		// The Edit situation popup: the width of a column of the page and the gap between two,
+		// last drawn, which its columns take; the condition clicked in its Applies text
 		// (index into the selected entry's rules.rows; -1 for none), lit from `editorFocusFrom`
 		// (ImGui::GetTime() seconds) and scrolled to while `editorScroll` frames remain, its
 		// height as last drawn; whether a popup was open over it at the end of the last frame (its
@@ -901,8 +902,7 @@ namespace CaptureWindow::Internal
 		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
 
 	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as
-	// a one-row list whose grip drags a copy of it (OfferOutfitDrag; the Situations page only),
-	// `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
+	// a one-row list with no grip (the Situations page only), `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
 	// over their count line, which ends by screen Y `a_bottom`; the list scrolls when it needs
 	// more (one row shows at least). Returns true when `a_excluded` changed.
 	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom,

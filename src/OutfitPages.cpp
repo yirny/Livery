@@ -670,10 +670,10 @@ namespace CaptureWindow::Internal
 		DrawOutfitPieces(a_state, outfit);
 	}
 
-	// The name with no label, as a list of one outfit row whose grip drags a copy of the outfit,
-	// as the Situations page's outfit list does (a click on it does nothing); no situation star,
-	// as the field under it names them. Then the situations' label with that star, as the
-	// Situation List's headings have it, and `a_situations`; neither while that is empty.
+	// The name with no label, as a list of one outfit row with no grip (a click on it does
+	// nothing; the outfit list beside it drags the outfit); no situation star, as the field
+	// under it names them. Then the situations' label with that star, as the Situation List's
+	// headings have it, and `a_situations`; neither while that is empty.
 	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom, std::vector<std::uint32_t>* a_excluded)
 	{
 		const auto& outfit = OutfitAt(a_state, a_index);
@@ -682,8 +682,7 @@ namespace CaptureWindow::Internal
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		const float rowHeight = Theme::OutfitRowHeight();
 		if (Theme::BeginList("outfitName", FittedListHeight(rowHeight, rowHeight))) {
-			DrawOutfitRow(a_state, a_state.situationBrowser, a_index, false, false, Theme::Grip::kEdge, false);
-			OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), Theme::Grip::kEdge, &outfit.icon, outfit.layer);
+			DrawOutfitRow(a_state, a_state.situationBrowser, a_index, false, false, Theme::Grip::kNone, false);
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();

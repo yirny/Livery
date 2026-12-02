@@ -178,10 +178,13 @@ outfit for Town any more`.
 - The third tab of the tab column (docs/outfit-management-ui.md §3): the star, point down,
   that marks a situational outfit in the outfit list, tooltip `Situations`.
 - Title `Situational Outfits for #{Name}` after the star, no summary line; a group's member has
-  `Dressed as a member of #{Group}.` as its subtitle (docs/ui-redesign.md §1). Two panes as on the Wardrobe page:
-  the Situation List (§4) on the left, the outfit list or an outfit's details (§5) on the
-  right. A situation's settings are in its Edit situation popup (§5), opened by its heading's
-  Edit.
+  `Dressed as a member of #{Group}.` as its subtitle (docs/ui-redesign.md §1). Two columns as on the Wardrobe page:
+  the Situation List (§4) on the left, the outfit list (§5) on the right; while an outfit's
+  details show, a third column of the same width holds them (§5). A situation's settings are
+  in its Edit situation popup (§5), opened by its heading's Edit.
+- The third column opens and closes on the right: the window widens or narrows by a column
+  and the gap, keeping its left edge (moved left only as far as the screen's right edge
+  needs; `SituationForm::detailsShown`). Leaving the page closes it.
 - The preview shows the Dress page's ticks, or the outfit whose details show (§5).
 - Every change on the page is an edit, saved shortly after the last one, once the Edit
   situation popup closes, or as the page is left (§6); the popup's Remove and Restore Presets
@@ -243,14 +246,14 @@ outfit for Town any more`.
   the outfit of its own kind (§1).
 - Under a heading, its outfits as rows of the outfit list (name, the form marks but no
   star, since each is chosen for a situation), each with a drag grip: two columns of three
-  dots, in LabelText's grey at low alpha, here level with the headings' names (`Theme::Grip::kName`), in the right pane's
+  dots, in LabelText's grey at low alpha, here level with the headings' names (`Theme::Grip::kName`), in the
   outfit list where its fold headings' text starts, after the chevron (`kEdge`); the name
   starts 12px past the dots. Random on: every outfit on the list. Random off: `chosen`
   only. A row that wears nothing shows nothing under its heading; a row wearing its
   `pieces` shows a `Items not in the Wardrobe` line with no grip; an id the library no longer
   has (another save's) shows nothing (§1).
 - While the player dresses from their inventory only (`Request::carriedOnly`), an outfit row
-  here, in the right pane's outfit list or as the name row of its details carries a dot nearest
+  here, in the outfit list or as the name row of its details carries a dot nearest
   the name (`OutfitMarks::dot`, 7px across in a 21px square that takes the mouse too) for how
   many of its items the player has, those `PieceGroup::kNotCarried` missing: here only those
   the row puts on (the items it leaves off out), elsewhere all; none to put on, no dot. All: the
@@ -262,22 +265,23 @@ outfit for Town any more`.
   list's rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown
   anywhere on the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and
   drags as any other. Each tooltip's sentences a line each.
-- A click on an outfit row, here or in the right pane's outfit list, shows the outfit's
-  details in the right pane (§5) and puts it on the preview; a click on the outfit whose
-  details show goes back, as Back does. Its rows in both panes show as selected meanwhile
+- A click on an outfit row, here or in the outfit list, shows the outfit's details in the
+  third column (§5), a frame after the click, and puts it on the preview; a click on another
+  outfit shows its details in their place, and a click on the outfit whose details show
+  closes them. Its rows in both lists show as selected meanwhile
   (docs/outfit-management-ui.md §1): in Vanilla and Nordic the equipped mark sits left of the
-  dots here, and in the right pane takes the dots' place, shrunk to leave 2px on either side.
+  dots here, and in the outfit list takes the dots' place, shrunk to leave 2px on either side.
   A click on the pieces line does nothing. A drag never counts as a click.
 
 Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 
 | From | Dropped on | Result |
 | --- | --- | --- |
-| an outfit list row (right), or the name row of an outfit's details (§5) | a heading, its rule, its `Items...` line | added at the front (§1) |
-| an outfit list row (right), or the name row of an outfit's details | between two outfit rows of a situation | added there |
+| an outfit list row | a heading, its rule, its `Items...` line | added at the front (§1) |
+| an outfit list row | between two outfit rows of a situation | added there |
 | a situation's outfit row | another situation, as above | moved: off the source row (its `chosen` 0 if it was that), added to the target with the items it left off there and its selection chance, unless the target has it already; its details, when shown from the source, follow it |
 | a situation's outfit row | its own situation | reordered |
-| a situation's outfit row, or `Items not in the Wardrobe` | the right pane | taken off that row (`chosen` 0 if it was that; the `pieces` dropped) |
+| a situation's outfit row, or `Items not in the Wardrobe` | the outfit list's column, or the details' beside it | taken off that row (`chosen` 0 if it was that; the `pieces` dropped) |
 
 - Random on: an outfit the target already holds moves to the drop position instead of being
   added twice. Random off: the outfit dropped becomes `chosen` by §1's rule, the one it
@@ -285,20 +289,22 @@ Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 - Between two outfit rows (random on): over a row's upper half the drop goes before it,
   over its lower half after it. With random off a drop on a situation shows only `chosen`.
   While a drop would land, a line in the accent colour shows where, across the pane; over
-  the right pane, a frame in that colour around it.
+  the outfit list's column, or the details', a frame in that colour around both.
 - While dragged, a see-through copy of the row (`Theme::OutfitDragGhost`) follows the mouse,
   held where the row was grabbed: the popup background, the grip's dots and the name, no
   fills or marks in any skin; the pieces line's copy is greyed as the line is. No tooltip.
 - A folded heading opens after the drag hovers it for `kDragExpandDelay` (1 s, an
   anonymous-namespace constant in the page's file); a drop before that acts the same.
-- While a drag from the left pane is on, the right pane shows the outfit list; when it
-  ends, the right pane follows the rule in §5.
-- The outfit list's drags add copies: the right pane keeps every outfit.
+- An outfit's details stay open during a drag and its drop.
+- The outfit list's drags add copies: the outfit list keeps every outfit.
 
-## 5. Right pane and the Edit situation popup
+## 5. Outfit list, outfit details and the Edit situation popup
 
-It shows the outfit list while a drag from the left pane is on; else the details of the
-outfit clicked last, until Back; else the outfit list.
+The second column always shows the outfit list. The third shows the details of the outfit
+clicked last, while it is open: a click on that outfit again, Escape (once a search is
+cleared), a die's click, opening the Edit situation, New situation or Restore Presets popup,
+or leaving the page closes it. Nothing else does: a drag and its drop, a tick or sort of the
+details' pieces, the outfit list's search, sort and scroll, a save.
 
 The outfit list: the label `Outfit List (?)`, level with `Situation List (?)`, its help `Drag
 an outfit onto a situation to add it, or between outfits to set its position.` / `Drag it to
@@ -313,10 +319,9 @@ marks as an outfit does, its hover says `Wear no armor or clothing.`, and a clic
 shows no details. The count line counts the library's outfits alone.
 
 An outfit's details, in the Wardrobe page's order (`DrawOutfitSummary`): its name with no
-label, as a list of one outfit row drawn as the outfit list's (grip, icon, the worn and Default
-marks, no situation star), its name cut short with an ellipsis; the grip drags a copy of the
-outfit as the outfit list's rows do (§4: as from the outfit list, so the right pane stays), and a
-click on it does nothing. Then `SITUATIONS (#{Name})`, its label starting with the star of the
+label, as a list of one outfit row drawn as the outfit list's but with no grip (icon, the worn
+and Default marks, no situation star), its name cut short with an ellipsis; it does not drag,
+and a click on it does nothing. Then `SITUATIONS (#{Name})`, its label starting with the star of the
 Situations tab, a square of the label's line height in its grey, and 6px (`Theme::LabelText`),
 with the rows the page's edits
 give it (`Default, Town`), placed as the Applies text is; neither the label nor the text while
@@ -327,13 +332,11 @@ outfit; a tick is an edit of that row (§1 `excluded`), saved as any edit is, an
 ticked piece cannot be unticked. Clicked on the outfit list, or once that row no longer
 holds the outfit, they are read only: no row ticked, none taking a click, drawn ungreyed. The outfit's row in the Situation List is drawn
 selected only under the heading it was clicked under. The preview shows the outfit less its
-unticked pieces. The room above every button row, then `Open in Wardrobe` (wardrobe icon before its label) and `Back` centred; when they
-would leave less than one item spacing on either side (`ItemSpacing.x`), they go one over the
-other, as far apart as buttons side by side are. The details grow with the pieces, moving the page's
+unticked pieces. The room above every button row, then `Open in Wardrobe` (wardrobe icon before its label) centred; no Back.
+The details grow with the pieces, moving the page's
 buttons down when taller than the Situation List, as the Wardrobe page's selection does; the
 pieces' list scrolls only to keep the window within 90% of the screen's height, as every
-list does (`ListBottom`). Back, and Escape, show
-what the right pane showed before and the Dress page's ticks on the preview. Open in Wardrobe goes to
+list does (`ListBottom`). As they close, the preview shows the Dress page's ticks again. Open in Wardrobe goes to
 the Wardrobe page with the outfit selected and on the preview, once the page's edits are saved
 (§6).
 
@@ -442,7 +445,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 - Exit closes the window; Escape does what Exit does, first clearing a search. While a write
   runs (a save, Remove, Restore Presets) the page takes no input, Remove and Restore Presets
   greying it, and Escape does nothing,
-  here or as an outfit's Back.
+  here or on an outfit's details.
 - Exit, Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
   and goes once the write took; no alert asks. A refused save stays and shows the error, and
   leaving again with the error showing drops the edits and goes, so a write that keeps failing
@@ -495,7 +498,10 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   a click elsewhere on a heading doing nothing; the popup's columns with Enable custom
   situations on and off and for the Default, its Remove, New Situation... opening it on the
   new situation; an outfit's details from
-  either pane, with Back, Escape and Open in Wardrobe, the labels' sort, both button layouts, and the preview; several drops in a row redressing
+  either list in the third column, the window keeping its left edge as it opens and closes (and on
+  the screen near its right edge), each way of closing it and what leaves it open (§5), Escape
+  clearing the outfit list's search first, a drop on either column taking an outfit off, the
+  three columns by controller, Open in Wardrobe, the labels' sort, and the preview; several drops in a row redressing
   once, about 0.5 s after the last (Live Preview on and off); Random Outfit on, picks at situation changes;
   Selection Chances in the Edit situation popup only with Random Outfit on and an outfit on the
   row, a row's slider opening and closing, every chance following the slider, the list
