@@ -1,6 +1,6 @@
 # Real-time Dress page (plan)
 
-Decided 2026-12-02. Stages 1 to 4 are on `feat/realtime-dress` (from `main`), merged at the end;
+Decided 2026-12-02. Stages 1 to 5a are on `feat/realtime-dress` (from `main`), merged at the end;
 no release before the last stage. Every stage needs the
 CLAUDE.md §1 approval (per file) before any edit and ends with a build and `ctest`. Function
 names below are where the work starts; line numbers are left out because they move.
@@ -49,10 +49,14 @@ The Dress page has no Apply: a tick dresses the actor.
   - Player: no adjustment is recorded (it dresses them once); unticked outfit items go to
     `EXCL`, the items they do not carry counting as ticked while they dress from their
     inventory only. With no outfit on the Default, as an NPC: the Default's items.
-  - NPC whose 3D is not loaded: the ticks are kept for the Default and go on at their next
-    dressing if the Default is due with the same outfit and layer; otherwise they are dropped.
-  - Group: ticks are ignored, with a discard popup on leaving. The Wardrobe page's Apply and
-    Save to Wardrobe... give the group its Default.
+  - NPC whose 3D is not loaded: the ticks go on as for an NPC with 3D, read against the Default
+    the window shows (`Assignments::WearTicksAway`): the unticked items of its outfit and layer
+    to the Default's `EXCL`, the rest an adjustment made for that Default, which their next
+    dressing wears if the Default is due with the same outfit and layer and drops otherwise.
+    `AtDefaultOf` shows that adjustment. Nothing moves; Update and Reset work as on an NPC with 3D.
+  - Group: ticks are ignored. The Dress page has no Apply; Exit or a switch with the ticks
+    changed asks `Discard your changes?`. The Wardrobe page's Apply and Save to Wardrobe... give
+    the group its Default.
 - **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour
   (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
   Pressed, it updates that outfit with the ticked items, the layer's left out, at once
@@ -105,12 +109,12 @@ The Dress page has no Apply: a tick dresses the actor.
 | 3 | Dress page for a target with 3D (done): no Apply and none of its popups, the Update button, ticks dress with Live Preview off, the commit for an NPC, a member, the player and an NPC with no Default outfit | `src/CaptureWindow.cpp/.h`, `src/CaptureWindowInternal.h`, `src/Plugin.cpp`, `src/OutfitPreview.cpp/.h`, `src/Assignments.cpp/.h`, `src/Strings.h`, translations | in game, the main session |
 | 3d | The Create tab's Apply Now tick (done): Create and Apply's button gone, Create with the tick on is Create and Apply, Save to Wardrobe... of the old Apply popups included | `src/CaptureWindow.cpp`, `src/CaptureWindowInternal.h`, `src/Strings.h`, translations | in game |
 | 4 | Reset on the OUTFIT heading (done), the worn outfit's and layer's unworn items listed | `src/CaptureWindow.cpp`, `src/Plugin.cpp`, `src/Strings.h`, translations, sarrai-common `Theme` | in game |
-| 5 | NPC without 3D and group target: `ApplyAway` replaced, the group's Apply gone, discard popup | `src/Plugin.cpp`, `src/CaptureWindow.cpp` | in game: the NPC's next load |
+| 5a | NPC without 3D and group target (done): `WearTicksAway`, the group's Apply hidden, discard popup | `src/Assignments.cpp/.h`, `src/Plugin.cpp`, `src/CaptureWindow.cpp`, `src/Strings.h`, translations | in game: the NPC's next load |
+| 5b | The Dress page's Apply removed, which no button calls any more: its popups, `RequestApply`, `LayerApply`, `ApplyAway`, `ApplyNothing`, `SetLayerExcludedOn` / `TakeOffLayerOn` and the rest | `src/CaptureWindow.cpp`, `src/Plugin.cpp`, `src/Assignments.cpp/.h` | build; in game as 5a |
 | 6 | Situation-row items removed: `PCES`, `GivePieces` on a situation, `PiecesRow`, `AutoApplyRow`; the Situations page's items line; the drop confirmation on the Default | `src/Assignments.cpp`, `src/OutfitRows.h`, `src/SituationPage.cpp`, `src/Plugin.cpp`, tests | load a 1.2.0 save with Default items |
 | 7 | Unused strings and their translations, docs, README, the Nexus page | docs | `ctest` |
 
-CLAUDE.md §2.1 is rewritten with the stage that changes the rule (3, 5, 6). Between stages 3 and
-5 an NPC without 3D and a group keep the old Apply.
+CLAUDE.md §2.1 is rewritten with the stage that changes the rule (3, 5a, 6).
 
 Group inheritance (an NPC's own rows override the group's per row) is separate work after
 stage 7: members with own rows need a lifetime rule for the adjustment.

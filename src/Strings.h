@@ -149,6 +149,7 @@
 	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
 	X(kApplyYourChanges, "Apply your changes?")                                                                                                          \
+	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \
 	X(kApplyToActor, "Apply to {0}")

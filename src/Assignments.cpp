@@ -672,10 +672,24 @@ namespace
 		return !a_adjustment.added.empty() || !a_adjustment.leftOff.empty();
 	}
 
+	// `a_armor` adjusted by `a_adjustment` (OutfitRows::Adjusted): its added items that are loaded
+	// and not in `a_leaveOut` first, since Dressing::Dress leaves off a piece whose slot an earlier
+	// one holds.
+	std::vector<RE::TESObjectARMO*> AdjustedArmor(const OutfitRows::Adjustment& a_adjustment, const std::vector<RE::TESObjectARMO*>& a_armor,
+		const std::vector<RE::TESObjectARMO*>& a_leaveOut = {})
+	{
+		std::vector<RE::TESObjectARMO*> added;
+		for (const auto id : a_adjustment.added) {
+			auto* loaded = RE::TESForm::LookupByID<RE::TESObjectARMO>(id);
+			if (loaded && std::ranges::find(a_leaveOut, loaded) == a_leaveOut.end()) {
+				added.push_back(loaded);
+			}
+		}
+		return OutfitRows::Adjusted(a_armor, added, a_adjustment.leftOff, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); }, SlotsOf);
+	}
+
 	// `a_armor`, what the rows put on for `a_due`, with their adjustment when it was made for that
-	// (OutfitRows::IsFor, Adjusted): its added items that are loaded and not in `a_leaveOut` go
-	// first, since Dressing::Dress leaves off a piece whose slot an earlier one holds. An
-	// adjustment made for anything else is erased.
+	// (OutfitRows::IsFor, AdjustedArmor). An adjustment made for anything else is erased.
 	std::vector<RE::TESObjectARMO*> WithAdjustment(Assignment& a_assignment, const Due& a_due, std::vector<RE::TESObjectARMO*> a_armor,
 		const std::vector<RE::TESObjectARMO*>& a_leaveOut)
 	{
@@ -687,14 +701,7 @@ namespace
 			adjustment = {};
 			return a_armor;
 		}
-		std::vector<RE::TESObjectARMO*> added;
-		for (const auto id : adjustment.added) {
-			auto* loaded = RE::TESForm::LookupByID<RE::TESObjectARMO>(id);
-			if (loaded && std::ranges::find(a_leaveOut, loaded) == a_leaveOut.end()) {
-				added.push_back(loaded);
-			}
-		}
-		return OutfitRows::Adjusted(a_armor, added, adjustment.leftOff, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); }, SlotsOf);
+		return AdjustedArmor(adjustment, a_armor, a_leaveOut);
 	}
 
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
@@ -847,6 +854,50 @@ namespace
 		if (auto excluded = OutfitRows::ExcludedByTicks(Library::LoadedPieces(*outfit), OutfitRows::ExcludedOf(row, a_outfit), a_ticked, armorOf, SlotsOf)) {
 			OutfitRows::SetExcluded(row, a_outfit, std::move(*excluded));
 		}
+	}
+
+	// What a dressing for the Default alone would put on them (AtDefaultOf), without their
+	// adjustment: what it is for, the armor Livery would put on (`livery`) and all they would wear
+	// (`worn`: with their own clothes beside a layer over them, as the Dress page ticks them). A
+	// random row wears what they wear for it, else its last pick, else the first on its list.
+	struct DefaultDue
+	{
+		std::uint32_t                   outfit = 0;
+		std::optional<Situation>        layerRow;
+		std::uint32_t                   layer = 0;
+		bool                            nothing = false;  // the base is Nothing: nothing beneath the layer, not their own clothes
+		bool                            overOwn = false;  // a layer over their own clothes
+		std::vector<RE::TESObjectARMO*> livery;
+		std::vector<RE::TESObjectARMO*> worn;
+	};
+
+	// Contract: game thread.
+	DefaultDue DefaultDueOf(const Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		const auto  rows = LiveRows(a_assignment);
+		const auto& row = rows[RowOf(Situation::kDefault)];
+		const auto  first = [](std::size_t) -> std::size_t { return 0; };  // nothing is drawn
+		DefaultDue  due{ .outfit = OutfitRows::Wears(row, row.chosen, first, Library::IsLayer),
+			.layerRow = OutfitRows::ResolveLayer(rows, Situations::Applicable{}, Library::IsLayer, WearableLayer) };
+		if (due.layerRow) {
+			// What they wear for it, a draw of none too, else its last pick.
+			const auto kept = a_assignment.layerRow == due.layerRow ? std::optional{ a_assignment.layer } :
+			                  row.chosenLayer != 0                  ? std::optional{ row.chosenLayer } :
+			                                                          std::nullopt;
+			due.layer = OutfitRows::WearsLayer(row, kept, first, Library::IsLayer, WearableLayer);
+		}
+		const auto base = ArmorFor(a_assignment, Situation::kDefault, due.outfit);
+		const auto layerArmor = due.layer != 0 ? ArmorFor(a_assignment, Situation::kDefault, due.layer) : std::vector<RE::TESObjectARMO*>{};
+		due.nothing = due.outfit == OutfitRows::kNothing;
+		const auto layered = WornOver(base, layerArmor, due.layer, due.nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, &a_assignment));
+		if (!base.empty()) {
+			due.livery = layered.base;
+		}
+		due.livery.insert(due.livery.end(), layered.layer.begin(), layered.layer.end());
+		due.overOwn = !due.nothing && base.empty() && !due.livery.empty();
+		due.worn = layered.base;
+		due.worn.insert(due.worn.end(), layered.layer.begin(), layered.layer.end());
+		return due;
 	}
 
 	// Why a situation outfit put nothing on, so the Default went on instead (Redress).
@@ -2732,6 +2783,47 @@ namespace Assignments
 		}
 	}
 
+	void WearTicksAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_ticked)
+	{
+		if (!CanBeDressed(a_actor)) {
+			return;
+		}
+		const auto id = a_actor.GetFormID();
+		auto*      assignment = FindAssignment(id);
+		const auto shown = assignment ? std::optional{ DefaultDueOf(*assignment, a_actor) } : std::nullopt;
+		const bool member = assignment && !assignment->groups.empty();
+		const bool dressed = shown && (!shown->livery.empty() || shown->nothing);
+		const bool ownDefault = !dressed || (shown->outfit == 0 && shown->layer == 0);
+		if (ownDefault && !member) {
+			if (!a_ticked.empty()) {
+				if (assignment) {
+					assignment->adjustment = {};  // the ticks are the Default's items whole
+				}
+				AssignAway(a_actor, a_ticked, 0, Situation::kDefault);
+				return;
+			}
+			if (!dressed) {
+				return;  // their own clothes, as the window showed them
+			}
+			// None of the Default's items ticked: left off for now, below.
+		}
+		if (!assignment) {
+			return;  // a member always has a record
+		}
+		if (!member) {
+			ExcludeUnticked(*assignment, Situation::kDefault, shown->outfit, a_ticked);
+			if (shown->layerRow) {
+				ExcludeUnticked(*assignment, *shown->layerRow, shown->layer, a_ticked);
+			}
+		}
+		// Against what the Default puts on now that the rows leave those items off, as WearTicks.
+		const auto             due = DefaultDueOf(*assignment, a_actor);
+		OutfitRows::Adjustment adjustment{ .row = Situation::kDefault, .outfit = due.outfit, .layerRow = due.layerRow, .layer = due.layer };
+		OutfitRows::SetTicks(adjustment, due.worn, a_ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		SetAdjustmentAway(id, adjustment);
+		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
+	}
+
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
 	{
 		if (!CanBeDressed(a_actor)) {
@@ -3198,39 +3290,24 @@ namespace Assignments
 		if (!assignment) {
 			return std::nullopt;
 		}
-		const auto  rows = LiveRows(*assignment);
-		const auto& row = rows[RowOf(Situation::kDefault)];
-		// A random row's pick as Wear records it, else the first on its list: nothing is drawn.
-		const auto    first = [](std::size_t) -> std::size_t { return 0; };
-		const auto    outfit = OutfitRows::Wears(row, row.chosen, first, Library::IsLayer);
-		const auto    layerRow = OutfitRows::ResolveLayer(rows, Situations::Applicable{}, Library::IsLayer, WearableLayer);
-		std::uint32_t layer = 0;
-		if (layerRow) {
-			// What they wear for it, a draw of none too, else its last pick.
-			const auto kept = assignment->layerRow == layerRow ? std::optional{ assignment->layer } :
-			                  row.chosenLayer != 0             ? std::optional{ row.chosenLayer } :
-			                                                     std::nullopt;
-			layer = OutfitRows::WearsLayer(row, kept, first, Library::IsLayer, WearableLayer);
+		auto        due = DefaultDueOf(*assignment, a_actor);
+		const auto& adjustment = assignment->adjustment;
+		if (HasAdjustment(adjustment) && OutfitRows::IsFor(adjustment, Situation::kDefault, due.outfit, due.layerRow, due.layer)) {
+			due.livery = AdjustedArmor(adjustment, due.livery);
+			due.worn = AdjustedArmor(adjustment, due.worn);
 		}
-		const auto base = ArmorFor(*assignment, Situation::kDefault, outfit);
-		const auto layerArmor = layer != 0 ? ArmorFor(*assignment, Situation::kDefault, layer) : std::vector<RE::TESObjectARMO*>{};
-		const bool nothing = outfit == OutfitRows::kNothing;  // nothing beneath the layer, not their own clothes
-		const auto layered = WornOver(base, layerArmor, layer, nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, assignment));
-		auto       livery = base.empty() ? std::vector<RE::TESObjectARMO*>{} : layered.base;
-		livery.insert(livery.end(), layered.layer.begin(), layered.layer.end());
 		AtDefault at{ .choices = {
-						  .dressed = !livery.empty() || nothing,
-						  .wornArmor = FormIDsOf(livery),
+						  .dressed = !due.livery.empty() || due.nothing,
+						  .wornArmor = FormIDsOf(due.livery),
 						  .rows = assignment->rows,
 						  .worn = Situation::kDefault,
-						  .wornOutfit = outfit,
-						  .layerRow = layerRow,
-						  .layer = layer,
-						  .overOwn = !nothing && base.empty() && !livery.empty(),
+						  .wornOutfit = due.outfit,
+						  .layerRow = due.layerRow,
+						  .layer = due.layer,
+						  .overOwn = due.overOwn,
 						  .pending = assignment->pending,
 					  } };
-		at.worn = FormIDsOf(layered.base);
-		std::ranges::copy(FormIDsOf(layered.layer), std::back_inserter(at.worn));
+		at.worn = FormIDsOf(due.worn);
 		for (const auto& piece : assignment->pieces) {
 			if (piece.added && std::ranges::find(at.worn, piece.key.armor) == at.worn.end()) {
 				at.takenBack.push_back(piece.key.armor);

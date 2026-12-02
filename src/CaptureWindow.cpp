@@ -659,13 +659,21 @@ namespace CaptureWindow::Internal
 
 	// Whether Apply could give the Dress page's ticks and they are not those last dressed or given
 	// (State::appliedTicks): Exit or a switch of the target asks first then, from any page. Never
-	// where the ticks dress the actor (Request::onDressTicks).
+	// where the ticks dress the actor (Request::onDressTicks). On a group, which the ticks give
+	// nothing (docs/memo-realtime-dress.md), any change from those shown: the alert offers to
+	// discard it.
 	bool HasUnappliedTicks(const State& a_state)
 	{
-		if (a_state.request.saveOnly || !a_state.request.onApply || a_state.request.onDressTicks) {
+		if (a_state.request.saveOnly) {
 			return false;
 		}
 		const auto ticked = TickedPieces(a_state);
+		if (a_state.request.groupTarget) {
+			return ticked != a_state.appliedTicks;
+		}
+		if (!a_state.request.onApply || a_state.request.onDressTicks) {
+			return false;
+		}
 		return !ticked.empty() && ticked != a_state.appliedTicks;
 	}
 
@@ -2394,14 +2402,15 @@ namespace CaptureWindow::Internal
 	// on the ticked pieces, so Save to Wardrobe... needs at least one; Apply with none puts
 	// Nothing on them, but on a group. Apply's tooltip says what it does, and what happens to the
 	// player's items among the ticks, read only while it is hovered. Where the ticks dress the
-	// actor (Request::onDressTicks) Update takes Apply's place (DrawUpdateButton). `a_load`: Add
+	// actor (Request::onDressTicks) Update takes Apply's place (DrawUpdateButton); on a group,
+	// which the ticks give nothing (docs/memo-realtime-dress.md), neither shows. `a_load`: Add
 	// from Wardrobe... or Add from Chest... was clicked under the list. `a_restore`:
 	// DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
 		const char* applyLabel = Strings::Get(Text::kApply);
 		const char* exitLabel = Strings::Get(Text::kExit);
-		const bool  saveOnly = a_state.request.saveOnly;
+		const bool  saveOnly = a_state.request.saveOnly || a_state.request.groupTarget;  // Save to Wardrobe... and Exit alone
 		const bool  updates = !saveOnly && a_state.request.onDressTicks && a_state.request.onUpdateWorn;
 		const auto  updateIcon = updates ? UpdateIcon(a_state) : std::nullopt;
 		const auto* afterUpdate = updateIcon ? &*updateIcon : nullptr;
@@ -2897,7 +2906,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Dress page's alert, as RequestLeave opens it: `Apply your changes?`, its changes
-	// (DrawTickChanges), then Apply (LeaveChoice::kSave), Discard Changes and Back.
+	// (DrawTickChanges), then Apply (LeaveChoice::kSave), Discard Changes and Back; on a group,
+	// which the ticks give nothing, `Discard your changes?` with no Apply.
 	// Back and Escape forget the leave; the page acts on the other two. Apply plays no sound:
 	// the page's Apply it starts plays its own.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
@@ -2910,14 +2920,22 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return LeaveChoice::kNone;
 		}
+		const bool  group = a_state.request.groupTarget;
 		const char* applyLabel = Strings::Get(Text::kApply);
 		const char* leaveLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
-		ImGui::TextUnformatted(Strings::Get(Text::kApplyYourChanges));
+		ImGui::TextUnformatted(Strings::Get(group ? Text::kDiscardYourChanges : Text::kApplyYourChanges));
 		DrawTickChanges(a_state);
-		BeginButtonRow({ applyLabel, leaveLabel, backLabel });
-		const bool apply = Theme::Button(applyLabel);
-		ImGui::SameLine();
+		if (group) {
+			BeginButtonRow({ leaveLabel, backLabel });
+		} else {
+			BeginButtonRow({ applyLabel, leaveLabel, backLabel });
+		}
+		bool apply = false;
+		if (!group) {
+			apply = Theme::Button(applyLabel);
+			ImGui::SameLine();
+		}
 		const bool leave = Theme::Button(leaveLabel);
 		ImGui::SameLine();
 		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);

@@ -126,6 +126,16 @@ namespace Assignments
 	// Contract: game thread; no preview is on; their 3D is loaded.
 	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut);
 
+	// WearTicks for an NPC whose 3D is not loaded, read against what a dressing for the Default
+	// alone would put on them (AtDefaultOf; docs/target-switching.md §7): their own clothes or the
+	// Default's items become the Default's items (AssignAway); otherwise the unticked items of the
+	// Default's outfit and layer are left off on the Default (OutfitRows::ExcludedByTicks), and the
+	// rest is their adjustment, made for that dressing (SetAdjustmentAway). A group's member keeps
+	// the rows as they are and every change in the adjustment. Nothing moves and nobody is
+	// dressed: their next dressing wears it when the Default is due with that outfit and layer.
+	// Contract: game thread; their 3D is not loaded.
+	void WearTicksAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_ticked);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.
@@ -344,7 +354,8 @@ namespace Assignments
 	// them: how the window shows an NPC whose 3D is not loaded (docs/target-switching.md §7). A
 	// random row wears what they wear for it, else its last pick, else the first on its list;
 	// nothing is drawn or recorded. Their own armor in the slots no piece of the Default takes is
-	// not read: under a base they wear its pieces alone.
+	// not read: under a base they wear its pieces alone. Their adjustment made for that dressing
+	// (OutfitRows::IsFor) is in it, as their next dressing would wear it (WearTicksAway).
 	struct AtDefault
 	{
 		// ChoicesOf as that dressing would leave it: `worn` the Default, `wornArmor` the pieces it
