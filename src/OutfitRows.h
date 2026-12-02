@@ -75,6 +75,7 @@ namespace OutfitRows
 		// Items not in the Wardrobe (armor FormIDs), worn while the row has no base to wear
 		// (PicksBase), a layer or not over them. A base given to the row drops them, and giving
 		// them takes every base off the list (GivePieces), so the two are never on one row.
+		// Only the Default has them (Assignments gives no other row any).
 		std::vector<std::uint32_t> pieces;
 
 		friend bool operator==(const Row&, const Row&) = default;

@@ -1,6 +1,6 @@
 # Real-time Dress page (plan)
 
-Decided 2026-12-02. Stages 1 to 5b are on `feat/realtime-dress` (from `main`), merged at the end;
+Decided 2026-12-02. Stages 1 to 6 are on `feat/realtime-dress` (from `main`), merged at the end;
 no release before the last stage. Every stage needs the
 CLAUDE.md §1 approval (per file) before any edit and ends with a build and `ctest`. Function
 names below are where the work starts; line numbers are left out because they move.
@@ -29,11 +29,15 @@ The Dress page has no Apply: a tick dresses the actor.
 - **Empty is not their own clothes.** Own clothes come back only by Restore Outfit; Nothing goes
   on a row only when set by hand. No tick over Nothing or over an outfit is a temporary state.
 - **An NPC with no outfit on the Default** (dressed for the Default): the ticks persist as the
-  Default's items (`ASGN`, as 1.2.0). Every item unticked there stays undressed. The Situations
-  page never shows `Items not in the Wardrobe`; dropping an outfit on that Default row asks
-  first.
-- **Situation rows hold no items**: `Row::pieces` stays on the Default only, and `PCES` goes
-  (never released, so no reader stays).
+  Default's items (`ASGN`, as 1.2.0). Every item unticked there is temporary: the Default's
+  items are left off by the adjustment and stay on the row. The Situations
+  page never shows `Items not in the Wardrobe`: a Default with them alone has its name as one
+  that wears something and nothing under it. Dropping a base (Nothing too) on that Default row
+  asks first (`The Default has items that are not a saved outfit.` / `Replace them with {0}?`,
+  Yes / Cancel; `DropOrAsk`, `src/SituationPage.cpp`); a layer goes over them, unasked. They
+  leave the Default only by that drop, the Wardrobe page's Apply or Restore Outfit.
+- **Situation rows hold no items**: `Row::pieces` is on the Default only, and `PCES` is gone
+  (never released, so no reader stays; a save that has the record loads without it).
 - **Add from Wardrobe... / Add from Chest...**: the items ticked from them are added items. An
   outfit is assigned to a row only by the Wardrobe page's Apply, Create and Apply and the
   Situations page.
@@ -111,7 +115,7 @@ The Dress page has no Apply: a tick dresses the actor.
 | 4 | Reset on the OUTFIT heading (done), the worn outfit's and layer's unworn items listed | `src/CaptureWindow.cpp`, `src/Plugin.cpp`, `src/Strings.h`, translations, sarrai-common `Theme` | in game |
 | 5a | NPC without 3D and group target (done): `WearTicksAway`, the group's Apply hidden, discard popup | `src/Assignments.cpp/.h`, `src/Plugin.cpp`, `src/CaptureWindow.cpp`, `src/Strings.h`, translations | in game: the NPC's next load |
 | 5b | The Dress page's Apply removed (done), which no button called any more: its popups, `Request::onApply`, `LayerApply`, `ApplyAway`, `ApplyNothing`, `PiecesRow`, `AutoApplyRow`, `SetLayerExcludedOn` / `TakeOffLayerOn` and the rest, their strings | `src/CaptureWindow.cpp/.h`, `src/CaptureWindowInternal.h`, `src/Plugin.cpp`, `src/Assignments.cpp/.h`, `src/Strings.h`, translations | build; in game as 5a |
-| 6 | Situation-row items removed: `PCES`, `GivePieces` on a situation; the Situations page's items line; the drop confirmation on the Default | `src/Assignments.cpp`, `src/OutfitRows.h`, `src/SituationPage.cpp`, `src/Plugin.cpp`, tests | load a 1.2.0 save with Default items |
+| 6 | Situation-row items removed (done): `PCES`, `GivePieces` on a situation; the Situations page's items line; the drop confirmation on the Default | `src/Assignments.cpp`, `src/OutfitRows.h`, `src/SituationPage.cpp`, `src/Plugin.cpp`, tests | load a 1.2.0 save with Default items |
 | 7 | Unused strings and their translations, docs, README, the Nexus page | docs | `ctest` |
 
 CLAUDE.md §2.1 is rewritten with the stage that changes the rule (3, 5a, 6).
@@ -121,9 +125,6 @@ stage 7: members with own rows need a lifetime rule for the adjustment.
 
 ## Open
 
-- "Dressed for the Default, every item unticked" is temporary in stage 3 (the Default's items
-  left off by the adjustment; their own clothes stay); whether it is kept for good is decided
-  with stage 6: an empty record is dropped at load today (`IsEmpty`).
 - The Player's Inventory heading's help still names Apply (`kPlayerHelpMove`, `kPlayerHelpCopy`).
 - Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
   list order.

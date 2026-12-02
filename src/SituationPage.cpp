@@ -9,8 +9,9 @@
 //                     end of its edit
 //   Drag and drop   - an outfit dragged from either pane, dropped on a situation (at its front,
 //                     or between two of its outfits; moved with the items it leaves off) or on
-//                     the outfit list (taken off its row); a folded heading opens once a drag
-//                     has hovered it a while; a situation dropped between two others (the order)
+//                     the outfit list (taken off its row); a base dropped on a Default with items
+//                     not in the Wardrobe asks first; a folded heading opens once a drag has
+//                     hovered it a while; a situation dropped between two others (the order)
 //   Never worn      - which situations one lower in the list covers (SituationRules::CoveredBy)
 //   Situation List  - the left pane: the Default's heading, a rule, then a heading per
 //                     situation in the order (Edit opens the Edit situation popup, its chevron
@@ -30,6 +31,7 @@
 //                     them; a drag from the Situation List dropped on either takes it off
 //   Buttons, popups - New Situation..., Exit, Restore Presets (?); the New situation, Remove's and
 //                     Restore Presets' popups, each handing its write to the Request's handler;
+//                     the popup that asks before a drop replaces the Default's items;
 //                     the Edit situation popup (name, never worn, the Applies text with a link per
 //                     condition, Random Outfit (for #{Name}); the editor beside them; Done with
 //                     Remove Situation and Duplicate, the copy handed to the Request's handler once
@@ -79,6 +81,7 @@ namespace CaptureWindow::Internal
 		constexpr const char*  kAddPlacePopup = "Add location";
 		constexpr const char*  kAddSpellPopup = "Add spell";
 		constexpr const char*  kEditSituationPopup = "Edit situation";
+		constexpr const char*  kReplaceItemsPopup = "Replace items?";
 		constexpr Strings::Ref kNewSituation{ Text::kNewSituation };
 		// How often the Edit situation popup asks whether its conditions are met (seconds): the
 		// weather, the time and the actor change under it.
@@ -96,8 +99,6 @@ namespace CaptureWindow::Internal
 		constexpr Strings::Ref kAsInstalled{ Text::kPresetsAsInstalled };
 		// The name a situation gets when neither the one typed nor the one before can be used.
 		constexpr Strings::Ref kUnnamed{ Text::kUnnamedSituation };
-		// A line in an outfit row's place under a heading.
-		constexpr Strings::Ref kPiecesLine{ Text::kItemsNotInWardrobe };
 		// Minutes between the times a Time of day dropdown offers.
 		constexpr std::uint16_t kTimeStep = 30;
 		// A situation dragged by its heading's grip to another place in the order.
@@ -247,9 +248,8 @@ namespace CaptureWindow::Internal
 				(std::max)(1.0f, kLineWidth * Theme::Scale()));
 		}
 
-		// Accepts the drag over the drop target just begun when it carries an outfit (a row's
-		// pieces go only to the outfit list), with the line at `a_lineY` while it
-		// hovers, and ends the target. Returns the payload once dropped.
+		// Accepts the drag over the drop target just begun when it carries an outfit, with the
+		// line at `a_lineY` while it hovers, and ends the target. Returns the payload once dropped.
 		// Contract: right after a BeginDragDropTarget that returned true.
 		std::optional<OutfitPayload> AcceptOnSituation(float a_lineY)
 		{
@@ -284,8 +284,8 @@ namespace CaptureWindow::Internal
 		// items worn, with the default chance; from a situation moved, off its row first (its
 		// `chosen` 0 if it was that) with the items it left off there and its chance, which it
 		// keeps on the new row unless that has it already, its selection following it; or within
-		// its own row reordered. A base drops the row's pieces (OutfitRows::Place), as Assignments
-		// does.
+		// its own row reordered. A base drops the Default's pieces (OutfitRows::Place), as
+		// Assignments does: DropOrAsk asks before that.
 		void DropOnSituation(State& a_state, std::size_t a_target, std::size_t a_index, const OutfitPayload& a_payload)
 		{
 			auto&                      form = a_state.situationForm;
@@ -311,6 +311,21 @@ namespace CaptureWindow::Internal
 			}
 			FollowViewedPieces(a_state, before);
 			ScheduleAutosave(a_state);
+		}
+
+		// A drop on situation `a_target` as DropOnSituation, unless it puts a base (Nothing too) on
+		// a Default with items not in the Wardrobe, which the base replaces: that drop is held
+		// (SituationForm::heldDrop) and the page asks first (kReplaceItemsPopup). A layer goes
+		// over those items, unasked.
+		void DropOrAsk(State& a_state, std::size_t a_target, std::size_t a_index, const OutfitPayload& a_payload)
+		{
+			auto& form = a_state.situationForm;
+			if (a_target == 0 && !form.entries[0].row.pieces.empty() && !IsLayerOutfit(a_state, a_payload.outfit)) {
+				form.heldDrop = a_payload;
+				form.heldDropIndex = a_index;
+				return;
+			}
+			DropOnSituation(a_state, a_target, a_index, a_payload);
 		}
 
 		// A situation dragged by its grip: the entry it is.
@@ -380,7 +395,7 @@ namespace CaptureWindow::Internal
 		}
 
 		// A drag from the Situation List dropped on the outfit list: the outfit leaves its row
-		// (its `chosen` 0 if it was that), or the row's pieces go.
+		// (its `chosen` 0 if it was that).
 		void DropOnOutfitList(State& a_state, const OutfitPayload& a_payload)
 		{
 			auto& form = a_state.situationForm;
@@ -388,11 +403,7 @@ namespace CaptureWindow::Internal
 				return;
 			}
 			ScheduleAutosave(a_state);
-			auto& row = form.entries[static_cast<std::size_t>(a_payload.from)].row;
-			if (a_payload.outfit == 0) {
-				row.pieces.clear();
-				return;
-			}
+			auto&      row = form.entries[static_cast<std::size_t>(a_payload.from)].row;
 			const auto before = ViewedOutfitPieces(a_state);
 			OutfitRows::Take(row, a_payload.outfit);
 			FollowViewedPieces(a_state, before);
@@ -758,35 +769,12 @@ namespace CaptureWindow::Internal
 			return shown;
 		}
 
-		// Situation `a_entry` wears its pieces not in the Wardrobe: it has them and holds no base, a
-		// layer or not (random on: no base on its list).
-		bool ShowsPieces(const State& a_state, std::size_t a_entry)
-		{
-			const auto& row = a_state.situationForm.entries[a_entry].row;
-			if (row.pieces.empty()) {
-				return false;
-			}
-			const auto isLayer = [&a_state](std::uint32_t a_outfit) { return IsLayer(a_state, a_outfit); };
-			if (row.random) {
-				return std::ranges::all_of(row.outfits, isLayer);
-			}
-			return OutfitRows::ChosenOf(row, false, isLayer) == 0;
-		}
-
-		// Something shows under situation `a_entry`'s heading: an outfit, or its pieces. One with
-		// nothing wears nothing: its heading has a greyed name.
+		// Situation `a_entry` wears something: an outfit, or the Default its items not in the
+		// Wardrobe, which no line shows. One with nothing wears nothing: its heading has a greyed
+		// name.
 		bool ShowsAnything(const State& a_state, std::size_t a_entry)
 		{
-			return OutfitRows::HoldsAny(a_state.situationForm.entries[a_entry].row) || ShowsPieces(a_state, a_entry);
-		}
-
-		// A grey line in an outfit row's place (kPiecesLine), with no icon.
-		void DrawLineRow(const char* a_text, Theme::Grip a_grip)
-		{
-			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-			Theme::OutfitRow(a_text, false, {}, false, a_grip, nullptr);
-			ImGui::PopStyleColor();
-			ShowClippedTip();
+			return OutfitRows::HoldsAny(a_state.situationForm.entries[a_entry].row);
 		}
 
 		// The Situation List's height with every heading open, capped as ListHeight caps it, and
@@ -800,9 +788,6 @@ namespace CaptureWindow::Internal
 			float       rows = form.entries.size() > 1 ? Theme::ListHeadingHeight() : 0.0f;  // the order's caption
 			for (std::size_t i = 0; i < form.entries.size(); ++i) {
 				rows += Theme::SituationHeadingHeight();
-				if (ShowsPieces(a_state, i)) {
-					rows += Theme::OutfitRowHeight();
-				}
 				rows += static_cast<float>(ShownOutfits(a_state, form.entries[i].row).size()) * Theme::OutfitRowHeight();
 			}
 			return (std::max)(FittedListHeight(rows, Theme::SituationHeadingHeight()), form.outfitPaneHeight - a_top);
@@ -810,25 +795,11 @@ namespace CaptureWindow::Internal
 
 		// The outfits situation `a_entry` shows, each with a grip, dragged to move it, and a drop
 		// place: before it on its upper half, after it on its lower half (random on; the front
-		// with it off). Before them, while the row holds no base, its pieces line, which drags
-		// to the outfit list and takes a drop at the front.
+		// with it off).
 		void DrawShownOutfits(State& a_state, std::size_t a_entry)
 		{
 			auto&      form = a_state.situationForm;
 			const auto shown = ShownOutfits(a_state, form.entries[a_entry].row);
-			if (ShowsPieces(a_state, a_entry)) {
-				const float top = ImGui::GetCursorScreenPos().y;
-				DrawLineRow(kPiecesLine, Theme::Grip::kLine);
-				// The copy greyed as the line is.
-				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-				OfferOutfitDrag({ .from = static_cast<int>(a_entry) }, kPiecesLine, Theme::Grip::kLine, nullptr);
-				ImGui::PopStyleColor();
-				if (ImGui::BeginDragDropTarget()) {
-					if (const auto dropped = AcceptOnSituation(top)) {
-						DropOnSituation(a_state, a_entry, 0, *dropped);
-					}
-				}
-			}
 			const bool random = form.entries[a_entry].row.random;
 			for (std::size_t k = 0; k < shown.size(); ++k) {
 				// Contract: every outfit on the rows is on the window's list, or is Nothing: AssignedRows
@@ -862,7 +833,7 @@ namespace CaptureWindow::Internal
 				if (ImGui::BeginDragDropTarget()) {
 					const bool after = random && ImGui::GetMousePos().y >= (top + bottom) * 0.5f;
 					if (const auto dropped = AcceptOnSituation(after ? bottom : top)) {
-						DropOnSituation(a_state, a_entry, after ? k + 1 : k, *dropped);
+						DropOrAsk(a_state, a_entry, after ? k + 1 : k, *dropped);
 					}
 				}
 				ImGui::PopID();
@@ -999,7 +970,7 @@ namespace CaptureWindow::Internal
 					}
 				}
 				if (const auto dropped = AcceptOnSituation(bottom)) {
-					DropOnSituation(a_state, a_entry, 0, *dropped);
+					DropOrAsk(a_state, a_entry, 0, *dropped);
 				}
 			}
 			if (!entry.folded) {
@@ -1708,7 +1679,7 @@ namespace CaptureWindow::Internal
 		}
 
 		// A drag from the Situation List dropped anywhere on `a_pane` (the outfit list's column,
-		// with the details' beside it) takes that outfit, or the row's pieces, off its row.
+		// with the details' beside it) takes that outfit off its row.
 		void AcceptTakeOff(State& a_state, const ImRect& a_pane)
 		{
 			constexpr float kFrameWidth = 2.0f;  // pixels at 1080p, around the pane while a drop would take an outfit off
@@ -2234,6 +2205,37 @@ namespace CaptureWindow::Internal
 			const bool restore = DrawPopupButtons(Strings::Get(Text::kRestore));
 			ImGui::EndPopup();
 			return restore;
+		}
+
+		// A base was dropped on the Default, which has items not in the Wardrobe (DropOrAsk): what
+		// it has, `Replace them with {outfit}?`, Yes / Cancel (Escape). Yes makes the held drop;
+		// Cancel leaves the row as it is.
+		void DrawReplaceItemsPopup(State& a_state)
+		{
+			if (!BeginModal(kReplaceItemsPopup)) {
+				return;
+			}
+			auto&       form = a_state.situationForm;
+			const auto* outfit = form.heldDrop ? KnownOutfit(a_state, form.heldDrop->outfit) : nullptr;
+			// The form may have been filled again under the popup: nothing held, or its row gone.
+			if (!outfit || form.entries.empty() || form.heldDrop->from >= static_cast<int>(form.entries.size())) {
+				form.heldDrop.reset();
+				ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+				return;
+			}
+			ImGui::TextUnformatted(Strings::Get(Text::kDefaultHasItems));
+			RunLine(Text::kReplaceThemWith, { OutfitRun(*outfit) });
+			const bool yes = DrawPopupButtons(Strings::Get(Text::kYes));
+			const bool closed = !ImGui::IsPopupOpen(kReplaceItemsPopup);
+			ImGui::EndPopup();
+			if (closed) {
+				const auto drop = *form.heldDrop;
+				form.heldDrop.reset();
+				if (yes) {
+					DropOnSituation(a_state, 0, form.heldDropIndex, drop);
+				}
+			}
 		}
 
 		// The New situation popup: the name, then Create (Enter with a name typed) / Cancel
@@ -2809,6 +2811,7 @@ namespace CaptureWindow::Internal
 			if (DrawNewSituationPopup(a_state)) {
 				RequestSituationCreate(a_state);
 			}
+			DrawReplaceItemsPopup(a_state);
 			return DrawEditSituationPopup(a_state);
 		}
 	}
@@ -2855,6 +2858,7 @@ namespace CaptureWindow::Internal
 		form.neverWornStale = true;
 		form.nameEditing = -1;
 		form.dragHover = -1;
+		form.heldDrop.reset();
 	}
 
 	void SelectSituation(State& a_state, Situations::Situation a_situation)
@@ -3004,6 +3008,10 @@ namespace CaptureWindow::Internal
 		const auto action = DrawSituationButtons(a_state, escapeTaken);
 		EndButtonRow();
 		EndPageDisabled();
+		// A drop held for its confirmation (DropOrAsk) opens the popup here, in the page's ID scope.
+		if (form.heldDrop && !ImGui::IsPopupOpen(kReplaceItemsPopup)) {
+			ImGui::OpenPopup(kReplaceItemsPopup);
+		}
 		// While a write runs (Status::kSaving) only Escape, closing the details, deselecting or as
 		// Exit, gets past BeginDisabled; it does nothing then, as the greyed buttons do nothing.
 		if (a_state.status != Status::kEditing) {

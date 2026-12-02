@@ -146,7 +146,7 @@ namespace CaptureWindow::Internal
 	struct OutfitPayload
 	{
 		int           from = -1;   // the situation it is dragged from: index into request.situations; -1 for the outfit list
-		std::uint32_t outfit = 0;  // its library id; 0 for the Default's pieces not in the wardrobe
+		std::uint32_t outfit = 0;  // its library id
 	};
 
 	// Sound descriptors in Skyrim.esm, whose load index is always 00.
@@ -293,6 +293,10 @@ namespace CaptureWindow::Internal
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
 		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List keeps it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
+		// A base dropped on the Default while it has items not in the Wardrobe, held until the
+		// popup that asks is answered, and where on the row it goes (DropOnSituation's index).
+		std::optional<OutfitPayload> heldDrop;
+		std::size_t                  heldDropIndex = 0;
 		// The Place or Spell row the Add place or Add spell popup adds to: index into the selected
 		// entry's rules.rows.
 		int formRow = -1;

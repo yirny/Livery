@@ -759,7 +759,8 @@ TEST_CASE("A row's pieces are held and worn while it has no base, under its laye
 	CHECK(OutfitRows::PicksLayer(random, IsLayer, Loaded));
 	CHECK(OutfitRows::Wears(random, 0, NoPick, IsLayer) == 0);
 
-	// A situation row with pieces is worn ahead of the Default.
+	// A row with pieces is worn ahead of the Default (the rule; Assignments gives only the
+	// Default any).
 	OutfitRows::Rows rows{};
 	rows[OutfitRows::RowOf(Situation::kDefault)] = { .outfits = { 1 }, .chosen = 1 };
 	rows[OutfitRows::RowOf(Situation::kTown)] = pieces;
