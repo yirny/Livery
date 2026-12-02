@@ -657,14 +657,37 @@ namespace CaptureWindow::Internal
 	}
 
 	// Whether Apply could give the Dress page's ticks and they are not those last dressed or given
-	// (State::appliedTicks): Exit or a switch of the target asks first then, from any page.
+	// (State::appliedTicks): Exit or a switch of the target asks first then, from any page. Never
+	// where the ticks dress the actor (Request::onDressTicks).
 	bool HasUnappliedTicks(const State& a_state)
 	{
-		if (a_state.request.saveOnly || !a_state.request.onApply) {
+		if (a_state.request.saveOnly || !a_state.request.onApply || a_state.request.onDressTicks) {
 			return false;
 		}
 		const auto ticked = TickedPieces(a_state);
 		return !ticked.empty() && ticked != a_state.appliedTicks;
+	}
+
+	// Hands the Dress page's ticks to Request::onDressTicks once they changed since the last
+	// hand-over (State::handedTicks): nullopt when they are what the actor wears.
+	void HandOverTicks(State& a_state)
+	{
+		const auto& onTicks = a_state.request.onDressTicks;
+		if (!onTicks) {
+			return;
+		}
+		auto ticked = TickedPieces(a_state);
+		if (ticked == a_state.handedTicks) {
+			return;
+		}
+		a_state.handedTicks = ticked;
+		std::optional<CaptureWindow::DressTicks> ticks;
+		if (ticked != a_state.wornPieces) {
+			auto fromPlayer = ticked;
+			std::erase_if(fromPlayer, [&a_state](std::size_t a_piece) { return a_state.request.pieces[a_piece].group != CaptureWindow::PieceGroup::kPlayer; });
+			ticks = CaptureWindow::DressTicks{ .pieces = std::move(ticked), .fromPlayer = std::move(fromPlayer) };
+		}
+		SKSE::GetTaskInterface()->AddTask([onTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
 	// Pieces someone carries, and the list's other ones.
@@ -1076,6 +1099,13 @@ namespace CaptureWindow::Internal
 			RequestSwitch(a_state, *a_leave.switchTo);  // Switch builds every page anew
 			return;
 		}
+		// A tab leaves the Dress page's ticks dressed for real first (Request::onDressCommit), so
+		// the page opened writes to the rows and the library as that dressing left them. Queued
+		// before the page's own preview, which then shows over it.
+		if (a_state.page == Page::kCapture && a_leave.page != Page::kCapture && a_state.request.onDressCommit) {
+			HandOverTicks(a_state);
+			SKSE::GetTaskInterface()->AddTask([onCommit = a_state.request.onDressCommit] { onCommit(); });
+		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
@@ -1220,8 +1250,9 @@ namespace CaptureWindow::Internal
 		if (member) {
 			// Ticks changed since the last dressing or Apply: an Apply would make the actor the
 			// user's (Assignments' LeaveGroups), so the group's line goes. Its room stays, so the
-			// list does not move under the mouse.
-			const bool asApplied = TickedPieces(a_state) == a_state.appliedTicks;
+			// list does not move under the mouse. Ticks that dress them keep them a member
+			// (Request::onDressTicks).
+			const bool asApplied = request.onDressTicks || TickedPieces(a_state) == a_state.appliedTicks;
 			const auto line = SummaryRuns(summary);
 			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), line.Parts(), asApplied ? memberLine.Parts() : std::span<const Theme::SubtitleRun>{},
 				a_rowsWidth);
@@ -2204,14 +2235,15 @@ namespace CaptureWindow::Internal
 	// Apply, Save to Wardrobe... and Exit centred below a gap. Apply and Save to Wardrobe... act
 	// on the ticked pieces, so Save to Wardrobe... needs at least one; Apply with none puts
 	// Nothing on them, but on a group. Apply's tooltip says what it does, and what happens to the
-	// player's items among the ticks, read only while it is hovered. `a_load`: Add from Wardrobe...
-	// or Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
+	// player's items among the ticks, read only while it is hovered. No Apply where the ticks
+	// dress the actor (Request::onDressTicks). `a_load`: Add from Wardrobe... or Add from
+	// Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
 		const char* applyLabel = Strings::Get(Text::kApply);
 		const char* exitLabel = Strings::Get(Text::kExit);
-		const bool  saveOnly = a_state.request.saveOnly;
-		if (saveOnly) {
+		const bool  noApply = a_state.request.saveOnly || a_state.request.onDressTicks;
+		if (noApply) {
 			BeginButtonRow({ { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		} else {
 			BeginButtonRow({ { applyLabel, Theme::HeadingIcon::kDressedForm }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
@@ -2222,7 +2254,7 @@ namespace CaptureWindow::Internal
 		const bool  nothing = none && !a_state.request.groupTarget;
 		const char* applyReason = nothing ? ReasonIf(WearsNothingAsIs(a_state), kWornAlready) : noPiece;
 		bool        apply = false;
-		if (!saveOnly) {
+		if (!noApply) {
 			ImGui::BeginDisabled(!a_state.request.onApply);
 			apply = ReasonButton(applyLabel, applyReason, nullptr, Theme::HeadingIcon::kDressedForm);
 			if (!applyReason && a_state.request.onApply && ImGui::IsItemHovered()) {
@@ -3649,6 +3681,7 @@ namespace CaptureWindow
 				}
 			}
 			state.appliedTicks = state.wornPieces;  // the ticks just set
+			state.handedTicks = state.wornPieces;
 			state.applying = false;
 			state.memberLayer = 0;
 			// The Update tab's name is filled when an outfit is chosen (ChooseOutfit).
@@ -4129,7 +4162,8 @@ namespace CaptureWindow
 		HoldNavEscape(state);
 		KeepFocusFrameHidden(state);
 		WidenNavMove(state);
-		FinishLeave(state);  // before the page's width, which a switch changes
+		HandOverTicks(state);  // the last frame's tick changes, before any button of this frame queues its task
+		FinishLeave(state);    // before the page's width, which a switch changes
 
 		// The width follows the screen height, as the font does, so an ultrawide screen does not stretch the window.
 		constexpr float kWindowWidthRatio = 0.72f;  // of the screen height, for the two-column Load, the Wardrobe page, the Situations and the Groups pages

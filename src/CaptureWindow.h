@@ -249,6 +249,15 @@ namespace CaptureWindow
 		bool only = false;
 	};
 
+	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
+	// Request::pieces (ascending, maybe empty), and those of them the window lists under Player's
+	// Inventory now (PieceGroup::kPlayer), which move to the NPC first or are copied.
+	struct DressTicks
+	{
+		std::vector<std::size_t> pieces;
+		std::vector<std::size_t> fromPlayer;
+	};
+
 	// What the Save page and the Wardrobe page's Save hand over: the outfit to write, and for
 	// Create and Apply or the Wardrobe page's Save and Apply the one row (an index into
 	// Request::assigned) that gets it and is dressed for.
@@ -439,6 +448,18 @@ namespace CaptureWindow
 		std::function<void(const std::vector<std::size_t>& pieces, const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
 			bool removeMissing, const std::vector<std::uint32_t>& excluded, const LayerApply& layer, std::optional<std::size_t> row)>
 			onApply;
+
+		// Run on the game thread for a target with 3D (docs/memo-realtime-dress.md), where the ticks
+		// dress the actor through the preview and the Dress page has no Apply: onDressTicks each
+		// time the Dress page's ticks change, with them, or nullopt once they are what the actor
+		// wears (a pick of `pieces`' `selected`, or the ticks of the last SetOutfits with
+		// OutfitList::actorPieces); onDressCommit as the window leaves the Dress page for a tab,
+		// which dresses the actor in the ticks last handed over, when there are any, and then ends
+		// with SetOutfits() with their pieces as dressed. The close and a switch of the target
+		// dress them in those ticks too, with no handler of the window's. Both empty: the Dress
+		// page's Apply (an NPC whose 3D is not loaded, a group).
+		std::function<void(const std::optional<DressTicks>& ticks)> onDressTicks;
+		std::function<void()>                                       onDressCommit;
 
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().

@@ -113,6 +113,19 @@ namespace Assignments
 	// Contract: game thread; their 3D is not loaded.
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
 
+	// The Dress page's ticks `a_ticked`, as the window leaves the Dress page or the actor
+	// (docs/memo-realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
+	// them), then one dressing in what they make: their own clothes or the Default's items
+	// become the Default's items (with none ticked their own clothes stay, the Default's items
+	// are left off for now); otherwise the items of the outfit and the layer they wear left
+	// unticked are left off on the rows they are worn for (OutfitRows::ExcludedByTicks; the
+	// player's items they cannot carry count as ticked), and the rest is their adjustment
+	// (SetTicks against what the rows put on). A group's member keeps the rows as they are,
+	// every change in the adjustment, and stays a member; the player is dressed in theirs once
+	// and keeps none.
+	// Contract: game thread; no preview is on; their 3D is loaded.
+	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.

@@ -1254,6 +1254,22 @@ namespace
 	RE::FormID            g_capturedActor = 0;
 	std::function<void()> g_refreshCapturedWorn;
 
+	// The Dress page's ticks on the window's actor as it last handed them over
+	// (Request::onDressTicks, docs/memo-realtime-dress.md): the armor ticked, and those of it
+	// under Player's Inventory.
+	struct PendingTicks
+	{
+		RE::ActorHandle                 actor;
+		std::vector<RE::TESObjectARMO*> ticked;
+		std::vector<RE::TESObjectARMO*> fromPlayer;
+	};
+
+	// Contract: game thread. nullopt while the ticks are what the actor wears. Dressed in as the
+	// window leaves the Dress page for a tab (Request::onDressCommit) or leaves the actor
+	// (LeaveTarget); dropped by any other dressing of them with the window open (DressCaptured),
+	// as the window then follows what they wear, by Restore and by a load.
+	std::optional<PendingTicks> g_dressTicks;
+
 	// Contract: game thread. The window's actor when their 3D was not loaded as it took them
 	// (docs/target-switching.md §7), whom it shows as a dressing for the Default alone would leave
 	// them (Assignments::AtDefaultOf); 0 otherwise. Set as the window takes an actor, cleared as
@@ -1461,6 +1477,14 @@ namespace
 		const auto message = notMoved.empty() ? Strings::Text::kHudMoved : Strings::Text::kHudMovedNotAll;
 		Notify(Strings::Format(message, moving.size() - notMoved.size(), moving.size(), who, left));
 		return notMoved;
+	}
+
+	// Dresses `target` in the Dress page's ticks `ticks` (Assignments::WearTicks), those under
+	// Player's Inventory moved to them first (MovePlayerPieces); those that did not move stay out.
+	// Contract: game thread; no preview is on; their 3D is loaded.
+	void WearPendingTicks(RE::Actor& target, const PendingTicks& ticks)
+	{
+		Assignments::WearTicks(target, ticks.ticked, MovePlayerPieces(target, ticks.fromPlayer));
 	}
 
 	// A row of the window (Request::assigned) as Assignments names it: Default, then the
@@ -1843,6 +1867,7 @@ namespace
 	CaptureWindow::ActorPieces DressCaptured(RE::Actor& actor, const std::function<void()>& dress, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<RE::TESObjectARMO*>& offered, const std::vector<RE::TESObjectARMO*>* shown)
 	{
+		g_dressTicks.reset();  // the Dress page follows what this leaves on them
 		const bool previewing = OutfitPreview::IsActive();
 		if (previewing) {
 			OutfitPreview::End();
@@ -2081,7 +2106,9 @@ namespace
 		};
 	}
 
-	// The window's Apply and Restore, and the line under the actor's name.
+	// The window's Apply and Restore, and the line under the actor's name. For an actor with 3D
+	// the window shows no Apply: the ticks dress them (onDressTicks, onDressCommit,
+	// docs/memo-realtime-dress.md), and onApply serves Create and Apply's greying alone.
 	// Apply dresses them in the ticked pieces as the items of the row the base they wear is from
 	// (PiecesRow), or the loaded outfit on the row its popup gave it, the player's as an NPC's,
 	// those the window lists under Player's Inventory moved to an NPC first (a piece
@@ -2186,7 +2213,29 @@ namespace
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		if (!unloaded) {
+			// The ticks dress them (docs/memo-realtime-dress.md): handed over as they change, and
+			// dressed in for real as the window leaves the Dress page for a tab, or leaves them
+			// (LeaveTarget).
+			request.onDressTicks = [handle, armors](const std::optional<CaptureWindow::DressTicks>& ticks) {
+				if (!ticks) {
+					g_dressTicks.reset();
+					return;
+				}
+				g_dressTicks = PendingTicks{ .actor = handle, .ticked = PickPieces(armors, ticks->pieces), .fromPlayer = PickPieces(armors, ticks->fromPlayer) };
+			};
+			request.onDressCommit = [handle, actorID, armors, offered] {
+				const auto ticks = std::exchange(g_dressTicks, std::nullopt);
+				const auto target = handle.get();
+				if (!ticks || !target || !target->Is3DLoaded()) {
+					return;
+				}
+				auto dressed = DressCaptured(*target, [&] { WearPendingTicks(*target, *ticks); }, armors, offered, nullptr);
+				auto list = CurrentOutfitList(actorID, armors);  // after the dressing
+				list.actorPieces = std::move(dressed);
+				CaptureWindow::SetOutfits(std::move(list));
+			};
 			request.onRestore = [handle] {
+				g_dressTicks.reset();  // Restore ends what Livery chose: the close dresses them in no ticks
 				CaptureWindow::Close();
 				if (const auto target = handle.get()) {
 					Assignments::Unassign(*target);
@@ -2784,7 +2833,8 @@ namespace
 	// Contract: game thread.
 	RE::FormID g_openedOn = 0;
 
-	// Leaves the window's actor as the window's close leaves them: the preview ends on them, the
+	// Leaves the window's actor as the window's close leaves them: the preview ends on them, they
+	// are dressed in the Dress page's ticks (g_dressTicks), the
 	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
 	// wear a situation whose Unequip weapons was turned on have their hands emptied, the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
@@ -2804,6 +2854,16 @@ namespace
 		g_groupTarget.clear();
 		g_memberSummary.reset();
 		OutfitPreview::End(gameHalts);
+		// The Dress page's ticks go on for real (Request::onDressTicks); for a game about to halt,
+		// an NPC's model is rebuilt, as End rebuilt it.
+		if (const auto ticks = std::exchange(g_dressTicks, std::nullopt)) {
+			if (const auto target = ticks->actor.get(); target && target->Is3DLoaded()) {
+				WearPendingTicks(*target, *ticks);
+				if (gameHalts && !target->IsPlayerRef()) {
+					Dressing::RefreshModel(*target);
+				}
+			}
+		}
 		RedressAtClose();
 		if (const auto unequip = std::exchange(g_unequipAtClose, {}); !unequip.empty()) {
 			Assignments::UnequipWeaponsWornFor(unequip);
@@ -3555,6 +3615,7 @@ namespace
 			OutfitPreview::Abandon();
 			g_unequipAtClose.clear();
 			g_redressAtClose.clear();  // its actor is going away with the world
+			g_dressTicks.reset();      // likewise: the close dresses nobody in them
 			CaptureWindow::Close();    // discard a pending capture; its actor is going away
 			break;
 

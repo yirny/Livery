@@ -24,7 +24,7 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetLayerExcludedOn / TakeOffLayerOn / SetAdjustment / SetAdjustmentAway / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
+//                 SetLayerExcludedOn / TakeOffLayerOn / SetAdjustment / SetAdjustmentAway / WearTicks / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
@@ -793,6 +793,60 @@ namespace
 			}
 		}
 		return worn;
+	}
+
+	// What the rows put on for what they wear now (`worn`, `wornOutfit`, `layerRow`, `layer`), as
+	// Wear puts it together, without their adjustment: the base's armor and the layer's that
+	// LayerOver keeps. Under a layer over their own clothes (`overOwn`) their clothes count as the
+	// base, as the Dress page ticks them (docs/memo-realtime-dress.md).
+	// Contract: game thread; no preview is on, so what they wear is what Livery left on them.
+	std::vector<RE::TESObjectARMO*> WornRowsArmor(const Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		auto base = ArmorFor(a_assignment, a_assignment.worn, a_assignment.wornOutfit);
+		if (!a_assignment.layerRow || a_assignment.layer == 0) {
+			return base;
+		}
+		const auto layer = ArmorFor(a_assignment, *a_assignment.layerRow, a_assignment.layer);
+		auto       layered = LayerOver(a_assignment.overOwn ? OwnClothes(a_actor, &a_assignment) : base, layer, a_assignment.layer);
+		auto       armor = std::move(layered.base);
+		armor.insert(armor.end(), layered.layer.begin(), layered.layer.end());
+		return armor;
+	}
+
+	// `a_ticked` with the items of what the rows put on that the player does not carry: dressing
+	// from their inventory only (Settings::PlayerAddsMissingPieces off) they cannot tick those,
+	// which leaves nothing off for good (CaptureWindow::Request::carriedOnly).
+	// Contract: game thread; `a_actor` is the player.
+	std::vector<RE::TESObjectARMO*> WithNotCarried(const Assignment& a_assignment, RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked)
+	{
+		auto due = ArmorFor(a_assignment, a_assignment.worn, a_assignment.wornOutfit);
+		if (a_assignment.layerRow && a_assignment.layer != 0) {
+			std::ranges::copy(ArmorFor(a_assignment, *a_assignment.layerRow, a_assignment.layer), std::back_inserter(due));
+		}
+		const auto counts = a_actor.GetInventoryCounts([](RE::TESBoundObject& a_object) { return a_object.IsArmor(); });
+		for (auto* armor : due) {
+			const auto found = counts.find(armor);
+			if ((found == counts.end() || found->second <= 0) && std::ranges::find(a_ticked, armor) == a_ticked.end()) {
+				a_ticked.push_back(armor);
+			}
+		}
+		return a_ticked;
+	}
+
+	// Leaves off on row `a_row` the items of library outfit `a_outfit` the Dress page's ticks
+	// `a_ticked` leave unticked (OutfitRows::ExcludedByTicks), when the row holds the outfit.
+	// Nobody is dressed here.
+	void ExcludeUnticked(Assignment& a_assignment, Situation a_row, std::uint32_t a_outfit, const std::vector<RE::TESObjectARMO*>& a_ticked)
+	{
+		const auto* outfit = Library::Find(a_outfit);
+		auto&       row = a_assignment.rows[RowOf(a_row)];
+		if (!outfit || std::ranges::find(row.outfits, a_outfit) == row.outfits.end()) {
+			return;  // SetExcluded's contract: the outfit is on the row
+		}
+		const auto armorOf = [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); };
+		if (auto excluded = OutfitRows::ExcludedByTicks(Library::LoadedPieces(*outfit), OutfitRows::ExcludedOf(row, a_outfit), a_ticked, armorOf, SlotsOf)) {
+			OutfitRows::SetExcluded(row, a_outfit, std::move(*excluded));
+		}
 	}
 
 	// Why a situation outfit put nothing on, so the Default went on instead (Redress).
@@ -2633,6 +2687,49 @@ namespace Assignments
 		Situations::SeeAnew(a_actor);
 		SyncManaged();
 		return true;
+	}
+
+	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut)
+	{
+		if (!CanBeDressed(a_actor)) {
+			return;
+		}
+		std::erase_if(a_ticked, [&a_leaveOut](const RE::TESObjectARMO* a_piece) { return std::ranges::find(a_leaveOut, a_piece) != a_leaveOut.end(); });
+		const auto id = a_actor.GetFormID();
+		auto*      assignment = FindAssignment(id);
+		const bool member = assignment && !assignment->groups.empty();
+		const bool dressed = assignment && IsDressed(*assignment);
+		const bool ownDefault = !dressed || (assignment->worn == Situation::kDefault && assignment->wornOutfit == 0 && assignment->layer == 0);
+		if (ownDefault && !member) {
+			if (!a_ticked.empty()) {
+				Assign(a_actor, a_ticked, 0, Situation::kDefault);
+				return;
+			}
+			if (!dressed) {
+				return;  // their own clothes, as the preview put them back
+			}
+			// None of the Default's items ticked: left off for now, below.
+		}
+		if (!assignment) {
+			return;  // a member always has a record
+		}
+		const bool player = a_actor.IsPlayerRef();
+		const auto ticked = player && !Settings::PlayerAddsMissingPieces() ? WithNotCarried(*assignment, a_actor, a_ticked) : a_ticked;
+		if (!member) {
+			ExcludeUnticked(*assignment, assignment->worn, assignment->wornOutfit, ticked);
+			if (assignment->layerRow) {
+				ExcludeUnticked(*assignment, *assignment->layerRow, assignment->layer, ticked);
+			}
+		}
+		OutfitRows::Adjustment adjustment{ .row = assignment->worn, .outfit = assignment->wornOutfit, .layerRow = assignment->layerRow, .layer = assignment->layer };
+		OutfitRows::SetTicks(adjustment, WornRowsArmor(*assignment, a_actor), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		assignment->adjustment = std::move(adjustment);
+		Refresh(a_actor, a_leaveOut);
+		// Contract: the player keeps no adjustment (SetAdjustment): theirs dressed them once, and
+		// their next dressing wears what the rows put on.
+		if (auto* again = player ? FindAssignment(id) : nullptr) {
+			again->adjustment = {};
+		}
 	}
 
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
