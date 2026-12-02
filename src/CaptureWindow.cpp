@@ -2212,6 +2212,7 @@ namespace CaptureWindow::Internal
 		kLoadPage,
 		kSavePage,
 		kApply,
+		kUpdate,
 		kRestore,
 		kExit
 	};
@@ -2232,19 +2233,60 @@ namespace CaptureWindow::Internal
 		return request.wornOutfit == OutfitRows::kNothing && request.wornLayer == 0 && request.extraWorn == 0;
 	}
 
+	// Why the Dress page's Update is greyed, or nullptr: no library outfit worn, no item ticked but
+	// the layer's, an item no outfit may hold (NpcOnlyProblem, its text in `a_problem`), or the
+	// ticks less the layer's are the outfit's items already.
+	const char* UpdateReason(const State& a_state, std::string& a_problem)
+	{
+		const int worn = WornOutfitIndex(a_state);
+		if (worn < 0) {
+			return Strings::Get(Text::kNoOutfitToUpdate);
+		}
+		const auto ticked = BaseTicks(a_state);
+		if (ticked.empty()) {
+			return kNeedPiece;
+		}
+		a_problem = NpcOnlyProblem(a_state, ticked);
+		if (!a_problem.empty()) {
+			return a_problem.c_str();
+		}
+		return ReasonIf(ticked == OutfitAt(a_state, worn).pieces, Strings::Get(Text::kNoChanges));
+	}
+
+	// The Dress page's Update, where Apply is for a target the ticks dress (Request::onDressTicks):
+	// greyed with its reason (UpdateReason), else `Update X with the equipped items.` on hover, X
+	// the outfit they wear. Returns true when pressed.
+	bool DrawUpdateButton(const State& a_state)
+	{
+		const char* label = Strings::Get(Text::kUpdate);
+		std::string problem;
+		const char* reason = UpdateReason(a_state, problem);
+		const bool  update = ReasonButton(label, reason);
+		if (!reason && ImGui::IsItemHovered()) {
+			Theme::BeginTooltip();
+			RunLine(Text::kUpdateWornTooltip, { OutfitRun(OutfitAt(a_state, WornOutfitIndex(a_state))) });
+			Theme::EndTooltip();
+		}
+		return update;
+	}
+
 	// Apply, Save to Wardrobe... and Exit centred below a gap. Apply and Save to Wardrobe... act
 	// on the ticked pieces, so Save to Wardrobe... needs at least one; Apply with none puts
 	// Nothing on them, but on a group. Apply's tooltip says what it does, and what happens to the
-	// player's items among the ticks, read only while it is hovered. No Apply where the ticks
-	// dress the actor (Request::onDressTicks). `a_load`: Add from Wardrobe... or Add from
-	// Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
+	// player's items among the ticks, read only while it is hovered. Where the ticks dress the
+	// actor (Request::onDressTicks) Update takes Apply's place (DrawUpdateButton). `a_load`: Add
+	// from Wardrobe... or Add from Chest... was clicked under the list. `a_restore`:
+	// DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
 		const char* applyLabel = Strings::Get(Text::kApply);
 		const char* exitLabel = Strings::Get(Text::kExit);
-		const bool  noApply = a_state.request.saveOnly || a_state.request.onDressTicks;
-		if (noApply) {
+		const bool  saveOnly = a_state.request.saveOnly;
+		const bool  updates = !saveOnly && a_state.request.onDressTicks && a_state.request.onUpdateWorn;
+		if (saveOnly) {
 			BeginButtonRow({ { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
+		} else if (updates) {
+			BeginButtonRow({ Strings::Get(Text::kUpdate), { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		} else {
 			BeginButtonRow({ { applyLabel, Theme::HeadingIcon::kDressedForm }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
 		}
@@ -2254,7 +2296,11 @@ namespace CaptureWindow::Internal
 		const bool  nothing = none && !a_state.request.groupTarget;
 		const char* applyReason = nothing ? ReasonIf(WearsNothingAsIs(a_state), kWornAlready) : noPiece;
 		bool        apply = false;
-		if (!noApply) {
+		bool        update = false;
+		if (updates) {
+			update = DrawUpdateButton(a_state);
+			ImGui::SameLine();
+		} else if (!saveOnly) {
 			ImGui::BeginDisabled(!a_state.request.onApply);
 			apply = ReasonButton(applyLabel, applyReason, nullptr, Theme::HeadingIcon::kDressedForm);
 			if (!applyReason && a_state.request.onApply && ImGui::IsItemHovered()) {
@@ -2284,10 +2330,26 @@ namespace CaptureWindow::Internal
 		if (apply) {
 			return CaptureAction::kApply;
 		}
+		if (update) {
+			return CaptureAction::kUpdate;
+		}
 		if (a_restore) {
 			return CaptureAction::kRestore;
 		}
 		return exitPressed ? CaptureAction::kExit : CaptureAction::kNone;
+	}
+
+	// Hands the Update to onUpdateWorn: the worn library outfit takes the ticks less the layer's,
+	// past the Missing items popup when it has pieces that are not loaded (State::removeMissing),
+	// then the actor is dressed in the ticks; until SetOutfits or SetError the page is greyed.
+	void RequestUpdateWorn(State& a_state)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		const bool                removeMissing = std::exchange(a_state.removeMissing, false);
+		CaptureWindow::DressTicks ticks{ .pieces = TickedPieces(a_state), .fromPlayer = TickedFromPlayer(a_state) };
+		SKSE::GetTaskInterface()->AddTask([onUpdate = a_state.request.onUpdateWorn, outfit = a_state.request.wornOutfit, outfitPieces = BaseTicks(a_state), ticks = std::move(ticks),
+											  removeMissing] { onUpdate(outfit, outfitPieces, ticks, removeMissing); });
 	}
 
 	// `a_updateWorn`: Update in the Apply popup, so `a_outfit` is the worn library outfit, which
@@ -2811,7 +2873,11 @@ namespace CaptureWindow::Internal
 			RequestApply(a_state, TickedOutfitId(a_state), false, {}, row);
 		}
 		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
-			RequestApply(a_state, a_state.request.wornOutfit, true);
+			if (a_state.request.onUpdateWorn) {
+				RequestUpdateWorn(a_state);  // opened by Update (CaptureAction::kUpdate)
+			} else {
+				RequestApply(a_state, a_state.request.wornOutfit, true);
+			}
 		}
 		if (const auto outfit = DrawGroupApplyPopup(a_state)) {
 			RequestApply(a_state, outfit, false);
@@ -2860,6 +2926,12 @@ namespace CaptureWindow::Internal
 				BeginNothingApply(a_state);
 			} else {
 				BeginApply(a_state);
+			}
+			break;
+		case CaptureAction::kUpdate:
+			QueueMenuSound(kOkSound);
+			if (!OpenMissingItems(a_state, WornOutfitIndex(a_state))) {
+				RequestUpdateWorn(a_state);
 			}
 			break;
 		case CaptureAction::kRestore:

@@ -2234,6 +2234,26 @@ namespace
 				list.actorPieces = std::move(dressed);
 				CaptureWindow::SetOutfits(std::move(list));
 			};
+			// The Dress page's Update: the library write comes first, and a refused or failed one
+			// changes nothing (CLAUDE.md §2.1); then the ticks dress them as at a leave, which leaves
+			// the outfit's items as ticked on its row and no adjustment once the ticks are the outfit.
+			request.onUpdateWorn = [handle, actorID, armors, offered, name = request.actorName](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces,
+									   const CaptureWindow::DressTicks& ticks, bool removeMissing) {
+				const auto target = handle.get();
+				if (!target || !target->Is3DLoaded()) {
+					CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
+					return;
+				}
+				if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing)) {
+					CaptureWindow::SetError(*error);
+					return;
+				}
+				const PendingTicks dressIn{ .actor = handle, .ticked = PickPieces(armors, ticks.pieces), .fromPlayer = PickPieces(armors, ticks.fromPlayer) };
+				auto               dressed = DressCaptured(*target, [&] { WearPendingTicks(*target, dressIn); }, armors, offered, nullptr);
+				auto               list = CurrentOutfitList(actorID, armors);  // after the dressing
+				list.actorPieces = std::move(dressed);
+				CaptureWindow::SetOutfits(std::move(list));
+			};
 			request.onRestore = [handle] {
 				g_dressTicks.reset();  // Restore ends what Livery chose: the close dresses them in no ticks
 				CaptureWindow::Close();

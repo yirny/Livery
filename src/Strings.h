@@ -71,6 +71,7 @@
 	X(kNoLoadedPiece, "None of its items is loaded.")                                                                               \
 	X(kNoChests, "No chests yet.")                                                                                                  \
 	X(kNoChanges, "No changes to save.")                                                                                            \
+	X(kNoOutfitToUpdate, "No outfit to update.")                                                                                    \
 	X(kWornAlready, "Already worn as is.")                                                                                          \
 	X(kNotCarriedHint, "This item isn't in your inventory.\nWith \"Dress yourself from inventory only\" on, it won't be equipped.") \
 	X(kOutfitGone, "an outfit no longer in the Wardrobe")                                                                           \
@@ -117,7 +118,7 @@
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
 	X(kLivePreview, "Live Preview")                                                                                                                      \
-	X(kPreviewSummary, "Keeps the game running and dresses the character in the selected items.")                                                        \
+	X(kPreviewSummary, "Keeps the game running.")                                                                                                        \
 	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                          \
 	X(kPreviewLeftDrag, "Left drag - turns around the character")                                                                                        \
 	X(kPreviewRightDrag, "Right drag - pans")                                                                                                            \
@@ -127,6 +128,7 @@
 	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                   \
 	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
 	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
+	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                         \
 	X(kApplyTooltip, "Dress {0} in the selected items.")                                                                                                 \
 	X(kApplyTooltipMove, "Dress {0} in the selected items.\nItems from your inventory move to {0}.")                                                     \
 	X(kApplyTooltipCopy, "Dress {0} in the selected items.\n{0} gets a new copy of each item from your inventory; yours stay with you.")                 \

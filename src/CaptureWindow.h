@@ -460,6 +460,13 @@ namespace CaptureWindow
 		// page's Apply (an NPC whose 3D is not loaded, a group).
 		std::function<void(const std::optional<DressTicks>& ticks)> onDressTicks;
 		std::function<void()>                                       onDressCommit;
+		// Run on the game thread with onDressTicks when the user presses the Dress page's Update:
+		// library outfit `outfit` (`wornOutfit`) takes `outfitPieces`, the ticks less the layer's
+		// pieces, first, its pieces whose form is not found leaving it too with `removeMissing`
+		// (SaveRequest::removeMissing); a refused or failed write changes nothing. Then the actor
+		// is dressed in `ticks` as onDressCommit dresses them. It must end by calling SetOutfits(),
+		// with their pieces as dressed, or SetError().
+		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().
