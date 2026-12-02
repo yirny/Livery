@@ -1039,8 +1039,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// The pieces a tab page keeps on the preview in place of the Dress page's ticks:
-	// the Wardrobe page's selected outfit (ManagedPreview), the Situations page's outfit whose
-	// details show (ViewedOutfitPieces); nullopt while it shows the ticks. A page that gets a
+	// the Wardrobe page's selected outfit (ManagedPreview), the Situations page's selected outfit
+	// (ViewedOutfitPieces); nullopt while it shows the ticks. A page that gets a
 	// preview of its own adds it here.
 	std::optional<std::vector<std::size_t>> PagePreview(const State& a_state, Page a_page)
 	{
@@ -1079,6 +1079,7 @@ namespace CaptureWindow::Internal
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
+		a_state.situationForm.detailsOpen = false;
 		a_state.situationForm.detailsShown = false;  // so Draw keeps GoToPage's centre, not the left edge
 		const int target = a_leave.page == Page::kManage ? IndexOfOutfit(a_state, a_leave.manageOutfit) : -1;
 		if (target >= 0) {
@@ -4144,7 +4145,7 @@ namespace CaptureWindow
 			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
 		}
 		// The Situations page's outfit details: a third column as wide as the other two.
-		const bool details = state.page == Page::kSituations && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		const bool details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
 		if (details) {
 			const float gap = kColumnGap * Theme::Scale();
 			width += (width - ImGui::GetStyle().WindowPadding.x * 2.0f - gap) * 0.5f + gap;

@@ -226,8 +226,8 @@ namespace CaptureWindow
 		// them, when it changed; else empty.
 		std::vector<Situations::Situation> order;
 		std::vector<RowEdit>               rows;  // every row of Request::assigned when any changed, else empty
-		// The outfit whose details show, less the items the row they were opened from leaves
-		// off, as indices into Request::pieces: a preview begun again after the redress shows
+		// The outfit selected on the Situations page, less the items the row it was selected under
+		// leaves off, as indices into Request::pieces: a preview begun again after the redress shows
 		// it; nullopt for what the actor wears then.
 		std::optional<std::vector<std::size_t>> previewPieces;
 		// The die of this situation's random row, which the actor wears now, was clicked: after

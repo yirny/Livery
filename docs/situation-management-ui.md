@@ -30,7 +30,7 @@ Per actor, per row:
   them, and giving them takes every base off `outfits` (Changes below).
 - `excluded`: per outfit on `outfits`, the armor FormIDs it leaves off for this actor
   (`OutfitRows::Exclusion`; design.md §2). Set by Apply to #{Name} from the Wardrobe page's
-  ticks and by the ticks of an outfit's details opened from the row (§5); the Dress
+  ticks and by the ticks of the details of an outfit selected under the row (§5); the Dress
   page's Apply and Create and Apply give the outfit with all its items. An outfit that
   leaves `outfits` (taken off, or replaced as `chosen`) loses them. Kept in the co-save's
   `EXCL` record (design.md §5).
@@ -179,13 +179,14 @@ outfit for Town any more`.
   that marks a situational outfit in the outfit list, tooltip `Situations`.
 - Title `Situational Outfits for #{Name}` after the star, no summary line; a group's member has
   `Dressed as a member of #{Group}.` as its subtitle (docs/ui-redesign.md §1). Two columns as on the Wardrobe page:
-  the Situation List (§4) on the left, the outfit list (§5) on the right; while an outfit's
-  details show, a third column of the same width holds them (§5). A situation's settings are
-  in its Edit situation popup (§5), opened by its heading's Edit.
+  the Situation List (§4) on the left, the outfit list (§5) on the right; while the selected
+  outfit's details are open, a third column of the same width holds them (§5). A situation's
+  settings are in its Edit situation popup (§5), opened by its heading's Edit.
 - The third column opens and closes on the right: the window widens or narrows by a column
   and the gap, keeping its left edge (moved left only as far as the screen's right edge
-  needs; `SituationForm::detailsShown`). Leaving the page closes it.
-- The preview shows the Dress page's ticks, or the outfit whose details show (§5).
+  needs; `SituationForm::detailsOpen`, `detailsShown`). Leaving the page closes it and
+  deselects the outfit.
+- The preview shows the Dress page's ticks, or the outfit selected (§4).
 - Every change on the page is an edit, saved shortly after the last one, once the Edit
   situation popup closes, or as the page is left (§6); the popup's Remove and Restore Presets
   save the edits, then write after their popups.
@@ -238,7 +239,7 @@ outfit for Town any more`.
   with it (Saving below), then puts on an outfit of the list picked anew by the chances
   (§1), the one worn included, never one at 0 (a row their layer is from draws the layer anew,
   none or the same one included; the die is lit for a row their base is from with two bases on its
-  list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close, so the preview shows what they wear. Else a click
+  list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close, and the preview shows the outfit selected, else what they wear. Else a click
   there does nothing, the die stays grey, and hovering it shows the same first sentence, then
   why: `#{Name} is not wearing one of them now.` or `Add another to pick from.`
 - Random off, a heading shows the base it wears, then the layer over it; a row holding no
@@ -265,13 +266,20 @@ outfit for Town any more`.
   list's rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown
   anywhere on the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and
   drags as any other. Each tooltip's sentences a line each.
-- A click on an outfit row, here or in the outfit list, shows the outfit's details in the
-  third column (§5), a frame after the click, and puts it on the preview; a click on another
-  outfit shows its details in their place, and a click on the outfit whose details show
-  closes them. Its rows in both lists show as selected meanwhile
-  (docs/outfit-management-ui.md §1): in Vanilla and Nordic the equipped mark sits left of the
-  dots here, and in the outfit list takes the dots' place, shrunk to leave 2px on either side.
-  A click on the pieces line does nothing. A drag never counts as a click.
+- An outfit row, here or in the outfit list, ends in a chevron after its marks
+  (`OutfitMarks::chevron`, drawn as a heading's folded chevron: grey, lit while hovered, never
+  faded), the marks moved left for it; its click area is a square of the row's height at the
+  row's right end, an item of its own that the keyboard and controller reach by Right from the
+  row. `Nothing`'s rows keep its room empty (`RowChevron::kRoom`); the pieces line has none.
+- A click on an outfit row selects it and puts it on the preview, the details staying open
+  (now on that outfit) or closed; a click on the outfit selected deselects it and closes the
+  details. A click on a chevron pointing right selects that outfit and opens its details in
+  the third column (§5) a frame after; on the selected row with the details open the chevron
+  points left, and a click on it closes them, the outfit staying selected. The selected rows
+  in both lists show as selected (docs/outfit-management-ui.md §1): in Vanilla and Nordic the
+  equipped mark sits left of the dots here, and in the outfit list takes the dots' place,
+  shrunk to leave 2px on either side. A click on the pieces line does nothing. A drag, from the
+  chevron too, never counts as a click.
 
 Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 
@@ -279,7 +287,7 @@ Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 | --- | --- | --- |
 | an outfit list row | a heading, its rule, its `Items...` line | added at the front (§1) |
 | an outfit list row | between two outfit rows of a situation | added there |
-| a situation's outfit row | another situation, as above | moved: off the source row (its `chosen` 0 if it was that), added to the target with the items it left off there and its selection chance, unless the target has it already; its details, when shown from the source, follow it |
+| a situation's outfit row | another situation, as above | moved: off the source row (its `chosen` 0 if it was that), added to the target with the items it left off there and its selection chance, unless the target has it already; its selection, when selected under the source, follows it |
 | a situation's outfit row | its own situation | reordered |
 | a situation's outfit row, or `Items not in the Wardrobe` | the outfit list's column, or the details' beside it | taken off that row (`chosen` 0 if it was that; the `pieces` dropped) |
 
@@ -295,16 +303,18 @@ Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
   fills or marks in any skin; the pieces line's copy is greyed as the line is. No tooltip.
 - A folded heading opens after the drag hovers it for `kDragExpandDelay` (1 s, an
   anonymous-namespace constant in the page's file); a drop before that acts the same.
-- An outfit's details stay open during a drag and its drop.
+- An outfit's details and the selection stay during a drag and its drop.
 - The outfit list's drags add copies: the outfit list keeps every outfit.
 
 ## 5. Outfit list, outfit details and the Edit situation popup
 
-The second column always shows the outfit list. The third shows the details of the outfit
-clicked last, while it is open: a click on that outfit again, Escape (once a search is
-cleared), a die's click, opening the Edit situation, New situation or Restore Presets popup,
-or leaving the page closes it. Nothing else does: a drag and its drop, a tick or sort of the
-details' pieces, the outfit list's search, sort and scroll, a save.
+The second column always shows the outfit list. The third shows the selected outfit's
+details while it is open (§4: a chevron opens it): its chevron pointing left, Escape (once a
+search is cleared), a die's click, opening the Edit situation, New situation or Restore
+Presets popup close it and leave the outfit selected; a click on the outfit selected or
+leaving the page closes it and deselects the outfit. Nothing else does: a click on another
+outfit (the details follow it), a drag and its drop, a tick or sort of the details' pieces,
+the outfit list's search, sort and scroll, a save.
 
 The outfit list: the label `Outfit List (?)`, level with `Situation List (?)`, its help `Drag
 an outfit onto a situation to add it, or between outfits to set its position.` / `Drag it to
@@ -316,7 +326,7 @@ once; in the Situation List too, the Default mark does. `Nothing` comes first, w
 search and the sort, with no icon (its name where the others' icons are, as the Default's
 `Items not in the Wardrobe` line; a line naming it shows its name alone, in the names' colour); it drags and shows its
 marks as an outfit does, its hover says `Wear no armor or clothing.`, and a click on it, here or under a heading,
-shows no details. The count line counts the library's outfits alone.
+selects nothing. The count line counts the library's outfits alone.
 
 An outfit's details, in the Wardrobe page's order (`DrawOutfitSummary`): its name with no
 label, as a list of one outfit row drawn as the outfit list's but with no grip (icon, the worn
@@ -326,12 +336,12 @@ Situations tab, a square of the label's line height in its grey, and 6px (`Theme
 with the rows the page's edits
 give it (`Default, Town`), placed as the Applies text is; neither the label nor the text while
 no row holds the outfit. Then its pieces, with the Dress page's icons, under the
-`Name` and `Type` labels that sort them as on the Wardrobe page, over their count line. Clicked
+`Name` and `Type` labels that sort them as on the Wardrobe page, over their count line. Selected
 under a situation's heading, the pieces are the Wardrobe page's tick rows, ticked as that row wears the
 outfit; a tick is an edit of that row (§1 `excluded`), saved as any edit is, and the last
-ticked piece cannot be unticked. Clicked on the outfit list, or once that row no longer
+ticked piece cannot be unticked. Selected on the outfit list, or once that row no longer
 holds the outfit, they are read only: no row ticked, none taking a click, drawn ungreyed. The outfit's row in the Situation List is drawn
-selected only under the heading it was clicked under. The preview shows the outfit less its
+selected only under the heading it was selected under. The preview shows the outfit less its
 unticked pieces. The room above every button row, then `Open in Wardrobe` (wardrobe icon before its label) centred; no Back.
 The details grow with the pieces, moving the page's
 buttons down when taller than the Situation List, as the Wardrobe page's selection does; the
@@ -434,18 +444,18 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   replaces the captured actor's rows at once (`Assignments::SetRows`, so the page shows them
   even before the redress) and dresses them once (`Assignments::Refresh`), by
   docs/outfit-management-ui.md §6 (at once, Live Preview on or off; with it on the preview
-  begins again on the outfit whose details show (§5), else on what they wear); a random
+  begins again on the outfit selected (§4), else on what they wear); a random
   row they wear wears the outfit it gained first. A die's click (§4) saves at once, with
   `SituationSave::reroll`: after the rows, `Assignments::PickAnother` picks an outfit
   of the row they wear anew, the one worn included, and the `Refresh` wears it, even with no edit to save. The page
-  stays, an outfit's details too, and the edits start again from what was saved.
+  stays, the outfit selected and its details too, and the edits start again from what was saved.
 - HUD: `Livery: created the situation "X".` (Create, Duplicate), `Livery: removed the
   situation "X".` or `...; cleared from 2 characters.` (Remove), `Livery: restored the preset
   situations.` (Restore Presets).
-- Exit closes the window; Escape does what Exit does, first clearing a search. While a write
-  runs (a save, Remove, Restore Presets) the page takes no input, Remove and Restore Presets
-  greying it, and Escape does nothing,
-  here or on an outfit's details.
+- Exit closes the window. Escape steps back one at a time: it clears the outfit list's
+  search, else closes the details, else deselects the outfit, else does what Exit does. While
+  a write runs (a save, Remove, Restore Presets) the page takes no input, Remove and Restore
+  Presets greying it, and Escape does nothing.
 - Exit, Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
   and goes once the write took; no alert asks. A refused save stays and shows the error, and
   leaving again with the error showing drops the edits and goes, so a write that keeps failing
@@ -474,7 +484,8 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   (`SituationHeading` with its `SituationHeadingLook`, the die of random on, a button with
   `diceButton` and a tooltip with `diceTip`, right-hand chevron and Edit with their
   own click areas, `HeadingClick::kEdit`, `kDice`), the
-  drag grip (`Theme::Grip` for `OutfitRow`), the
+  drag grip (`Theme::Grip` for `OutfitRow`), the outfit rows' chevron (`OutfitMarks::chevron`,
+  `RowChevron`, its click in `chevronClicked`), the
   Edit situation popup's Remove Situation link (`LineLink`), each condition's Remove
   (`LabelLineLink`),
   Restore Presets' (`LineHelpLink`).
@@ -497,11 +508,13 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 - The page: each drop of §4's table; the 1 s open; Edit opening the Edit situation popup and
   a click elsewhere on a heading doing nothing; the popup's columns with Enable custom
   situations on and off and for the Default, its Remove, New Situation... opening it on the
-  new situation; an outfit's details from
-  either list in the third column, the window keeping its left edge as it opens and closes (and on
-  the screen near its right edge), each way of closing it and what leaves it open (§5), Escape
-  clearing the outfit list's search first, a drop on either column taking an outfit off, the
-  three columns by controller, Open in Wardrobe, the labels' sort, and the preview; several drops in a row redressing
+  new situation; a click selecting and deselecting an outfit with the details open and closed,
+  a chevron opening the details from either list in the third column and closing them (the
+  outfit staying selected), the window keeping its left edge as it opens and closes (and on
+  the screen near its right edge), each way of closing it and what leaves it open (§5), Escape's
+  steps (search, details, selection, Exit), a drag from a row's chevron, a drop on either column
+  taking an outfit off, the chevron by controller (Right from a row, Right again to the next
+  column), its gap to a scroll bar, Open in Wardrobe, the labels' sort, and the preview; several drops in a row redressing
   once, about 0.5 s after the last (Live Preview on and off); Random Outfit on, picks at situation changes;
   Selection Chances in the Edit situation popup only with Random Outfit on and an outfit on the
   row, a row's slider opening and closing, every chance following the slider, the list

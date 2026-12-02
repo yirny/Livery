@@ -257,14 +257,14 @@ namespace CaptureWindow::Internal
 	// a green dot for all, a yellow one for some; with none, the row faded as a piece list's rows
 	// not carried, its reason on hover anywhere but over another mark.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
-		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
+		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
 	{
 		return DrawOutfitRowOf(a_state, OutfitAt(a_state, a_index), a_browser.situations[static_cast<std::size_t>(a_index)], a_selected, a_striped, a_grip,
-			a_situationMark, a_excluded);
+			a_situationMark, a_excluded, a_chevron, a_chevronClicked);
 	}
 
 	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
-		Theme::Grip a_grip, bool a_situationMark, const std::vector<std::uint32_t>* a_excluded)
+		Theme::Grip a_grip, bool a_situationMark, const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
 	{
 		const auto& outfit = a_outfit;
 		const bool  nothing = outfit.id == OutfitRows::kNothing;  // no items: what it does on hover
@@ -288,7 +288,9 @@ namespace CaptureWindow::Internal
 			                                                                                      Theme::MarkDot::kNone,
 			.dotTooltip = faded ? nullptr : carriedTooltip,
 			.rowTooltip = faded ? carriedTooltip : nullptr,
-			.alpha = faded ? kNotCarriedAlpha : 1.0f };
+			.alpha = faded ? kNotCarriedAlpha : 1.0f,
+			.chevron = a_chevron,
+			.chevronClicked = a_chevronClicked };
 		const auto               icon = RowIconOf(outfit);
 		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, nothing ? nullptr : &icon);  // Nothing has none
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
@@ -308,12 +310,13 @@ namespace CaptureWindow::Internal
 	// the order, as the piece list's labels do. The list stays as tall as the whole wardrobe,
 	// so narrowing it does not move the buttons; `a_reserved` is the browser's height (ListHeight).
 	// Returns the index into request.existingOutfits of the one clicked, or -1;
-	// a click plays the focus sound. `a_draggable` (the Situations page): each row has a grip
-	// and drags a copy of its outfit, and Nothing comes first, whatever the search and the sort,
-	// a row that drags as an outfit does but has no details to show on a click. The count line
-	// counts the library's outfits alone.
+	// a click, a chevron's too, plays the focus sound. `a_draggable` (the Situations page): each row has a grip
+	// and drags a copy of its outfit, and a chevron (OutfitChevron) that `a_chevronClicked`
+	// reports, and Nothing comes first, whatever the search and the sort, a row that drags as an
+	// outfit does but has no details to show, its chevron's room empty. The count line counts the
+	// library's outfits alone.
 	// Names are shown as they are (Theme::SelectRow).
-	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable)
+	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, int* a_chevronClicked)
 	{
 		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order
 
@@ -338,11 +341,14 @@ namespace CaptureWindow::Internal
 		const std::size_t first = a_draggable ? 1 : 0;  // Nothing's row before the library's
 		const float       listHeight = OutfitListHeight(a_state, first);
 		int               clicked = -1;
+		if (a_chevronClicked) {
+			*a_chevronClicked = -1;
+		}
 		if (Theme::BeginList("outfits", listHeight)) {
 			if (a_draggable) {
 				const auto& nothing = NothingOutfit();
 				ImGui::PushID("nothing");
-				DrawOutfitRowOf(a_state, nothing, {}, false, false, grip);
+				DrawOutfitRowOf(a_state, nothing, {}, false, false, grip, true, nullptr, Theme::RowChevron::kRoom);
 				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, nullptr);
 				ImGui::PopID();
 			}
@@ -352,8 +358,14 @@ namespace CaptureWindow::Internal
 			for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
 				const int index = visible[drawn];
 				ImGui::PushID(index);
-				if (DrawOutfitRow(a_state, a_browser, index, a_selected == index, (first + drawn) % 2 == 1, grip)) {
+				const bool selected = a_selected == index;
+				const auto chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
+				bool       chevronClicked = false;
+				if (DrawOutfitRow(a_state, a_browser, index, selected, (first + drawn) % 2 == 1, grip, true, nullptr, chevron, &chevronClicked)) {
 					clicked = index;
+				}
+				if (chevronClicked && a_chevronClicked) {
+					*a_chevronClicked = index;
 				}
 				if (a_draggable) {
 					const auto& outfit = OutfitAt(a_state, index);
@@ -369,7 +381,7 @@ namespace CaptureWindow::Internal
 		} else {
 			Theme::CountText(Strings::Format(Text::kOutfitsShown, visible.size(), outfits.size()).c_str(), false);
 		}
-		if (clicked >= 0) {
+		if (clicked >= 0 || (a_chevronClicked && *a_chevronClicked >= 0)) {
 			QueueMenuSound(kFocusSound);
 		}
 		return clicked;
