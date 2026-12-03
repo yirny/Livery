@@ -87,7 +87,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 mkdir -p "$tmp/SKSE/Plugins"
 cp "$dll" "$tmp/SKSE/Plugins/"
-cp -r Data/SKSE/Plugins/Livery "$tmp/SKSE/Plugins/"  # piece icons and their credits
+cp -r Data/SKSE/Plugins/Livery "$tmp/SKSE/Plugins/"  # piece icons and their credits, corpse loot exceptions
 cp -r lib/sarrai-common/assets/. "$tmp/SKSE/Plugins/Livery/"  # skin fonts (OFL) and textures, with their credits
 cp -r Data/Interface "$tmp/"  # the translations (Livery_<LANGUAGE>.txt)
 (cd "$tmp" && 7z a -tzip out.zip SKSE Interface > /dev/null)

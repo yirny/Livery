@@ -40,7 +40,8 @@ still recorded at its 3D load):
   - a quest item (`ExtraDataList::HasQuestObjectAlias`);
   - armor a CorpseLoot file lists (§3).
 - Only `takenOff` is reached: an own instance Livery never took off, or one an item the player
-  gave them through Livery became, stays. An item the player gave them otherwise (a trade) and
+  gave them through Livery became, stays, and so do their spare outfit copies Livery only
+  locked (`lockedCopies`), so a corpse can still hold one of those. An item the player gave them otherwise (a trade) and
   wore before Livery dressed them is in `takenOff` like their own clothes.
 - A group's member with a dynamic reference has no record after a load (docs/npc-groups.md §6):
   nothing is removed, and the corpse holds both outfits.
