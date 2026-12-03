@@ -26,7 +26,7 @@
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
-//                 SituationsNow / WouldWear / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
+//                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
@@ -2915,34 +2915,46 @@ namespace Assignments
 		return assignment ? Situations::Evaluate(a_actor, assignment->rows) : Situations::Applicable{};
 	}
 
-	Wearing WouldWear(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
+	namespace
 	{
-		const auto now = Situations::Evaluate(a_actor, a_rows);
-		const auto piecesOf = [](std::uint32_t a_outfit) {
+		// The loaded pieces of library outfit `a_outfit`; none for 0, Nothing or one gone.
+		std::vector<RE::TESObjectARMO*> LoadedPiecesOf(std::uint32_t a_outfit)
+		{
 			const auto* stored = a_outfit != 0 ? Library::Find(a_outfit) : nullptr;
 			return stored ? Library::LoadedPieces(*stored) : std::vector<RE::TESObjectARMO*>{};
-		};
-		Wearing wearing{ .row = OutfitRows::Resolve(a_rows, now, Library::IsLayer) };
-		wearing.outfit = OutfitRows::Wears(a_rows[RowOf(wearing.row)], 0, RandomBelow, Library::IsLayer);
-		auto base = piecesOf(wearing.outfit);
-		if (base.empty() && wearing.outfit != OutfitRows::kNothing && wearing.row != Situation::kDefault) {
+		}
+	}
+
+	Wearing WouldPick(RE::Actor& a_actor, const OutfitRows::Rows& a_rows, const Wearing* a_kept)
+	{
+		const auto now = Situations::Evaluate(a_actor, a_rows);
+		const auto keptBase = [a_kept](Situation a_row) { return a_kept && a_kept->row == a_row ? a_kept->outfit : 0; };
+		Wearing    wearing{ .row = OutfitRows::Resolve(a_rows, now, Library::IsLayer) };
+		wearing.outfit = OutfitRows::Wears(a_rows[RowOf(wearing.row)], keptBase(wearing.row), RandomBelow, Library::IsLayer);
+		if (wearing.outfit != OutfitRows::kNothing && wearing.row != Situation::kDefault && LoadedPiecesOf(wearing.outfit).empty()) {
 			wearing.row = Situation::kDefault;  // as Redress falls back
-			wearing.outfit = OutfitRows::Wears(a_rows[RowOf(Situation::kDefault)], 0, RandomBelow, Library::IsLayer);
-			base = piecesOf(wearing.outfit);
+			wearing.outfit = OutfitRows::Wears(a_rows[RowOf(Situation::kDefault)], keptBase(Situation::kDefault), RandomBelow, Library::IsLayer);
 		}
 		wearing.layerRow = OutfitRows::ResolveLayer(a_rows, now, Library::IsLayer, WearableLayer);
 		if (wearing.layerRow) {
-			wearing.layer = OutfitRows::WearsLayer(a_rows[RowOf(*wearing.layerRow)], std::nullopt, RandomBelow, Library::IsLayer, WearableLayer);
+			const auto kept = a_kept && a_kept->layerRow == wearing.layerRow ? std::optional{ a_kept->layer } : std::nullopt;
+			wearing.layer = OutfitRows::WearsLayer(a_rows[RowOf(*wearing.layerRow)], kept, RandomBelow, Library::IsLayer, WearableLayer);
 		}
-		const auto layer = piecesOf(wearing.layer);
-		const bool nothing = wearing.outfit == OutfitRows::kNothing;  // nothing beneath the layer, not their own clothes
-		if (base.empty() && layer.empty()) {
-			return wearing;
-		}
-		const auto layered = WornOver(base, layer, wearing.layer, nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, FindAssignment(a_actor.GetFormID())));
-		wearing.armor = layered.base;
-		wearing.armor.insert(wearing.armor.end(), layered.layer.begin(), layered.layer.end());
 		return wearing;
+	}
+
+	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing)
+	{
+		const auto base = LoadedPiecesOf(a_wearing.outfit);
+		const auto layer = LoadedPiecesOf(a_wearing.layer);
+		if (base.empty() && layer.empty()) {
+			return {};
+		}
+		const bool nothing = a_wearing.outfit == OutfitRows::kNothing;  // nothing beneath the layer, not their own clothes
+		const auto layered = WornOver(base, layer, a_wearing.layer, nothing ? std::vector<RE::TESObjectARMO*>{} : OwnClothes(a_actor, FindAssignment(a_actor.GetFormID())));
+		auto       armor = layered.base;
+		armor.insert(armor.end(), layered.layer.begin(), layered.layer.end());
+		return armor;
 	}
 
 	bool AnyWatched()

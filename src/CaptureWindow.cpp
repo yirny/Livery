@@ -3711,7 +3711,9 @@ namespace CaptureWindow
 		}
 		// The page a tab opened over the Dress page's ticks going on (Leave) shows its own preview
 		// now, from what this refreshed.
-		if (redressed && std::exchange(state.previewAfterRedress, false)) {
+		// A group's preview began again on what its member wears (Request::groupTarget), as a
+		// redress leaves an actor's: the page's own goes over it likewise.
+		if (redressed && (request.groupTarget || std::exchange(state.previewAfterRedress, false))) {
 			if (auto pieces = PagePreview(state, state.page)) {
 				QueuePreview(state, std::move(*pieces));
 			}

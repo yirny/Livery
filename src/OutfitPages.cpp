@@ -1204,7 +1204,10 @@ namespace CaptureWindow::Internal
 	std::optional<std::size_t> WornSituationRow(const State& a_state, bool a_layer)
 	{
 		const auto& request = a_state.request;
-		auto        situation = request.wornFor;
+		if (request.groupTarget) {
+			return std::nullopt;  // a group's Apply gives its Default alone, whatever its preview wears
+		}
+		auto situation = request.wornFor;
 		if (a_layer && request.wornLayer != 0 && request.wornLayerFor) {
 			situation = *request.wornLayerFor;
 		}

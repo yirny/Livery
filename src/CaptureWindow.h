@@ -328,11 +328,12 @@ namespace CaptureWindow
 		// §7); "" for the target's own, `Inventory`.
 		std::string inventoryOwner;
 		// The target is an NPC group (docs/target-switching.md §7, docs/npc-groups.md §9):
-		// `actorName` is its name, `assigned` its rows, and no one wears anything for it here, so a
-		// random row's die is no button, and an outfit's details opened from a row and the Wardrobe
-		// page's items have no ticks (a group's rows leave no item off). The Dress page's ticks give
-		// it nothing (docs/realtime-dress.md); the Wardrobe page's Apply and Create and Apply
-		// give the Default (no outfit is worn for a group), and their popups name "this group".
+		// `actorName` is its name, `assigned` its rows, and `wornOutfit`, `wornFor`, `wornLayer` and
+		// `wornLayerFor` what the preview shows the actor in view wearing as its member, so a random
+		// row's die draws for that preview alone. An outfit's details opened from a row and the
+		// Wardrobe page's items have no ticks (a group's rows leave no item off). The Dress page's
+		// ticks give it nothing (docs/realtime-dress.md); the Wardrobe page's Apply and Create and
+		// Apply give the Default, and their popups name "this group".
 		bool groupTarget = false;
 		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
 		// only turn the page for it; "" unless `groupTarget`.

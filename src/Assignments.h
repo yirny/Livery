@@ -231,13 +231,20 @@ namespace Assignments
 		std::uint32_t                        outfit = 0;                             // the base; 0 for none
 		std::optional<Situations::Situation> layerRow;                               // nullopt while no row has a layer
 		std::uint32_t                        layer = 0;                              // 0 for none
-		// What they would wear: the base's items the layer leaves uncovered and the layer's, or the
-		// layer over their own clothes, or over nothing for Nothing (OutfitRows::kNothing); empty for
-		// their own clothes alone, or for Nothing with no layer.
-		std::vector<RE::TESObjectARMO*> armor;
+
+		bool operator==(const Wearing&) const = default;
 	};
-	// Contract: game thread.
-	Wearing WouldWear(RE::Actor& a_actor, const OutfitRows::Rows& a_rows);
+	// `a_kept`: what the preview shows now, whose random picks stay while their rows do (the base's
+	// while it is a base on its row, the layer's, a draw of none too, while its row is the layer's
+	// row: OutfitRows::Wears, WearsLayer); nullptr draws anew.
+	// Contract: game thread. Reads no inventory, so it may run with the preview on.
+	Wearing WouldPick(RE::Actor& a_actor, const OutfitRows::Rows& a_rows, const Wearing* a_kept);
+
+	// The armor `a_wearing` puts on them: the base's items the layer leaves uncovered and the
+	// layer's, or the layer over their own clothes, or over nothing for Nothing
+	// (OutfitRows::kNothing); empty for their own clothes alone, or for Nothing with no layer.
+	// Contract: game thread; with no preview on them, which their own clothes are read without.
+	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing);
 
 	// The actors the situation poll watches: those with a situation row holding an outfit,
 	// those still wearing one whose row ForgetOutfit cleared, whom their next dressing takes
