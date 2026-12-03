@@ -7,7 +7,8 @@
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / PutOnOutfitItems / Replenish / Upgrade / Release / PutBack /
-//               MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer / UnequipHands
+//               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
+//               UnequipHands
 //
 // The inventory helpers follow src/OutfitPreview.cpp, itself from Tailor 3.0's
 // src/player/PlayerWardrobe.cpp; setting ExtraCannotWear directly follows Tailor's
@@ -16,6 +17,7 @@
 
 #include "Dressing.h"
 
+#include "CorpseLootList.h"
 #include "Settings.h"
 
 #include <algorithm>
@@ -158,6 +160,14 @@ namespace
 	bool IsLocked(const RE::ExtraDataList& extra)
 	{
 		return extra.HasType<RE::ExtraCannotWear>();
+	}
+
+	// What a corpse keeps of their own whatever [General] CorpseLoot says: an enchanted copy, a
+	// quest item, or armor a CorpseLoot file lists.
+	bool KeptOnCorpse(const Copy& copy)
+	{
+		return copy.armor->formEnchanting || copy.extra->HasType<RE::ExtraEnchantment>() || copy.extra->HasQuestObjectAlias() ||
+		       CorpseLootList::IsListed(copy.armor->GetFormID());
 	}
 
 	// Contract: the copy has no lock yet.
@@ -751,6 +761,20 @@ namespace Dressing
 			}
 		}
 		RefreshPlayerIfHalted(actor);
+		return count;
+	}
+
+	std::size_t RemoveOwnCopies(RE::Actor& actor, const std::vector<InstanceKey>& keys)
+	{
+		std::size_t count = 0;
+		for (const auto& key : keys) {
+			const auto copy = Find(actor, key);  // read again after each removal
+			if (!copy.extra || copy.extra->GetWorn() || KeptOnCorpse(copy)) {
+				continue;
+			}
+			actor.RemoveItem(copy.armor, 1, RE::ITEM_REMOVE_REASON::kRemove, copy.extra, nullptr);
+			++count;
+		}
 		return count;
 	}
 

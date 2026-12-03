@@ -54,7 +54,7 @@ namespace
 	constexpr auto kOtherNpcsKey = L"OtherNPCs";
 	constexpr auto kLivePreviewKey = L"LivePreview";
 	constexpr auto kNpcReactionKey = L"NpcReaction";
-	constexpr auto kLeaveItemsOnCorpsesKey = L"LeaveItemsOnCorpses";
+	constexpr auto kCorpseLootKey = L"CorpseLoot";
 	constexpr auto kUnusedSlotsKey = L"UnusedSlots";
 	constexpr auto kShowNotificationsKey = L"ShowNotifications";
 	constexpr auto kUiSection = L"UI";
@@ -144,9 +144,10 @@ namespace
 			L"0 = it opens with Live Preview off and the game paused." },
 		{ kIniSection, kNpcReactionKey, L"1",
 			L"1 = with Live Preview on, the NPC turns toward you and greets you when Livery opens." },
-		{ kIniSection, kLeaveItemsOnCorpsesKey, L"1",
-			L"1 = items Livery gave an NPC stay on their corpse and can be looted.\n"
-			L"0 = Livery takes them back when the NPC dies and restores their original outfit." },
+		{ kIniSection, kCorpseLootKey, L"Livery",
+			L"Which outfit stays on the corpse of an NPC dressed by Livery.\n"
+			L"Both = both outfits. Livery = their original outfit is removed, except a unique NPC's, enchanted items, quest items\n"
+			L"and the items listed in Data/SKSE/Plugins/Livery/CorpseLoot. Original = Livery takes back its items and restores their original outfit." },
 		{ kIniSection, kUnusedSlotsKey, L"ExceptHeadgear",
 			L"What NPCs in a Livery outfit may equip in body slots the outfit doesn't use, such as a helmet you give them.\n"
 			L"All = anything. ExceptHeadgear = anything but helmets, hoods and circlets. OutfitOnly = nothing." },
@@ -311,9 +312,26 @@ namespace
 
 	std::atomic<UnusedSlots> g_unusedSlots{ kDefaultUnusedSlots };
 
+	using Settings::CorpseLoot;
+
+	struct CorpseLootOption
+	{
+		const wchar_t* iniValue;
+		Strings::Text  label;
+	};
+	// In CorpseLoot order.
+	constexpr std::array<CorpseLootOption, 3> kCorpseLootOptions{ {
+		{ L"Both", Strings::Text::kSetCorpseLootBoth },
+		{ L"Livery", Strings::Text::kSetCorpseLootLivery },
+		{ L"Original", Strings::Text::kSetCorpseLootOriginal },
+	} };
+
+	constexpr auto kDefaultCorpseLoot = CorpseLoot::kLivery;  // keep in step with kIniKeys
+
+	std::atomic<CorpseLoot> g_corpseLoot{ kDefaultCorpseLoot };
+
 	std::atomic<bool>          g_livePreview{ true };
 	std::atomic<bool>          g_npcReaction{ true };
-	std::atomic<bool>          g_leaveItemsOnCorpses{ true };
 	std::atomic<bool>          g_menuSounds{ true };
 	std::atomic<std::uint32_t> g_hotkey{ kDefaultHotkey };
 	std::atomic<std::uint32_t> g_modifier{ kDefaultModifier };         // left-hand code of a kModifiers entry, or kNoModifier
@@ -721,6 +739,26 @@ namespace
 		logger::info("UnusedSlots = {}", Strings::English(kUnusedSlotsOptions[static_cast<std::size_t>(mode)].label));
 	}
 
+	void SaveCorpseLoot(CorpseLoot a_mode)
+	{
+		WriteIniValue(kIniSection, kCorpseLootKey, kCorpseLootOptions[static_cast<std::size_t>(a_mode)].iniValue);
+	}
+
+	// A missing key or a value Livery does not know keeps the default.
+	void LoadCorpseLoot()
+	{
+		wchar_t value[16]{};
+		::GetPrivateProfileStringW(kIniSection, kCorpseLootKey, L"", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		auto mode = kDefaultCorpseLoot;
+		for (std::size_t option = 0; option < kCorpseLootOptions.size(); ++option) {
+			if (_wcsicmp(value, kCorpseLootOptions[option].iniValue) == 0) {
+				mode = static_cast<CorpseLoot>(option);
+			}
+		}
+		g_corpseLoot = mode;
+		logger::info("CorpseLoot = {}", Strings::English(kCorpseLootOptions[static_cast<std::size_t>(mode)].label));
+	}
+
 	void SaveLivePreview(bool value)
 	{
 		WriteIniValue(kIniSection, kLivePreviewKey, value ? L"1" : L"0");
@@ -932,8 +970,8 @@ namespace
 		}
 		g_npcReaction = true;
 		SaveFlag(kIniSection, kNpcReactionKey, true);
-		g_leaveItemsOnCorpses = true;
-		SaveFlag(kIniSection, kLeaveItemsOnCorpsesKey, true);
+		g_corpseLoot = kDefaultCorpseLoot;
+		SaveCorpseLoot(kDefaultCorpseLoot);
 		g_moveFromPlayer = true;
 		SaveFlag(kTransferSection, kMoveFromPlayerKey, true);
 		g_playerAddsMissing = false;
@@ -1141,6 +1179,32 @@ namespace
 			ImGuiMCP::PopID();
 			SettingGap();
 		}
+	}
+
+	// Takes effect at the next death.
+	// Contract: render thread (RenderSettings).
+	void RenderCorpseLoot()
+	{
+		constexpr float kComboWidthEms = 10.0f;  // the dropdown's width, of the font size
+
+		const auto current = static_cast<std::size_t>(g_corpseLoot.load());
+		using Strings::Text;
+		LabelBefore(PageText(Text::kSetCorpseLoot));
+		ImGuiMCP::SetNextItemWidth(ImGuiMCP::GetFontSize() * kComboWidthEms);
+		if (ImGuiMCP::BeginCombo("##CorpseLoot", PageText(kCorpseLootOptions[current].label))) {
+			for (std::size_t option = 0; option < kCorpseLootOptions.size(); ++option) {
+				if (ImGuiMCP::Selectable(PageText(kCorpseLootOptions[option].label), option == current)) {
+					const auto mode = static_cast<CorpseLoot>(option);
+					g_corpseLoot = mode;
+					SaveCorpseLoot(mode);
+					logger::info("CorpseLoot = {} ({})", Strings::English(kCorpseLootOptions[option].label), kMenuSource);
+				}
+			}
+			ImGuiMCP::EndCombo();
+		}
+		const auto help = PageFormat(Text::kSetCorpseLootTip, PageText(Text::kSetCorpseLootLivery), PageText(Text::kSetCorpseLootOriginal));
+		const auto defaultLabel = PageText(kCorpseLootOptions[static_cast<std::size_t>(kDefaultCorpseLoot)].label);
+		ImGuiMCP::SetItemTooltip("%s\n\n%s", help.c_str(), PageFormat(Text::kSetDefault, defaultLabel).c_str());
 	}
 
 	// Applies at once: TakeOffExtras reads it at its next run (a 3D load, a trade).
@@ -1391,14 +1455,7 @@ namespace
 
 		SettingGap();
 
-		// Takes effect at the next death.
-		bool leaveItemsOnCorpses = g_leaveItemsOnCorpses.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetLeaveOnCorpses), &leaveItemsOnCorpses)) {
-			g_leaveItemsOnCorpses = leaveItemsOnCorpses;
-			SaveFlag(kIniSection, kLeaveItemsOnCorpsesKey, leaveItemsOnCorpses);
-			logger::info("LeaveItemsOnCorpses = {} (SKSE Menu Framework)", leaveItemsOnCorpses);
-		}
-		SettingTooltip(Text::kSetLeaveOnCorpsesTip, Text::kSetOn);
+		RenderCorpseLoot();
 
 		Heading(PageText(Text::kSetWindow));
 
@@ -1512,6 +1569,7 @@ namespace Settings
 
 		LoadNpcAccess();
 		LoadUnusedSlots();
+		LoadCorpseLoot();
 
 		// A missing key keeps the default (on).
 		wchar_t value[8]{};
@@ -1524,12 +1582,6 @@ namespace Settings
 		::GetPrivateProfileStringW(kIniSection, kNpcReactionKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_npcReaction = std::wstring_view{ value } != L"0";
 		logger::info("NpcReaction = {}", g_npcReaction.load());
-
-		// A missing key keeps the default (on).
-		::GetPrivateProfileStringW(kIniSection, kLeaveItemsOnCorpsesKey, L"1", value, static_cast<DWORD>(std::size(value)),
-			g_iniPath.c_str());
-		g_leaveItemsOnCorpses = std::wstring_view{ value } != L"0";
-		logger::info("LeaveItemsOnCorpses = {}", g_leaveItemsOnCorpses.load());
 
 		// The palette picks the skin.
 		wchar_t chosen[MAX_PATH]{};
@@ -1709,9 +1761,9 @@ namespace Settings
 		return g_npcReaction.load();
 	}
 
-	bool LeaveItemsOnCorpses()
+	CorpseLoot CorpseLootMode()
 	{
-		return g_leaveItemsOnCorpses.load();
+		return g_corpseLoot.load();
 	}
 
 	Theme::Skin Skin()

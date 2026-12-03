@@ -1305,8 +1305,11 @@
 | kSetTransferTip | ↑ のツールチップ | On Apply, transfers items from your inventory to the NPC, preserving enchantments and tempering.⏎ ⏎ Off: the NPC receives plain copies, and you keep yours. | 適用すると、あなたの所持品のアイテムを NPC に移します。付呪や強化はそのままです。⏎ ⏎ オフ: NPC には素の複製が渡り、あなたの分は手元に残ります。 | 一文 + 空行 + Off: 行。Apply = ウィンドウのボタン名。Default 行 = kSetOn。 |
 | kSetInventoryOnly | Immersion: チェックボックスのラベル | Dress yourself from inventory only | 自分は所持品だけで着替える | [Player] AddMissingPieces の反転（チェック = 0）。既定オン。INI コメントがこのラベルを引用。 |
 | kSetInventoryOnlyTip | ↑ のツールチップ | Dressing yourself uses only items you carry.⏎ NPCs always get what they need, but you can't take those items from them.⏎ ⏎ Off: missing items are created in your inventory for free, which can break game balance.⏎ Keeping this on is strongly recommended. | 自分を着替えさせるときは、持っているアイテムだけを使います。⏎ NPC には必要なものが渡りますが、それを NPC から取り上げることはできません。⏎ ⏎ オフ: 足りないアイテムが無料で所持品に作られ、ゲームバランスを崩すことがあります。⏎ オンのままにすることを強くおすすめします。 | 2 文 + 空行 + Off: 2 文。Default 行 = kSetOn。 |
-| kSetLeaveOnCorpses | Immersion: チェックボックスのラベル | Leave items on corpses | 死体にアイテムを残す | [General] LeaveItemsOnCorpses。既定オン。 |
-| kSetLeaveOnCorpsesTip | ↑ のツールチップ | Items Livery gave an NPC remain on their corpse and can be looted.⏎ Items you gave them yourself always stay.⏎ ⏎ Off: Livery takes back its items when the NPC dies and restores their original outfit. | Livery が NPC に与えたアイテムは死体に残り、回収できます。⏎ 自分で渡したアイテムは設定にかかわらず残ります。⏎ ⏎ オフ: NPC が死亡すると、Livery が与えたアイテムを回収し、NPC を元の衣装に戻します。 | 2 文 + 空行 + Off: 行。Default 行 = kSetOn。プレイヤーの死亡は対象外。 |
+| kSetCorpseLoot | Immersion: ドロップダウンのラベル | Corpse loot | 死体の所持品 | [General] CorpseLoot。既定 Livery。 |
+| kSetCorpseLootBoth | ↑ の選択肢 | Both outfits | 両方の衣装 | INI 値 Both。 |
+| kSetCorpseLootLivery | ↑ の選択肢（既定） | Livery outfit only | Livery の衣装のみ | INI 値 Livery。 |
+| kSetCorpseLootOriginal | ↑ の選択肢 | Original outfit only | 元の衣装のみ | INI 値 Original。 |
+| kSetCorpseLootTip | ↑ のツールチップ | Which outfit stays on the corpse of an NPC dressed by Livery.⏎ Items you gave them yourself always stay.⏎ ⏎ {0}: removes what they wore before, so a corpse never holds two outfits.⏎ A unique NPC's items, enchanted items, quest items and a few exceptions, such as the Execution Hood, always stay.⏎ Add your own exceptions in Data/SKSE/Plugins/Livery/CorpseLoot.⏎ ⏎ {1}: Livery takes back its items and restores their original outfit. | Livery が着せ替えた NPC の死体に、どの衣装を残すかを選びます。⏎ 自分で渡したアイテムは常に残ります。⏎ ⏎ {0}: 元の装備を取り除き、死体に衣装が二重に入るのを防ぎます。⏎ ユニーク NPC の装備、付呪品、クエストアイテム、処刑フードなど一部の例外は残ります。⏎ 例外は Data/SKSE/Plugins/Livery/CorpseLoot に追加できます。⏎ ⏎ {1}: Livery のアイテムを回収し、NPC を元の衣装に戻します。 | {0} = Livery outfit only、{1} = Original outfit only。Default 行は設定ページが付ける。処刑フードの日本語正式名は未確認。 |
 
 ### Window
 

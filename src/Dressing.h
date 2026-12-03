@@ -147,6 +147,13 @@ namespace Dressing
 	// went on.
 	std::size_t PutBack(RE::Actor& actor, const std::vector<InstanceKey>& keys);
 
+	// Removes from their inventory each copy of `keys` they carry unworn, but an enchanted copy,
+	// a quest item and armor CorpseLootList lists: their own pieces Dress took off, on a corpse
+	// ([General] CorpseLoot, docs/corpse-loot.md). Returns how many it removed.
+	// Contract: the one place Livery removes an instance that was the actor's own; for a dead
+	// NPC who is not unique, after their release (the locks on their copies are off).
+	std::size_t RemoveOwnCopies(RE::Actor& actor, const std::vector<InstanceKey>& keys);
+
 	// Marks the copies this module added (`added`) as items of the outfit `outfit`, the way the
 	// engine marks an NPC's own outfit items (ExtraOutfitItem), and returns the keys it marked;
 	// a copy gone or already marked is left alone. Nothing is flagged as changed: the mark is a

@@ -56,6 +56,7 @@
 #include "BuildInfo.h"  // generated in the build directory (cmake/BuildInfo.cmake)
 #include "CaptureWindow.h"
 #include "Chests.h"
+#include "CorpseLootList.h"
 #include "Dressing.h"
 #include "GroupFactions.h"
 #include "GroupMembers.h"
@@ -3497,6 +3498,7 @@ namespace
 			Library::Load();         // pieces resolve against the loaded plugins, so not before this
 			Chests::Load();          // the same; read whether or not the Item chests setting is on
 			GroupStore::Load();      // its factions and races resolve against the loaded plugins too
+			CorpseLootList::Load();  // the same; read only, never written
 			PieceIcons::Load();      // its rule files go by the loaded plugins' names
 			SKSE::GetCrosshairRefEventSource()->AddEventSink(&CrosshairSink::Get());
 			Assignments::RegisterSinks();

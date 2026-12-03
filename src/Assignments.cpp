@@ -1119,7 +1119,7 @@ namespace
 
 	// Takes off what Livery did to them and forgets them. `removeCopies` also takes back
 	// the copies it added; `putBack` puts their own pieces it took off on again. A corpse
-	// gets both only with Settings::LeaveItemsOnCorpses off (ReleaseDead). Returns how many
+	// gets both only with [General] CorpseLoot = Original (ReleaseDead). Returns how many
 	// went back on.
 	// Contract: game thread.
 	std::size_t ReleaseActor(RE::Actor& actor, bool removeCopies, bool putBack)
@@ -1178,31 +1178,45 @@ namespace
 		return true;
 	}
 
-	// With Settings::LeaveItemsOnCorpses (read here, once per death event) the corpse behaves
-	// like vanilla: the locks go, the copies stay lootable, and their own pieces stay in the
-	// inventory. Without it an NPC is released as Unassign does, so the corpse's loot is what
-	// it would be without Livery: the copies Livery added go, the instances the player gave
-	// stay, and their own pieces go back on. The player's death is as with the setting on.
+	// Settings::CorpseLootMode (read here, once per death event) decides what their corpse
+	// holds. Both: the locks go, the copies stay lootable, and their own pieces stay in the
+	// inventory, as in vanilla. Livery: the same, but their own pieces Livery took off are
+	// removed (Dressing::RemoveOwnCopies keeps the enchanted, quest items and listed armor),
+	// unless they are unique; what they still wear (beneath a layer) stays. Original: they are
+	// released as Unassign does, so the corpse's loot is what it would be without Livery: the
+	// copies Livery added go, the instances the player gave stay, and their own pieces go back
+	// on. The player's death is as with Both.
 	// `a_dead` is the TESDeathEvent's flag: false as they start to die, true once they are
-	// dead. The change of clothes waits for the second, so that it does not show during a
-	// kill move; the record stays until then. An event that never comes (a save or a cell
+	// dead. Original's change of clothes waits for the second, so that it does not show during
+	// a kill move; the record stays until then. An event that never comes (a save or a cell
 	// left in between) is made up for at their next 3D load (PutPiecesBackOn).
 	void ReleaseDead(RE::FormID a_actor, bool a_dead)
 	{
-		auto* actor = FindAssignment(a_actor) ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
+		auto* assignment = FindAssignment(a_actor);
+		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor) {
 			return;
 		}
-		if (Settings::LeaveItemsOnCorpses() || actor->IsPlayerRef()) {
-			ReleaseActor(*actor, false, false);
+		using Settings::CorpseLoot;
+		const auto mode = actor->IsPlayerRef() ? CorpseLoot::kBoth : Settings::CorpseLootMode();
+		if (mode == CorpseLoot::kOriginal) {
+			if (!a_dead) {
+				return;
+			}
+			const auto putBack = ReleaseActor(*actor, true, true);
+			logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
+			return;
+		}
+		const auto* base = actor->GetActorBase();
+		const bool  removeOwn = mode == CorpseLoot::kLivery && base && !base->IsUnique();
+		const auto  takenOff = removeOwn ? assignment->takenOff : std::vector<Dressing::InstanceKey>{};
+		ReleaseActor(*actor, false, false);  // `assignment` is stale from here
+		if (takenOff.empty()) {
 			logger::info("Released {:08X}, who died", a_actor);
 			return;
 		}
-		if (!a_dead) {
-			return;
-		}
-		const auto putBack = ReleaseActor(*actor, true, true);
-		logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
+		const auto removed = Dressing::RemoveOwnCopies(*actor, takenOff);
+		logger::info("Released {:08X}, who died; removed {} of the {} own piece(s) Livery had taken off", a_actor, removed, takenOff.size());
 	}
 
 	void PutPiecesBackOn(RE::FormID a_actor)
