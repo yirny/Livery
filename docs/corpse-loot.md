@@ -6,9 +6,9 @@ takes the copies back at death, so a corpse's loot is what it would be without L
 meant for NPC groups that dress hostile NPCs (docs/npc-groups.md §7), where every corpse would
 otherwise yield an outfit.
 
-Not built. Independent of NPC groups: a branch from `main`. Once built, its content moves into
-docs/design.md (§2 Death and Items, §3), the README and the Nexus page, and this file is
-removed.
+Built on `feat/corpse-loot`, in-game check open (§5); the player's death is as with the
+setting on. Its content is in docs/design.md (§2 Death and Items), docs/npc-groups.md (§1,
+§6, §8) and the README's INI table; this file is removed once §5 is checked.
 
 Written against `main` at `8c1755f`. The functions, arguments and files named here are that
 commit's: find them again in the current code before building, and keep to §2's rules where

@@ -1118,8 +1118,9 @@ namespace
 	// --- Release --------------------------------------------------------------
 
 	// Takes off what Livery did to them and forgets them. `removeCopies` also takes back
-	// the copies it added; `putBack` puts their own pieces it took off on again, which a
-	// corpse does not get: it behaves like vanilla. Returns how many went back on.
+	// the copies it added; `putBack` puts their own pieces it took off on again. A corpse
+	// gets both only with Settings::LeaveItemsOnCorpses off (ReleaseDead). Returns how many
+	// went back on.
 	// Contract: game thread.
 	std::size_t ReleaseActor(RE::Actor& actor, bool removeCopies, bool putBack)
 	{
@@ -1278,16 +1279,24 @@ namespace
 		return true;
 	}
 
-	// The corpse behaves like vanilla: the locks go, the copies stay lootable, and their
-	// own pieces stay in the inventory.
+	// With Settings::LeaveItemsOnCorpses (read here, once per death) the corpse behaves like
+	// vanilla: the locks go, the copies stay lootable, and their own pieces stay in the
+	// inventory. Without it an NPC is released as Unassign does, so the corpse's loot is what
+	// it would be without Livery: the copies Livery added go, the instances the player gave
+	// stay, and their own pieces go back on. The player's death is as with the setting on.
 	void ReleaseDead(RE::FormID a_actor)
 	{
 		auto* actor = FindAssignment(a_actor) ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor) {
 			return;
 		}
-		ReleaseActor(*actor, false, false);
-		logger::info("Released {:08X}, who died", a_actor);
+		if (Settings::LeaveItemsOnCorpses() || actor->IsPlayerRef()) {
+			ReleaseActor(*actor, false, false);
+			logger::info("Released {:08X}, who died", a_actor);
+			return;
+		}
+		const auto putBack = ReleaseActor(*actor, true, true);
+		logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
 	}
 
 	// --- Co-save --------------------------------------------------------------

@@ -246,7 +246,13 @@ says so), so a lock would be needed anyway.
   re-evaluation, which can be a cell change or two later.
 - Death: release the mod's locks (`TESDeathEvent`) and forget the actor, so the corpse
   behaves like vanilla; the copies stay on it, lootable, and its own pieces are not put
-  back on.
+  back on. With `[General] LeaveItemsOnCorpses` off (in game `Leave items on corpses`, on
+  by default; read once per death, in the death's task) an NPC's death releases them as
+  Unassign does instead, so the corpse's loot is what it would be without Livery: the
+  mod's copies are removed, the instances the player gave stay, and their own pieces go
+  back on after the locks on their outfit copies are released. The player's death is as
+  with the setting on. The death sink is the same either way, and no record of a corpse is
+  kept.
 - Release everything (for uninstall): Release everyone at the end of the SKSE Menu
   Framework settings page, confirmed in a popup, refused without a loaded save or while
   the capture window is open; no key does it. Without SKSE Menu Framework, `[Uninstall]
@@ -315,16 +321,19 @@ everyone's refusal and result, and uninstall mode.
 ### Items
 
 Livery deletes an item in two places only, each by its own `ExtraUniqueID` key and only for a
-copy Livery added: `Dressing::Release` with `removeCopies` (Unassign, a redress, release everything) and the live
+copy Livery added: `Dressing::Release` with `removeCopies` (Unassign, a redress, release everything, an NPC's death with
+`LeaveItemsOnCorpses` off) and the live
 preview's take-back of the copies it added. An actor's own instance is never deleted: the pieces
-Livery takes off stay in the inventory, and death releases the locks and removes nothing. The
+Livery takes off stay in the inventory, and death releases the locks and, with
+`LeaveItemsOnCorpses` on, removes nothing. The
 one removal without an instance key is the rollback of a refused equip (`PutOn` in
 `Dressing.cpp`), one copy of the armor just added with `AddObjectToContainer`; it runs only when
 the actor had no unlocked copy, so it can reach the actor's own copy only when that copy is
 unworn and locked by another mod. `MoveFromPlayer` moves the player's instance to the NPC, who
 owns it from then on: lootable at their death, gone with a respawned NPC.
 
-Copies Livery adds to an NPC reach the player only by looting the corpse; through the trade,
+Copies Livery adds to an NPC reach the player only by looting the corpse (not even so with
+`LeaveItemsOnCorpses` off); through the trade,
 container or pickpocket menu of an NPC whose base has no `defaultOutfit`, or on a runtime where
 the filter found no call site (§3); through other mods' inventory access (follower frameworks,
 Papyrus `RemoveAllItems`), which the menu filter does not see; or from an actor out of reach at

@@ -51,6 +51,10 @@ namespace Settings
 	// when the window opens with Live Preview on. Safe from any thread.
 	bool NpcReaction();
 
+	// Whether the items Livery gave an NPC stay on their corpse (LeaveItemsOnCorpses); off, their
+	// death takes its copies back and puts their own pieces on. Safe from any thread.
+	bool LeaveItemsOnCorpses();
+
 	// The skin and colours of the palette [UI] Palette or a Window skin dropdown chose, from the
 	// files in Data/SKSE/Plugins/Livery/palettes (sarrai-common's Palettes), which Load writes
 	// when missing and reads once; Restore original palette rewrites and rereads one. Safe from

@@ -54,6 +54,7 @@ namespace
 	constexpr auto kOtherNpcsKey = L"OtherNPCs";
 	constexpr auto kLivePreviewKey = L"LivePreview";
 	constexpr auto kNpcReactionKey = L"NpcReaction";
+	constexpr auto kLeaveItemsOnCorpsesKey = L"LeaveItemsOnCorpses";
 	constexpr auto kUnusedSlotsKey = L"UnusedSlots";
 	constexpr auto kShowNotificationsKey = L"ShowNotifications";
 	constexpr auto kUiSection = L"UI";
@@ -130,7 +131,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 32> kIniKeys{ {
+	constexpr std::array<IniKey, 33> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -143,6 +144,9 @@ namespace
 			L"0 = it opens with Live Preview off and the game paused." },
 		{ kIniSection, kNpcReactionKey, L"1",
 			L"1 = with Live Preview on, the NPC turns toward you and greets you when Livery opens." },
+		{ kIniSection, kLeaveItemsOnCorpsesKey, L"1",
+			L"1 = items Livery gave an NPC stay on their corpse and can be looted.\n"
+			L"0 = Livery takes them back when the NPC dies and restores their original outfit." },
 		{ kIniSection, kUnusedSlotsKey, L"ExceptHeadgear",
 			L"What NPCs in a Livery outfit may equip in body slots the outfit doesn't use, such as a helmet you give them.\n"
 			L"All = anything. ExceptHeadgear = anything but helmets, hoods and circlets. OutfitOnly = nothing." },
@@ -309,6 +313,7 @@ namespace
 
 	std::atomic<bool>          g_livePreview{ true };
 	std::atomic<bool>          g_npcReaction{ true };
+	std::atomic<bool>          g_leaveItemsOnCorpses{ true };
 	std::atomic<bool>          g_menuSounds{ true };
 	std::atomic<std::uint32_t> g_hotkey{ kDefaultHotkey };
 	std::atomic<std::uint32_t> g_modifier{ kDefaultModifier };         // left-hand code of a kModifiers entry, or kNoModifier
@@ -927,6 +932,8 @@ namespace
 		}
 		g_npcReaction = true;
 		SaveFlag(kIniSection, kNpcReactionKey, true);
+		g_leaveItemsOnCorpses = true;
+		SaveFlag(kIniSection, kLeaveItemsOnCorpsesKey, true);
 		g_moveFromPlayer = true;
 		SaveFlag(kTransferSection, kMoveFromPlayerKey, true);
 		g_playerAddsMissing = false;
@@ -1382,6 +1389,17 @@ namespace
 		}
 		SettingTooltip(Text::kSetInventoryOnlyTip, Text::kSetOn);
 
+		SettingGap();
+
+		// Takes effect at the next death.
+		bool leaveItemsOnCorpses = g_leaveItemsOnCorpses.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetLeaveOnCorpses), &leaveItemsOnCorpses)) {
+			g_leaveItemsOnCorpses = leaveItemsOnCorpses;
+			SaveFlag(kIniSection, kLeaveItemsOnCorpsesKey, leaveItemsOnCorpses);
+			logger::info("LeaveItemsOnCorpses = {} (SKSE Menu Framework)", leaveItemsOnCorpses);
+		}
+		SettingTooltip(Text::kSetLeaveOnCorpsesTip, Text::kSetOn);
+
 		Heading(PageText(Text::kSetWindow));
 
 		// Takes effect the next time the window opens.
@@ -1506,6 +1524,12 @@ namespace Settings
 		::GetPrivateProfileStringW(kIniSection, kNpcReactionKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_npcReaction = std::wstring_view{ value } != L"0";
 		logger::info("NpcReaction = {}", g_npcReaction.load());
+
+		// A missing key keeps the default (on).
+		::GetPrivateProfileStringW(kIniSection, kLeaveItemsOnCorpsesKey, L"1", value, static_cast<DWORD>(std::size(value)),
+			g_iniPath.c_str());
+		g_leaveItemsOnCorpses = std::wstring_view{ value } != L"0";
+		logger::info("LeaveItemsOnCorpses = {}", g_leaveItemsOnCorpses.load());
 
 		// The palette picks the skin.
 		wchar_t chosen[MAX_PATH]{};
@@ -1683,6 +1707,11 @@ namespace Settings
 	bool NpcReaction()
 	{
 		return g_npcReaction.load();
+	}
+
+	bool LeaveItemsOnCorpses()
+	{
+		return g_leaveItemsOnCorpses.load();
 	}
 
 	Theme::Skin Skin()
