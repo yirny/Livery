@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -128,6 +129,26 @@ namespace SituationTable
 		return std::format("user:{}", a_number);
 	}
 
+	// The highest number the first user's key may take (NextKeyNumber): about 100 million keys
+	// below the files' limit of nextKey (999,999,999, nine digits as UserKeyNumber reads them).
+	inline constexpr std::uint32_t kMaxFirstKey = 900'000'000;
+
+	// The number the next user's key takes in a table whose nextKey is `a_nextKey`: while no
+	// user's key was ever made there (1), `a_start` (DrawFirstKey; 1 to kMaxFirstKey), so a file
+	// deleted and made anew, or one from another installation, does not hand out the keys of rows
+	// that outlived the old one (group-rows.json, the co-save); else `a_nextKey`.
+	inline std::uint32_t NextKeyNumber(std::uint32_t a_nextKey, std::uint32_t a_start)
+	{
+		return a_nextKey > 1 ? a_nextKey : std::clamp<std::uint32_t>(a_start, 1, kMaxFirstKey);
+	}
+
+	// A number for NextKeyNumber's `a_start`, 1 to kMaxFirstKey, drawn anew each call.
+	inline std::uint32_t DrawFirstKey()
+	{
+		std::random_device device;
+		return std::uniform_int_distribution<std::uint32_t>{ 1, kMaxFirstKey }(device);
+	}
+
 	// The number of a user's key ("user:3"); nullopt for any other text.
 	inline std::optional<std::uint32_t> UserKeyNumber(std::string_view a_key)
 	{
@@ -153,14 +174,17 @@ namespace SituationTable
 		return !a_fileLoaded && UserKeyNumber(a_key).has_value();
 	}
 
-	// Adds a user's situation to `a_table` under the next key (UserKey), named `a_name`, with
-	// `a_rules`: in the order right after `a_after`, or last without it, as Situations::AddUser
-	// puts it. Its id is the table's size before, as AddUser gives it. Returns its key.
-	inline std::string AddUserEntry(Table& a_table, std::string a_name, SituationRules::Rules a_rules,
+	// Adds a user's situation to `a_table` under the next key (UserKey, NextKeyNumber with
+	// `a_start`), named `a_name`, with `a_rules`: in the order right after `a_after`, or last
+	// without it, as Situations::AddUser puts it. Its id is the table's size before, as AddUser
+	// gives it. Returns its key.
+	inline std::string AddUserEntry(Table& a_table, std::uint32_t a_start, std::string a_name, SituationRules::Rules a_rules,
 		std::optional<Situations::Situation> a_after = std::nullopt)
 	{
 		const auto situation = static_cast<Situations::Situation>(a_table.size());
-		auto       key = UserKey(a_table.nextKey++);
+		const auto number = NextKeyNumber(a_table.nextKey, a_start);
+		a_table.nextKey = number + 1;
+		auto       key = UserKey(number);
 		const auto after = a_after ? std::ranges::find(a_table.order, *a_after) : a_table.order.end();
 		a_table.order.insert(after == a_table.order.end() ? after : after + 1, situation);
 		a_table.entries.push_back({ .name = std::move(a_name), .key = key, .rules = std::move(a_rules) });

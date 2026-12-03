@@ -236,7 +236,9 @@ it never writes the flag away; with every flag off the file is version 2 again. 
 ```
 
 - `key`: `user:` and a counter from `nextKey`, taken once and never reused; a rename changes
-  the name only. It cannot collide with a preset key or a retired one (`Warm`, `Swimming`).
+  the name only. The first one ever made in the file (`nextKey` 1) takes a random number, 1 to
+  900,000,000 (`SituationTable::NextKeyNumber`), so a situations.json deleted and made anew
+  does not hand out keys that co-save rows still hold. It cannot collide with a preset key or a retired one (`Warm`, `Swimming`).
   `Situations::FromKey` finds it in the registry. A removed user-defined situation leaves the
   file; another save whose co-save still has rows under its key reads them as it reads a
   retired key today: dropped. While `situations.json` cannot be read, the co-save keeps the

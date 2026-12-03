@@ -295,7 +295,7 @@ namespace SituationStore
 			return problem;
 		}
 		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, std::move(name), {});
+		auto key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), {});
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 
@@ -316,7 +316,7 @@ namespace SituationStore
 			return problem;
 		}
 		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, std::move(name), source.rules, a_source);
+		auto key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), source.rules, a_source);
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 

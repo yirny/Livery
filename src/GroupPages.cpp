@@ -287,8 +287,8 @@ namespace CaptureWindow::Internal
 		// --- Page -------------------------------------------------------------
 
 		// Every write greys the page until its handler ends with SetOutfits or SetError.
-		// Contract: the handlers write groups.json first and change nothing on a refused or
-		// failed write (CLAUDE.md §2.1).
+		// Contract: the handlers write groups.json first (Duplicate and Remove group-rows.json after
+		// it) and change nothing on a refused or failed write (CLAUDE.md §2.1).
 		void BeginWrite(State& a_state)
 		{
 			a_state.status = Status::kSaving;

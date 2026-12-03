@@ -23,21 +23,26 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <tuple>
 #include <utility>
 #include <vector>
 
-// The NPC groups as groups.json keeps them (docs/npc-groups.md §4): every group's key, name,
-// removed flag and conditions in the window's order, and the groups' outfit rows, kept apart by
-// group key then situation key so the rows alone can move to the co-save later; and the rules
-// that need no game: the presets as installed, the file's parse and write. GroupStore keeps the
-// table and writes the file; the unit tests reach this header.
+// The NPC groups as two files keep them (docs/npc-groups.md §4): groups.json, every group's key,
+// name, removed flag and conditions in the window's order, which hold no outfit id and so can go
+// to another installation as they are; and group-rows.json, the groups' outfit rows by group key
+// then situation key, which name library outfits by id. The rules that need no game: the presets
+// as installed, the files' parse and write. GroupStore keeps the table and writes the files; the
+// unit tests reach this header.
 //
-//   { "version": 2, "nextKey": 2,
+// groups.json:
+//   { "version": 1, "nextKey": 412907734,
 //     "groups": [ { "key": "Everyone", "name": "Everyone", "removed": false, "conditions": [ ... ] },
-//                 { "key": "user:1", "name": "Whiterun guards", "conditions": [ ... ] } ],
-//     "rows": { "user:1": { "Default": { "outfits": [12], "random": false,
-//                                        "excluded": { "12": [ { "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" } ] } },
-//                           "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
+//                 { "key": "user:412907733", "name": "Whiterun guards", "conditions": [ ... ] } ] }
+// group-rows.json:
+//   { "version": 1,
+//     "rows": { "user:412907733": { "Default": { "outfits": [12], "random": false,
+//                                                "excluded": { "12": [ { "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" } ] } },
+//                                   "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
 // (the conditions: GroupRules::ToJson; the items: PieceFile::ToJson). An entry's other fields are
 // ignored.
 //
@@ -45,16 +50,17 @@
 //   Table  - Entry / StoredRow / Table, the presets
 //   Names  - a preset's name shown in the chosen language, the reserved names, the names' rule,
 //            Restore Presets' change lines; the dressing's rules
-//   Detail - the file's parse, piece by piece
-//   File   - Parse / Serialize
+//   Detail - the files' parse, piece by piece
+//   File   - Parse / Serialize (groups.json), ParseRows / SerializeRows (group-rows.json)
 //   Edits  - what GroupStore applies to a copy of its table before the write
 namespace GroupTable
 {
 	// --- Table ------------------------------------------------------------------
 
-	// The newest "version" this code reads and writes; 2 keeps the items left off
-	// (StoredRow::excludedRefs), which a version 1 file has none of.
-	inline constexpr int kVersion = 2;
+	// The "version" of groups.json and of group-rows.json this code reads and writes; a newer one
+	// is refused, so it is never written away.
+	inline constexpr int kVersion = 1;
+	inline constexpr int kRowsVersion = 1;
 
 	struct Entry
 	{
@@ -71,7 +77,7 @@ namespace GroupTable
 		return SituationTable::UserKeyNumber(a_entry.key).has_value();
 	}
 
-	// The items an outfit on a group's row leaves off, as groups.json keeps them: by plugin and
+	// The items an outfit on a group's row leaves off, as group-rows.json keeps them: by plugin and
 	// FormID within it (PieceFile::PieceRef), so they survive load order changes; one whose
 	// plugin is not loaded stays.
 	struct ExcludedRefs
@@ -88,7 +94,7 @@ namespace GroupTable
 	// member keeps their own picks.
 	struct StoredRow
 	{
-		std::string     group;      // the group's key
+		std::string     group;      // the group's key; kept and written back when the list does not hold it
 		std::string     situation;  // the situation's key (Situations::Name, or a user's); kept and written back when unknown
 		OutfitRows::Row row;        // `excluded` holds the FormIDs of `excludedRefs` in this game's load order (GroupStore); Parse leaves it empty
 		// What the file keeps of the items left off, one per outfit on `row`'s list that leaves
@@ -98,10 +104,13 @@ namespace GroupTable
 		friend bool operator==(const StoredRow&, const StoredRow&) = default;
 	};
 
+	// A group's rows outlive it in group-rows.json when the two files part (groups.json replaced,
+	// or the second of a change's two writes failed): `rows` keeps them, never worn or shown, and
+	// writes them back. nextKey never hands their key out again (SituationTable::NextKeyNumber).
 	struct Table
 	{
-		std::vector<Entry>     entries;      // the window's list top to bottom: the lowest that fits gives a row
-		std::vector<StoredRow> rows;         // by group in the list's order, each group's by situation key
+		std::vector<Entry>     entries;      // groups.json: the window's list top to bottom, the lowest that fits gives a row
+		std::vector<StoredRow> rows;         // group-rows.json: by group in the list's order (the others' last), each group's by situation key
 		std::uint32_t          nextKey = 1;  // the number the next user's group's key takes (SituationTable::UserKey); never reused
 
 		friend bool operator==(const Table&, const Table&) = default;
@@ -451,19 +460,17 @@ namespace GroupTable
 				[&a_stored](const ExcludedRefs& a_refs) { return std::ranges::find(a_stored.row.outfits, a_refs.outfit) == a_stored.row.outfits.end(); });
 		}
 
-		// The groups' rows, each of a group the list holds. None when the file leaves them out.
-		inline std::optional<std::string> ParseRows(const nlohmann::json& a_json, Table& a_table)
+		// group-rows.json's rows into `a_table.rows`, those of a group the list does not hold
+		// included (Table).
+		inline std::optional<std::string> ReadRows(const nlohmann::json& a_json, Table& a_table)
 		{
 			const auto rows = a_json.find("rows");
-			if (rows == a_json.end()) {
-				return std::nullopt;
-			}
-			if (!rows->is_object()) {
-				return "Its rows are not an object.";
+			if (rows == a_json.end() || !rows->is_object()) {
+				return "It has no rows object.";
 			}
 			for (const auto& [group, situations] : rows->items()) {
-				if (std::ranges::find(a_table.entries, group, &Entry::key) == a_table.entries.end()) {
-					return std::format("It has rows for the group \"{}\", which its list does not hold.", group);
+				if (group.empty()) {
+					return "It has rows without a group key.";
 				}
 				if (!situations.is_object()) {
 					return std::format("The rows of the group \"{}\" are not an object.", group);
@@ -482,12 +489,21 @@ namespace GroupTable
 			return std::nullopt;
 		}
 
-		// The file's version, 1 to kVersion, and its nextKey. Returns why it cannot be read, or
+		// Whether `a_json`'s "version" is 1 to `a_newest`.
+		inline bool ReadsVersion(const nlohmann::json& a_json, int a_newest)
+		{
+			const auto version = a_json.find("version");
+			return version != a_json.end() && version->is_number_integer() && version->get<std::int64_t>() >= 1 && version->get<std::int64_t>() <= a_newest;
+		}
+
+		// groups.json's version, 1 to kVersion, and its nextKey. Returns why it cannot be read, or
 		// nullopt.
 		inline std::optional<std::string> ParseHeader(const nlohmann::json& a_json, Table& a_table)
 		{
-			const auto version = a_json.find("version");
-			if (version == a_json.end() || !version->is_number_integer() || version->get<std::int64_t>() < 1 || version->get<std::int64_t>() > kVersion) {
+			if (a_json.contains("rows")) {  // a test build's file, which kept the rows here
+				return "It holds the groups' rows, which group-rows.json keeps now.";
+			}
+			if (!ReadsVersion(a_json, kVersion)) {
 				return std::format("Its version is not {} or an earlier one.", kVersion);
 			}
 			const auto next = a_json.find("nextKey");
@@ -511,28 +527,26 @@ namespace GroupTable
 			a_table.entries.insert(a_table.entries.begin(), missing.begin(), missing.end());
 		}
 
-		// The list's place of the group a row is for, which orders the rows.
-		inline std::size_t PlaceOf(const Table& a_table, const std::string& a_group)
-		{
-			return static_cast<std::size_t>(std::ranges::find(a_table.entries, a_group, &Entry::key) - a_table.entries.begin());
-		}
+	}
 
-		// The rows by group in the list's order, each group's in the order they were.
-		inline void SortRows(Table& a_table)
-		{
-			std::ranges::stable_sort(a_table.rows, {}, [&a_table](const StoredRow& a_row) { return PlaceOf(a_table, a_row.group); });
-		}
+	// The rows by group in the list's order, a group's the list does not hold last, each group's
+	// in the order they were.
+	inline void SortRows(Table& a_table)
+	{
+		const auto placeOf = [&a_table](const StoredRow& a_row) {
+			return static_cast<std::size_t>(std::ranges::find(a_table.entries, a_row.group, &Entry::key) - a_table.entries.begin());
+		};
+		std::ranges::stable_sort(a_table.rows, {}, placeOf);
 	}
 
 	// --- File -------------------------------------------------------------------
 
-	// Reads groups.json's text into `a_table`. An empty file (nothing but whitespace) is read as
-	// no file: the presets. All or nothing otherwise: one entry or row this version cannot read
-	// (an unknown key or condition, a field of another type, rows of a group the list does not
-	// hold) or a name rule broken (CheckNames) makes the whole file unusable, so a rewrite never
-	// drops what this version could not read; `a_table` is then the presets. A situation key is
-	// not checked: a row for a situation this session does not have is kept. Returns why, as a
-	// sentence, or nullopt.
+	// Reads groups.json's text into `a_table`, with no rows (ParseRows gives them). An empty file
+	// (nothing but whitespace) is read as no file: the presets. All or nothing otherwise: one entry
+	// this version cannot read (an unknown key or condition, a field of another type), rows in the
+	// file (a test build's) or a name rule broken (CheckNames) makes the whole file unusable, so a
+	// rewrite never drops what this version could not read; `a_table` is then the presets.
+	// Returns why, as a sentence, or nullopt.
 	inline std::optional<std::string> Parse(std::string_view a_text, Table& a_table)
 	{
 		a_table = Presets();
@@ -555,9 +569,6 @@ namespace GroupTable
 				problem = Detail::ParseEntry((*list)[i], i + 1, table);
 			}
 			if (!problem) {
-				problem = Detail::ParseRows(json, table);
-			}
-			if (!problem) {
 				Detail::AddMissingPresets(table);  // before the names: a user's group may take a missing preset's
 				problem = CheckNames(table, Strings::English);
 			}
@@ -565,13 +576,45 @@ namespace GroupTable
 		if (problem) {
 			return problem;
 		}
-		Detail::SortRows(table);
 		a_table = std::move(table);
 		return std::nullopt;
 	}
 
+	// Reads group-rows.json's text into `a_table.rows`, in place of those it held, ordered by
+	// `a_table`'s list. An empty file (nothing but whitespace) is read as no file: no rows. All or
+	// nothing otherwise: one row this version cannot read (a field of another type, an outfit
+	// twice, a chance or items left off for an outfit not on its list) makes the whole file
+	// unusable, and `a_table.rows` is then empty. Neither key is checked: a row for a group the
+	// list does not hold, or for a situation this session does not have, is kept (Table).
+	// Returns why, as a sentence, or nullopt.
+	inline std::optional<std::string> ParseRows(std::string_view a_text, Table& a_table)
+	{
+		a_table.rows.clear();
+		if (ExampleMod::TrimWhitespace(a_text).empty()) {
+			return std::nullopt;
+		}
+		const auto                 json = nlohmann::json::parse(a_text, nullptr, false);
+		Table                      read;
+		std::optional<std::string> problem;
+		if (json.is_discarded()) {
+			problem = "It is not valid JSON.";
+		} else if (!json.is_object()) {
+			problem = "It is not a JSON object.";
+		} else if (!Detail::ReadsVersion(json, kRowsVersion)) {
+			problem = std::format("Its version is not {} or an earlier one.", kRowsVersion);
+		} else {
+			problem = Detail::ReadRows(json, read);
+		}
+		if (problem) {
+			return problem;
+		}
+		a_table.rows = std::move(read.rows);
+		SortRows(a_table);
+		return std::nullopt;
+	}
+
 	// groups.json's text: the list top to bottom, every preset and every user's group, every
-	// field written; then each group's rows that hold an outfit, in the list's order.
+	// field written.
 	// Contract: dump replaces bytes that are not UTF-8 instead of throwing.
 	inline std::string Serialize(const Table& a_table)
 	{
@@ -586,41 +629,55 @@ namespace GroupTable
 			json["conditions"] = GroupRules::ToJson(entry.conditions);
 			groups.push_back(std::move(json));
 		}
-		auto rows = nlohmann::ordered_json::object();
-		for (const auto& entry : a_table.entries) {
-			for (const auto& stored : a_table.rows) {
-				if (stored.group != entry.key || stored.row.outfits.empty()) {
-					continue;
-				}
-				nlohmann::ordered_json json{ { "outfits", stored.row.outfits }, { "random", stored.row.random } };
-				if (!stored.row.chances.empty()) {
-					auto chances = nlohmann::ordered_json::object();
-					for (const auto& chance : stored.row.chances) {
-						chances[std::to_string(chance.outfit)] = chance.value;
-					}
-					json["chances"] = std::move(chances);
-				}
-				if (!stored.excludedRefs.empty()) {
-					auto excluded = nlohmann::ordered_json::object();
-					for (const auto& refs : stored.excludedRefs) {
-						auto pieces = nlohmann::ordered_json::array();
-						for (const auto& piece : refs.pieces) {
-							pieces.push_back(PieceFile::ToJson(piece));
-						}
-						excluded[std::to_string(refs.outfit)] = std::move(pieces);
-					}
-					json["excluded"] = std::move(excluded);
-				}
-				rows[entry.key][stored.situation] = std::move(json);
+		nlohmann::ordered_json json{ { "version", kVersion }, { "nextKey", a_table.nextKey }, { "groups", std::move(groups) } };
+		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
+	}
+
+	// group-rows.json's text: every row that holds an outfit, a group's the list does not hold
+	// included, by group key then situation key, so a change of the list's order leaves the text
+	// as it was.
+	// Contract: as Serialize.
+	inline std::string SerializeRows(const Table& a_table)
+	{
+		constexpr int kIndent = 2;  // spaces per level, for people reading the file
+
+		std::vector<const StoredRow*> sorted;
+		for (const auto& stored : a_table.rows) {
+			if (!stored.row.outfits.empty()) {
+				sorted.push_back(&stored);
 			}
 		}
-		nlohmann::ordered_json json{ { "version", kVersion }, { "nextKey", a_table.nextKey }, { "groups", std::move(groups) }, { "rows", std::move(rows) } };
+		std::ranges::sort(sorted, {}, [](const StoredRow* a_stored) { return std::tie(a_stored->group, a_stored->situation); });
+		auto rows = nlohmann::ordered_json::object();
+		for (const auto* stored : sorted) {
+			nlohmann::ordered_json json{ { "outfits", stored->row.outfits }, { "random", stored->row.random } };
+			if (!stored->row.chances.empty()) {
+				auto chances = nlohmann::ordered_json::object();
+				for (const auto& chance : stored->row.chances) {
+					chances[std::to_string(chance.outfit)] = chance.value;
+				}
+				json["chances"] = std::move(chances);
+			}
+			if (!stored->excludedRefs.empty()) {
+				auto excluded = nlohmann::ordered_json::object();
+				for (const auto& refs : stored->excludedRefs) {
+					auto pieces = nlohmann::ordered_json::array();
+					for (const auto& piece : refs.pieces) {
+						pieces.push_back(PieceFile::ToJson(piece));
+					}
+					excluded[std::to_string(refs.outfit)] = std::move(pieces);
+				}
+				json["excluded"] = std::move(excluded);
+			}
+			rows[stored->group][stored->situation] = std::move(json);
+		}
+		nlohmann::ordered_json json{ { "version", kRowsVersion }, { "rows", std::move(rows) } };
 		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
 	}
 
 	// --- Edits ------------------------------------------------------------------
 	//
-	// The file's writers (docs/npc-groups.md §4), each on a copy of GroupStore's table; none
+	// The files' writers (docs/npc-groups.md §4), each on a copy of GroupStore's table; none
 	// checks the names, which GroupStore does on the result (CheckNames).
 
 	// The group with key `a_key`, or nullptr.
@@ -630,26 +687,35 @@ namespace GroupTable
 		return found != a_table.entries.end() ? &*found : nullptr;
 	}
 
-	// Adds a user's group at the bottom of the list under the next key (SituationTable::UserKey),
-	// named `a_name`, with no conditions and no outfit. Returns its key.
-	inline std::string AddUser(Table& a_table, std::string a_name)
+	// The next user's group's key, `a_start` the number of the first one ever made
+	// (SituationTable::NextKeyNumber); nextKey goes past it.
+	inline std::string TakeUserKey(Table& a_table, std::uint32_t a_start)
 	{
-		auto key = SituationTable::UserKey(a_table.nextKey++);
+		const auto number = SituationTable::NextKeyNumber(a_table.nextKey, a_start);
+		a_table.nextKey = number + 1;
+		return SituationTable::UserKey(number);
+	}
+
+	// Adds a user's group at the bottom of the list under the next key (TakeUserKey), named
+	// `a_name`, with no conditions and no outfit. Returns its key.
+	inline std::string AddUser(Table& a_table, std::uint32_t a_start, std::string a_name)
+	{
+		auto key = TakeUserKey(a_table, a_start);
 		a_table.entries.push_back({ .key = key, .name = std::move(a_name) });
 		return key;
 	}
 
-	// Adds a user's group right after the group with key `a_source` under the next key, named
-	// `a_name`, with the source's conditions and a copy of each of its rows, the items they leave
-	// off included. A preset may be the source; the copy is a user's group. Returns its key, or ""
-	// with the table unchanged when the list holds no such group not removed.
-	inline std::string Duplicate(Table& a_table, const std::string& a_source, std::string a_name)
+	// Adds a user's group right after the group with key `a_source` under the next key
+	// (TakeUserKey), named `a_name`, with the source's conditions and a copy of each of its rows,
+	// the items they leave off included. A preset may be the source; the copy is a user's group.
+	// Returns its key, or "" with the table unchanged when the list holds no such group not removed.
+	inline std::string Duplicate(Table& a_table, std::uint32_t a_start, const std::string& a_source, std::string a_name)
 	{
 		const auto found = std::ranges::find(a_table.entries, a_source, &Entry::key);
 		if (found == a_table.entries.end() || found->removed) {
 			return {};
 		}
-		auto  key = SituationTable::UserKey(a_table.nextKey++);
+		auto  key = TakeUserKey(a_table, a_start);
 		Entry copy{ .key = key, .name = std::move(a_name), .conditions = found->conditions };
 		a_table.entries.insert(std::next(found), std::move(copy));  // `found` goes stale here
 		std::vector<StoredRow> rows;
@@ -659,7 +725,7 @@ namespace GroupTable
 			}
 		}
 		a_table.rows.insert(a_table.rows.end(), rows.begin(), rows.end());
-		Detail::SortRows(a_table);
+		SortRows(a_table);
 		return key;
 	}
 
@@ -685,7 +751,7 @@ namespace GroupTable
 				entry = std::move(*next++);
 			}
 		}
-		Detail::SortRows(a_table);
+		SortRows(a_table);
 		return true;
 	}
 
@@ -759,7 +825,7 @@ namespace GroupTable
 			}
 		}
 		std::erase_if(a_table.rows, [](const StoredRow& a_row) { return a_row.row.outfits.empty(); });
-		Detail::SortRows(a_table);
+		SortRows(a_table);
 		return true;
 	}
 

@@ -198,7 +198,7 @@ window gets no camera input, as at Open. Game thread.
   Outfits` in its place, greyed while none of its rows holds an outfit: its popup asks `Clear
   outfits of #{Group}?`, over `Every outfit is taken off this group's situations.` and `Its
   members go back to their own clothes.`, then Clear / Cancel. Clear takes every row off the
-  group in `groups.json` (`GroupStore::ClearRows`); its name and conditions stay, and its
+  group in `group-rows.json` (`GroupStore::ClearRows`); its name and conditions stay, and its
   members are judged again once the window closes.
 - Far actor without 3D: the window names the Default's outfit and layer as the ones they wear
   for the Default (`Request::wornOutfit`, `wornLayer`, `g_awayActor`), the line under their
@@ -224,7 +224,7 @@ window gets no camera input, as at Open. Game thread.
   ticks of the outfit and the layer the preview shows go to the group's rows they are shown
   for (`Request::onGroupTicks`, `AttachGroupTicks`): their unticked items are left off there,
   as an actor's ticks leave them (`OutfitRows::ExcludedByTicks`; nothing for an outfit with
-  none of its items ticked), `groups.json` written only for a change. Its other ticks give it
+  none of its items ticked), `group-rows.json` written only for a change. Its other ticks give it
   nothing; Exit or a switch with those changed asks `Discard your changes?`, naming the group
   under it and how to give it the changes, and lists those changes alone
   (`UnappliedTicks`, docs/ui-redesign.md §1); the outfits' ticks go to the rows either way.
@@ -241,9 +241,9 @@ window gets no camera input, as at Open. Game thread.
   page's Apply leaves the items unticked in its list off on that row, and an outfit's details
   opened from a row on the Situations page tick its items for that row, as on an actor.
   Nothing moves from the player's inventory; members get copies as they are dressed. The write
-  to `groups.json` comes first, and a refused or failed one changes no member; a Create and
-  Apply or a Save and Apply the group cannot take (groups.json unreadable, the group gone) is
-  refused before the library write.
+  to `group-rows.json` comes first, and a refused or failed one changes no member; a Create and
+  Apply or a Save and Apply the group cannot take (groups.json or group-rows.json unreadable,
+  the group gone) is refused before the library write.
 
 ## 8. Keeping the camera out of walls
 
@@ -287,4 +287,4 @@ stacked branches, checked in one session.
 6. The wall check (§8).
 7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
    the README and the Nexus page. CLAUDE.md §2.1 holds the Dress page's write to
-   `groups.json` (docs/npc-groups.md step 8).
+   `group-rows.json` (docs/npc-groups.md step 8).

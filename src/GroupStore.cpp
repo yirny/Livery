@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // FILE MAP
-//   Constants - file location, the refusal for a file that could not be read
-//   State     - the table as read, whether the file may be written
+//   Constants - the files' locations, the refusal for a file that could not be read
+//   State     - the table as read, whether each file may be written
 //   Forms     - the FormIDs of the groups' factions, races and items left off in this game's load
 //               order, and the items the window leaves off as the file keeps them
-//   File      - the checked write that every change goes through
+//   File      - the checked write of the two files that every change goes through, the rows' read
 //   API       - Load / WasLoaded / Table / HostileFactions; Create / Duplicate / Apply / Remove /
 //               RestorePresets / CheckRows / SetRows / ClearRows / ForgetOutfit
 //
-// The file's format and rules are in GroupTable.h.
+// The files' format and rules are in GroupTable.h.
 #include "PCH.h"
 
 #include "GroupStore.h"
 
 #include "GroupTable.h"
 #include "PieceFile.h"
+#include "SituationTable.h"
 #include "Strings.h"
 #include "Utils.h"
 
@@ -32,19 +33,23 @@ namespace
 
 	constexpr auto        kGroupsFile = L"Data/SKSE/Plugins/Livery/groups.json";
 	constexpr const char* kGroupsName = "groups.json";
+	constexpr auto        kRowsFile = L"Data/SKSE/Plugins/Livery/group-rows.json";
+	constexpr const char* kRowsName = "group-rows.json";
 
-	// Why nothing is written while the file could not be used (g_writable).
-	std::string Unreadable()
+	// Why nothing is written while file `a_name` could not be used (g_writable, g_rowsWritable).
+	std::string Unreadable(const char* a_name)
 	{
-		return Strings::Format(Strings::Text::kFileUnreadable, kGroupsName);
+		return Strings::Format(Strings::Text::kFileUnreadable, a_name);
 	}
 
 	// --- State ----------------------------------------------------------------
 
-	// Contract: game thread only. g_writable stays false until Load, and for good when the
-	// file exists but could not be used.
+	// Contract: game thread only. g_writable stays false until Load, and for good when
+	// groups.json exists but could not be used; g_rowsWritable the same for group-rows.json, and
+	// false while g_writable is.
 	GroupTable::Table g_table = GroupTable::Presets();
 	bool              g_writable = false;
+	bool              g_rowsWritable = false;
 
 	// Contract: game thread only; set once by Load.
 	std::vector<RE::FormID> g_hostile;
@@ -52,6 +57,24 @@ namespace
 	std::filesystem::path GroupsPath()
 	{
 		return std::filesystem::current_path() / kGroupsFile;
+	}
+
+	std::filesystem::path RowsPath()
+	{
+		return std::filesystem::current_path() / kRowsFile;
+	}
+
+	// Why a change that may touch the rows (Duplicate, Remove, the rows' writes) is refused now:
+	// either file could not be used, so group-rows.json holds rows the table does not.
+	std::optional<std::string> CheckBothWritable()
+	{
+		if (!g_writable) {
+			return Unreadable(kGroupsName);
+		}
+		if (!g_rowsWritable) {
+			return Unreadable(kRowsName);
+		}
+		return std::nullopt;
 	}
 
 	// --- Forms ----------------------------------------------------------------
@@ -87,7 +110,7 @@ namespace
 		return unloaded;
 	}
 
-	// The items `a_row` leaves off (OutfitRows::Row::excluded) as groups.json keeps them
+	// The items `a_row` leaves off (OutfitRows::Row::excluded) as group-rows.json keeps them
 	// (GroupTable::ExcludedRefs), in ascending outfit order: each armor by the item `a_before`
 	// (the row as the file has it, or nullptr) holds for it, else by its form; then, for each
 	// outfit still on the row, `a_before`'s items whose plugin is not loaded, which the window
@@ -141,30 +164,97 @@ namespace
 
 	// --- File -----------------------------------------------------------------
 
-	// Writes `a_table` through a temporary file (PieceFile::WriteText), and only once it took
-	// makes it the store's, its forms resolved. Returns why it refused or failed, or nullopt.
-	// Contract: every refusal comes before the write, the text read back as the next Load reads
-	// it included, so no write leaves a file the next session would refuse (CLAUDE.md §2.1).
+	// Why the files' texts `a_groups` and `a_rows` would not read back as the next Load reads
+	// them, or nullopt.
+	std::optional<std::string> CheckReadBack(const std::string& a_groups, const std::string& a_rows)
+	{
+		GroupTable::Table readBack;
+		if (const auto problem = GroupTable::Parse(a_groups, readBack)) {
+			logger::error("groups.json was not written: it would not read back. {}", *problem);
+			return Strings::Format(Strings::Text::kFileNotWritten, kGroupsName);
+		}
+		if (const auto problem = GroupTable::ParseRows(a_rows, readBack)) {
+			logger::error("group-rows.json was not written: it would not read back. {}", *problem);
+			return Strings::Format(Strings::Text::kFileNotWritten, kRowsName);
+		}
+		return std::nullopt;
+	}
+
+	// Writes each file whose text `a_table` changes through a temporary file
+	// (PieceFile::WriteText), groups.json first, and makes what took the store's, its forms
+	// resolved. Returns why it refused or failed, or nullopt.
+	// Contract: every refusal comes before the first write, the texts read back as the next Load
+	// reads them included, so no write leaves a file the next session would refuse (CLAUDE.md
+	// §2.1). When groups.json took and group-rows.json failed, the groups' change stays and the
+	// rows stay as the file has them: a group removed leaves its rows (GroupTable::Table keeps
+	// them), a copy has none. The other order could lose a group's rows while the group stays.
 	std::optional<std::string> Commit(GroupTable::Table a_table)
 	{
 		if (!g_writable) {
-			return Unreadable();
+			return Unreadable(kGroupsName);
 		}
 		if (auto problem = GroupTable::CheckNames(a_table)) {
 			return problem;
 		}
-		const auto        text = GroupTable::Serialize(a_table);
-		GroupTable::Table readBack;
-		if (const auto problem = GroupTable::Parse(text, readBack)) {
-			logger::error("groups.json was not written: it would not read back. {}", *problem);
-			return Strings::Format(Strings::Text::kFileNotWritten, kGroupsName);
+		const auto groupsText = GroupTable::Serialize(a_table);
+		const auto rowsText = GroupTable::SerializeRows(a_table);
+		const bool groupsChanged = groupsText != GroupTable::Serialize(g_table);
+		const bool rowsChanged = rowsText != GroupTable::SerializeRows(g_table);
+		if (rowsChanged && !g_rowsWritable) {
+			return Unreadable(kRowsName);
 		}
-		if (auto problem = PieceFile::WriteText(GroupsPath(), text, kGroupsName)) {
+		if (auto problem = CheckReadBack(groupsText, rowsText)) {
 			return problem;
+		}
+		if (groupsChanged) {
+			if (auto problem = PieceFile::WriteText(GroupsPath(), groupsText, kGroupsName)) {
+				return problem;
+			}
+		}
+		if (rowsChanged) {
+			if (auto problem = PieceFile::WriteText(RowsPath(), rowsText, kRowsName)) {
+				if (groupsChanged) {
+					a_table.rows = g_table.rows;
+					GroupTable::SortRows(a_table);
+					ResolveForms(a_table);
+					g_table = std::move(a_table);
+					logger::error("groups.json was written but group-rows.json was not; the groups' rows stay as that file has them");
+				}
+				return problem;
+			}
 		}
 		ResolveForms(a_table);
 		g_table = std::move(a_table);
 		return std::nullopt;
+	}
+
+	// Reads group-rows.json into `a_table`'s rows and sets g_rowsWritable. A missing or empty file
+	// is no rows and is not written here; one that cannot be used leaves none and is never written
+	// this session.
+	// Contract: Load only, after groups.json was read into `a_table`.
+	void LoadRows(GroupTable::Table& a_table)
+	{
+		std::string text;
+		switch (PieceFile::ReadText(RowsPath(), text)) {
+		case PieceFile::FileState::kUnreadable:
+			logger::error("Cannot open group-rows.json; no group has an outfit and the file is not written");
+			return;
+		case PieceFile::FileState::kMissing:
+		case PieceFile::FileState::kEmpty:
+			g_rowsWritable = true;
+			logger::info("No group-rows.json yet; no group has an outfit");
+			return;
+		case PieceFile::FileState::kText:
+			break;
+		}
+		if (const auto problem = GroupTable::ParseRows(text, a_table)) {
+			logger::error("group-rows.json cannot be used: {} No group has an outfit and the file is not written.", *problem);
+			return;
+		}
+		g_rowsWritable = true;
+		const auto unlisted = std::ranges::count_if(a_table.rows,
+			[&a_table](const GroupTable::StoredRow& a_row) { return std::ranges::find(a_table.entries, a_row.group, &GroupTable::Entry::key) == a_table.entries.end(); });
+		logger::info("Loaded group-rows.json: {} row(s), {} of them of groups not on the list (kept, never worn)", a_table.rows.size(), unlisted);
 	}
 }
 
@@ -174,37 +264,35 @@ namespace GroupStore
 	{
 		g_table = GroupTable::Presets();
 		g_writable = false;
+		g_rowsWritable = false;
 		g_hostile = ResolveHostile();
 
+		// Contract: group-rows.json is read only once groups.json could be used, so its rows never
+		// stand beside the presets in place of the user's groups.
 		std::string text;
-		switch (PieceFile::ReadText(GroupsPath(), text)) {
-		case PieceFile::FileState::kUnreadable:
-			logger::error("Cannot open groups.json; every group stays as installed and the file is not written");
+		const auto  state = PieceFile::ReadText(GroupsPath(), text);
+		if (state == PieceFile::FileState::kUnreadable) {
+			logger::error("Cannot open groups.json; every group stays as installed, with no outfit, and neither file is written");
 			return;
-		case PieceFile::FileState::kMissing:
-		case PieceFile::FileState::kEmpty:
-			ResolveForms(g_table);
-			g_writable = true;
+		}
+		GroupTable::Table table = GroupTable::Presets();
+		if (state == PieceFile::FileState::kText) {
+			if (const auto problem = GroupTable::Parse(text, table)) {
+				ResolveForms(g_table);
+				logger::error("groups.json cannot be used: {} Every group stays as installed, with no outfit, and neither file is written.", *problem);
+				return;
+			}
+			logger::info("Loaded groups.json: {} group(s) of your own, {} preset(s) removed", std::ranges::count_if(table.entries, GroupTable::IsUser),
+				std::ranges::count_if(table.entries, &GroupTable::Entry::removed));
+		} else {
 			logger::info("No groups.json yet; every group is as installed");
-			return;
-		case PieceFile::FileState::kText:
-			break;
 		}
-		GroupTable::Table table;
-		if (const auto problem = GroupTable::Parse(text, table)) {
-			ResolveForms(g_table);
-			logger::error("groups.json cannot be used: {} Every group stays as installed and the file is not written.", *problem);
-			return;
-		}
+		g_writable = true;
+		LoadRows(table);
 		if (const auto unloaded = ResolveForms(table); unloaded > 0) {
 			logger::warn("groups.json: {} faction(s) or race(s) from plugins not loaded hold nowhere", unloaded);
 		}
 		g_table = std::move(table);
-		g_writable = true;
-		const auto users = std::ranges::count_if(g_table.entries, GroupTable::IsUser);
-		const auto removed = std::ranges::count_if(g_table.entries, &GroupTable::Entry::removed);
-		logger::info("Loaded groups.json: {} group(s) of your own, {} preset(s) removed, {} row(s) with outfits", users, removed,
-			std::ranges::count_if(g_table.rows, [](const GroupTable::StoredRow& a_row) { return !a_row.row.outfits.empty(); }));
 	}
 
 	bool WasLoaded()
@@ -229,18 +317,21 @@ namespace GroupStore
 			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
 		}
 		auto table = g_table;
-		GroupTable::AddUser(table, std::move(name));
+		GroupTable::AddUser(table, SituationTable::DrawFirstKey(), std::move(name));
 		return Commit(std::move(table));
 	}
 
 	std::optional<std::string> Duplicate(const std::string& a_source, const std::string& a_name, std::string& a_created)
 	{
+		if (auto refusal = CheckBothWritable()) {
+			return refusal;  // the source's rows may be in the file the table could not read
+		}
 		auto name = std::string(ExampleMod::TrimWhitespace(a_name));
 		if (GroupTable::IsReservedName({}, name)) {
 			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
 		}
 		auto table = g_table;
-		auto key = GroupTable::Duplicate(table, a_source, std::move(name));
+		auto key = GroupTable::Duplicate(table, SituationTable::DrawFirstKey(), a_source, std::move(name));
 		if (key.empty()) {
 			return Strings::Get(Strings::Text::kGroupNoLongerExists);
 		}
@@ -278,6 +369,9 @@ namespace GroupStore
 
 	std::optional<std::string> Remove(const std::string& a_key)
 	{
+		if (auto refusal = CheckBothWritable()) {
+			return refusal;  // the group's rows may be in the file the table could not read
+		}
 		auto table = g_table;
 		if (!GroupTable::Remove(table, a_key)) {
 			return Strings::Get(Strings::Text::kGroupNoLongerExists);
@@ -292,8 +386,8 @@ namespace GroupStore
 
 	std::optional<std::string> CheckRows(const std::string& a_key)
 	{
-		if (!g_writable) {
-			return Unreadable();
+		if (auto refusal = CheckBothWritable()) {
+			return refusal;
 		}
 		if (auto problem = GroupTable::CheckNames(g_table)) {
 			return problem;  // as Commit refuses: SetRows changes no name
@@ -338,7 +432,7 @@ namespace GroupStore
 		}
 		auto problem = Commit(std::move(table));
 		if (!problem) {
-			logger::info("Took the removed outfit {} off the groups' rows in groups.json", a_outfit);
+			logger::info("Took the removed outfit {} off the groups' rows in group-rows.json", a_outfit);
 		}
 		return problem;
 	}

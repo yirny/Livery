@@ -37,15 +37,15 @@
 //                    (Assignments::ForgetSituation) and takes those wearing it out of it as
 //                    Remove does; Restore Presets, New Situation and Duplicate write
 //                    situations.json; the Groups page's New Group..., Duplicate, order, Remove and
-//                    Restore Presets write groups.json (GroupStore) and have the NPCs loaded
-//                    judged again (GroupMembers); the settings page's
-//                    Release everyone goes to Assignments
+//                    Restore Presets write groups.json, Duplicate and Remove group-rows.json too
+//                    (GroupStore), and have the NPCs loaded judged again (GroupMembers); the
+//                    settings page's Release everyone goes to Assignments
 //   Switching      - the target dropdown (docs/target-switching.md): the actors it offers in
 //                    TargetOrder's order, near ones and far ones Livery dresses, then the NPC
 //                    groups, and the switch, which leaves the target as the close does
 //                    (LeaveTarget) and builds the window for the new one, the camera carried over
 //                    to a near actor; a group's window (OpenGroupWindow) edits its rows in
-//                    groups.json and lists the actor in view's items
+//                    group-rows.json and lists the actor in view's items
 //   Event sinks    - crosshair target, the capture hotkey
 //   Messaging      - situation data, outfit library and piece icon rules, settings page, sink and menu registration,
 //                    the own-outfit guard's hook, ready state, the situation poll (Situations) around loads
@@ -1580,7 +1580,7 @@ namespace
 		return rows;
 	}
 
-	// Group `key`'s row for situation key `situation` as groups.json has it, or an empty row.
+	// Group `key`'s row for situation key `situation` as group-rows.json has it, or an empty row.
 	// Contract: game thread.
 	OutfitRows::Row StoredGroupRow(std::string_view key, std::string_view situation)
 	{
@@ -1616,7 +1616,7 @@ namespace
 	}
 
 	// Gives group `key` the rows `edits`, each in place of its row for that situation, in the form
-	// groups.json keeps (GroupTable::StoredForm, the outfits gone from the library kept,
+	// group-rows.json keeps (GroupTable::StoredForm, the outfits gone from the library kept,
 	// OutfitRows::KeepGone), then has the members judged again (GroupMembers::OnGroupsChanged).
 	// Returns why the write was refused or failed, which changes nothing.
 	// Contract: game thread.
@@ -1644,7 +1644,7 @@ namespace
 	// in the place of the outfit of its kind, which the popup named; random on, first on its list.
 	// Nobody is dressed here; members get copies as they are dressed, and the preview shows the
 	// outfit as that row's pick (MemberPreview::given).
-	// Contract: game thread. groups.json is written first, and a refused or failed write changes
+	// Contract: game thread. group-rows.json is written first, and a refused or failed write changes
 	// no member (CLAUDE.md §2.1).
 	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded = {})
 	{
@@ -1660,7 +1660,7 @@ namespace
 		if (g_memberPreview) {
 			g_memberPreview->given = { situation, outfit };
 		}
-		logger::info("Gave outfit {} to the row for {} of the group {} in groups.json.", outfit, Situations::Name(situation), key);
+		logger::info("Gave outfit {} to the row for {} of the group {} in group-rows.json.", outfit, Situations::Name(situation), key);
 		return std::nullopt;
 	}
 
@@ -2312,7 +2312,7 @@ namespace
 			// The outfit is gone from the library already, so a failed write here undoes nothing:
 			// the id left on a group's row gives nothing (GroupMembers).
 			if (const auto error = GroupStore::ForgetOutfit(outfit)) {
-				logger::warn("groups.json still lists the removed outfit {} on a group's row: {}", outfit, *error);
+				logger::warn("group-rows.json still lists the removed outfit {} on a group's row: {}", outfit, *error);
 			}
 			GroupMembers::OnOutfitsChanged();  // the groups' rows give their members something else, or nothing
 			Notify(Strings::Format(users > 0 ? Strings::Text::kHudRemovedOutfitFrom : Strings::Text::kHudRemovedOutfit, name, users));
@@ -2584,7 +2584,7 @@ namespace
 
 	// The Situations page's save while group `key` is the window's target (docs/target-switching.md
 	// §7, docs/npc-groups.md §4): the situations' names, conditions and order go to
-	// situations.json as for an actor, then the group's rows to groups.json in the form it keeps
+	// situations.json as for an actor, then the group's rows to group-rows.json in the form it keeps
 	// (GroupTable::StoredForm, the outfits gone from the library kept, OutfitRows::KeepGone); each
 	// write comes first, and a refused or failed one changes nothing after it. The members are
 	// judged again once the window closes (GroupMembers::OnGroupsChanged); the window, still
@@ -2606,7 +2606,7 @@ namespace
 					CaptureWindow::SetError(*error);
 					return;
 				}
-				logger::info("Saved the rows of the group {} in groups.json.", key);  // no HUD message: the page saves as it is edited
+				logger::info("Saved the rows of the group {} in group-rows.json.", key);  // no HUD message: the page saves as it is edited
 			}
 			if (g_memberPreview) {
 				g_memberPreview->reroll = save.reroll;
@@ -2662,7 +2662,7 @@ namespace
 	// the items of the outfit and the layer the preview shows (GroupTicks::outfit, layer) left
 	// unticked are left off on the group's rows they are shown for, as an actor's ticks leave them
 	// (OutfitRows::ExcludedByTicks: nothing for an outfit with none of its items ticked); the other
-	// ticks give the group nothing. groups.json is written only for a change, first, and a refused
+	// ticks give the group nothing. group-rows.json is written only for a change, first, and a refused
 	// or failed write changes nothing; the members are judged again once the window closes
 	// (GroupMembers::OnGroupsChanged). The window, still open, shows the rows as written, the
 	// preview and the ticks staying as they are (MemberPreview::keepTicks); one leaving the group
@@ -2710,7 +2710,7 @@ namespace
 				}
 				return;
 			}
-			logger::info("Saved the items left off by the Dress page's ticks on the rows of the group {} in groups.json.", key);
+			logger::info("Saved the items left off by the Dress page's ticks on the rows of the group {} in group-rows.json.", key);
 			if (ticks.leaving) {
 				return;
 			}
@@ -2772,8 +2772,9 @@ namespace
 
 	std::optional<std::string> SwitchToOpenedOn();
 
-	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first and changes
-	// nothing on a refused or failed write; one that took has the NPCs loaded now judged again
+	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first (Duplicate and
+	// Remove group-rows.json after it) and changes nothing on a refused or failed write, but for
+	// GroupStore's Commit's one case; one that took has the NPCs loaded now judged again
 	// (GroupMembers::OnGroupsChanged), who wait while the window is open. The window, still open,
 	// shows the groups as written, the window's group target by its name now; with that group
 	// removed it turns back to the actor it opened on (SwitchToOpenedOn).
@@ -2866,7 +2867,7 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			logger::info("Cleared the rows of the group {} in groups.json.", key);
+			logger::info("Cleared the rows of the group {} in group-rows.json.", key);
 			GroupMembers::OnGroupsChanged();
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};

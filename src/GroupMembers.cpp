@@ -87,7 +87,7 @@ namespace
 	std::vector<RE::FormID> g_waiting;  // to judge, oldest first
 	std::vector<RE::FormID> g_leaving;  // whose cell detached: a member among them is released
 	// The members whose rows were merged from the groups since the last reading: a member the
-	// co-save brought is merged once more, since groups.json may have changed under them.
+	// co-save brought is merged once more, since the groups' files may have changed under them.
 	std::vector<RE::FormID> g_merged;
 
 	// Contract: game thread, before g_waiting, g_leaving or g_merged is read.
