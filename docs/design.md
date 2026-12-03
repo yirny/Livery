@@ -517,8 +517,8 @@ outfit off kept rows too, and a kept row then holding nothing goes.
   assignment, or a kept row, that holds nothing is dropped only after every record is read,
   since `LAYR` may give a row its layer.
 
-Per character and per save by construction. An export/import of assignment sets (JSON)
-can come later if sharing across characters is wanted.
+Per character and per save by construction. Export and import of a target's rows, and the
+Wardrobe per playthrough: docs/export-import.md (not built).
 
 ## 6. Verified facts (2026-10-19, in game, runtime 1.6.1170)
 
