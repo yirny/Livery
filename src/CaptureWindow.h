@@ -297,6 +297,11 @@ namespace CaptureWindow
 		// line of its own under the Dress page's line and as the Situations page's subtitle; "" for
 		// none.
 		std::string memberOf;
+		// A group target's (docs/target-switching.md §6): the actor in view the preview dresses as
+		// its member, named on a line of its own, `Previewing on #{Name}`, over the Dress page's
+		// line (the outfit and the situation, or `lead` saying why the group gives them nothing)
+		// and as the Situations page's subtitle; "" for none.
+		std::string previewingOn;
 	};
 
 	struct Request

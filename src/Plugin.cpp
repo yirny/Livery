@@ -1316,10 +1316,10 @@ namespace
 	// window switches to a group, cleared as it leaves the target (LeaveTarget).
 	std::string g_groupTarget;
 
-	// Contract: game thread. The line under the group's name while Live Preview shows the actor
-	// in view as its member (AttachMemberPreview), which CurrentOutfitList shows in place of
-	// GroupSummary; nullopt otherwise. Cleared as that preview ends and as the window leaves the
-	// target (LeaveTarget).
+	// Contract: game thread. The lines under the group's name while the preview shows the actor
+	// in view as its member (OpenGroupWindow), which CurrentOutfitList shows; nullopt while the
+	// preview could not start, which leaves no line. Cleared as the window leaves the target
+	// (LeaveTarget).
 	std::optional<CaptureWindow::ActorSummary> g_memberSummary;
 
 	// `, 1 item not worn`, `, 2 extra items worn`, both, or "".
@@ -1596,15 +1596,6 @@ namespace
 		}
 		logger::info("Gave outfit {} to the Default of the group {} in groups.json.", outfit, key);
 		return std::nullopt;
-	}
-
-	// The line under a group's name: why it dresses no one (UnableNote), or none.
-	// Contract: game thread.
-	CaptureWindow::ActorSummary GroupSummary(const std::string& key)
-	{
-		const auto& table = GroupStore::Table();
-		const auto  found = std::ranges::find(table.entries, key, &GroupTable::Entry::key);
-		return { .lead = found != table.entries.end() ? UnableNote(table, *found, Settings::HostileGroups()) : std::string{} };
 	}
 
 	// What a Wardrobe page, Situations page or Save page Update change redresses the captured
@@ -1938,7 +1929,7 @@ namespace
 				.chests = RebuiltChests(armors),
 				.groups = GroupInfos(),
 				.groupRestoreChanges = GroupRestoreChanges(),
-				.actorSummary = g_memberSummary ? *g_memberSummary : GroupSummary(g_groupTarget),
+				.actorSummary = g_memberSummary.value_or(CaptureWindow::ActorSummary{}),
 				.targetName = GroupName(g_groupTarget) };  // renamed on the Groups page or by Restore Presets
 		}
 		const auto                choices = ShownChoices(actorID);
@@ -2978,23 +2969,40 @@ namespace
 		return pieces;
 	}
 
-	// What Live Preview on the actor in view as a group's member shows (MemberViewOf): the armor,
-	// the Dress page's pieces and the line under the group's name.
+	// What the preview on the actor in view as a group's member shows (MemberViewOf): the Dress
+	// page's pieces, the ticked ones being what the preview dresses them in, and the lines under
+	// the group's name.
 	struct MemberView
 	{
-		std::vector<RE::TESObjectARMO*> armor;
-		CaptureWindow::ActorPieces      pieces;
-		CaptureWindow::ActorSummary     summary;
+		CaptureWindow::ActorPieces  pieces;
+		CaptureWindow::ActorSummary summary;
 	};
+
+	// Why group `key` gives the actor in view nothing to wear now, as the line under
+	// `Previewing on #{Name}`, the first that fits: the group has no outfit on any row; the outfit
+	// due (`outfit`, the base before the layer) has no item of a loaded plugin; situations are
+	// off, which leaves the empty Default alone; or no row that applies now has one.
+	std::string NotDressedNote(const std::string& key, const Library::Outfit* outfit)
+	{
+		using Strings::Text;
+		if (!GroupTable::HasOutfit(GroupStore::Table(), key)) {
+			return Strings::Get(Text::kSummaryGroupNoOutfits);
+		}
+		if (outfit) {
+			return Strings::Format(Text::kSummaryGroupNotLoaded, outfit->name);
+		}
+		return Strings::Get(Settings::SituationsEnabled() ? Text::kSummaryGroupNotDressed : Text::kSummaryGroupNoDefault);
+	}
 
 	// The actor in view as group `key`'s member would be dressed now (Assignments::WouldWear on the
 	// group's rows alone, merged as for a member: GroupMerge::Merge), the outfits' items ticked
-	// under their headings and the rest of their armor as InViewPieces lists it; nullopt when the
-	// group gives them nothing to wear now (their own clothes). Nothing shows them with no item on.
+	// under their headings and the rest of their armor as InViewPieces lists it, the summary
+	// naming the actor, the outfit and the situation as an actor's does; when the group gives them
+	// nothing to wear now (their own clothes), their armor as they wear it and why
+	// (NotDressedNote). Nothing shows them with no item on.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; read
 	// before the preview dresses them.
-	std::optional<MemberView> MemberViewOf(RE::Actor& shown, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered)
+	MemberView MemberViewOf(RE::Actor& shown, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered)
 	{
 		using Group = CaptureWindow::PieceGroup;
 		constexpr auto kDefault = Situations::Situation::kDefault;
@@ -3007,14 +3015,17 @@ namespace
 		const auto* base = wearing.outfit != 0 ? Library::Find(wearing.outfit) : nullptr;
 		const auto* layer = wearing.layer != 0 ? Library::Find(wearing.layer) : nullptr;
 		const bool  nothing = wearing.outfit == OutfitRows::kNothing;  // shown with no item on, as it dresses them
+		const char* name = shown.GetName();
+		MemberView  view{ .pieces = InViewPieces(shown, armors, offered) };
+		view.summary.previewingOn = name && *name ? name : Strings::Get(Strings::Text::kNpc);
 		if ((wearing.armor.empty() && !nothing) || (!base && !layer && !nothing)) {
-			return std::nullopt;
+			view.summary.lead = NotDressedNote(key, base ? base : layer);
+			return view;
 		}
 		const auto inOutfit = [](const Library::Outfit* outfit, const RE::TESObjectARMO* armor) {
 			return outfit && std::ranges::any_of(outfit->pieces, [armor](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == armor; });
 		};
-		MemberView view{ .armor = wearing.armor, .pieces = InViewPieces(shown, armors, offered) };
-		auto&      pieces = view.pieces;
+		auto& pieces = view.pieces;
 		pieces.ticked.clear();
 		for (std::size_t i = 0; i < armors.size(); ++i) {
 			if (std::ranges::find(wearing.armor, armors[i]) == wearing.armor.end()) {
@@ -3034,66 +3045,29 @@ namespace
 		const auto baseName = base ? base->name : std::string{ Strings::Get(Strings::Text::kNothing) };
 		const auto row = hasBase ? wearing.row : wearing.layerRow.value_or(kDefault);
 		const bool isDefault = row == kDefault;
-		view.summary = { .text = isDefault ? Strings::Text::kSummaryPreviewingAs : Strings::Text::kSummaryPreviewingFor,
-			.outfit = hasBase && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, baseName) : (hasBase ? baseName : layer->name),
-			.iconKey = base ? base->icon.key : (layer ? layer->icon.key : std::string{}),  // none for Nothing alone
-			.iconBadge = base ? base->layer : layer && layer->layer,
-			.situation = SituationStore::Name(row),
-			.situationIsDefault = isDefault };
+		view.summary.text = isDefault ? Strings::Text::kSummaryWearingAs : Strings::Text::kSummaryWearingFor;
+		view.summary.outfit = hasBase && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, baseName) : (hasBase ? baseName : layer->name);
+		view.summary.iconKey = base ? base->icon.key : (layer ? layer->icon.key : std::string{});  // none for Nothing alone
+		view.summary.iconBadge = base ? base->layer : layer && layer->layer;
+		view.summary.situation = SituationStore::Name(row);
+		view.summary.situationIsDefault = isDefault;
 		return view;
-	}
-
-	// Live Preview on the actor in view while the window edits group `key` (docs/target-switching.md
-	// §6), in place of AttachPreview's start and end: on, they are dressed as the group's member
-	// would be now (MemberViewOf), the Dress page ticks those items under the outfits' headings
-	// and the line under the group's name says what it shows (g_memberSummary); off, the Dress page
-	// lists their armor as the window opened (InViewPieces). When the group gives them nothing to
-	// wear now the preview starts on the ticks, as AttachPreview's. Nothing is written: the
-	// preview dresses through the inventory only, and a random row's draw is recorded nowhere.
-	// Contract: game thread; after AttachPreview; `armors` matches request.pieces index for index.
-	void AttachMemberPreview(CaptureWindow::Request& request, RE::Actor& shown, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::string& key)
-	{
-		request.onPreviewOn = [handle = shown.GetHandle(), armors, offered, key](const std::vector<std::size_t>& pieces) -> std::string {
-			const auto target = handle.get();
-			if (!target) {
-				return Strings::Get(Strings::Text::kPreviewCharacterGone);
-			}
-			auto       view = MemberViewOf(*target, key, armors, offered);
-			const auto reason = OutfitPreview::Begin(*target, view ? view->armor : PickPieces(armors, pieces));
-			if (!reason.empty() || !view) {
-				return reason;
-			}
-			g_memberSummary = std::move(view->summary);
-			auto list = CurrentOutfitList(0, armors);
-			list.actorPieces = std::move(view->pieces);
-			CaptureWindow::SetOutfits(std::move(list));
-			return reason;
-		};
-		request.onPreviewOff = [handle = shown.GetHandle(), armors, offered] {
-			OutfitPreview::End(true);  // the window freezes the game next
-			if (!std::exchange(g_memberSummary, std::nullopt)) {
-				return;  // the Dress page shows their armor as the window opened
-			}
-			auto list = CurrentOutfitList(0, armors);
-			if (const auto target = handle.get()) {
-				list.actorPieces = InViewPieces(*target, armors, offered);
-			}
-			CaptureWindow::SetOutfits(std::move(list));
-		};
 	}
 
 	// Turns the open window to group `a_entry` (docs/target-switching.md §6, §7, docs/npc-groups.md
 	// §9), after LeaveTarget left the target before. It lists the actor in view's armor under
 	// `#{Name}'s Inventory` (the player's alone when they are the one), then the player's other
-	// armor; shows and saves the group's rows (AttachGroupRows); greys Live Preview and offers
-	// the preview on the actor in view only, as the group's member (Preview on #{Name},
-	// AttachMemberPreview). Create and Apply and the
-	// Wardrobe page's Apply give the group's Default (AttachGroupApply, AttachSave, AttachManage),
-	// Restore is hidden. The camera and the movement hold stay on the actor in view; nobody is
-	// dressed and nothing moves.
+	// armor; shows and saves the group's rows (AttachGroupRows). The preview begins at once on the
+	// actor in view as the group's member would be dressed now (MemberViewOf), those items ticked
+	// under the outfits' headings and the lines under the group's name saying whom and what it
+	// shows (g_memberSummary); it stays on while the window shows the group, Live Preview's tick
+	// (`previewOn`) only letting the game run, as for a near actor (AttachPreview). Nothing is
+	// written for it: the preview dresses through the inventory only, and a random row's draw is
+	// recorded nowhere. Create and Apply and the Wardrobe page's Apply give the group's Default
+	// (AttachGroupApply, AttachSave, AttachManage), Restore is hidden. The camera and the movement
+	// hold stay on the actor in view; nobody is dressed for good and nothing moves.
 	// Contract: game thread, the window open; `a_entry` is a group not removed.
-	void OpenGroupWindow(const GroupTable::Entry& a_entry, RE::PlayerCharacter& player)
+	void OpenGroupWindow(const GroupTable::Entry& a_entry, RE::PlayerCharacter& player, bool previewOn)
 	{
 		const auto             inView = g_inView.get();
 		auto&                  shown = inView ? *inView : static_cast<RE::Actor&>(player);
@@ -3106,9 +3080,6 @@ namespace
 			request.playerName = player.GetName();
 		}
 		request.inventoryOwner = shownName && *shownName ? shownName : Strings::Get(Strings::Text::kNpc);
-		if (inView) {
-			request.inViewName = request.inventoryOwner;
-		}
 		request.suggestedName = NextAutomaticName();
 		request.categories = CategoryOptions();
 		g_groupTarget = a_entry.key;
@@ -3127,15 +3098,25 @@ namespace
 			request.offersChests = true;
 			request.chests = ExistingChests(armors, request.pieces);
 		}
+		// The pieces as the preview shows them; read before AttachPreview begins it on the ticks.
+		auto view = MemberViewOf(shown, a_entry.key, armors, offered);
+		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
+			request.pieces[i].group = view.pieces.groups[i];
+			request.pieces[i].selected = std::ranges::binary_search(view.pieces.ticked, i);
+		}
+		request.outfitName = std::move(view.pieces.outfitName);
+		request.layerName = std::move(view.pieces.layerName);
 		g_groupsOffered = true;  // the dropdown offers groups only then
 		request.offersGroups = true;
 		AttachSave(request, nullptr, armors, offered, std::nullopt, false, a_entry.key);
 		request.assigned = GroupAssignedRows(a_entry.key);
-		request.actorSummary = GroupSummary(a_entry.key);
 		request.movesFromPlayer = false;
 		request.protectsFavorites = Settings::ProtectFavorites();
-		AttachPreview(request, shown, armors, { .switched = true, .away = true });
-		AttachMemberPreview(request, shown, armors, offered, a_entry.key);
+		AttachPreview(request, shown, armors, { .switched = true, .previewOn = previewOn });
+		if (request.previewNote.empty()) {
+			g_memberSummary = std::move(view.summary);
+			request.actorSummary = *g_memberSummary;
+		}
 		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
@@ -3144,12 +3125,13 @@ namespace
 			AttachChests(request, shown, armors);  // CurrentOutfitList reads the group, not `shown`
 		}
 		AttachGroups(request, shown, armors);  // the factions offered are the actor in view's
-		// As GreyFarPreview: nothing shown on anyone until Preview on #{Name} is ticked.
-		request.previewOn = false;
-		request.previewNote = Strings::Get(Strings::Text::kPreviewGroup);
-		AttachTargets(request, 0, a_entry.key, true);
+		AttachTargets(request, 0, a_entry.key, false);
 		SwitchCamera(request, shown, true);
 		request.onClose = OnWindowClosed;
+		// As OpenNameWindow: a frozen game would hold the head turn and the greeting until the close.
+		if (request.previewOn) {
+			NpcReaction::Begin(shown);
+		}
 		CaptureWindow::Switch(std::move(request));
 	}
 
@@ -3305,7 +3287,7 @@ namespace
 	// Contract: game thread, the window open.
 	std::optional<std::string> SwitchToOpenedOn()
 	{
-		return SwitchTarget(g_openedOn, g_previewTick);  // a group greys Live Preview, so the tick is the last near actor's
+		return SwitchTarget(g_openedOn, g_previewTick);  // the tick as the switch to the group carried it
 	}
 
 	// Turns the open window to group `key` (docs/target-switching.md §4, §7): the target before is
@@ -3327,13 +3309,13 @@ namespace
 		}
 		g_previewTick = previewOn;
 		logger::info("The window switches to the group {}", key);
-		LeaveTarget(true);  // writes nothing to groups.json, so `found` holds; a group greys Live Preview
-		OpenGroupWindow(*found, *player);
+		LeaveTarget(!previewOn);  // writes nothing to groups.json, so `found` holds
+		OpenGroupWindow(*found, *player, previewOn);
 	}
 
 	// The target dropdown's handlers, for every window: `actor` or `group` is the window's target.
-	// Live Preview is greyed on a far actor and on a group (`away`), so a switch from one carries
-	// the tick the last near actor left (g_previewTick).
+	// Live Preview is greyed on a far actor (`away`), so a switch from one carries the tick the
+	// last near actor or group left (g_previewTick).
 	// Contract: game thread.
 	void AttachTargets(CaptureWindow::Request& request, RE::FormID actor, const std::string& group, bool away)
 	{

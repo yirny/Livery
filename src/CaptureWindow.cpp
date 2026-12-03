@@ -1253,7 +1253,9 @@ namespace CaptureWindow::Internal
 
 	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
 	// the Situations page's alone; a group's name after the Groups tab's icon. A group's member
-	// has the group named under the Dress page's line and as the Situations page's subtitle. With
+	// has the group named under the Dress page's line and as the Situations page's subtitle; a
+	// group has the actor its preview dresses named over the Dress page's line and as the
+	// Situations page's subtitle (ActorSummary::previewingOn). With
 	// `a_dropdownId` the title is a dropdown (Theme::BeginHeadingDropdown, its rows `a_rowsWidth`
 	// wide): returns whether its popup is open, which the caller fills and ends
 	// (Theme::EndHeadingDropdown).
@@ -1279,6 +1281,17 @@ namespace CaptureWindow::Internal
 		const Theme::SubtitleRun group{ .text = summary.memberOf.c_str(), .icon = Theme::HeadingIcon::kPeople };
 		const auto               memberLine = RunsOf(Text::kSummaryMemberOf, { group });
 		const bool               member = !summary.memberOf.empty() && !summary.outfit.empty();
+		if (!summary.previewingOn.empty()) {
+			const auto previewLine = RunsOf(Text::kSummaryPreviewingOn, { Theme::SubtitleRun{ .text = summary.previewingOn.c_str(), .isName = true } });
+			if (situations) {
+				return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), previewLine.Parts(), a_rowsWidth);
+			}
+			TextRuns line{ .parts = { TextRun(summary.lead.c_str()) }, .count = 1 };
+			if (!summary.outfit.empty()) {
+				line = SummaryRuns(summary);
+			}
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), previewLine.Parts(), line.Parts(), a_rowsWidth);
+		}
 		if (situations) {
 			return member ? Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), memberLine.Parts(), a_rowsWidth) :
 			                Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);

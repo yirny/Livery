@@ -718,8 +718,11 @@
 	X(kSummaryWearingFor, "Wearing {0} for {1}{2}.")                                                   \
 	X(kSummaryAssignedAs, "Assigned {0} as {1}{2}.")                                                   \
 	X(kSummaryAssignedFor, "Assigned {0} for {1}{2}.")                                                 \
-	X(kSummaryPreviewingAs, "Previewing {0} as {1}{2}.")                                               \
-	X(kSummaryPreviewingFor, "Previewing {0} for {1}{2}.")                                             \
+	X(kSummaryPreviewingOn, "Previewing on {0}")                                                       \
+	X(kSummaryGroupNoOutfits, "This group has no outfits yet.")                                        \
+	X(kSummaryGroupNotLoaded, "{0}'s items are from plugins that are not loaded.")                     \
+	X(kSummaryGroupNoDefault, "Not dressed by Livery. This group has no Default outfit.")              \
+	X(kSummaryGroupNotDressed, "Not dressed by Livery for the current situation.")                     \
 	X(kSummaryMemberOf, "Dressed as a member of {0}.")                                                 \
 	X(kGapNotWornOne, ", {0} item not worn")                                                           \
 	X(kGapNotWornMany, ", {0} items not worn")                                                         \
@@ -731,8 +734,7 @@
 	X(kNewOutfitName, "New Outfit {0}")                                                                \
 	X(kPreviewCharacterGone, "Preview off: the character is gone.")                                    \
 	X(kNoLongerHere, "{0} is no longer here.")                                                         \
-	X(kPreviewFar, "{0} is too far away to preview.")                                                  \
-	X(kPreviewGroup, "A group cannot be previewed.")
+	X(kPreviewFar, "{0} is too far away to preview.")
 
 // HUD messages, each a whole sentence with "Livery" in it. An outfit update's values: {0} its
 // name, {1} its items, {2} those from plugins not loaded, {3} its old name; a move's: {0} the
