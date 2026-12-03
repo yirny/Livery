@@ -5,11 +5,6 @@ NPC does not hold two outfits: Livery's copies and their own clothes Livery took
 most for NPC groups that dress hostile NPCs (docs/npc-groups.md §7), whose corpses are looted
 often.
 
-Built on `feat/corpse-loot`, in-game check open (§5). Its content is in docs/design.md (§2
-Death and Items), docs/npc-groups.md (§1, §6, §8), CLAUDE.md §2.1 and the README; this file is
-removed once §5 is checked. The release notes and the Nexus page must say that the default
-removes an NPC's original outfit from their corpse.
-
 ## 1. Setting
 
 - `[General] CorpseLoot = Both | Livery | Original`, default `Livery`. One setting for every
@@ -72,17 +67,3 @@ adds files beside it, so an update never overwrites them.
 The label, the three options (`Both outfits`, `Livery outfit only`, `Original outfit only`) and
 the tooltip (`kSetCorpseLoot*` in `src/Strings.h`); the tooltip names the second and third
 options as `{0}` and `{1}`. The `Default:` line is the settings page's own.
-
-## 5. To check in game
-
-- `Livery`: a non-unique NPC (a bandit through a group) dressed by Livery and killed: their own
-  cuirass is not in the corpse's loot; Livery's copies are. Log: `Released ..., who died;
-  removed N of the M own piece(s) Livery had taken off`.
-- `Livery`: a unique NPC, an enchanted own piece, the Execution Hood (a captive in the Dark
-  Brotherhood's abandoned shack) stay.
-- `Livery`: own clothes beneath a layer stay.
-- `Both`: unchanged from 1.2.0. `Original`: Livery's copies gone, their own clothes back on, no
-  change visible during a kill move.
-- `Original`: a save right after the kill and a load: the corpse is released at its 3D load.
-- Log at start: `CorpseLoot = Livery outfit only` and `Loaded 1 corpse loot exception(s) from
-  1 file(s) in CorpseLoot`.
