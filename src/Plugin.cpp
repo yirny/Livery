@@ -9,8 +9,9 @@
 //                    is on; FreeCamera shows them, saving is off and an NPC is held where they
 //                    stand (MovementHold) while the window is open, and turns to the player with a
 //                    greeting (NpcReaction) as it opens with the preview on; every close of the window
-//                    ends them all
-//   Capture        - hotkey handler: check the target (the player when nothing is aimed at) and what its access tier
+//                    ends them all, and a fight or a death closes it (WatchForCombat)
+//   Capture        - hotkey handler: check the target (the player when nothing is aimed at; never a corpse or
+//                    during a fight, BusyRefusal) and what its access tier
 //                    allows (Settings::AccessOf; Save only opens a window that only saves what they wear), collect inventory
 //                    armor (and for an NPC the player's, per the settings), each piece with its group,
 //                    SkyUI's Type and Class (ArmorInfo), its icon (PieceIcons), its enchantment and its tempering, detect the class, list the library's outfits (adding
@@ -468,6 +469,28 @@ namespace
 			return Strings::Get(Strings::Text::kHudNoChildren);
 		}
 		return Strings::Format(Strings::Text::kHudOwnWardrobe, actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc));
+	}
+
+	// A corpse: dead and not raised by Reanimate, whom the window never takes.
+	bool IsCorpse(RE::Actor& actor)
+	{
+		const auto* state = actor.AsActorState();
+		return actor.IsDead() && !(state && state->IsReanimated());
+	}
+
+	// Why the window may not take `actor` now (docs/design.md, Combat and corpses): a corpse, or a
+	// fight, theirs or the player's; nullopt when it may. The window closes on the same grounds
+	// (WatchForCombat).
+	std::optional<std::string> BusyRefusal(RE::Actor& actor)
+	{
+		if (IsCorpse(actor)) {
+			return Strings::Format(Strings::Text::kHudDead, actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc));
+		}
+		const auto* player = RE::PlayerCharacter::GetSingleton();
+		if (actor.IsInCombat() || (player && player->IsInCombat())) {
+			return Strings::Get(Strings::Text::kHudInCombat);
+		}
+		return std::nullopt;
 	}
 
 	std::string DisplayName(const RE::TESObjectARMO& armor)
@@ -2935,6 +2958,52 @@ namespace
 		Settings::SaveSorts();
 	}
 
+	// Contract: game thread. A close for a fight or a death is queued (WatchForCombat), so the
+	// frames before it runs queue no other.
+	bool g_closeQueued = false;
+
+	// Closes the window as a fight begins for the player, the actor in view or the actor it
+	// dresses, or as one of them dies (BusyRefusal's grounds). The Dress page's ticks are dropped,
+	// so the actor wears what they wore as it opened; the edits not saved yet are given up, as a
+	// load gives them up. The HUD says why whatever Show notifications says.
+	// Contract: game thread, once a frame while the window is open (Overlay::Config::advance);
+	// the close runs as an SKSE task, outside the menu's AdvanceMovie.
+	void WatchForCombat()
+	{
+		if (g_closeQueued || !CaptureWindow::IsOpen()) {
+			return;
+		}
+		std::optional<std::string> why;
+		const auto                 check = [&why](RE::Actor* actor) {
+			if (!actor || why) {
+				return;
+			}
+			if (IsCorpse(*actor)) {
+				why = Strings::Format(Strings::Text::kHudDead, actor->GetName() ? actor->GetName() : Strings::Get(Strings::Text::kNpc));
+			} else if (actor->IsInCombat()) {
+				why = Strings::Get(Strings::Text::kHudClosedInCombat);
+			}
+		};
+		check(RE::PlayerCharacter::GetSingleton());
+		check(g_inView.get().get());
+		if (g_capturedActor != 0) {
+			check(RE::TESForm::LookupByID<RE::Actor>(g_capturedActor));
+		}
+		if (!why) {
+			return;
+		}
+		g_closeQueued = true;
+		SKSE::GetTaskInterface()->AddTask([text = std::move(*why)] {
+			g_closeQueued = false;
+			if (!CaptureWindow::IsOpen()) {
+				return;
+			}
+			g_dressTicks.reset();  // the close dresses nobody in them (LeaveTarget)
+			CaptureWindow::Close();
+			NotifyAlways(text);
+		});
+	}
+
 	void AttachTargets(CaptureWindow::Request& request, RE::FormID actor, const std::string& group, bool away);
 
 	// Contract: game thread (library reads that hand out armor forms run here, so
@@ -3455,9 +3524,10 @@ namespace
 
 	// The actors the target dropdown offers now, in its order (docs/target-switching.md §3,
 	// TargetOrder): the player, the actor the window opened on, then the NPCs near the player
-	// whom the hotkey would take, alive and not disabled, then the far ones with 3D whom Livery
-	// dresses, then those in memory without 3D whom Livery dresses and the hotkey gives Full
-	// management (Save only reads what they wear, which is not listed for them, §7); `current`,
+	// whom the hotkey would take, alive (Reanimate counts), out of combat and not disabled, then
+	// the far ones with 3D whom Livery dresses, then those in memory without 3D whom Livery
+	// dresses and the hotkey gives Full management (Save only reads what they wear, which is not
+	// listed for them, §7); `current`,
 	// the window's actor, is marked and always listed. Livery dresses an NPC when the user
 	// assigned them, not when a group does. Then, while the window offers groups, the groups not
 	// removed in their order, `currentGroup` (the group the window edits, "" for none) marked.
@@ -3474,7 +3544,7 @@ namespace
 		std::vector<TargetOrder::Candidate> candidates{ { .rank = TargetOrder::Rank::kPlayer } };
 		const auto                          from = player->GetPosition();
 		const auto                          consider = [&](RE::Actor* actor) {
-			if (!actor || actor->IsPlayerRef() || !actor->IsHumanoid() || actor->IsChild() || actor->IsDead() || actor->IsDisabled()) {
+			if (!actor || actor->IsPlayerRef() || !actor->IsHumanoid() || actor->IsChild() || IsCorpse(*actor) || actor->IsInCombat() || actor->IsDisabled()) {
 				return;
 			}
 			const auto id = actor->GetFormID();
@@ -3562,6 +3632,9 @@ namespace
 		const auto access = AccessFor(*actor, true);
 		if (!access) {
 			return RefusalText(*actor);
+		}
+		if (auto refusal = BusyRefusal(*actor)) {
+			return refusal;
 		}
 		if (unloaded && *access != Settings::NpcAccess::kFull) {
 			return gone;  // Targets no longer offers them
@@ -3659,6 +3732,10 @@ namespace
 		const auto access = AccessFor(*actor, true);
 		if (!access) {
 			NotifyAlways(RefusalText(*actor));
+			return;
+		}
+		if (const auto refusal = BusyRefusal(*actor)) {
+			NotifyAlways(*refusal);
 			return;
 		}
 		g_openedOn = actor->GetFormID();
@@ -3853,7 +3930,11 @@ namespace
 					CaptureWindow::FeedInput();
 				},
 			.draw = CaptureWindow::Draw,
-			.advance = MovementHold::Enforce,
+			.advance =
+				[] {
+					MovementHold::Enforce();
+					WatchForCombat();
+				},
 			.close = CaptureWindow::Close });
 	}
 }
