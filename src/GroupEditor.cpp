@@ -51,6 +51,9 @@ namespace CaptureWindow::Internal
 
 		constexpr const char* kAddFactionPopup = "Add faction";
 		constexpr const char* kAddRacePopup = "Add race";
+		// Clear Group Outfits' line sits this much closer to the conditions above it and to Dress
+		// and Set Situations below it than the item spacing and ButtonRowGap would put it.
+		constexpr float kClearLineTrim = 4.0f;  // pixels at 1080p, each side
 
 		// --- Kinds ------------------------------------------------------------
 
@@ -601,6 +604,16 @@ namespace CaptureWindow::Internal
 			}
 		}
 
+		// Height of Clear Group Outfits' line with the item spacing under it, less the trim on
+		// either side (kClearLineTrim), which the editor keeps free under its conditions.
+		float GroupClearLineHeight()
+		{
+			Theme::PushSmallFont();
+			const float height = ImGui::GetTextLineHeightWithSpacing();
+			Theme::PopSmallFont();
+			return height - 2.0f * kClearLineTrim * Theme::Scale();
+		}
+
 		// Under the conditions, Clear Group Outfits at the right end of a line of its own, as tall
 		// as GroupClearLineHeight, greyed while the group has no outfit; then Dress and Set
 		// Situations centred, each greyed while the window cannot switch to the group, Duplicate at
@@ -611,12 +624,15 @@ namespace CaptureWindow::Internal
 			const RowButton situations{ Strings::Get(Text::kSetSituations), Theme::HeadingIcon::kStar };
 			const auto&     request = a_state.request;
 			const bool      target = request.groupTarget && request.targetGroup == a_group.key;
+			const float     trim = kClearLineTrim * Theme::Scale();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - trim);
 			Theme::PushSmallFont();
 			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));  // the line LineLink ends
 			Theme::PopSmallFont();
 			BeginItemDisabled(a_state, !a_group.hasOutfit || !request.onClearGroup);
 			a_result.clear = Theme::LineLink(Strings::Get(Text::kClearGroupOutfits));
 			EndItemDisabled();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - trim);
 			BeginButtonRow({ dress, situations });
 			BeginItemDisabled(a_state, !target && !request.onSwitchTarget);
 			const bool toDress = ReasonButton(dress.label, nullptr, Strings::Get(Text::kGroupDressTip), dress.icon);

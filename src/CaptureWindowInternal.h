@@ -827,10 +827,6 @@ namespace CaptureWindow::Internal
 
 	void DrawGroupsPage(State& a_state);
 
-	// Height of the line over Dress and Set Situations that holds Clear Group Outfits, with the
-	// item spacing under it, which the editor keeps free under its conditions.
-	float GroupClearLineHeight();
-
 	// Clear Group Outfits' popup (kClearGroupPopup), the Dress page's on a group target and the
 	// Groups page's on the selected group: `Clear outfits of #{Group}?` (`a_name`), what it takes
 	// off and what becomes of the members, then Clear / Cancel (Escape). Returns true on Clear.

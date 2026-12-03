@@ -477,14 +477,6 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	float GroupClearLineHeight()
-	{
-		Theme::PushSmallFont();
-		const float height = ImGui::GetTextLineHeightWithSpacing();
-		Theme::PopSmallFont();
-		return height;
-	}
-
 	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self)
 	{
 		if (a_name.empty()) {
