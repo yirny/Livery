@@ -1142,17 +1142,14 @@ namespace CaptureWindow::Internal
 		Theme::PushSmallFont();
 		const float under = ImGui::GetTextLineHeightWithSpacing() + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
 		Theme::PopSmallFont();
-		// A group's rows leave no item off (Request::groupTarget): the items are listed without ticks.
-		if (DrawPieceChoices(a_state, form.pieces, a_state.request.groupTarget ? nullptr : &form.excluded, ListBottom() - under)) {
+		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
 		const auto  selected = ManagedWorn(a_state).size();
 		const auto& outfit = OutfitAt(a_state, form.outfit);
 		const auto  unloaded = outfit.unloadedPieces;
 		std::string count;
-		if (a_state.request.groupTarget) {
-			count = PieceCountText(form.pieces.size(), unloaded);  // no ticks: the items are counted, as the Situations page's details count them
-		} else if (unloaded) {
+		if (unloaded) {
 			count = Strings::Format(Text::kItemsSelectedUnloaded, selected, form.pieces.size(), unloaded);
 		} else {
 			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
@@ -1200,7 +1197,7 @@ namespace CaptureWindow::Internal
 	// (Request::wornFor), or nullopt: they wear the Default, nothing of Livery's, or a situation
 	// removed since. With `a_layer`, the situation their layer is from (Request::wornLayerFor),
 	// or while they wear no layer, the one their outfit is worn for: a layer given there goes
-	// over it.
+	// over it. On a group it is the row its preview wears on the actor in view.
 	std::optional<std::size_t> WornSituationRow(const State& a_state, bool a_layer)
 	{
 		const auto& request = a_state.request;
@@ -1238,16 +1235,17 @@ namespace CaptureWindow::Internal
 	// Apply's tooltip: what it dresses the actor for. Contract: an outfit is selected.
 	std::string ApplyTooltip(const State& a_state)
 	{
-		if (a_state.request.groupTarget) {
-			return Strings::Get(Text::kWardrobeApplyGroup);  // a group's Default, the only row offered
-		}
 		const auto& name = a_state.request.actorName;
 		const bool  layer = a_state.manage.layer;
 		if (const auto offered = OfferedRow(a_state, ManagedOutfitId(a_state), layer)) {
 			return Strings::Format(Text::kWardrobeApplyOffer, name, RowName(a_state, *offered));
 		}
 		const auto row = DirectApplyRow(a_state, layer);
-		return row == 0 ? Strings::Format(Text::kWardrobeApplyDefault, name) : Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row));
+		if (row != 0) {
+			return Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row));
+		}
+		// A group's Default dresses nobody here.
+		return a_state.request.groupTarget ? Strings::Get(Text::kWardrobeApplyGroup) : Strings::Format(Text::kWardrobeApplyDefault, name);
 	}
 
 	// Whether Apply would change nothing: no library edits, and the actor wears the selected
@@ -1583,7 +1581,8 @@ namespace CaptureWindow::Internal
 
 	// Apply's popup when it offers row `a_row`, the situation the actor wears another outfit
 	// for now: `Lydia is wearing B for Town.` (`Lydia is wearing B, one of their Town outfits.`
-	// with random on; the row's items are never one of them), the question (DrawOfferQuestion),
+	// with random on; the row's items are never one of them; on a group the wearer named is the
+	// actor in view its preview dresses), the question (DrawOfferQuestion),
 	// the lines of what is saved first, `This replaces items that are not a saved outfit.` when a
 	// base takes the row's items' place, then Yes, Apply as Default (its "(?)" says what that
 	// does, AsDefaultHelp) and Cancel. Returns `a_row` on Yes, the Default (0) on Apply as Default.
@@ -1593,7 +1592,8 @@ namespace CaptureWindow::Internal
 		const auto& request = a_state.request;
 		const auto& row = request.assigned[a_row].row;
 		const bool  random = row.random && WornOfKind(a_state, a_subject.layer && request.wornLayer != 0) != 0;
-		RunLine(random ? Text::kWearingOneOf : Text::kWearingFor, { TextRun(request.actorName.c_str()), WornOutfitRun(a_state, a_subject.layer), RowRun(a_state, a_row) });
+		const auto& wearer = request.groupTarget && !request.actorSummary.previewingOn.empty() ? request.actorSummary.previewingOn : request.actorName;
+		RunLine(random ? Text::kWearingOneOf : Text::kWearingFor, { TextRun(wearer.c_str()), WornOutfitRun(a_state, a_subject.layer), RowRun(a_state, a_row) });
 		DrawOfferQuestion(a_state, a_subject, a_row);
 		if (a_subject.drawSaveLines) {
 			a_subject.drawSaveLines(a_state);
@@ -1638,7 +1638,7 @@ namespace CaptureWindow::Internal
 			// A layer goes over the row's outfit: `Wear A over their Default outfit?`
 			const auto texts = std::array{ Text::kOfferOver, Text::kOfferOverCreate, Text::kOfferOverEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
-		} else if (a_state.request.groupTarget) {
+		} else if (a_state.request.groupTarget && row == 0) {
 			// `Apply A as this group's Default?`: the title names the group (no possessive of its name).
 			const auto texts = std::array{ Text::kApplyAsGroup, Text::kApplyAsGroupCreate, Text::kApplyAsGroupEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });

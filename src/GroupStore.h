@@ -79,7 +79,14 @@ namespace GroupStore
 	// Group `a_key`'s rows by the Situations page while the group is the window's target
 	// (docs/target-switching.md §7), each in place of its row for that situation, in the form the
 	// file keeps (GroupTable::StoredForm, with the outfits gone from the library kept before).
+	// The items each outfit leaves off are given by FormID (OutfitRows::Row::excluded) and kept by
+	// plugin (GroupTable::ExcludedRefs), with the row's items of plugins not loaded the file held
+	// for the outfits still on it; `excludedRefs` as given is not read.
 	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows);
+
+	// Every outfit off group `a_key`'s rows by the Dress page's Clear Group Outfits, after its
+	// popup (GroupTable::ClearRows); refused as SetRows refuses (CheckRows).
+	std::optional<std::string> ClearRows(const std::string& a_key);
 
 	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
 	// is written when no row holds it.

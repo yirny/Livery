@@ -31,8 +31,11 @@
 //                  ticks dress an actor (onDressTicks, onDressCommit as the page is left),
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
 //                  (Missing items first for an outfit holding items that are not loaded,
-//                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks give
-//                  nothing, and leaving them changed asks to discard them
+//                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks of the
+//                  outfits its preview shows leave their items off on its rows as the page is
+//                  left (onGroupTicks), Update updates the outfit its preview shows, Clear Group
+//                  Outfits (in Restore Outfit's place) hands over to onClearGroup, and leaving
+//                  its other ticks changed asks to discard them
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
@@ -520,7 +523,8 @@ namespace CaptureWindow::Internal
 	// While pinned, centres the window on placeCentre, or on its start place:
 	// vertically centred, beside the character in the middle of the view, with
 	// its right edge kPreviewGapRatio left of the screen's middle, Live Preview
-	// on or off. The gap follows the screen height, as the NPC in front does (the view
+	// on or off; in the screen's middle while the view shows nobody the window is about
+	// (State::placedMiddle). The gap follows the screen height, as the NPC in front does (the view
 	// widens sideways on a wider screen, so ultrawide keeps the same gap). The centre is kept so the page's width and the last frame's
 	// height fit the screen; one taller than the screen keeps its top edge on
 	// it. Unpinned, the window stays where the user left it until its height
@@ -535,7 +539,8 @@ namespace CaptureWindow::Internal
 		}
 		--a_state.recentreFrames;
 		const auto&  screen = a_io.DisplaySize;
-		const ImVec2 start(screen.x * 0.5f - screen.y * kPreviewGapRatio - a_width * 0.5f, screen.y * 0.5f);
+		const float  aside = a_state.placedMiddle ? 0.0f : screen.y * kPreviewGapRatio + a_width * 0.5f;
+		const ImVec2 start(screen.x * 0.5f - aside, screen.y * 0.5f);
 		const ImVec2 centre = a_state.placeCentre.value_or(start);
 		const auto   inside = [](float a_centre, float a_extent, float a_limit) {
 			return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
@@ -652,13 +657,66 @@ namespace CaptureWindow::Internal
 		return TickedPieces(a_state).size();
 	}
 
-	// Whether a group target's Dress page ticks, which give the group nothing
-	// (docs/realtime-dress.md), changed from those shown (State::appliedTicks): Exit or a
-	// switch of the target asks to discard them first then, from any page. Never for an actor,
-	// whose ticks go on as the window leaves them (Request::onDressTicks).
+	// The Dress page's ticks changed since they were shown (State::appliedTicks) that give a group
+	// target nothing (docs/realtime-dress.md): all but those of the outfit and the layer its
+	// preview shows (PieceGroup::kLiveryOutfit, kLiveryLayer), which go on its rows as left off as
+	// the page is left (Request::onGroupTicks) while an item under that heading stays ticked
+	// (OutfitRows::ExcludedByTicks writes nothing for none).
+	struct TickChanges
+	{
+		std::vector<std::size_t> removed;  // unticked since, ascending
+		std::vector<std::size_t> added;    // ticked since, ascending
+	};
+
+	TickChanges UnappliedTicks(const State& a_state)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto  ticked = TickedPieces(a_state);  // ascending, as appliedTicks
+		const auto& pieces = a_state.request.pieces;
+		const auto  keeps = [&](Group a_group) { return std::ranges::any_of(ticked, [&](std::size_t a_piece) { return pieces[a_piece].group == a_group; }); };
+		const bool  outfitKept = keeps(Group::kLiveryOutfit);
+		const bool  layerKept = keeps(Group::kLiveryLayer);
+		const auto  given = [&](std::size_t a_piece) {
+			const auto group = pieces[a_piece].group;
+			return (group == Group::kLiveryOutfit && outfitKept) || (group == Group::kLiveryLayer && layerKept);
+		};
+		TickChanges changes;
+		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(changes.removed));
+		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(changes.added));
+		std::erase_if(changes.removed, given);
+		std::erase_if(changes.added, given);
+		return changes;
+	}
+
+	// Whether a group target's Dress page ticks changed in a way that gives the group nothing
+	// (UnappliedTicks): Exit or a switch of the target asks to discard them first then, from any
+	// page. Never for an actor, whose ticks go on as the window leaves them
+	// (Request::onDressTicks).
 	bool HasUnappliedTicks(const State& a_state)
 	{
-		return a_state.request.groupTarget && TickedPieces(a_state) != a_state.appliedTicks;
+		if (!a_state.request.groupTarget) {
+			return false;
+		}
+		const auto changes = UnappliedTicks(a_state);
+		return !changes.removed.empty() || !changes.added.empty();
+	}
+
+	// Hands a group target's Dress page ticks to Request::onGroupTicks, with what its preview shows
+	// (`a_leaving`: the window closes or turns to another target). Every time the page is left:
+	// the handler writes only a change.
+	void HandOverGroupTicks(const State& a_state, bool a_leaving)
+	{
+		const auto& request = a_state.request;
+		if (!request.onGroupTicks) {
+			return;
+		}
+		CaptureWindow::GroupTicks ticks{ .pieces = TickedPieces(a_state),
+			.outfit = request.wornOutfit,
+			.row = request.wornFor,
+			.layer = request.wornLayer,
+			.layerRow = request.wornLayerFor,
+			.leaving = a_leaving };
+		SKSE::GetTaskInterface()->AddTask([onTicks = request.onGroupTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
 	// Hands the Dress page's ticks to Request::onDressTicks once they changed since the last
@@ -1119,6 +1177,11 @@ namespace CaptureWindow::Internal
 			a_state.openLeave = true;
 			return;
 		}
+		// A group target's ticks go on its rows as the Dress page is left, before the close or the
+		// switch is queued (Request::onGroupTicks).
+		if (a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo || a_leave.page != Page::kCapture)) {
+			HandOverGroupTicks(a_state, a_leave.exit || a_leave.switchTo.has_value());
+		}
 		if (a_leave.exit) {
 			RequestCancel();
 			return;
@@ -1253,7 +1316,9 @@ namespace CaptureWindow::Internal
 
 	// The title DrawTargetTitle makes a dropdown: the Dress page's over the actor's summary line,
 	// the Situations page's alone; a group's name after the Groups tab's icon. A group's member
-	// has the group named under the Dress page's line and as the Situations page's subtitle. With
+	// has the group named under the Dress page's line and as the Situations page's subtitle; a
+	// group has the actor its preview dresses named over the Dress page's line and as the
+	// Situations page's subtitle (ActorSummary::previewingOn). With
 	// `a_dropdownId` the title is a dropdown (Theme::BeginHeadingDropdown, its rows `a_rowsWidth`
 	// wide): returns whether its popup is open, which the caller fills and ends
 	// (Theme::EndHeadingDropdown).
@@ -1279,6 +1344,17 @@ namespace CaptureWindow::Internal
 		const Theme::SubtitleRun group{ .text = summary.memberOf.c_str(), .icon = Theme::HeadingIcon::kPeople };
 		const auto               memberLine = RunsOf(Text::kSummaryMemberOf, { group });
 		const bool               member = !summary.memberOf.empty() && !summary.outfit.empty();
+		if (!summary.previewingOn.empty()) {
+			const auto previewLine = RunsOf(Text::kSummaryPreviewingOn, { Theme::SubtitleRun{ .text = summary.previewingOn.c_str(), .isName = true } });
+			if (situations) {
+				return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), previewLine.Parts(), a_rowsWidth);
+			}
+			TextRuns line{ .parts = { TextRun(summary.lead.c_str()) }, .count = 1 };
+			if (!summary.outfit.empty()) {
+				line = SummaryRuns(summary);
+			}
+			return Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), previewLine.Parts(), line.Parts(), a_rowsWidth);
+		}
 		if (situations) {
 			return member ? Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), memberLine.Parts(), a_rowsWidth) :
 			                Theme::BeginHeadingDropdown(a_dropdownId, icon, title.Parts(), nullptr, a_rowsWidth);
@@ -2030,6 +2106,22 @@ namespace CaptureWindow::Internal
 		return restore;
 	}
 
+	// Clear Group Outfits at the right end of the Live Preview line, in Restore Outfit's place
+	// while a group is the target (Request::onClearGroup): greyed while none of its rows holds an
+	// outfit. Returns true when it is clicked.
+	// Contract: right after DrawPreviewToggle, on its line.
+	bool DrawClearGroupLink(const State& a_state)
+	{
+		if (!a_state.request.groupTarget || !a_state.request.onClearGroup) {
+			return false;
+		}
+		const bool none = std::ranges::none_of(a_state.request.assigned, [](const CaptureWindow::RowAssignment& a_row) { return !a_row.row.outfits.empty(); });
+		ImGui::BeginDisabled(none);
+		const bool clear = Theme::LineLink(Strings::Get(Text::kClearGroupOutfits));
+		ImGui::EndDisabled();
+		return clear;
+	}
+
 	// Where a refusal of the preview is told: over the greyed Live Preview tick, or on a far
 	// target over the greyed Preview on #{Name} tick, Live Preview keeping its own reason.
 	// Contract: under the window state's mutex.
@@ -2207,6 +2299,7 @@ namespace CaptureWindow::Internal
 		kSavePage,
 		kUpdate,
 		kRestore,
+		kClearGroup,
 		kExit
 	};
 
@@ -2246,8 +2339,8 @@ namespace CaptureWindow::Internal
 		return worn < 0 ? std::nullopt : std::optional(RowIconOf(OutfitAt(a_state, worn)));
 	}
 
-	// The Dress page's Update, for a target the ticks dress (Request::onDressTicks), with `a_icon`
-	// (UpdateIcon) after its label: greyed with its reason (UpdateReason), else
+	// The Dress page's Update, for a target the ticks dress (Request::onDressTicks) or a group,
+	// with `a_icon` (UpdateIcon) after its label: greyed with its reason (UpdateReason), else
 	// `Update X with the equipped items.` on hover, X the outfit they wear. Returns true when
 	// pressed.
 	bool DrawUpdateButton(const State& a_state, const Theme::RowIcon* a_icon)
@@ -2266,13 +2359,14 @@ namespace CaptureWindow::Internal
 
 	// Update (DrawUpdateButton), Save to Wardrobe... and Exit centred below a gap; Save to
 	// Wardrobe... acts on the ticked pieces, so it needs at least one. Update shows where the
-	// ticks dress the actor (Request::onDressTicks): not on a group, which the ticks give nothing
-	// (docs/realtime-dress.md), nor in a Save only window. `a_load`: Add from Wardrobe... or
+	// ticks dress the actor (Request::onDressTicks) and on a group, whose preview shows the
+	// outfit it updates (docs/realtime-dress.md): not in a Save only window. `a_load`: Add from Wardrobe... or
 	// Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
-	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
+	// `a_clearGroup`: DrawClearGroupLink was clicked.
+	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore, bool a_clearGroup)
 	{
 		const char* exitLabel = Strings::Get(Text::kExit);
-		const bool  updates = !a_state.request.saveOnly && a_state.request.onDressTicks && a_state.request.onUpdateWorn;
+		const bool  updates = !a_state.request.saveOnly && (a_state.request.onDressTicks || a_state.request.groupTarget) && a_state.request.onUpdateWorn;
 		const auto  updateIcon = updates ? UpdateIcon(a_state) : std::nullopt;
 		const auto* afterUpdate = updateIcon ? &*updateIcon : nullptr;
 		if (updates) {
@@ -2307,13 +2401,17 @@ namespace CaptureWindow::Internal
 		if (a_restore) {
 			return CaptureAction::kRestore;
 		}
+		if (a_clearGroup) {
+			return CaptureAction::kClearGroup;
+		}
 		return exitPressed ? CaptureAction::kExit : CaptureAction::kNone;
 	}
 
 	// Hands the Update to onUpdateWorn after its popup (DrawUpdateWornPopup): the worn library
 	// outfit takes the ticks less the layer's, past the Missing items popup when it has pieces
 	// that are not loaded (State::removeMissing),
-	// then the actor is dressed in the ticks; until SetOutfits or SetError the page is greyed.
+	// then the actor is dressed in the ticks (a group's preview follows the outfit as written);
+	// until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
 		a_state.status = Status::kSaving;
@@ -2359,6 +2457,40 @@ namespace CaptureWindow::Internal
 		return restore;
 	}
 
+	// Hands Clear Group Outfits to onClearGroup after its popup (DrawClearGroupPopup); until
+	// SetOutfits or SetError the page is greyed.
+	void RequestClearGroup(State& a_state)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearGroup] { onClear(); });
+	}
+
+	// `Clear outfits of #{Group}?`, what it takes off and what becomes of the members, then
+	// Clear / Cancel (Escape). Returns true on Clear.
+	bool DrawClearGroupPopup(const State& a_state)
+	{
+		if (!BeginModal(kClearGroupPopup)) {
+			return false;
+		}
+		RunLine(Text::kClearOutfitsOf, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+		ImGui::TextUnformatted(Strings::Get(Text::kClearEveryOutfit));
+		ImGui::TextUnformatted(Strings::Get(Text::kClearMembersGoBack));
+		const char* clearLabel = Strings::Get(Text::kClear);
+		const char* cancelLabel = Strings::Get(Text::kCancel);
+		BeginButtonRow({ clearLabel, cancelLabel });
+		const bool clear = Theme::Button(clearLabel);
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(cancelLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (clear || cancel) {
+			QueueMenuSound(clear ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return clear;
+	}
+
 	// The Save page's ticks (State::saveTicked) start as the Dress page's each time it opens.
 	void StartSaveTicks(State& a_state)
 	{
@@ -2383,17 +2515,13 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// What the alert would discard: the pieces unticked since the ticks were shown
-	// (State::appliedTicks) under Removed, those ticked since under Added.
+	// What the alert would discard (UnappliedTicks): the pieces unticked since the ticks were
+	// shown under Removed, those ticked since under Added.
 	void DrawTickChanges(const State& a_state)
 	{
-		const auto               ticked = TickedPieces(a_state);  // ascending, as appliedTicks
-		std::vector<std::size_t> removed;
-		std::vector<std::size_t> added;
-		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(removed));
-		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(added));
-		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
-		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+		const auto changes = UnappliedTicks(a_state);
+		DrawChangedPieces(a_state, Text::kChangesRemoved, changes.removed);
+		DrawChangedPieces(a_state, Text::kChangesAdded, changes.added);
 	}
 
 	// A line of text `a_text` with outfit `a_outfit` in it, its icon in the outfit's own colour
@@ -2460,7 +2588,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Dress page's alert on a group target, as RequestLeave opens it: `Discard your
-	// changes?`, on a group why they are lost, its changes (DrawTickChanges), then Discard
+	// changes?`, on a group how to give them to it, its changes (DrawTickChanges), then Discard
 	// Changes and Back. Back and Escape
 	// forget the leave; the page goes on Discard Changes.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
@@ -2477,9 +2605,11 @@ namespace CaptureWindow::Internal
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kDiscardYourChanges));
 		if (a_state.request.groupTarget) {
-			// Why they are lost: the ticks dress nobody on a group (docs/realtime-dress.md).
+			// The ticks dress nobody on a group (docs/realtime-dress.md): the pages that give it
+			// an outfit, each after its tab's icon.
 			RunLine(Text::kDiscardGroupTarget, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
-			ImGui::TextUnformatted(Strings::Get(Text::kDiscardNotSaved));
+			RunLine(Text::kDiscardGroupHowTo, { Theme::SubtitleRun{ .text = Strings::Get(Text::kPageWardrobe), .icon = Theme::HeadingIcon::kWardrobe },
+												  Theme::SubtitleRun{ .text = Strings::Get(Text::kPageSituations), .icon = Theme::HeadingIcon::kStar } });
 		}
 		DrawTickChanges(a_state);
 		BeginButtonRow({ leaveLabel, backLabel });
@@ -2521,8 +2651,9 @@ namespace CaptureWindow::Internal
 		}
 		DrawPreviewToggle(a_state, list);
 		const bool restore = DrawRestoreLink(a_state);
+		const bool clearGroup = DrawClearGroupLink(a_state);  // a group has no Restore
 		DrawInViewToggle(a_state, list);
-		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore);
+		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore, clearGroup);
 		EndButtonRow();
 		ImGui::EndDisabled();
 
@@ -2534,6 +2665,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
+		}
+		if (DrawClearGroupPopup(a_state)) {
+			RequestClearGroup(a_state);
 		}
 		if (DrawApplyChangesPopup(a_state) == LeaveChoice::kDiscard) {
 			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
@@ -2563,6 +2697,10 @@ namespace CaptureWindow::Internal
 		case CaptureAction::kRestore:
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRestorePopup);
+			break;
+		case CaptureAction::kClearGroup:
+			QueueMenuSound(kOkSound);
+			ImGui::OpenPopup(kClearGroupPopup);
 			break;
 		case CaptureAction::kExit:
 			RequestLeave(a_state, { .exit = true });
@@ -3433,6 +3571,7 @@ namespace CaptureWindow
 			state.createApplyNow = true;  // a Switch keeps it
 			state.recentreFrames = kRecentreFrames;
 			state.placeCentre.reset();  // the start place
+			state.movedByUser = false;
 			state.padNav = false;
 			state.padClicks = false;
 			state.navMoveWide = false;
@@ -3698,7 +3837,9 @@ namespace CaptureWindow
 		}
 		// The page a tab opened over the Dress page's ticks going on (Leave) shows its own preview
 		// now, from what this refreshed.
-		if (redressed && std::exchange(state.previewAfterRedress, false)) {
+		// A group's preview began again on what its member wears (Request::groupTarget), as a
+		// redress leaves an actor's: the page's own goes over it likewise.
+		if (redressed && (request.groupTarget || std::exchange(state.previewAfterRedress, false))) {
 			if (auto pieces = PagePreview(state, state.page)) {
 				QueuePreview(state, std::move(*pieces));
 			}
@@ -3875,6 +4016,16 @@ namespace CaptureWindow
 			state.placeCentre = ImVec2(state.windowPos.x + width * 0.5f, state.windowPos.y + state.windowSize.y * 0.5f);
 			state.recentreFrames = kRecentreFrames;
 		}
+		// A far NPC with no preview on the actor in view (docs/target-switching.md §6) has nobody
+		// beside the window: it goes to the screen's middle, and back beside the character as
+		// Preview on #{Name} is ticked or the target changes. A window the user dragged stays.
+		if (const bool middle = state.request.unloaded && !state.previewOn; middle != state.placedMiddle) {
+			state.placedMiddle = middle;
+			if (!state.movedByUser) {
+				state.placeCentre.reset();  // the start place
+				state.recentreFrames = kRecentreFrames;
+			}
+		}
 		const bool pinned = PlaceWindow(state, io, width);
 		// Width is fixed every frame; the height follows the content (a zero
 		// axis is left to AlwaysAutoResize), so the window never needs to scroll.
@@ -3885,6 +4036,10 @@ namespace CaptureWindow
 		if (!ImGui::Begin("Livery", nullptr, flags)) {
 			ImGui::End();
 			return;
+		}
+		// Unpinned, only a drag moves the window: its top left corner stays as its size changes.
+		if (const ImVec2 pos = ImGui::GetWindowPos(); !pinned && (pos.x != state.windowPos.x || pos.y != state.windowPos.y)) {
+			state.movedByUser = true;
 		}
 		state.windowPos = ImGui::GetWindowPos();
 		// Unpinned, a new height (a Load lengthening the Dress page's list, a note) pins the

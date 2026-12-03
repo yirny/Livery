@@ -50,6 +50,7 @@
 	X(kCreate, "Create")                                                                                                            \
 	X(kExit, "Exit")                                                                                                                \
 	X(kRestore, "Restore")                                                                                                          \
+	X(kClear, "Clear")                                                                                                              \
 	X(kUpdate, "Update")                                                                                                            \
 	X(kSaveChanges, "Save Changes")                                                                                                 \
 	X(kDiscardChanges, "Discard Changes")                                                                                           \
@@ -120,6 +121,7 @@
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
+	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                         \
 	X(kLivePreview, "Live Preview")                                                                                                                      \
 	X(kPreviewSummary, "Keeps the game running.")                                                                                                        \
 	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                          \
@@ -139,7 +141,10 @@
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
 	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
 	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
-	X(kDiscardNotSaved, "Changes not saved to the Wardrobe are lost.")                                                                                   \
+	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                      \
+	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                          \
+	X(kClearEveryOutfit, "Every outfit is taken off this group's situations.")                                                                           \
+	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                  \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \
 	X(kApplyToActor, "Apply to {0}")
@@ -718,8 +723,11 @@
 	X(kSummaryWearingFor, "Wearing {0} for {1}{2}.")                                                   \
 	X(kSummaryAssignedAs, "Assigned {0} as {1}{2}.")                                                   \
 	X(kSummaryAssignedFor, "Assigned {0} for {1}{2}.")                                                 \
-	X(kSummaryPreviewingAs, "Previewing {0} as {1}{2}.")                                               \
-	X(kSummaryPreviewingFor, "Previewing {0} for {1}{2}.")                                             \
+	X(kSummaryPreviewingOn, "Previewing on {0}")                                                       \
+	X(kSummaryGroupNoOutfits, "This group has no outfits yet.")                                        \
+	X(kSummaryGroupNotLoaded, "{0}'s items are from plugins that are not loaded.")                     \
+	X(kSummaryGroupNoDefault, "Not dressed by Livery. This group has no Default outfit.")              \
+	X(kSummaryGroupNotDressed, "Not dressed by Livery for the current situation.")                     \
 	X(kSummaryMemberOf, "Dressed as a member of {0}.")                                                 \
 	X(kGapNotWornOne, ", {0} item not worn")                                                           \
 	X(kGapNotWornMany, ", {0} items not worn")                                                         \
@@ -731,8 +739,7 @@
 	X(kNewOutfitName, "New Outfit {0}")                                                                \
 	X(kPreviewCharacterGone, "Preview off: the character is gone.")                                    \
 	X(kNoLongerHere, "{0} is no longer here.")                                                         \
-	X(kPreviewFar, "{0} is too far away to preview.")                                                  \
-	X(kPreviewGroup, "A group cannot be previewed.")
+	X(kPreviewFar, "{0} is too far away to preview.")
 
 // HUD messages, each a whole sentence with "Livery" in it. An outfit update's values: {0} its
 // name, {1} its items, {2} those from plugins not loaded, {3} its old name; a move's: {0} the

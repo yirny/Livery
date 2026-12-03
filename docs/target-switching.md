@@ -121,14 +121,16 @@ window gets no camera input, as at Open. Game thread.
 
 ## 6. Preview on the actor in view
 
-- On a far actor or a group, a tick on the line under Live Preview's, `Preview on #{Name}`
+- On a far actor, a tick on the line under Live Preview's, `Preview on #{Name}`
   (the actor in view's name, `Request::inViewName`), off each time such a target is chosen. A
-  near target and a window that only saves do not show it. Its tooltip: `Keeps the game
+  near target, a group and a window that only saves do not show it. Its tooltip: `Keeps the game
   running and shows the selected items on #{Name} instead.` / `#{Name} gets their own outfit
   back afterward.` A refusal greys it with its reason; Live Preview keeps its own.
-- Off: Live Preview is greyed with its reason (`#{Name} is too far away to preview.`, on a group
-  `A group cannot be previewed.`); nothing is shown on anyone. The pages behave as they do on a
-  target with Live Preview off.
+- Off: Live Preview is greyed with its reason (`#{Name} is too far away to preview.`); nothing
+  is shown on anyone. The pages behave as they do on a target with Live Preview off. The view
+  shows nobody the window is about, so the window goes to the screen's middle; the tick, or a
+  switch to a target the view shows, puts it back beside the character. A window the user
+  dragged stays where they left it (`State::placedMiddle`, `movedByUser`).
 - On: `OutfitPreview::Begin` runs on the actor in view with the ticked items, and the ticks,
   an outfit selected on the outfit pages and a row's outfit show on them as they would on a
   near target. The preview's own path covers the items they do not carry: a plain copy is
@@ -136,18 +138,31 @@ window gets no camera input, as at Open. Game thread.
   (`Assignments::SuspendLocks`). Enchantments and tempering of the target's copies are not
   shown. A dressing of a far target with 3D ends it and begins it again on the actor in view
   (`DressCaptured`, `g_inView` in `src/Plugin.cpp`).
-- On a group the actor in view is previewed as the group's member: the group's rows alone,
-  merged as for a member (`GroupMerge::Merge`), are read against the situations that apply to
-  them now, as a member's dressing reads them (`Assignments::WouldWear`): a situation the group
-  has no outfit for is passed over, the layer is chosen by the same rule, and a random row
-  draws once for the preview, recorded nowhere. The Dress page then ticks those items under
-  the outfit's heading and the layer's, their other worn items unticked, and the line under the
-  group's name reads `Previewing A for Town.` (`Previewing A as Default.`; `B over A` with a
-  layer). With nothing the group gives them now, the preview starts on the ticks and the line
-  stays. Off, the Dress page lists their armor again as the window opened and the line is the
-  group's. The ticks dress nobody on a group (§7).
+- On a group the preview begins as the window turns to it, with no tick of its own, on the
+  actor in view as the group's member, and stays on while the window shows the group; Live
+  Preview's tick only lets the game run, as for a near actor. The group's rows alone, merged as
+  for a member (`GroupMerge::Merge`), are read against the situations that apply to the actor
+  in view now, as a member's dressing reads them (`Assignments::WouldPick`): a situation the
+  group has no outfit for is passed over, the layer is chosen by the same rule, and a random
+  row draws once for the preview. The draw is kept while the window shows the group and
+  recorded nowhere; that row's die on the Situations page draws it anew. Each outfit leaves off
+  the items it leaves off on the group's row (`Assignments::ArmorOf` with the merged rows). The
+  Dress page ticks those items under the outfit's heading and the layer's, the outfits' other
+  items unticked under them (`UnwornOutfitGroup`, as on an actor), their other worn items
+  unticked.
+- Under a group's name, `Previewing on #{Name}` (the actor in view), then `Wearing A for
+  Town.` (`Wearing A as Default.`; `B over A` with a layer), or why the group gives them
+  nothing: `This group has no outfits yet.`, `#{Outfit}'s items are from plugins that are not
+  loaded.`, `Not dressed by Livery for the current situation.`, or with situations off `Not
+  dressed by Livery. This group has no Default outfit.` Items not worn are not counted there.
+- A group's preview follows every write made while the window shows it (the Situations page's
+  save, an Apply, the Dress page's Update, Clear Group Outfits, an outfit saved or removed):
+  its picks stay while their rows keep them, an outfit an Apply gave a row is shown as that
+  row's pick, and while the actor would wear the same items nothing moves, so the Dress page's
+  ticks stay (`FollowMemberPreview` in `src/Plugin.cpp`), as they do after the Dress page's own
+  ticks left items off on the rows (`MemberPreview::keepTicks`). The ticks dress nobody on a
+  group (§7).
 - Nothing the preview does reaches the target or the actor in view's rows.
-- On a group this replaces docs/npc-groups.md's "no Live Preview"; dice and reroll stay off.
 
 ## 7. Dress page on a far actor or a group
 
@@ -156,7 +171,7 @@ window gets no camera input, as at Open. Game thread.
 | Near actor | as today | dress them (docs/realtime-dress.md) |
 | Far, 3D loaded | theirs, as today | as a near actor's; only the camera stays |
 | Far, without 3D (in memory) | theirs, as dressed for the Default | written for the Default, worn at their 3D load |
-| Group | the actor in view's and the player's | dress nobody |
+| Group | the actor in view's and the player's | dress nobody; the outfits' items unticked are left off on the group's rows |
 
 - "Theirs, as dressed for the Default": as a near actor's list would be after a dressing for
   the Default alone, worked out without dressing them (`Assignments::AtDefaultOf`, read again
@@ -173,8 +188,13 @@ window gets no camera input, as at Open. Game thread.
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
   `Add from Chest...` as usual. Opened on the player, the player's items alone.
 - `Save to Wardrobe...` works on every target, and so does the Create tab's `Apply Now` tick
-  (Create and Apply; on a group it gives the group's Default).
-- `Restore Outfit` is hidden on a group and on an actor without 3D.
+  (Create and Apply; on a group it gives a row of the group's, below).
+- `Restore Outfit` is hidden on a group and on an actor without 3D. A group has `Clear Group
+  Outfits` in its place, greyed while none of its rows holds an outfit: its popup asks `Clear
+  outfits of #{Group}?`, over `Every outfit is taken off this group's situations.` and `Its
+  members go back to their own clothes.`, then Clear / Cancel. Clear takes every row off the
+  group in `groups.json` (`GroupStore::ClearRows`); its name and conditions stay, and its
+  members are judged again once the window closes.
 - Far actor without 3D: the window names the Default's outfit and layer as the ones they wear
   for the Default (`Request::wornOutfit`, `wornLayer`, `g_awayActor`), the line under their
   name included, and every page acts as on a near actor dressed so, but no die is a button
@@ -194,12 +214,27 @@ window gets no camera input, as at Open. Game thread.
   at that dressing. Nothing moves from the player's inventory (docs/ui-redesign.md §3); those
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
-- Group: a group's row holds outfit ids only. The Dress page's ticks give it nothing, and it
-  has no Update; Exit or a switch with them changed asks `Discard your changes?`, naming the
-  group under it (docs/ui-redesign.md §1). `Create and Apply` saves the outfit and gives it to the group's
-  Default (the popup asks first when the Default holds another of its kind, as on an actor:
-  `Apply A as this group's Default?`, the title naming the group); the Wardrobe page's Apply,
-  and its Save and Apply, give the outfit to the group's Default too, and its item list has no ticks (a group's row leaves no item off).
+- Group: a group's row holds outfit ids, with the items each leaves off (docs/npc-groups.md
+  §4). As the window leaves the Dress page for a tab, closes or turns to another target, the
+  ticks of the outfit and the layer the preview shows go to the group's rows they are shown
+  for (`Request::onGroupTicks`, `AttachGroupTicks`): their unticked items are left off there,
+  as an actor's ticks leave them (`OutfitRows::ExcludedByTicks`; nothing for an outfit with
+  none of its items ticked), `groups.json` written only for a change. Its other ticks give it
+  nothing; Exit or a switch with those changed asks `Discard your changes?`, naming the group
+  under it and how to give it the changes, and lists those changes alone
+  (`UnappliedTicks`, docs/ui-redesign.md §1); the outfits' ticks go to the rows either way.
+  A refused write is shown on the page left for a tab and logged on a close or a switch. Its Update, shown while the preview
+  wears a library outfit, updates that outfit with the ticks less the layer's after the same
+  popup as on an actor (`Library::Update`): no row changes, the preview follows the outfit as
+  written, and the group's members wearing it are dressed anew once the window is closed
+  (`Assignments::MarkPending`). `Create and Apply`, the Wardrobe page's Apply and its Save and
+  Apply give the outfit to a row of the group's as they give an actor's: the Default (the
+  popup asks first when the Default holds another of its kind: `Apply A as this group's
+  Default?`, the title naming the group), or, while the preview wears another outfit for a
+  situation, that situation's row after Yes on the popup an actor gets (`#{Name} is wearing B
+  for Town.`, naming the actor in view; Apply as Default gives the Default). The Wardrobe
+  page's Apply leaves the items unticked in its list off on that row, and an outfit's details
+  opened from a row on the Situations page tick its items for that row, as on an actor.
   Nothing moves from the player's inventory; members get copies as they are dressed. The write
   to `groups.json` comes first, and a refused or failed one changes no member; a Create and
   Apply or a Save and Apply the group cannot take (groups.json unreadable, the group gone) is

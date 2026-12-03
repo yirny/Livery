@@ -17,10 +17,11 @@ namespace
 	using GroupTable::Entry;
 	using GroupTable::Table;
 
-	// A file with a user's group (its rows for Default, Town and a situation this version does
-	// not know), Bandits renamed and Commoners removed; the other presets left out.
+	// A file with a user's group (its rows for Default, Town, whose outfit 3 leaves off an item and
+	// one of a plugin not loaded, and a situation this version does not know), Bandits renamed and
+	// Commoners removed; the other presets left out.
 	constexpr std::string_view kFile = R"({
-  "version": 1,
+  "version": 2,
   "nextKey": 3,
   "groups": [
     { "key": "Bandits", "name": "Highwaymen", "removed": false },
@@ -32,7 +33,9 @@ namespace
   "rows": {
     "user:2": {
       "Default": { "outfits": [12], "random": false },
-      "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150, "3": 0 } },
+      "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150, "3": 0 },
+                "excluded": { "3": [{ "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" },
+                                    { "plugin": "Gone.esp", "formId": "0x000801", "name": "Lost Boots" }] } },
       "user:9": { "outfits": [5] }
     },
     "Bandits": { "Default": { "outfits": [7] } }
@@ -284,11 +287,24 @@ TEST_CASE("Rows are kept by group and situation, unknown situations included, wi
 	CHECK(town->row.random);
 	CHECK(OutfitRows::ChanceOf(town->row, 3) == 0);
 	CHECK(OutfitRows::ChanceOf(town->row, 4) == 150);
+	REQUIRE(town->excludedRefs.size() == 1);
+	CHECK(town->excludedRefs[0].outfit == 3);
+	CHECK(town->excludedRefs[0].pieces == std::vector<PieceFile::PieceRef>{ { "Skyrim.esm", 0x13911, "Iron Helmet" }, { "Gone.esp", 0x801, "Lost Boots" } });
 	for (const auto& stored : table.rows) {
 		CHECK(stored.row.chosen == 0);
 		CHECK(stored.row.chosenLayer == 0);
+		CHECK(stored.row.excluded.empty());  // GroupStore reads their FormIDs
 	}
 	CHECK(std::ranges::find(table.rows, std::string{ "user:9" }, &GroupTable::StoredRow::situation) != table.rows.end());
+}
+
+TEST_CASE("A version 1 file, which has no items left off, is read", "[groups]")
+{
+	const auto text = Edited(R"("version": 2)", R"("version": 1)");
+	Table      table;
+	REQUIRE_FALSE(GroupTable::Parse(text, table));
+	CHECK(table.rows.size() == 4);
+	CHECK(GroupTable::Serialize(table).find(R"("version": 2)") != std::string::npos);  // written as this version
 }
 
 TEST_CASE("Serialize writes what Parse reads back", "[groups]")
@@ -322,7 +338,7 @@ TEST_CASE("Parse refuses the whole file for what it cannot read", "[groups]")
 {
 	CHECK(Refuses("not JSON"));
 	CHECK(Refuses("[]"));
-	CHECK(Refuses(Edited(R"("version": 1)", R"("version": 2)")));
+	CHECK(Refuses(Edited(R"("version": 2)", R"("version": 3)")));
 	CHECK(Refuses(Edited(R"("nextKey": 3,)", "")));
 	CHECK(Refuses(Edited(R"("key": "Bandits")", R"("key": "Pirates")")));
 	CHECK(Refuses(Edited(R"("key": "Commoners")", R"("key": "Bandits")")));
@@ -337,6 +353,11 @@ TEST_CASE("Parse refuses the whole file for what it cannot read", "[groups]")
 	CHECK(Refuses(Edited(R"("4": 150)", R"("6": 150)")));
 	CHECK(Refuses(Edited(R"("4": 150)", R"("4": 201)")));
 	CHECK(Refuses(Edited(R"("random": true)", R"("random": 1)")));
+	CHECK(Refuses(Edited(R"("excluded": { "3")", R"("excluded": { "5")")));  // not on the list
+	CHECK(Refuses(Edited(R"("excluded": { "3": [)", R"("excluded": { "4": [], "3": [)")));
+	CHECK(Refuses(Edited(R"("formId": "0x013911")", R"("formId": "13911")")));
+	CHECK(Refuses(Edited(R"("plugin": "Gone.esp", )", "")));
+	CHECK(Refuses(Edited(R"("excluded": {)", R"("excluded": [], "x": {)")));
 }
 
 TEST_CASE("A removed group's name may be another's", "[groups]")
@@ -515,6 +536,34 @@ TEST_CASE("Restore Presets brings the presets back as installed, in their places
 	CHECK(restored.rows == table.rows);
 }
 
+TEST_CASE("ClearRows takes every row off a group and leaves the rest as it was", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const Table before = table;
+	REQUIRE(GroupTable::ClearRows(table, "user:2"));
+	// Its rows are gone, the one for a situation unknown here too; Bandits' stays.
+	CHECK(std::ranges::find(table.rows, std::string{ "user:2" }, &GroupTable::StoredRow::group) == table.rows.end());
+	REQUIRE(table.rows.size() == 1);
+	CHECK(table.rows.front().group == "Bandits");
+	CHECK_FALSE(GroupTable::HasOutfit(table, "user:2"));
+	// The list, the names and the conditions stay.
+	CHECK(table.entries == before.entries);
+	CHECK(table.nextKey == before.nextKey);
+
+	REQUIRE(GroupTable::ClearRows(table, "user:2"));  // a group with no row: nothing to take
+	CHECK(table.rows.size() == 1);
+
+	const Table copy = table;
+	CHECK_FALSE(GroupTable::ClearRows(table, "Commoners"));  // removed
+	CHECK_FALSE(GroupTable::ClearRows(table, "user:7"));     // not on the list
+	CHECK(table == copy);
+
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK(readBack.rows == table.rows);
+}
+
 TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it", "[groups]")
 {
 	Table table;
@@ -524,11 +573,21 @@ TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it"
 	REQUIRE(town != table.rows.end());
 	CHECK(town->row.outfits == std::vector<std::uint32_t>{ 3 });
 	CHECK(OutfitRows::ChanceOf(town->row, 4) == OutfitRows::kDefaultChance);
+	CHECK(town->excludedRefs.size() == 1);  // outfit 3's stay
 
 	REQUIRE(GroupTable::ForgetOutfit(table, 7));
 	CHECK(std::ranges::find(table.rows, std::string{ "Bandits" }, &GroupTable::StoredRow::group) == table.rows.end());
 	CHECK(table.rows.size() == 3);
 	CHECK_FALSE(GroupTable::ForgetOutfit(table, 99));
+
+	Table other;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, other));
+	REQUIRE(GroupTable::ForgetOutfit(other, 3));
+	const auto left = std::ranges::find(other.rows, std::string{ "Town" }, &GroupTable::StoredRow::situation);
+	REQUIRE(left != other.rows.end());
+	CHECK(left->excludedRefs.empty());  // they go with it
+	Table readBack;
+	CHECK_FALSE(GroupTable::Parse(GroupTable::Serialize(other), readBack));
 }
 
 TEST_CASE("StoredForm keeps a random row whole and a fixed one's worn base and layer alone", "[groups]")
@@ -536,13 +595,14 @@ TEST_CASE("StoredForm keeps a random row whole and a fixed one's worn base and l
 	OutfitRows::Row row{ .outfits = { 3, 4, 5, 6 }, .random = true, .chosen = 4, .chosenLayer = 6 };
 	OutfitRows::SetChance(row, 5, 0);
 	OutfitRows::SetExcluded(row, 3, { 0x12 });
+	OutfitRows::SetExcluded(row, 6, { 0x61 });
 	auto stored = GroupTable::StoredForm(row);
 	CHECK(stored.outfits == std::vector<std::uint32_t>{ 3, 4, 5, 6 });
 	CHECK(stored.random);
 	CHECK(OutfitRows::ChanceOf(stored, 5) == 0);
 	CHECK(stored.chosen == 0);
 	CHECK(stored.chosenLayer == 0);
-	CHECK(stored.excluded.empty());
+	CHECK(stored.excluded == row.excluded);
 
 	row.random = false;
 	stored = GroupTable::StoredForm(row);
@@ -550,6 +610,8 @@ TEST_CASE("StoredForm keeps a random row whole and a fixed one's worn base and l
 	CHECK_FALSE(stored.random);
 	CHECK(stored.chances.empty());
 	CHECK(stored.chosen == 0);
+	CHECK(OutfitRows::ExcludedOf(stored, 3).empty());  // off the list
+	CHECK(OutfitRows::ExcludedOf(stored, 6) == std::vector<std::uint32_t>{ 0x61 });
 }
 
 TEST_CASE("SetRows replaces a group's rows by situation, adds new ones and drops empty ones", "[groups]")
@@ -584,4 +646,23 @@ TEST_CASE("SetRows replaces a group's rows by situation, adds new ones and drops
 	for (const auto& stored : table.rows) {
 		CHECK(std::ranges::find(readBack.rows, stored) != readBack.rows.end());
 	}
+}
+
+TEST_CASE("SetRows keeps the items left off of the outfits on each row given", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const PieceFile::PieceRef                helmet{ "Skyrim.esm", 0x13911, "Iron Helmet" };
+	const std::vector<GroupTable::StoredRow> rows{ { .situation = "Town",
+		.row = { .outfits = { 4 } },
+		.excludedRefs = { { .outfit = 3, .pieces = { helmet } }, { .outfit = 4, .pieces = { helmet } } } } };
+	REQUIRE(GroupTable::SetRows(table, "user:2", rows));
+	const auto town = std::ranges::find_if(table.rows, [](const GroupTable::StoredRow& a_row) { return a_row.group == "user:2" && a_row.situation == "Town"; });
+	REQUIRE(town != table.rows.end());
+	REQUIRE(town->excludedRefs.size() == 1);  // outfit 3's left with it
+	CHECK(town->excludedRefs[0].outfit == 4);
+
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK(readBack.rows == table.rows);
 }

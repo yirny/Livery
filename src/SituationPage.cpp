@@ -851,7 +851,8 @@ namespace CaptureWindow::Internal
 
 		// The actor wears for it when their base is from it, or their layer (a draw of none too);
 		// a click then picks the base anew, which needs two on the list, or draws the layer anew,
-		// which needs one (Assignments::PickAnother).
+		// which needs one (Assignments::PickAnother). On a group the wearer is the actor in view
+		// as the preview dresses them, and a click draws for that preview alone.
 		Dice DiceOf(const State& a_state, std::size_t a_entry)
 		{
 			const auto& request = a_state.request;
@@ -862,11 +863,14 @@ namespace CaptureWindow::Internal
 			const bool  wearsBase = request.wornOutfit != 0 && situation == request.wornFor && onList(request.wornOutfit);
 			const bool  wearsLayer = request.wornLayerFor == situation && (request.wornLayer == 0 || onList(request.wornLayer));
 			const char* line = Strings::Get(Text::kRandomLine);
-			if (request.groupTarget || request.unloaded) {
-				return { .tip = line };  // each member picks their own; nothing changes on an NPC away until they are nearby
+			// A group's die draws for the actor in view the preview dresses as its member
+			// (ActorSummary::previewingOn), and for no member: each picks their own.
+			const auto& wearer = request.groupTarget ? request.actorSummary.previewingOn : request.actorName;
+			if (wearer.empty() || request.unloaded) {
+				return { .tip = line };  // no preview on a group; nothing changes on an NPC away until they are nearby
 			}
 			if (!wearsBase && !wearsLayer) {
-				return { .tip = std::format("{}\n{}", line, Strings::Format(Text::kRandomNotWearing, request.actorName)) };
+				return { .tip = std::format("{}\n{}", line, Strings::Format(Text::kRandomNotWearing, wearer)) };
 			}
 			const bool another = (wearsBase && static_cast<std::ptrdiff_t>(outfits.size()) - layers >= 2) || (wearsLayer && layers >= 1);
 			if (!another) {
@@ -2063,9 +2067,8 @@ namespace CaptureWindow::Internal
 			ImGui::PushID("outfitView");
 			auto&      form = a_state.situationForm;
 			const auto edited = EditedRow(form);
-			// A group's rows leave no item off (Request::groupTarget): no ticks.
-			auto* row = edited >= 0 && !a_state.request.groupTarget ? &form.entries[static_cast<std::size_t>(edited)].row : nullptr;
-			auto  excluded = row ? OutfitRows::ExcludedOf(*row, form.viewedOutfit) : std::vector<std::uint32_t>{};
+			auto*      row = edited >= 0 ? &form.entries[static_cast<std::size_t>(edited)].row : nullptr;
+			auto       excluded = row ? OutfitRows::ExcludedOf(*row, form.viewedOutfit) : std::vector<std::uint32_t>{};
 			if (DrawOutfitSummary(a_state, a_viewed, HeldRowsText(a_state, form.viewedOutfit), bottom - buttonRow, row ? &excluded : nullptr)) {
 				OutfitRows::SetExcluded(*row, form.viewedOutfit, std::move(excluded));
 				QueuePreview(a_state, ViewedOutfitPieces(a_state));

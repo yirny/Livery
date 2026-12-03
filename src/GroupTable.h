@@ -32,12 +32,14 @@
 // that need no game: the presets as installed, the file's parse and write. GroupStore keeps the
 // table and writes the file; the unit tests reach this header.
 //
-//   { "version": 1, "nextKey": 2,
+//   { "version": 2, "nextKey": 2,
 //     "groups": [ { "key": "Everyone", "name": "Everyone", "removed": false, "conditions": [ ... ] },
 //                 { "key": "user:1", "name": "Whiterun guards", "conditions": [ ... ] } ],
-//     "rows": { "user:1": { "Default": { "outfits": [12], "random": false },
+//     "rows": { "user:1": { "Default": { "outfits": [12], "random": false,
+//                                        "excluded": { "12": [ { "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" } ] } },
 //                           "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
-// (the conditions: GroupRules::ToJson). An entry's other fields are ignored.
+// (the conditions: GroupRules::ToJson; the items: PieceFile::ToJson). An entry's other fields are
+// ignored.
 //
 // FILE MAP
 //   Table  - Entry / StoredRow / Table, the presets
@@ -50,7 +52,9 @@ namespace GroupTable
 {
 	// --- Table ------------------------------------------------------------------
 
-	inline constexpr int kVersion = 1;  // the newest "version" this code reads and writes
+	// The newest "version" this code reads and writes; 2 keeps the items left off
+	// (StoredRow::excludedRefs), which a version 1 file has none of.
+	inline constexpr int kVersion = 2;
 
 	struct Entry
 	{
@@ -67,14 +71,29 @@ namespace GroupTable
 		return SituationTable::UserKeyNumber(a_entry.key).has_value();
 	}
 
-	// A group's outfit row for one situation: its outfits, random flag and selection chances.
-	// `chosen` and `chosenLayer` are never stored: with random off the row wears the first base
-	// and the first layer on its list, and with random on each member keeps their own picks.
+	// The items an outfit on a group's row leaves off, as groups.json keeps them: by plugin and
+	// FormID within it (PieceFile::PieceRef), so they survive load order changes; one whose
+	// plugin is not loaded stays.
+	struct ExcludedRefs
+	{
+		std::uint32_t                    outfit = 0;  // on the row's list
+		std::vector<PieceFile::PieceRef> pieces;      // never empty
+
+		friend bool operator==(const ExcludedRefs&, const ExcludedRefs&) = default;
+	};
+
+	// A group's outfit row for one situation: its outfits, random flag, selection chances and the
+	// items each outfit leaves off. `chosen` and `chosenLayer` are never stored: with random off
+	// the row wears the first base and the first layer on its list, and with random on each
+	// member keeps their own picks.
 	struct StoredRow
 	{
 		std::string     group;      // the group's key
 		std::string     situation;  // the situation's key (Situations::Name, or a user's); kept and written back when unknown
-		OutfitRows::Row row;
+		OutfitRows::Row row;        // `excluded` holds the FormIDs of `excludedRefs` in this game's load order (GroupStore); Parse leaves it empty
+		// What the file keeps of the items left off, one per outfit on `row`'s list that leaves
+		// any off, in ascending outfit order.
+		std::vector<ExcludedRefs> excludedRefs;
 
 		friend bool operator==(const StoredRow&, const StoredRow&) = default;
 	};
@@ -330,34 +349,11 @@ namespace GroupTable
 			return id;
 		}
 
-		// One situation's row of a group: its outfits (ids, each once), random, and the chances
-		// other than the default by outfit id (each on the list, 0 to OutfitRows::kMaxChance).
-		// Returns why it cannot be read, as the end of a sentence, or nullopt.
-		inline std::optional<std::string> ParseOutfitRow(const nlohmann::json& a_json, OutfitRows::Row& a_row)
+		// A row's chances other than the default by outfit id (each on its list, 0 to
+		// OutfitRows::kMaxChance); none when left out. Returns why they cannot be read, as the end
+		// of a sentence, or nullopt.
+		inline std::optional<std::string> ParseChances(const nlohmann::json& a_json, OutfitRows::Row& a_row)
 		{
-			if (!a_json.is_object()) {
-				return "is not a JSON object.";
-			}
-			const auto outfits = a_json.find("outfits");
-			if (outfits == a_json.end() || !outfits->is_array()) {
-				return "has no outfit list.";
-			}
-			for (const auto& value : *outfits) {
-				std::uint32_t id = 0;
-				if (!PieceFile::ReadId(&value, id)) {
-					return "has an outfit that is not an id.";
-				}
-				if (std::ranges::find(a_row.outfits, id) != a_row.outfits.end()) {
-					return "lists an outfit twice.";
-				}
-				a_row.outfits.push_back(id);
-			}
-			if (const auto random = a_json.find("random"); random != a_json.end()) {
-				if (!random->is_boolean()) {
-					return "has a random that is not true or false.";
-				}
-				a_row.random = random->get<bool>();
-			}
 			const auto chances = a_json.find("chances");
 			if (chances == a_json.end()) {
 				return std::nullopt;
@@ -376,6 +372,83 @@ namespace GroupTable
 				OutfitRows::SetChance(a_row, *id, static_cast<std::uint8_t>(value.get<std::uint64_t>()));
 			}
 			return std::nullopt;
+		}
+
+		// A row's items left off by outfit id (each on its list), each a list of items that is not
+		// empty (PieceFile::ParsePiece); none when left out. Returns why they cannot be read, as
+		// the end of a sentence, or nullopt.
+		inline std::optional<std::string> ParseExcluded(const nlohmann::json& a_json, StoredRow& a_stored)
+		{
+			const auto excluded = a_json.find("excluded");
+			if (excluded == a_json.end()) {
+				return std::nullopt;
+			}
+			if (!excluded->is_object()) {
+				return "has items left off that are not an object.";
+			}
+			const auto& outfits = a_stored.row.outfits;
+			for (const auto& [key, value] : excluded->items()) {
+				const auto id = ParseIdKey(key);
+				if (!id || std::ranges::find(outfits, *id) == outfits.end()) {
+					return "leaves items off for an outfit not on its list.";
+				}
+				if (!value.is_array() || value.empty()) {
+					return "has items left off that are not a list of items.";
+				}
+				ExcludedRefs refs{ .outfit = *id };
+				for (const auto& item : value) {
+					PieceFile::PieceRef piece;
+					if (const auto problem = PieceFile::ParsePiece(item, piece)) {
+						return std::format("leaves off {}.", *problem);
+					}
+					refs.pieces.push_back(std::move(piece));
+				}
+				a_stored.excludedRefs.push_back(std::move(refs));
+			}
+			std::ranges::sort(a_stored.excludedRefs, {}, &ExcludedRefs::outfit);
+			return std::nullopt;
+		}
+
+		// One situation's row of a group: its outfits (ids, each once), random, the chances
+		// (ParseChances) and the items left off (ParseExcluded). Returns why it cannot be read, as
+		// the end of a sentence, or nullopt.
+		inline std::optional<std::string> ParseOutfitRow(const nlohmann::json& a_json, StoredRow& a_stored)
+		{
+			if (!a_json.is_object()) {
+				return "is not a JSON object.";
+			}
+			const auto outfits = a_json.find("outfits");
+			if (outfits == a_json.end() || !outfits->is_array()) {
+				return "has no outfit list.";
+			}
+			auto& row = a_stored.row;
+			for (const auto& value : *outfits) {
+				std::uint32_t id = 0;
+				if (!PieceFile::ReadId(&value, id)) {
+					return "has an outfit that is not an id.";
+				}
+				if (std::ranges::find(row.outfits, id) != row.outfits.end()) {
+					return "lists an outfit twice.";
+				}
+				row.outfits.push_back(id);
+			}
+			if (const auto random = a_json.find("random"); random != a_json.end()) {
+				if (!random->is_boolean()) {
+					return "has a random that is not true or false.";
+				}
+				row.random = random->get<bool>();
+			}
+			if (auto problem = ParseChances(a_json, row)) {
+				return problem;
+			}
+			return ParseExcluded(a_json, a_stored);
+		}
+
+		// `a_stored` without the items left off of outfits no longer on its list.
+		inline void DropStrayRefs(StoredRow& a_stored)
+		{
+			std::erase_if(a_stored.excludedRefs,
+				[&a_stored](const ExcludedRefs& a_refs) { return std::ranges::find(a_stored.row.outfits, a_refs.outfit) == a_stored.row.outfits.end(); });
 		}
 
 		// The groups' rows, each of a group the list holds. None when the file leaves them out.
@@ -400,7 +473,7 @@ namespace GroupTable
 					if (situation.empty()) {
 						return std::format("The group \"{}\" has a row without a situation key.", group);
 					}
-					if (auto problem = ParseOutfitRow(json, stored.row)) {
+					if (auto problem = ParseOutfitRow(json, stored)) {
 						return std::format("The {} row of the group \"{}\" {}", situation, group, *problem);
 					}
 					a_table.rows.push_back(std::move(stored));
@@ -527,6 +600,17 @@ namespace GroupTable
 					}
 					json["chances"] = std::move(chances);
 				}
+				if (!stored.excludedRefs.empty()) {
+					auto excluded = nlohmann::ordered_json::object();
+					for (const auto& refs : stored.excludedRefs) {
+						auto pieces = nlohmann::ordered_json::array();
+						for (const auto& piece : refs.pieces) {
+							pieces.push_back(PieceFile::ToJson(piece));
+						}
+						excluded[std::to_string(refs.outfit)] = std::move(pieces);
+					}
+					json["excluded"] = std::move(excluded);
+				}
 				rows[entry.key][stored.situation] = std::move(json);
 			}
 		}
@@ -556,9 +640,9 @@ namespace GroupTable
 	}
 
 	// Adds a user's group right after the group with key `a_source` under the next key, named
-	// `a_name`, with the source's conditions and a copy of each of its rows. A preset may be the
-	// source; the copy is a user's group. Returns its key, or "" with the table unchanged when the
-	// list holds no such group not removed.
+	// `a_name`, with the source's conditions and a copy of each of its rows, the items they leave
+	// off included. A preset may be the source; the copy is a user's group. Returns its key, or ""
+	// with the table unchanged when the list holds no such group not removed.
 	inline std::string Duplicate(Table& a_table, const std::string& a_source, std::string a_name)
 	{
 		const auto found = std::ranges::find(a_table.entries, a_source, &Entry::key);
@@ -571,7 +655,7 @@ namespace GroupTable
 		std::vector<StoredRow> rows;
 		for (const auto& stored : a_table.rows) {
 			if (stored.group == a_source) {
-				rows.push_back({ .group = key, .situation = stored.situation, .row = stored.row });
+				rows.push_back({ .group = key, .situation = stored.situation, .row = stored.row, .excludedRefs = stored.excludedRefs });
 			}
 		}
 		a_table.rows.insert(a_table.rows.end(), rows.begin(), rows.end());
@@ -636,9 +720,9 @@ namespace GroupTable
 	}
 
 	// A row as the Situations page leaves it, in the form the file keeps (§4): random on, its
-	// outfits with their chances; random off, only the base and the layer it wears (`chosen`,
-	// `chosenLayer`), so each is the first of its kind on the list, with their chances. No pick
-	// and no item left off is kept.
+	// outfits with their chances and the items they leave off; random off, only the base and the
+	// layer it wears (`chosen`, `chosenLayer`), so each is the first of its kind on the list, with
+	// their chances and the items they leave off. No pick is kept.
 	inline OutfitRows::Row StoredForm(const OutfitRows::Row& a_row)
 	{
 		OutfitRows::Row stored{ .random = a_row.random };
@@ -646,13 +730,15 @@ namespace GroupTable
 			if (a_row.random || outfit == a_row.chosen || outfit == a_row.chosenLayer) {
 				stored.outfits.push_back(outfit);
 				OutfitRows::SetChance(stored, outfit, OutfitRows::ChanceOf(a_row, outfit));
+				OutfitRows::SetExcluded(stored, outfit, OutfitRows::ExcludedOf(a_row, outfit));
 			}
 		}
 		return stored;
 	}
 
 	// Gives group `a_key` the rows `a_rows` (their `group` unread), each in place of the group's
-	// row for its situation, as they are: StoredForm and the outfits gone from the library come
+	// row for its situation, as they are, the items left off as the file keeps them
+	// (`excludedRefs`, GroupStore) included: StoredForm and the outfits gone from the library come
 	// before. A row with no outfit leaves the table. Returns false, the table unchanged, when the
 	// list holds no such group not removed.
 	inline bool SetRows(Table& a_table, const std::string& a_key, std::span<const StoredRow> a_rows)
@@ -665,8 +751,11 @@ namespace GroupTable
 			const auto found = std::ranges::find_if(a_table.rows, [&](const StoredRow& a_row) { return a_row.group == a_key && a_row.situation == given.situation; });
 			if (found != a_table.rows.end()) {
 				found->row = given.row;
+				found->excludedRefs = given.excludedRefs;
+				Detail::DropStrayRefs(*found);
 			} else {
-				a_table.rows.push_back({ .group = a_key, .situation = given.situation, .row = given.row });
+				a_table.rows.push_back({ .group = a_key, .situation = given.situation, .row = given.row, .excludedRefs = given.excludedRefs });
+				Detail::DropStrayRefs(a_table.rows.back());
 			}
 		}
 		std::erase_if(a_table.rows, [](const StoredRow& a_row) { return a_row.row.outfits.empty(); });
@@ -674,14 +763,29 @@ namespace GroupTable
 		return true;
 	}
 
-	// Takes `a_outfit` off every row with its chance (OutfitRows::Take); a row left with no outfit
-	// leaves the table. Returns whether a row held it.
+	// Takes every row of group `a_key` off the table, those for situations unknown here included;
+	// its name, conditions and place stay. Returns false, the table unchanged, when the list holds
+	// no such group not removed.
+	inline bool ClearRows(Table& a_table, const std::string& a_key)
+	{
+		const auto* entry = Find(a_table, a_key);
+		if (!entry || entry->removed) {
+			return false;
+		}
+		std::erase_if(a_table.rows, [&a_key](const StoredRow& a_row) { return a_row.group == a_key; });
+		return true;
+	}
+
+	// Takes `a_outfit` off every row with its chance and the items it leaves off
+	// (OutfitRows::Take); a row left with no outfit leaves the table. Returns whether a row held
+	// it.
 	inline bool ForgetOutfit(Table& a_table, std::uint32_t a_outfit)
 	{
 		bool held = false;
 		for (auto& stored : a_table.rows) {
 			if (std::ranges::find(stored.row.outfits, a_outfit) != stored.row.outfits.end()) {
 				OutfitRows::Take(stored.row, a_outfit);
+				Detail::DropStrayRefs(stored);
 				held = true;
 			}
 		}

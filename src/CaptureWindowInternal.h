@@ -49,6 +49,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";
+	// The Dress page's Clear Group Outfits on a group target (DrawClearGroupPopup).
+	constexpr const char* kClearGroupPopup = "Clear group outfits?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
 	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a
@@ -506,6 +508,8 @@ namespace CaptureWindow::Internal
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
 		int                         recentreFrames = 0;        // frames left to pin the window to its place
 		std::optional<ImVec2>       placeCentre;               // where a pinned window's centre goes; none for the start place
+		bool                        placedMiddle = false;      // the start place is the screen's middle: a far target with no preview (PlaceWindow)
+		bool                        movedByUser = false;       // the user dragged the window since it opened: a new start place leaves it there
 		ImVec2                      windowPos{};               // of the window in the last frame drawn
 		ImVec2                      windowSize{};
 		unsigned                    session = 0;          // counts Opens, so a Live Preview task queued before a close does nothing
