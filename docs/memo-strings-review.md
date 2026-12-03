@@ -99,7 +99,7 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kDressFor | Dress ページの見出し（対象ドロップダウン） | Dress for {0} | {0}の着替え | {0} キャラクター名（グループ対象ではグループ名、アイコン付き）。Situations ページでは kSituationalOutfits に替わる |
+| kDressFor | Dress ページの見出し（対象ドロップダウン） | Dress {0} | {0}の着替え | {0} キャラクター名（グループ対象ではグループ名、アイコン付き）。Situations ページでは kSituationalOutfits に替わる |
 | kGroupWornOutfit | Dress ページのアイテム一覧の小見出し | Outfit (\"{0}\") | 衣装（「{0}」） | {0} 着ている衣装名。Livery の衣装のアイテム群の上 |
 | kGroupWornLayer | ↑同（重ね着衣装の群） | Layered Outfit (\"{0}\") | 重ね着用衣装（「{0}」） | {0} 重ね着衣装名 |
 | kGroupNotInWardrobe | ↑同（ワードローブに無い衣装の群） | Outfit (Not in Wardrobe) | 衣装（ワードローブ外） | 保存されていない衣装として着せているアイテム |
@@ -1242,7 +1242,7 @@
 | kSetImmersion | セクション見出し（3 段目） | Immersion | イマージョン | NPC へのアクセス 3 行、NPC の反応、アイテム転送、所持品のみ。 |
 | kSetWindow | セクション見出し（4 段目） | Window | ウィンドウ | ライブプレビュー、カメラ速度、所持品一覧、部位列。 |
 | kSetSystem | セクション見出し（最下段） | System | システム | Restore default settings と Release everyone のボタン。 |
-| kSetOptionalFeatures | セクション見出し（2 段目） | Optional Features | 追加機能 | 既定オフの機能のチェックボックス 4 つ。 |
+| kSetOptionalFeatures | セクション見出し（2 段目） | Optional Features | 追加機能 | 先頭に Enable situations（既定オン）、続いて既定オフの機能のチェックボックス 4 つ。 |
 
 ### General：ホットキーと通知
 

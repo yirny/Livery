@@ -258,7 +258,7 @@ Livery's own `hostile` flag. While the hostile setting is off:
 
 ## 8. Settings
 
-Under Optional Features on the settings page, after Enable custom situations, both off by
+Under Optional Features on the settings page, after Enable chests, both off by
 default (`Settings::NpcGroups`, `Settings::HostileGroups`, safe from any thread). The window
 reads them as it opens, as `ItemChests`; groups read them as they dress.
 

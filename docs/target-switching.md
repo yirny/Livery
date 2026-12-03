@@ -32,7 +32,7 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
 
 ## 3. Target dropdown
 
-- The title of the Dress page and of the Situations page (`Dress for #{Name}`,
+- The title of the Dress page and of the Situations page (`Dress #{Name}`,
   `Situational Outfits for #{Name}`) is a dropdown, its rows the names alone, same font
   and size as the title today (`Theme::BeginHeadingDropdown`: the title, then the skin's
   dropdown arrow). No other page has one. A window that only saves (`Request::saveOnly`) has
