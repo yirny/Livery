@@ -522,7 +522,8 @@ namespace CaptureWindow::Internal
 	// While pinned, centres the window on placeCentre, or on its start place:
 	// vertically centred, beside the character in the middle of the view, with
 	// its right edge kPreviewGapRatio left of the screen's middle, Live Preview
-	// on or off. The gap follows the screen height, as the NPC in front does (the view
+	// on or off; in the screen's middle while the view shows nobody the window is about
+	// (State::placedMiddle). The gap follows the screen height, as the NPC in front does (the view
 	// widens sideways on a wider screen, so ultrawide keeps the same gap). The centre is kept so the page's width and the last frame's
 	// height fit the screen; one taller than the screen keeps its top edge on
 	// it. Unpinned, the window stays where the user left it until its height
@@ -537,7 +538,8 @@ namespace CaptureWindow::Internal
 		}
 		--a_state.recentreFrames;
 		const auto&  screen = a_io.DisplaySize;
-		const ImVec2 start(screen.x * 0.5f - screen.y * kPreviewGapRatio - a_width * 0.5f, screen.y * 0.5f);
+		const float  aside = a_state.placedMiddle ? 0.0f : screen.y * kPreviewGapRatio + a_width * 0.5f;
+		const ImVec2 start(screen.x * 0.5f - aside, screen.y * 0.5f);
 		const ImVec2 centre = a_state.placeCentre.value_or(start);
 		const auto   inside = [](float a_centre, float a_extent, float a_limit) {
 			return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
@@ -3514,6 +3516,7 @@ namespace CaptureWindow
 			state.createApplyNow = true;  // a Switch keeps it
 			state.recentreFrames = kRecentreFrames;
 			state.placeCentre.reset();  // the start place
+			state.movedByUser = false;
 			state.padNav = false;
 			state.padClicks = false;
 			state.navMoveWide = false;
@@ -3958,6 +3961,16 @@ namespace CaptureWindow
 			state.placeCentre = ImVec2(state.windowPos.x + width * 0.5f, state.windowPos.y + state.windowSize.y * 0.5f);
 			state.recentreFrames = kRecentreFrames;
 		}
+		// A far NPC with no preview on the actor in view (docs/target-switching.md §6) has nobody
+		// beside the window: it goes to the screen's middle, and back beside the character as
+		// Preview on #{Name} is ticked or the target changes. A window the user dragged stays.
+		if (const bool middle = state.request.unloaded && !state.previewOn; middle != state.placedMiddle) {
+			state.placedMiddle = middle;
+			if (!state.movedByUser) {
+				state.placeCentre.reset();  // the start place
+				state.recentreFrames = kRecentreFrames;
+			}
+		}
 		const bool pinned = PlaceWindow(state, io, width);
 		// Width is fixed every frame; the height follows the content (a zero
 		// axis is left to AlwaysAutoResize), so the window never needs to scroll.
@@ -3968,6 +3981,10 @@ namespace CaptureWindow
 		if (!ImGui::Begin("Livery", nullptr, flags)) {
 			ImGui::End();
 			return;
+		}
+		// Unpinned, only a drag moves the window: its top left corner stays as its size changes.
+		if (const ImVec2 pos = ImGui::GetWindowPos(); !pinned && (pos.x != state.windowPos.x || pos.y != state.windowPos.y)) {
+			state.movedByUser = true;
 		}
 		state.windowPos = ImGui::GetWindowPos();
 		// Unpinned, a new height (a Load lengthening the Dress page's list, a note) pins the

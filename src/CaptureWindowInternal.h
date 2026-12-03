@@ -508,6 +508,8 @@ namespace CaptureWindow::Internal
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
 		int                         recentreFrames = 0;        // frames left to pin the window to its place
 		std::optional<ImVec2>       placeCentre;               // where a pinned window's centre goes; none for the start place
+		bool                        placedMiddle = false;      // the start place is the screen's middle: a far target with no preview (PlaceWindow)
+		bool                        movedByUser = false;       // the user dragged the window since it opened: a new start place leaves it there
 		ImVec2                      windowPos{};               // of the window in the last frame drawn
 		ImVec2                      windowSize{};
 		unsigned                    session = 0;          // counts Opens, so a Live Preview task queued before a close does nothing
