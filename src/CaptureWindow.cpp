@@ -1331,10 +1331,17 @@ namespace CaptureWindow::Internal
 					ImGui::Separator();
 				}
 				ImGui::PushID(static_cast<int>(i));
+				// An actor whose 3D is not loaded is greyed: DropdownRow draws its label in ImGuiCol_Text.
+				if (rows[i].unloaded) {
+					ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+				}
 				bool chosen = rows[i].current;
 				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false, iconOf(rows[i])) && !rows[i].current) {
 					picked = rows[i];
 					ImGui::CloseCurrentPopup();
+				}
+				if (rows[i].unloaded) {
+					ImGui::PopStyleColor();
 				}
 				ImGui::PopID();
 			}
@@ -2303,8 +2310,9 @@ namespace CaptureWindow::Internal
 		return exitPressed ? CaptureAction::kExit : CaptureAction::kNone;
 	}
 
-	// Hands the Update to onUpdateWorn: the worn library outfit takes the ticks less the layer's,
-	// past the Missing items popup when it has pieces that are not loaded (State::removeMissing),
+	// Hands the Update to onUpdateWorn after its popup (DrawUpdateWornPopup): the worn library
+	// outfit takes the ticks less the layer's, past the Missing items popup when it has pieces
+	// that are not loaded (State::removeMissing),
 	// then the actor is dressed in the ticks; until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
@@ -2388,8 +2396,72 @@ namespace CaptureWindow::Internal
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
 	}
 
+	// A line of text `a_text` with outfit `a_outfit` in it, its icon in the outfit's own colour
+	// (as the Update button draws it) and its name in the palette's emphasis, as a line's names
+	// are (Theme::RunText draws a run's icon in the emphasis too, so the icon goes through
+	// Theme::IconText here).
+	void DrawOutfitLine(Strings::Text a_text, const CaptureWindow::ExistingOutfit& a_outfit)
+	{
+		const auto emphasis = Settings::Palette().emphasis;                                                                        // 0xRRGGBBAA
+		const auto shade = [emphasis](int a_shift) { return static_cast<float>((emphasis >> a_shift) & 0xFF) / 255.0f * 0.85f; };  // at 0.85, as RunText draws a name
+		bool       first = true;
+		for (const auto& piece : Strings::Pieces(a_text)) {
+			if (!first) {
+				ImGui::SameLine(0.0f, 0.0f);
+			}
+			first = false;
+			if (piece.value < 0) {
+				ImGui::TextUnformatted(piece.words);
+				continue;
+			}
+			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(shade(24), shade(16), shade(8), 1.0f));
+			Theme::IconText(a_outfit.name.c_str(), RowIconOf(a_outfit));
+			ImGui::PopStyleColor();
+		}
+	}
+
+	// The Dress page's Update popup (kUpdateWornPopup): `Update X?`, X the outfit they wear, over
+	// the items the update takes out of it (`Removed`: its loaded items not ticked) and those it
+	// adds (`Added`: the ticks less the layer's that it does not hold), then Update / Cancel
+	// (Escape). Returns true on Update; the caller goes on to the Missing items popup and the write.
+	bool DrawUpdateWornPopup(const State& a_state)
+	{
+		if (!BeginModal(kUpdateWornPopup)) {
+			return false;
+		}
+		const int worn = WornOutfitIndex(a_state);
+		if (worn < 0) {
+			ImGui::CloseCurrentPopup();  // the outfit left the library under the popup
+			ImGui::EndPopup();
+			return false;
+		}
+		const auto&              outfit = OutfitAt(a_state, worn);
+		const auto               ticks = BaseTicks(a_state);  // ascending, as ExistingOutfit::pieces
+		std::vector<std::size_t> removed;
+		std::vector<std::size_t> added;
+		std::ranges::set_difference(outfit.pieces, ticks, std::back_inserter(removed));
+		std::ranges::set_difference(ticks, outfit.pieces, std::back_inserter(added));
+		DrawOutfitLine(Text::kUpdateWornQuestion, outfit);
+		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
+		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+		const char* updateLabel = Strings::Get(Text::kUpdate);
+		const char* cancelLabel = Strings::Get(Text::kCancel);
+		BeginButtonRow({ updateLabel, cancelLabel });
+		const bool update = Theme::Button(updateLabel);
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(cancelLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (update || cancel) {
+			QueueMenuSound(update ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return update;
+	}
+
 	// The Dress page's alert on a group target, as RequestLeave opens it: `Discard your
-	// changes?`, its changes (DrawTickChanges), then Discard Changes and Back. Back and Escape
+	// changes?`, on a group why they are lost, its changes (DrawTickChanges), then Discard
+	// Changes and Back. Back and Escape
 	// forget the leave; the page goes on Discard Changes.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
 	{
@@ -2404,6 +2476,11 @@ namespace CaptureWindow::Internal
 		const char* leaveLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kDiscardYourChanges));
+		if (a_state.request.groupTarget) {
+			// Why they are lost: the ticks dress nobody on a group (docs/realtime-dress.md).
+			RunLine(Text::kDiscardGroupTarget, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+			ImGui::TextUnformatted(Strings::Get(Text::kDiscardNotSaved));
+		}
 		DrawTickChanges(a_state);
 		BeginButtonRow({ leaveLabel, backLabel });
 		const bool leave = Theme::Button(leaveLabel);
@@ -2449,8 +2526,11 @@ namespace CaptureWindow::Internal
 		EndButtonRow();
 		ImGui::EndDisabled();
 
+		if (DrawUpdateWornPopup(a_state) && !OpenMissingItems(a_state, WornOutfitIndex(a_state))) {
+			RequestUpdateWorn(a_state);
+		}
 		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
-			RequestUpdateWorn(a_state);  // opened by Update (CaptureAction::kUpdate)
+			RequestUpdateWorn(a_state);  // opened by the Update popup
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
@@ -2478,9 +2558,7 @@ namespace CaptureWindow::Internal
 			break;
 		case CaptureAction::kUpdate:
 			QueueMenuSound(kOkSound);
-			if (!OpenMissingItems(a_state, WornOutfitIndex(a_state))) {
-				RequestUpdateWorn(a_state);
-			}
+			ImGui::OpenPopup(kUpdateWornPopup);
 			break;
 		case CaptureAction::kRestore:
 			QueueMenuSound(kOkSound);
@@ -2817,7 +2895,8 @@ namespace CaptureWindow::Internal
 		return !a_state.updateTab && !a_state.request.saveOnly && a_state.createApplyNow;
 	}
 
-	// The Create tab's Apply Now tick under its items, none in a Save only window (CreateApplies).
+	// The Create tab's Apply Now tick under its items, with its "(?)", none in a Save only window
+	// (CreateApplies).
 	void DrawApplyNowTick(State& a_state)
 	{
 		if (a_state.request.saveOnly) {
@@ -2827,6 +2906,12 @@ namespace CaptureWindow::Internal
 		if (Theme::Checkbox(Strings::Get(Text::kApplyNow), &on)) {
 			QueueMenuSound(kFocusSound);
 			a_state.createApplyNow = on;
+		}
+		ImGui::SameLine();
+		ImGui::TextDisabled("(?)");
+		const bool helpHovered = ImGui::IsItemHovered();
+		if (FocusStandIn("##applyNowHelp") || helpHovered) {
+			DrawHelpTooltip(Strings::Get(Text::kApplyNowHelp));
 		}
 	}
 

@@ -39,7 +39,8 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
   it on its Dress page. A group's name in the title follows the Groups tab's icon
   (`HeadingIcon::kPeople`), in the palette's emphasis.
 - Its list: actors first, then a separator line, then the groups not removed (only with
-  `Request::offersGroups`), each after the Groups tab's icon. The target now is marked. The list is built once, as the dropdown
+  `Request::offersGroups`), each after the Groups tab's icon. The target now is marked; an actor
+  whose 3D is not loaded (§7) is greyed. The list is built once, as the dropdown
   opens (`Request::onListTargets`, answered through `CaptureWindow::SetTargets`); taller than
   the screen allows, it scrolls. The order is `src/TargetOrder.h`'s.
 - Near actors offered, in this order, nobody twice:
@@ -181,7 +182,7 @@ window gets no camera input, as at Open. Game thread.
   Default (`Assignments::WearTicksAway`, docs/realtime-dress.md): the unticked items of its
   outfit and layer are left off on the Default, and the rest is an adjustment their next
   dressing wears when the Default is due with that outfit and layer; over their own clothes or
-  the Default's items the ticks become the Default's items (`AssignAway`). Update and Reset
+  the Default's items the ticks become the Default's items (`AssignAway`). Update and Wear
   work as on a near actor. The ticks, the Wardrobe page's Apply and Save, `Create and Apply`
   and the Situations page's save write their rows at once (`Assignments::AssignAway`,
   `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on them. The HUD is hidden while the window is open, so the line under their name says it
@@ -194,8 +195,8 @@ window gets no camera input, as at Open. Game thread.
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
 - Group: a group's row holds outfit ids only. The Dress page's ticks give it nothing, and it
-  has no Update; Exit or a switch with them changed asks `Discard your changes?`
-  (docs/ui-redesign.md §1). `Create and Apply` saves the outfit and gives it to the group's
+  has no Update; Exit or a switch with them changed asks `Discard your changes?`, naming the
+  group under it (docs/ui-redesign.md §1). `Create and Apply` saves the outfit and gives it to the group's
   Default (the popup asks first when the Default holds another of its kind, as on an actor:
   `Apply A as this group's Default?`, the title naming the group); the Wardrobe page's Apply,
   and its Save and Apply, give the outfit to the group's Default too, and its item list has no ticks (a group's row leaves no item off).

@@ -22,7 +22,8 @@ dressing itself.
      situation's), worn or not, carried or not, the items the row leaves off included; then
      `Layered Outfit ("<layer>")`, the same for the layer they wear (docs/realtime-dress.md).
      While the player dresses from their inventory only, one they do not carry is not listed.
-     The first heading ends in `Reset` while it would change the ticks (§5).
+     The first heading ends in `Wear` while it would change the ticks (§5). An item Livery put
+     on that is in neither outfit (the adjustment's) is listed under `Inventory`.
   2. `Outfit (Not in Wardrobe)`: worn pieces Livery put on that are not a saved
      outfit (outfit id 0, or the outfit has left the library).
   3. `Outfit (Unmanaged)`: worn pieces Livery did not put on whose worn copy is an outfit
@@ -77,7 +78,8 @@ dressing itself.
 - On a group target the ticks dress nobody. Exit, Escape or a switch of the target (a pick in
   the target dropdown, the Groups page's `Dress` and `Set Situations`), from any page, with the
   ticks changed since they were shown (`HasUnappliedTicks`), first asks `Discard your
-  changes?`, over the items unticked since under `Removed` and those ticked since under `Added`,
+  changes?`, then `You are dressing the group {0}.` / `Changes not saved to the Wardrobe are
+  lost.`, over the items unticked since under `Removed` and those ticked since under `Added`,
   each after its icon (a heading with no item is left out): Discard Changes and Back (Escape).
   From another page, that page's own edits are settled first (the Wardrobe page's alert, a save
   of the Situations page, the Groups page or the chest editor), then the window turns to the
@@ -148,7 +150,8 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   as the tab starts and after a Create (`State::createLayer`, `createKeepBeneath`; Create and
   Apply then gives the new outfit as a layer), then the page's tick rows (`DrawSaveTicks`): each piece with the Dress page's icon, in its
   order, faded when nobody carries it, under `N of M items selected`, then the `Apply Now`
-  tick (`State::createApplyNow`): on as the window opens, kept while it is open (a target
+  tick (`State::createApplyNow`), its `(?)` reading `Wear the new outfit as soon as it is
+  saved.` / `Off: only save it.`: on as the window opens, kept while it is open (a target
   switch included), not in the INI; none in a Save only window. Buttons `Create`,
   `Back`; Enter is Create, Create and Apply with the tick on (`CreateApplies`).
 - The icon follows the page's ticks until the user presses OK in `Choose icon`, which keeps it until
@@ -225,17 +228,18 @@ The Dress page has no Apply; docs/realtime-dress.md has the rules.
   they are worn for (`EXCL`), every other change is the actor's adjustment (`ADJS`), and an
   NPC dressed for the Default with no outfit there gets the ticks as the Default's items. No
   tick puts Nothing on a row or takes a layer off one: every item unticked is for now only.
-- `Update`, the worn outfit's icon after it: writes the ticks less the layer's to the worn
-  library outfit at once (`Library::Update`, name kept; the Missing items popup first when it
-  holds items not loaded), then the ticks go on. Greyed without the icon while no library
+- `Update`, the worn outfit's icon after it: asks `Update {0}?` over `Removed` / `Added` lists
+  (docs/realtime-dress.md), and on Update writes the ticks less the layer's to the worn
+  library outfit (`Library::Update`, name kept; the Missing items popup first when it holds
+  items not loaded), then the ticks go on. Greyed without the icon while no library
   outfit is worn, greyed with it while nothing but the layer's items is ticked, an NPC-only
   item is ticked, or the ticks equal the outfit. Tooltip `Update {0} with the equipped items.`
-- `Reset` at the right end of the first heading (§1): the ticks become the outfit and the
+- `Wear` at the right end of the first heading (§1): the ticks become the outfit and the
   layer as saved, so as they go on the items left off on the row and the adjustment go.
   Hidden when it would change nothing.
 
 Checks: an item unticked on a dressed NPC comes off at once and stays listed, unticked, after
 the window closes and opens again; an item added over an outfit stays until their situation
 changes; Update while a Town outfit is worn updates that outfit and they wear it at once;
-Reset puts the outfit back as saved; on a group, Exit with the ticks changed asks `Discard your
-changes?`.
+Wear puts the outfit back as saved; on a group, Exit with the ticks changed asks `Discard your
+changes?` with the group named under it.

@@ -172,7 +172,8 @@ namespace CaptureWindow
 		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget; 0 for a group
 		std::string   group;      // a group's key (GroupInfo::key), handed to Request::onSwitchTarget; "" for an actor
 		std::string   name;
-		bool          current = false;  // the window's target now
+		bool          current = false;   // the window's target now
+		bool          unloaded = false;  // an actor whose 3D is not loaded (docs/target-switching.md §7): greyed in the list
 	};
 
 	// What the chest editor saves.

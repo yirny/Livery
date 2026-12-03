@@ -3241,7 +3241,7 @@ namespace
 		for (const auto index : TargetOrder::Order(candidates, kOthersOffered)) {
 			auto*       actor = actors[index];
 			const char* name = actor->GetName();
-			choices.push_back({ .actor = actor->GetFormID(), .name = name && *name ? name : Strings::Get(Strings::Text::kNpc), .current = actor->GetFormID() == current });
+			choices.push_back({ .actor = actor->GetFormID(), .name = name && *name ? name : Strings::Get(Strings::Text::kNpc), .current = actor->GetFormID() == current, .unloaded = !actor->Is3DLoaded() });
 		}
 		if (g_groupsOffered) {
 			for (const auto& entry : GroupStore::Table().entries) {

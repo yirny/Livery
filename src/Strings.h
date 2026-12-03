@@ -114,7 +114,7 @@
 	X(kAddToChestFromChestTip, "Put another chest's items in this chest.")                                                                               \
 	X(kUnequipAll, "Unequip All")                                                                                                                        \
 	X(kUnequipAllTip, "Unequip every item.")                                                                                                             \
-	X(kReset, "Reset")                                                                                                                                   \
+	X(kReset, "Wear")                                                                                                                                    \
 	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                 \
 	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                            \
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
@@ -132,25 +132,29 @@
 	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
 	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
 	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                         \
+	X(kUpdateWornQuestion, "Update {0}?")                                                                                                                \
 	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                          \
 	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
 	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
 	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
+	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
+	X(kDiscardNotSaved, "Changes not saved to the Wardrobe are lost.")                                                                                   \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \
 	X(kApplyToActor, "Apply to {0}")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
-#define LIVERY_STRINGS_SAVE(X)                             \
-	X(kCreateNewOutfit, "Create New Outfit")               \
-	X(kUpdateExistingOutfit, "Update Existing Outfit")     \
-	X(kCreateAndApply, "Create and Apply")                 \
-	X(kApplyNow, "Apply Now")                              \
-	X(kUpdateOutfit, "Update {0}")                         \
-	X(kCurrentItems, "Current Items")                      \
-	X(kNewItems, "New Items")                              \
-	X(kSelectOutfitToUpdate, "Select an outfit to update") \
+#define LIVERY_STRINGS_SAVE(X)                                                            \
+	X(kCreateNewOutfit, "Create New Outfit")                                              \
+	X(kUpdateExistingOutfit, "Update Existing Outfit")                                    \
+	X(kCreateAndApply, "Create and Apply")                                                \
+	X(kApplyNow, "Apply Now")                                                             \
+	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.") \
+	X(kUpdateOutfit, "Update {0}")                                                        \
+	X(kCurrentItems, "Current Items")                                                     \
+	X(kNewItems, "New Items")                                                             \
+	X(kSelectOutfitToUpdate, "Select an outfit to update")                                \
 	X(kReplaceItems, "Replace {0}'s {1} items with the {2} selected items?")
 
 // The Appearance page.

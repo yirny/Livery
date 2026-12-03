@@ -54,6 +54,8 @@ namespace CaptureWindow::Internal
 	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a
 	// group target's changed ticks (HasUnappliedTicks).
 	constexpr const char* kApplyChangesPopup = "Apply changes?";
+	// The Dress page's Update: `Update X?` over what it removes from and adds to the outfit (DrawUpdateWornPopup).
+	constexpr const char* kUpdateWornPopup = "Update outfit?";
 	// Reasons a button is greyed out, shown on hover (and in the empty name field).
 	constexpr Strings::Ref kNeedName{ Strings::Text::kNeedName };
 	constexpr Strings::Ref kNeedPiece{ Strings::Text::kNeedPiece };

@@ -169,7 +169,7 @@ makes that sort the one every page's list starts in when the window opens, writt
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
   returns with the ticks unchanged (its chest mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group), `Save to Wardrobe...` (wardrobe), `Exit`.
 - Tooltips on hover while enabled; a greyed button shows its reason instead:
-  - Update: `Update #{Outfit} with the equipped items.`, the outfit's icon and name in the emphasis colour; greyed: `No outfit to update.`, `Select at least one item.`, the NPC-only item's line, or `No changes to save.` (docs/realtime-dress.md).
+  - Update: `Update #{Outfit} with the equipped items.`, the outfit's icon and name in the emphasis colour; pressed, it asks `Update #{Outfit}?` over `Removed` / `Added` before any write; greyed: `No outfit to update.`, `Select at least one item.`, the NPC-only item's line, or `No changes to save.` (docs/realtime-dress.md).
   - Save to Wardrobe...: `Save the selected items as a new outfit, or into an existing one.`
   - Exit: none.
 - `Restore Outfit (?)`, while Livery dresses the actor, sits at the right end of the Live
