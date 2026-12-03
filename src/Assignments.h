@@ -197,10 +197,10 @@ namespace Assignments
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their
-	// situations now when that means another base or layer than they wear, as WearFor does (its
-	// Unequip weapons too, a new member's dressing from the Default); a
-	// Default with no outfit leaves a new member in their own clothes. Nothing for an actor
-	// assigned by hand. Returns whether they were redressed.
+	// situations now when that means another base or layer than they wear, or one they wear
+	// leaving other items off on its row now, as WearFor does (its Unequip weapons too, a new
+	// member's dressing from the Default); a Default with no outfit leaves a new member in their
+	// own clothes. Nothing for an actor assigned by hand. Returns whether they were redressed.
 	// Contract: game thread; no preview is on; the caller checked they can be dressed (an adult
 	// humanoid NPC, alive, their 3D loaded).
 	bool DressMember(RE::Actor& a_actor, std::vector<std::string> a_groups, const OutfitRows::Rows& a_rows);
@@ -223,8 +223,8 @@ namespace Assignments
 	// What WearFor would put on someone with rows `a_rows` for the situations that apply to them
 	// now (Situations::Evaluate): the base's row and outfit, and the layer's. A random row draws
 	// here and the draw is recorded nowhere; a situation's base with no item loaded gives way to
-	// the Default's. No item is left off. Nothing is dressed or written: Live Preview on the actor
-	// in view as a group's member (docs/target-switching.md §6).
+	// the Default's. Nothing is dressed or written: Live Preview on the actor in view as a group's
+	// member (docs/target-switching.md §6).
 	struct Wearing
 	{
 		Situations::Situation                row = Situations::Situation::kDefault;  // the base's row
@@ -243,8 +243,10 @@ namespace Assignments
 	// The armor `a_wearing` puts on them: the base's items the layer leaves uncovered and the
 	// layer's, or the layer over their own clothes, or over nothing for Nothing
 	// (OutfitRows::kNothing); empty for their own clothes alone, or for Nothing with no layer.
+	// Each outfit leaves off the items it leaves off on its row of `a_rows`, the rows WouldPick
+	// read.
 	// Contract: game thread; with no preview on them, which their own clothes are read without.
-	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing);
+	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing, const OutfitRows::Rows& a_rows);
 
 	// The actors the situation poll watches: those with a situation row holding an outfit,
 	// those still wearing one whose row ForgetOutfit cleared, whom their next dressing takes

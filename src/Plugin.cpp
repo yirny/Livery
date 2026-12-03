@@ -1322,8 +1322,9 @@ namespace
 	// (LeaveTarget).
 	std::optional<CaptureWindow::ActorSummary> g_memberSummary;
 
-	// The outfits of a member's preview as their items stood when it began: a change to them
-	// (the Wardrobe page's Save) shows as a change of what the member would wear.
+	// The outfits of a member's preview as their items stood when it began, less those their rows
+	// leave off: a change to them (the Wardrobe page's Save, an item left off) shows as a change
+	// of what the member would wear.
 	struct MemberOutfits
 	{
 		std::vector<RE::TESObjectARMO*> base;
@@ -1348,6 +1349,9 @@ namespace
 		std::optional<Situations::Situation> reroll;
 		// The row and the outfit GiveGroupRow gave it, until FollowMemberPreview shows it.
 		std::optional<std::pair<Situations::Situation, std::uint32_t>> given;
+		// The Dress page's ticks just left items off on the group's rows (AttachGroupTicks): the
+		// preview and the ticks, which show those items already, stay as they are.
+		bool keepTicks = false;
 	};
 	std::optional<MemberPreview> g_memberPreview;
 
@@ -1610,21 +1614,22 @@ namespace
 
 	// Gives window row `row` (RowSituation) of group `key` library outfit `outfit`
 	// (docs/target-switching.md §7) as the Wardrobe page's Apply gives an actor's
-	// (OutfitRows::Give): the Default, or the situation the preview on the actor in view wears
-	// another outfit for, which the Apply popup offered. It goes to the row as the window shows it:
-	// random off, in the place of the outfit of its kind, which the popup named; random on, first
-	// on its list. Nobody is dressed here; members get copies as they are dressed, and the preview
-	// shows the outfit as that row's pick (MemberPreview::given).
+	// (OutfitRows::Give), leaving `excluded` (armor FormIDs) off there, all its items worn with
+	// none: the Default, or the situation the preview on the actor in view wears another outfit
+	// for, which the Apply popup offered. It goes to the row as the window shows it: random off,
+	// in the place of the outfit of its kind, which the popup named; random on, first on its list.
+	// Nobody is dressed here; members get copies as they are dressed, and the preview shows the
+	// outfit as that row's pick (MemberPreview::given).
 	// Contract: game thread. groups.json is written first, and a refused or failed write changes
 	// no member (CLAUDE.md §2.1).
-	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row)
+	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded = {})
 	{
 		if (!Library::Find(outfit)) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
 		const auto situation = RowSituation(row);
 		auto       shown = ShownGroupRow(key, situation);
-		OutfitRows::Give(shown, outfit, {}, Library::IsLayer);
+		OutfitRows::Give(shown, outfit, excluded, Library::IsLayer);
 		if (auto error = WriteGroupRows(key, { { .situation = situation, .row = std::move(shown) } })) {
 			return error;
 		}
@@ -2233,7 +2238,7 @@ namespace
 			// The edits are saved by then: a refusal here is shown with the lists as written.
 			std::string groupError;
 			if (toGroup) {
-				groupError = GiveGroupRow(group, edit.outfit, *edit.applyRow).value_or(std::string{});
+				groupError = GiveGroupRow(group, edit.outfit, *edit.applyRow, edit.excluded).value_or(std::string{});
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -2588,15 +2593,14 @@ namespace
 
 	// The Wardrobe page's Apply while group `key` is the window's target
 	// (docs/target-switching.md §7): the library outfit goes to the group's row the window hands
-	// over, the Default or the situation its popup offered (GiveGroupRow), and the window, still
-	// open, shows the rows as written. Nothing moves from the player's inventory. The window
-	// hands a group only a library outfit, with no item left off (the Wardrobe page shows no
-	// ticks on one).
+	// over, the Default or the situation its popup offered, leaving the items unticked in its list
+	// off there (GiveGroupRow), and the window, still open, shows the rows as written. Nothing
+	// moves from the player's inventory.
 	// Contract: game thread; after AttachManage, which sets no Apply for a group.
 	void AttachGroupApply(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
 	{
-		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>&) {
-			if (const auto error = GiveGroupRow(key, outfit, row)) {
+		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded) {
+			if (const auto error = GiveGroupRow(key, outfit, row, excluded)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -2607,10 +2611,11 @@ namespace
 	// The Dress page's Update while a group is the window's target: the library outfit the
 	// preview shows (Request::wornOutfit) takes the ticks less the layer's, after the popup that
 	// names it (CLAUDE.md §2.1). The write comes first, and a refused or failed one changes
-	// nothing. No row changes and no item is left off for the group: the ticks dress nobody. The
-	// group's members with the outfit on a row wear it as saved from their next dressing, which
-	// the poll runs once the window is closed (Assignments::MarkPending), and the preview on the
-	// actor in view follows the outfit as written (CurrentOutfitList).
+	// nothing. No row changes and no item is left off here (the ticks dress nobody). The group's
+	// members with the outfit on a row wear it as saved from their next dressing, which the poll
+	// runs once the window is closed (Assignments::MarkPending), and the preview on the actor in
+	// view follows the outfit as written (CurrentOutfitList), its layer's items ticked as the row
+	// leaves them.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachGroupUpdate(CaptureWindow::Request& request, const std::vector<RE::TESObjectARMO*>& armors)
 	{
@@ -2623,6 +2628,70 @@ namespace
 				if (const auto groups = Assignments::MemberGroups(use.actor); groups && !groups->empty()) {
 					Assignments::MarkPending(use.actor);
 				}
+			}
+			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
+		};
+	}
+
+	// The Dress page's ticks while group `key` is the window's target, handed over as the window
+	// leaves the Dress page for a tab, closes or turns to another target (docs/realtime-dress.md):
+	// the items of the outfit and the layer the preview shows (GroupTicks::outfit, layer) left
+	// unticked are left off on the group's rows they are shown for, as an actor's ticks leave them
+	// (OutfitRows::ExcludedByTicks: nothing for an outfit with none of its items ticked); the other
+	// ticks give the group nothing. groups.json is written only for a change, first, and a refused
+	// or failed write changes nothing; the members are judged again once the window closes
+	// (GroupMembers::OnGroupsChanged). The window, still open, shows the rows as written, the
+	// preview and the ticks staying as they are (MemberPreview::keepTicks); one leaving the group
+	// gets no list, and a refusal goes to the log.
+	// Contract: game thread; `armors` matches request.pieces index for index. Queued before the
+	// close or the switch, so g_memberPreview is still the group's.
+	void AttachGroupTicks(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		request.onGroupTicks = [key, armors](const CaptureWindow::GroupTicks& ticks) {
+			const auto                          ticked = PickPieces(armors, ticks.pieces);
+			const auto                          armorOf = [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); };
+			const auto                          slotsOf = [](const RE::TESObjectARMO* a_piece) { return a_piece->GetSlotMask().underlying(); };
+			std::vector<CaptureWindow::RowEdit> edits;
+			const auto                          leaveOff = [&](Situations::Situation situation, std::uint32_t outfit) {
+				const auto* stored = outfit != 0 ? Library::Find(outfit) : nullptr;
+				if (!stored) {
+					return;  // none, Nothing, or gone from the library
+				}
+				auto found = std::ranges::find(edits, situation, &CaptureWindow::RowEdit::situation);
+				if (found == edits.end()) {
+					edits.push_back({ .situation = situation, .row = ShownGroupRow(key, situation) });  // the base and the layer may share it
+					found = std::prev(edits.end());
+				}
+				auto& row = found->row;
+				if (std::ranges::find(row.outfits, outfit) == row.outfits.end()) {
+					return;  // SetExcluded's contract: the outfit is on the row
+				}
+				if (auto excluded = OutfitRows::ExcludedByTicks(Library::LoadedPieces(*stored), OutfitRows::ExcludedOf(row, outfit), ticked, armorOf, slotsOf)) {
+					OutfitRows::SetExcluded(row, outfit, std::move(*excluded));
+				}
+			};
+			leaveOff(ticks.row, ticks.outfit);
+			if (ticks.layerRow) {
+				leaveOff(*ticks.layerRow, ticks.layer);
+			}
+			std::erase_if(edits, [&key](const CaptureWindow::RowEdit& a_edit) { return a_edit.row == ShownGroupRow(key, a_edit.situation); });
+			if (edits.empty()) {
+				return;
+			}
+			if (const auto error = WriteGroupRows(key, edits)) {
+				if (ticks.leaving) {
+					logger::warn("The items left off by the Dress page's ticks were not saved for the group {}: {}", key, *error);
+				} else {
+					CaptureWindow::SetError(*error);
+				}
+				return;
+			}
+			logger::info("Saved the items left off by the Dress page's ticks on the rows of the group {} in groups.json.", key);
+			if (ticks.leaving) {
+				return;
+			}
+			if (g_memberPreview) {
+				g_memberPreview->keepTicks = true;
 			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
 		};
@@ -3102,21 +3171,27 @@ namespace
 		return GroupMerge::Merge(GroupStore::Table().rows, { key }, OutfitRows::Rows{}, rowOf, Library::IsLayer, InLibrary);
 	}
 
-	// The items of `wearing`'s outfits now (g_memberPreview).
-	MemberOutfits MemberOutfitsOf(const Assignments::Wearing& wearing)
+	// The items of `wearing`'s outfits now, less those they leave off on their rows of `rows`
+	// (g_memberPreview).
+	MemberOutfits MemberOutfitsOf(const Assignments::Wearing& wearing, const OutfitRows::Rows& rows)
 	{
+		const auto worn = [&rows](const Library::Outfit* outfit, std::optional<Situations::Situation> row) {
+			if (!outfit || !row) {
+				return std::vector<RE::TESObjectARMO*>{};
+			}
+			return OutfitRows::WornPieces(Library::LoadedPieces(*outfit), OutfitRows::ExcludedOf(rows[OutfitRows::RowOf(*row)], outfit->id),
+				[](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		};
 		const auto* base = wearing.outfit != 0 ? Library::Find(wearing.outfit) : nullptr;
 		const auto* layer = wearing.layer != 0 ? Library::Find(wearing.layer) : nullptr;
-		return { .base = base ? Library::LoadedPieces(*base) : std::vector<RE::TESObjectARMO*>{},
-			.layer = layer ? Library::LoadedPieces(*layer) : std::vector<RE::TESObjectARMO*>{},
-			.keepBeneath = layer && layer->keepBeneath };
+		return { .base = worn(base, wearing.row), .layer = worn(layer, wearing.layerRow), .keepBeneath = layer && layer->keepBeneath };
 	}
 
 	// Whether `wearing` dresses a member: an item of a loaded plugin in its base or its layer, or
 	// Nothing, which shows them with no item on; else they keep their own clothes.
 	bool DressesMember(const Assignments::Wearing& wearing)
 	{
-		const auto outfits = MemberOutfitsOf(wearing);
+		const auto outfits = MemberOutfitsOf(wearing, OutfitRows::Rows{});  // an item left off never leaves none (OutfitRows::WornPieces)
 		return wearing.outfit == OutfitRows::kNothing || !outfits.base.empty() || !outfits.layer.empty();
 	}
 
@@ -3152,37 +3227,32 @@ namespace
 	}
 
 	// The actor in view as group `key`'s member dressed in `wearing` (Assignments::WouldPick on
-	// MemberRows): the outfits' items ticked under their headings, with the outfits and their rows
-	// as an actor's pieces name what they wear, and the rest of their armor as InViewPieces lists
-	// it, the summary as MemberSummaryOf's; when the group gives them nothing to wear now (their
-	// own clothes), their armor as they wear it. Nothing shows them with no item on.
+	// `rows`, MemberRows): the outfits' items ticked under their headings, those their rows leave
+	// off or the layer leaves beneath it unticked there, as an actor's Dress page lists them
+	// (UnwornOutfitGroup), with the outfits and their rows as an actor's pieces name what they
+	// wear, and the rest of their armor as InViewPieces lists it, the summary as MemberSummaryOf's;
+	// when the group gives them nothing to wear now (their own clothes), their armor as they wear
+	// it. Nothing shows them with no item on.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; read
 	// with no preview on them.
 	MemberView MemberViewOf(RE::Actor& shown, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered,
-		const Assignments::Wearing& wearing)
+		const Assignments::Wearing& wearing, const OutfitRows::Rows& rows)
 	{
-		using Group = CaptureWindow::PieceGroup;
 		MemberView view{ .pieces = InViewPieces(shown, armors, offered), .summary = MemberSummaryOf(shown, key, wearing) };
 		if (!DressesMember(wearing)) {
 			return view;
 		}
 		const auto* base = wearing.outfit != 0 ? Library::Find(wearing.outfit) : nullptr;
 		const auto* layer = wearing.layer != 0 ? Library::Find(wearing.layer) : nullptr;
-		const auto  worn = Assignments::ArmorOf(shown, wearing);
-		const auto  inOutfit = [](const Library::Outfit* outfit, const RE::TESObjectARMO* armor) {
-			return outfit && std::ranges::any_of(outfit->pieces, [armor](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == armor; });
-		};
-		auto& pieces = view.pieces;
+		const auto  worn = Assignments::ArmorOf(shown, wearing, rows);
+		auto&       pieces = view.pieces;
 		pieces.ticked.clear();
 		for (std::size_t i = 0; i < armors.size(); ++i) {
-			if (std::ranges::find(worn, armors[i]) == worn.end()) {
-				continue;
+			if (const auto group = UnwornOutfitGroup(armors[i], base, layer)) {
+				pieces.groups[i] = *group;
 			}
-			pieces.ticked.push_back(i);
-			if (inOutfit(layer, armors[i])) {
-				pieces.groups[i] = Group::kLiveryLayer;
-			} else if (inOutfit(base, armors[i])) {
-				pieces.groups[i] = Group::kLiveryOutfit;
+			if (std::ranges::find(worn, armors[i]) != worn.end()) {
+				pieces.ticked.push_back(i);
 			}
 		}
 		pieces.outfitName = base ? base->name : std::string{};
@@ -3198,9 +3268,10 @@ namespace
 	// The preview on the actor in view as the window's group's member follows what the group
 	// gives them now, after a write (CurrentOutfitList) or a die's click: the picks it shows are
 	// kept while their rows keep them (Assignments::WouldPick), and while they would wear the same
-	// outfits with the same items nothing moves, so the Dress page's ticks stay; else the preview
-	// ends, shows them as dressed anew and returns their pieces for the window. The lines under
-	// the group's name follow either way (an outfit renamed).
+	// outfits with the same items nothing moves, so the Dress page's ticks stay, as they do after
+	// a write of those ticks' items left off (MemberPreview::keepTicks); else the preview ends,
+	// shows them as dressed anew and returns their pieces for the window. The lines under the
+	// group's name follow either way (an outfit renamed).
 	// Contract: game thread, a group as the window's target; `armors` matches the window's
 	// Request::pieces index for index. Writes nothing: the preview dresses through the inventory.
 	std::optional<CaptureWindow::ActorPieces> FollowMemberPreview(const std::vector<RE::TESObjectARMO*>& armors)
@@ -3231,14 +3302,17 @@ namespace
 				kept.outfit = given->second;
 			}
 		}
-		const auto wearing = Assignments::WouldPick(*shown, MemberRows(g_groupTarget), &kept);
-		auto       outfits = MemberOutfitsOf(wearing);
+		const auto rows = MemberRows(g_groupTarget);
+		const auto wearing = Assignments::WouldPick(*shown, rows, &kept);
+		auto       outfits = MemberOutfitsOf(wearing, rows);
 		g_memberSummary = MemberSummaryOf(*shown, g_groupTarget, wearing);
-		if (wearing == preview.wearing && outfits == preview.outfits) {
+		const bool ticksWrote = std::exchange(preview.keepTicks, false);
+		if (wearing == preview.wearing && (outfits == preview.outfits || ticksWrote)) {
+			preview.outfits = std::move(outfits);
 			return std::nullopt;
 		}
 		OutfitPreview::End();  // their own clothes are read with it off (MemberViewOf)
-		auto view = MemberViewOf(*shown, g_groupTarget, armors, preview.offered, wearing);
+		auto view = MemberViewOf(*shown, g_groupTarget, armors, preview.offered, wearing, rows);
 		if (const auto reason = OutfitPreview::Begin(*shown, PickPieces(armors, view.pieces.ticked)); !reason.empty()) {
 			CaptureWindow::RefusePreview(reason);
 		}
@@ -3259,8 +3333,10 @@ namespace
 	// written for it: the preview dresses through the inventory only, and a random row's draw is
 	// kept for the window alone. Create and Apply and the Wardrobe page's Apply give the group's
 	// Default, or the situation the preview wears another outfit for after Yes on their popup
-	// (AttachGroupApply, AttachSave, AttachManage), Restore is hidden. The camera and the movement
-	// hold stay on the actor in view; nobody is dressed for good and nothing moves.
+	// (AttachGroupApply, AttachSave, AttachManage), and the Dress page's ticks leave the items of
+	// the outfits shown off on their rows as the page is left (AttachGroupTicks); Restore is
+	// hidden. The camera and the movement hold stay on the actor in view; nobody is dressed for
+	// good and nothing moves.
 	// Contract: game thread, the window open; `a_entry` is a group not removed.
 	void OpenGroupWindow(const GroupTable::Entry& a_entry, RE::PlayerCharacter& player, bool previewOn)
 	{
@@ -3294,8 +3370,9 @@ namespace
 			request.chests = ExistingChests(armors, request.pieces);
 		}
 		// The pieces as the preview shows them; read before AttachPreview begins it on the ticks.
-		const auto wearing = Assignments::WouldPick(shown, MemberRows(a_entry.key), nullptr);
-		auto       view = MemberViewOf(shown, a_entry.key, armors, offered, wearing);
+		const auto rows = MemberRows(a_entry.key);
+		const auto wearing = Assignments::WouldPick(shown, rows, nullptr);
+		auto       view = MemberViewOf(shown, a_entry.key, armors, offered, wearing, rows);
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 			request.pieces[i].group = view.pieces.groups[i];
 			request.pieces[i].selected = std::ranges::binary_search(view.pieces.ticked, i);
@@ -3316,11 +3393,12 @@ namespace
 		if (request.previewNote.empty()) {
 			g_memberSummary = std::move(view.summary);
 			request.actorSummary = *g_memberSummary;
-			g_memberPreview = MemberPreview{ .shown = shown.GetHandle(), .offered = offered, .wearing = wearing, .outfits = MemberOutfitsOf(wearing) };
+			g_memberPreview = MemberPreview{ .shown = shown.GetHandle(), .offered = offered, .wearing = wearing, .outfits = MemberOutfitsOf(wearing, rows) };
 		}
 		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachGroupUpdate(request, armors);
+		AttachGroupTicks(request, a_entry.key, armors);
 		AttachGroupClear(request, a_entry.key, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
 		AttachGroupRows(request, a_entry.key, armors);

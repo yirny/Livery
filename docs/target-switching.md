@@ -145,8 +145,11 @@ window gets no camera input, as at Open. Game thread.
   in view now, as a member's dressing reads them (`Assignments::WouldPick`): a situation the
   group has no outfit for is passed over, the layer is chosen by the same rule, and a random
   row draws once for the preview. The draw is kept while the window shows the group and
-  recorded nowhere; that row's die on the Situations page draws it anew. The Dress page ticks
-  those items under the outfit's heading and the layer's, their other worn items unticked.
+  recorded nowhere; that row's die on the Situations page draws it anew. Each outfit leaves off
+  the items it leaves off on the group's row (`Assignments::ArmorOf` with the merged rows). The
+  Dress page ticks those items under the outfit's heading and the layer's, the outfits' other
+  items unticked under them (`UnwornOutfitGroup`, as on an actor), their other worn items
+  unticked.
 - Under a group's name, `Previewing on #{Name}` (the actor in view), then `Wearing A for
   Town.` (`Wearing A as Default.`; `B over A` with a layer), or why the group gives them
   nothing: `This group has no outfits yet.`, `#{Outfit}'s items are from plugins that are not
@@ -156,8 +159,9 @@ window gets no camera input, as at Open. Game thread.
   save, an Apply, the Dress page's Update, Clear Group Outfits, an outfit saved or removed):
   its picks stay while their rows keep them, an outfit an Apply gave a row is shown as that
   row's pick, and while the actor would wear the same items nothing moves, so the Dress page's
-  ticks stay (`FollowMemberPreview` in `src/Plugin.cpp`). The ticks dress nobody on a group
-  (§7).
+  ticks stay (`FollowMemberPreview` in `src/Plugin.cpp`), as they do after the Dress page's own
+  ticks left items off on the rows (`MemberPreview::keepTicks`). The ticks dress nobody on a
+  group (§7).
 - Nothing the preview does reaches the target or the actor in view's rows.
 
 ## 7. Dress page on a far actor or a group
@@ -167,7 +171,7 @@ window gets no camera input, as at Open. Game thread.
 | Near actor | as today | dress them (docs/realtime-dress.md) |
 | Far, 3D loaded | theirs, as today | as a near actor's; only the camera stays |
 | Far, without 3D (in memory) | theirs, as dressed for the Default | written for the Default, worn at their 3D load |
-| Group | the actor in view's and the player's | dress nobody |
+| Group | the actor in view's and the player's | dress nobody; the outfits' items unticked are left off on the group's rows |
 
 - "Theirs, as dressed for the Default": as a near actor's list would be after a dressing for
   the Default alone, worked out without dressing them (`Assignments::AtDefaultOf`, read again
@@ -210,9 +214,16 @@ window gets no camera input, as at Open. Game thread.
   at that dressing. Nothing moves from the player's inventory (docs/ui-redesign.md §3); those
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
-- Group: a group's row holds outfit ids only. The Dress page's ticks give it nothing; Exit
-  or a switch with them changed asks `Discard your changes?`, naming the group under it and
-  how to give it the changes (docs/ui-redesign.md §1). Its Update, shown while the preview
+- Group: a group's row holds outfit ids, with the items each leaves off (docs/npc-groups.md
+  §4). As the window leaves the Dress page for a tab, closes or turns to another target, the
+  ticks of the outfit and the layer the preview shows go to the group's rows they are shown
+  for (`Request::onGroupTicks`, `AttachGroupTicks`): their unticked items are left off there,
+  as an actor's ticks leave them (`OutfitRows::ExcludedByTicks`; nothing for an outfit with
+  none of its items ticked), `groups.json` written only for a change. Its other ticks give it
+  nothing; Exit or a switch with those changed asks `Discard your changes?`, naming the group
+  under it and how to give it the changes, and lists those changes alone
+  (`UnappliedTicks`, docs/ui-redesign.md §1); the outfits' ticks go to the rows either way.
+  A refused write is shown on the page left for a tab and logged on a close or a switch. Its Update, shown while the preview
   wears a library outfit, updates that outfit with the ticks less the layer's after the same
   popup as on an actor (`Library::Update`): no row changes, the preview follows the outfit as
   written, and the group's members wearing it are dressed anew once the window is closed
@@ -222,7 +233,8 @@ window gets no camera input, as at Open. Game thread.
   Default?`, the title naming the group), or, while the preview wears another outfit for a
   situation, that situation's row after Yes on the popup an actor gets (`#{Name} is wearing B
   for Town.`, naming the actor in view; Apply as Default gives the Default). The Wardrobe
-  page's item list has no ticks (a group's row leaves no item off).
+  page's Apply leaves the items unticked in its list off on that row, and an outfit's details
+  opened from a row on the Situations page tick its items for that row, as on an actor.
   Nothing moves from the player's inventory; members get copies as they are dressed. The write
   to `groups.json` comes first, and a refused or failed one changes no member; a Create and
   Apply or a Save and Apply the group cannot take (groups.json unreadable, the group gone) is

@@ -3,7 +3,8 @@
 // FILE MAP
 //   Constants - file location, the refusal for a file that could not be read
 //   State     - the table as read, whether the file may be written
-//   Forms     - the FormIDs of the groups' factions and races in this game's load order
+//   Forms     - the FormIDs of the groups' factions, races and items left off in this game's load
+//               order, and the items the window leaves off as the file keeps them
 //   File      - the checked write that every change goes through
 //   API       - Load / WasLoaded / Table / HostileFactions; Create / Duplicate / Apply / Remove /
 //               RestorePresets / CheckRows / SetRows / ClearRows / ForgetOutfit
@@ -20,8 +21,10 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace
 {
@@ -54,7 +57,9 @@ namespace
 	// --- Forms ----------------------------------------------------------------
 
 	// Gives every faction and race of the groups' conditions its FormID in this game's load order
-	// (GroupRules::Form::formID). Returns how many have none: their plugin is not loaded.
+	// (GroupRules::Form::formID), and every row the FormIDs of the items it leaves off
+	// (OutfitRows::Row::excluded) whose plugins are loaded. Returns how many factions and races
+	// have none: their plugin is not loaded.
 	// Contract: game thread, after kDataLoaded.
 	std::size_t ResolveForms(GroupTable::Table& a_table)
 	{
@@ -67,7 +72,59 @@ namespace
 				}
 			}
 		}
+		for (auto& stored : a_table.rows) {
+			stored.row.excluded.clear();
+			for (const auto& refs : stored.excludedRefs) {
+				std::vector<std::uint32_t> armor;
+				for (const auto& piece : refs.pieces) {
+					if (const auto id = PieceFile::FormIDOf(piece); id != 0) {
+						armor.push_back(id);
+					}
+				}
+				OutfitRows::SetExcluded(stored.row, refs.outfit, std::move(armor));  // on the list: Parse and SetRows see to it
+			}
+		}
 		return unloaded;
+	}
+
+	// The items `a_row` leaves off (OutfitRows::Row::excluded) as groups.json keeps them
+	// (GroupTable::ExcludedRefs), in ascending outfit order: each armor by the item `a_before`
+	// (the row as the file has it, or nullptr) holds for it, else by its form; then, for each
+	// outfit still on the row, `a_before`'s items whose plugin is not loaded, which the window
+	// could not show. An armor neither names (no such form) is dropped.
+	// Contract: game thread, after kDataLoaded.
+	std::vector<GroupTable::ExcludedRefs> RefsOf(const OutfitRows::Row& a_row, const GroupTable::StoredRow* a_before)
+	{
+		std::vector<GroupTable::ExcludedRefs> refs;
+		for (const auto outfit : a_row.outfits) {
+			const GroupTable::ExcludedRefs* held = nullptr;
+			if (a_before) {
+				const auto found = std::ranges::find(a_before->excludedRefs, outfit, &GroupTable::ExcludedRefs::outfit);
+				held = found != a_before->excludedRefs.end() ? &*found : nullptr;
+			}
+			GroupTable::ExcludedRefs given{ .outfit = outfit };
+			for (const auto armor : OutfitRows::ExcludedOf(a_row, outfit)) {
+				if (held) {
+					const auto same = std::ranges::find_if(held->pieces, [armor](const PieceFile::PieceRef& a_piece) { return PieceFile::FormIDOf(a_piece) == armor; });
+					if (same != held->pieces.end()) {
+						given.pieces.push_back(*same);
+						continue;
+					}
+				}
+				std::vector<PieceFile::PieceRef> made;
+				if (auto* form = RE::TESForm::LookupByID<RE::TESObjectARMO>(armor); form && !PieceFile::ToPieces({ form }, made) && !made.empty()) {
+					given.pieces.push_back(std::move(made.front()));
+				}
+			}
+			if (held) {
+				std::ranges::copy_if(held->pieces, std::back_inserter(given.pieces), [](const PieceFile::PieceRef& a_piece) { return PieceFile::FormIDOf(a_piece) == 0; });
+			}
+			if (!given.pieces.empty()) {
+				refs.push_back(std::move(given));
+			}
+		}
+		std::ranges::sort(refs, {}, &GroupTable::ExcludedRefs::outfit);
+		return refs;
 	}
 
 	// Contract: as ResolveForms.
@@ -253,8 +310,13 @@ namespace GroupStore
 		if (auto refusal = CheckRows(a_key)) {
 			return refusal;
 		}
+		std::vector<GroupTable::StoredRow> rows(a_rows.begin(), a_rows.end());
+		for (auto& given : rows) {
+			const auto before = std::ranges::find_if(g_table.rows, [&](const GroupTable::StoredRow& a_row) { return a_row.group == a_key && a_row.situation == given.situation; });
+			given.excludedRefs = RefsOf(given.row, before != g_table.rows.end() ? &*before : nullptr);
+		}
 		auto table = g_table;
-		GroupTable::SetRows(table, a_key, a_rows);  // cannot refuse: CheckRows found the group
+		GroupTable::SetRows(table, a_key, rows);  // cannot refuse: CheckRows found the group
 		return Commit(std::move(table));
 	}
 

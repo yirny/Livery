@@ -22,7 +22,8 @@ namespace GroupMerge
 	{
 		// Gives `a_merged` the outfits of one kind (`a_layer`) of `a_source`, when it has any:
 		// with random off the first one at the default chance, with random on all of them with
-		// their chances. Returns whether it had one.
+		// their chances; each leaves off the items it leaves off on `a_source`. Returns whether it
+		// had one.
 		template <class IsLayer>
 		bool GiveKind(OutfitRows::Row& a_merged, const OutfitRows::Row& a_source, bool a_layer, IsLayer&& a_isLayer)
 		{
@@ -32,6 +33,7 @@ namespace GroupMerge
 					continue;
 				}
 				a_merged.outfits.push_back(outfit);
+				OutfitRows::SetExcluded(a_merged, outfit, OutfitRows::ExcludedOf(a_source, outfit));
 				given = true;
 				if (!a_source.random) {
 					break;
@@ -54,12 +56,13 @@ namespace GroupMerge
 	// The rows of someone who fits the groups `a_fitting` (their keys, in the list's order top to
 	// bottom), from the groups' stored rows `a_rows`. For each row, the lowest group holding a base
 	// there gives its base and the lowest holding a layer its layer, each kind's outfits with
-	// their chances. A merged row is random when a row that gave it a kind is; a kind from a row
+	// their chances and the items they leave off there (OutfitRows::Row::excluded, as GroupStore
+	// read them). A merged row is random when a row that gave it a kind is; a kind from a row
 	// with random off is then its one outfit at the default chance, so it is always worn. With
 	// random off the row wears the first base and the first layer; with random on it keeps the
 	// picks of `a_previous` (the member's rows before) while they are still on its list. Outfits
 	// `a_inLibrary` rejects are left out (OutfitRows::WithoutGone), and so are rows whose
-	// situation `a_rowOf(key)` (the row's index, or nullopt) does not know. No item is left off.
+	// situation `a_rowOf(key)` (the row's index, or nullopt) does not know.
 	template <class RowOf, class IsLayer, class InLibrary>
 	OutfitRows::Rows Merge(const std::vector<GroupTable::StoredRow>& a_rows, const std::vector<std::string>& a_fitting, const OutfitRows::Rows& a_previous,
 		RowOf&& a_rowOf, IsLayer&& a_isLayer, InLibrary&& a_inLibrary)

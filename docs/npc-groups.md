@@ -15,9 +15,9 @@ situation registry) and layer outfits (docs/design.md §7 Layers).
 ## 1. Scope
 
 - In: non-unique NPCs (bandits, guards) as well as unique ones; conditions Faction, Sex, Race,
-  Level; presets; the Groups tab; a group's outfit rows edited on the Situations page.
-- Not in the first version: items left off per row (`OutfitRows::Exclusion`) for a group's rows;
-  what a corpse's loot becomes; any limit on what enemies may wear; factions a mod adds, beyond
+  Level; presets; the Groups tab; a group's outfit rows edited on the Situations page, with the
+  items each outfit leaves off there (`OutfitRows::Exclusion`, §4).
+- Not in the first version: what a corpse's loot becomes; any limit on what enemies may wear; factions a mod adds, beyond
   what the picker reads from the window's NPC; a faction whose hostility changes in play.
 - Choosing another NPC, or a group, as the window's target: docs/target-switching.md.
 
@@ -69,7 +69,7 @@ polled.
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "nextKey": 2,
   "groups": [
     {
@@ -92,7 +92,10 @@ polled.
   ],
   "rows": {
     "user:1": {
-      "Default": { "outfits": [12], "random": false },
+      "Default": {
+        "outfits": [12], "random": false,
+        "excluded": { "12": [{ "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" }] }
+      },
       "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } }
     }
   }
@@ -108,11 +111,17 @@ polled.
   (docs/situation-management-ui.md §1; the object left out when there are none). No `chosen` or
   `chosenLayer` is stored: with random off the row wears the first base and the first layer on
   its list (as `OutfitRows::SetRandom` sets them when random turns off), and the group's edits
-  keep at most one of each there; with random on each member keeps their own picks. Items left
-  off are not stored (§1). An outfit id the library no longer has stays in the file, as a
-  co-save row keeps it, so restoring outfits.json brings it back; the merge reads the rows
-  through `OutfitRows::WithoutGone`. A situation key the registry does not know is kept and
-  written back.
+  keep at most one of each there; with random on each member keeps their own picks.
+  `excluded` holds the items an outfit leaves off on the row, by outfit id, each item as a
+  piece (`PieceFile::PieceRef`, plugin and FormID within it; `GroupTable::ExcludedRefs`), the
+  object left out when there are none. `GroupStore` reads their FormIDs in this game's load
+  order into the row (`OutfitRows::Row::excluded`) at load and after each write; an item whose
+  plugin is not loaded stays in the file and is written back while its outfit stays on the
+  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). A version 1
+  file, which has no `excluded`, is read; every write is version 2. An outfit id the library
+  no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json brings
+  it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key the
+  registry does not know is kept and written back.
 - A group's name is unique among the groups not removed, as stored or as shown (ASCII case
   ignored). A preset not renamed is stored under its key and shown in the chosen language
   (`GroupTable::DisplayName`, `StoredName`), as situations.json keeps a preset situation's. A
@@ -131,11 +140,14 @@ polled.
   user's edits (the selected group's name and conditions, the order dragged in the list; one
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
-  Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
-  group is its target, Create and Apply and the Wardrobe page's Apply
+  Presets' popup, the Situations page's save of the rows the user dragged outfits onto, or of
+  the ticks of an outfit's details opened from a row, while a group is its target, Create and
+  Apply and the Wardrobe page's Apply (with the items unticked in its list left off)
   while a group is its target (the group's Default, or the situation its preview wears another
-  outfit for; docs/target-switching.md §7), and the Dress page's Clear Group Outfits on that
-  target (every row of the group). Nothing else writes the file.
+  outfit for; docs/target-switching.md §7), the Dress page's ticks on that target as the page is
+  left (the items of the outfit and the layer its preview shows left off on their rows), and
+  the Dress page's Clear Group Outfits on that target (every row of the group). Nothing else
+  writes the file.
 
 ## 5. Who fits
 
@@ -196,7 +208,10 @@ situation poll, the locks, the death release and the trade filter treat it as an
 message tells of a member's dressings; the log does.
 
 - Rows changed (§4's last writer): every member of that group has the rows merged anew; the
-  poll redresses those in memory, one per second.
+  poll redresses those in memory, one per second. The merged rows carry the items each outfit
+  leaves off on the row of the group that gave it (`GroupMerge::Merge`), so a member is dressed
+  as an actor with those rows would be; one whose worn base or layer leaves other items off now
+  is dressed again in it (`Assignments::DressMember`).
 - Outfit removed from the library (the Wardrobe page's Remove): `Assignments::ForgetOutfit`
   gives a member no pieces for their Default, and the members wearing it, as their Default
   too, are redressed at the window's close. Then, and after an outfit's layer flag changed
@@ -338,9 +353,11 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
   the group's (§4), through a handler of its own; a random row's die is no button (each member
-  picks their own), an outfit's details opened from a row and the Wardrobe page's items have no
-  ticks (§1), there is no note on the Default's own items, and the texts that name the NPC name
-  the group (the Apply popup's question for the Default says `this group`). Create and Apply
+  picks their own), there is no note on the Default's own items, and the texts that name the
+  NPC name the group (the Apply popup's question for the Default says `this group`). The items
+  an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
+  details opened from a row, by the Wardrobe page's Apply with its ticks, and by the Dress
+  page's ticks (docs/target-switching.md §7). Create and Apply
   and the Wardrobe page's Apply give the group's Default, or the situation its preview wears
   another outfit for (§4); the Dress page's ticks dress nobody, its Update updates the outfit
   the preview wears, and Clear Group Outfits takes every outfit off the group's rows. A group is
@@ -490,13 +507,17 @@ Each step is a branch from `main`, built, checked and merged before the next.
      the group's window: the actor in view's items, Preview on #{Name}, the Situations page
      showing and saving the group's rows.
    - 7b. Done: Apply, Create and Apply and the Wardrobe page's Apply give the group's Default
-     (docs/target-switching.md §7); the Wardrobe page's items have no ticks on a group.
+     (docs/target-switching.md §7).
      Checked: the Wardrobe page's Apply, the Dress page's Apply (a matching outfit, its popup,
      the Save page for no match), Create and Apply, the members dressed after the close.
 8. Done: docs/design.md and CLAUDE.md §2.1's `groups.json` rules. The README and the Nexus
    page are written with the release that ships groups.
 9. Built, in-game check open: the Groups tab in two columns (§9): the editor in the right
    column in place of a popup, its edits saved as they are made, `Dress` and `Set Situations`.
+10. Built, in-game check open: the items an outfit leaves off on a group's rows (§4
+    `excluded`, `groups.json` version 2): set by the Situations page's outfit details, the
+    Wardrobe page's Apply and the Dress page's ticks on a group target, carried to the members
+    by the merge (§6) and shown by the group's preview.
 
 Checked in game 2026-11-28, from a debug log on a branch that is not merged
 (`debug/group-checks`):

@@ -31,10 +31,11 @@
 //                  ticks dress an actor (onDressTicks, onDressCommit as the page is left),
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
 //                  (Missing items first for an outfit holding items that are not loaded,
-//                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks give
-//                  nothing, Update updates the outfit its preview shows, Clear Group Outfits
-//                  (in Restore Outfit's place) hands over to onClearGroup, and leaving the ticks
-//                  changed asks to discard them
+//                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks of the
+//                  outfits its preview shows leave their items off on its rows as the page is
+//                  left (onGroupTicks), Update updates the outfit its preview shows, Clear Group
+//                  Outfits (in Restore Outfit's place) hands over to onClearGroup, and leaving
+//                  its other ticks changed asks to discard them
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
@@ -656,13 +657,66 @@ namespace CaptureWindow::Internal
 		return TickedPieces(a_state).size();
 	}
 
-	// Whether a group target's Dress page ticks, which give the group nothing
-	// (docs/realtime-dress.md), changed from those shown (State::appliedTicks): Exit or a
-	// switch of the target asks to discard them first then, from any page. Never for an actor,
-	// whose ticks go on as the window leaves them (Request::onDressTicks).
+	// The Dress page's ticks changed since they were shown (State::appliedTicks) that give a group
+	// target nothing (docs/realtime-dress.md): all but those of the outfit and the layer its
+	// preview shows (PieceGroup::kLiveryOutfit, kLiveryLayer), which go on its rows as left off as
+	// the page is left (Request::onGroupTicks) while an item under that heading stays ticked
+	// (OutfitRows::ExcludedByTicks writes nothing for none).
+	struct TickChanges
+	{
+		std::vector<std::size_t> removed;  // unticked since, ascending
+		std::vector<std::size_t> added;    // ticked since, ascending
+	};
+
+	TickChanges UnappliedTicks(const State& a_state)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto  ticked = TickedPieces(a_state);  // ascending, as appliedTicks
+		const auto& pieces = a_state.request.pieces;
+		const auto  keeps = [&](Group a_group) { return std::ranges::any_of(ticked, [&](std::size_t a_piece) { return pieces[a_piece].group == a_group; }); };
+		const bool  outfitKept = keeps(Group::kLiveryOutfit);
+		const bool  layerKept = keeps(Group::kLiveryLayer);
+		const auto  given = [&](std::size_t a_piece) {
+			const auto group = pieces[a_piece].group;
+			return (group == Group::kLiveryOutfit && outfitKept) || (group == Group::kLiveryLayer && layerKept);
+		};
+		TickChanges changes;
+		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(changes.removed));
+		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(changes.added));
+		std::erase_if(changes.removed, given);
+		std::erase_if(changes.added, given);
+		return changes;
+	}
+
+	// Whether a group target's Dress page ticks changed in a way that gives the group nothing
+	// (UnappliedTicks): Exit or a switch of the target asks to discard them first then, from any
+	// page. Never for an actor, whose ticks go on as the window leaves them
+	// (Request::onDressTicks).
 	bool HasUnappliedTicks(const State& a_state)
 	{
-		return a_state.request.groupTarget && TickedPieces(a_state) != a_state.appliedTicks;
+		if (!a_state.request.groupTarget) {
+			return false;
+		}
+		const auto changes = UnappliedTicks(a_state);
+		return !changes.removed.empty() || !changes.added.empty();
+	}
+
+	// Hands a group target's Dress page ticks to Request::onGroupTicks, with what its preview shows
+	// (`a_leaving`: the window closes or turns to another target). Every time the page is left:
+	// the handler writes only a change.
+	void HandOverGroupTicks(const State& a_state, bool a_leaving)
+	{
+		const auto& request = a_state.request;
+		if (!request.onGroupTicks) {
+			return;
+		}
+		CaptureWindow::GroupTicks ticks{ .pieces = TickedPieces(a_state),
+			.outfit = request.wornOutfit,
+			.row = request.wornFor,
+			.layer = request.wornLayer,
+			.layerRow = request.wornLayerFor,
+			.leaving = a_leaving };
+		SKSE::GetTaskInterface()->AddTask([onTicks = request.onGroupTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
 	// Hands the Dress page's ticks to Request::onDressTicks once they changed since the last
@@ -1122,6 +1176,11 @@ namespace CaptureWindow::Internal
 			a_state.leave = pending;
 			a_state.openLeave = true;
 			return;
+		}
+		// A group target's ticks go on its rows as the Dress page is left, before the close or the
+		// switch is queued (Request::onGroupTicks).
+		if (a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo || a_leave.page != Page::kCapture)) {
+			HandOverGroupTicks(a_state, a_leave.exit || a_leave.switchTo.has_value());
 		}
 		if (a_leave.exit) {
 			RequestCancel();
@@ -2456,17 +2515,13 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// What the alert would discard: the pieces unticked since the ticks were shown
-	// (State::appliedTicks) under Removed, those ticked since under Added.
+	// What the alert would discard (UnappliedTicks): the pieces unticked since the ticks were
+	// shown under Removed, those ticked since under Added.
 	void DrawTickChanges(const State& a_state)
 	{
-		const auto               ticked = TickedPieces(a_state);  // ascending, as appliedTicks
-		std::vector<std::size_t> removed;
-		std::vector<std::size_t> added;
-		std::ranges::set_difference(a_state.appliedTicks, ticked, std::back_inserter(removed));
-		std::ranges::set_difference(ticked, a_state.appliedTicks, std::back_inserter(added));
-		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
-		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+		const auto changes = UnappliedTicks(a_state);
+		DrawChangedPieces(a_state, Text::kChangesRemoved, changes.removed);
+		DrawChangedPieces(a_state, Text::kChangesAdded, changes.added);
 	}
 
 	// A line of text `a_text` with outfit `a_outfit` in it, its icon in the outfit's own colour

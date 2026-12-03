@@ -1142,17 +1142,14 @@ namespace CaptureWindow::Internal
 		Theme::PushSmallFont();
 		const float under = ImGui::GetTextLineHeightWithSpacing() + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
 		Theme::PopSmallFont();
-		// A group's rows leave no item off (Request::groupTarget): the items are listed without ticks.
-		if (DrawPieceChoices(a_state, form.pieces, a_state.request.groupTarget ? nullptr : &form.excluded, ListBottom() - under)) {
+		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
 		const auto  selected = ManagedWorn(a_state).size();
 		const auto& outfit = OutfitAt(a_state, form.outfit);
 		const auto  unloaded = outfit.unloadedPieces;
 		std::string count;
-		if (a_state.request.groupTarget) {
-			count = PieceCountText(form.pieces.size(), unloaded);  // no ticks: the items are counted, as the Situations page's details count them
-		} else if (unloaded) {
+		if (unloaded) {
 			count = Strings::Format(Text::kItemsSelectedUnloaded, selected, form.pieces.size(), unloaded);
 		} else {
 			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());

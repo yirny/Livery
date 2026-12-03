@@ -75,17 +75,20 @@ dressing itself.
   button lit on hover, with a `(?)`, shown only while Livery dresses the actor. It ends
   Livery's dressing of them. Its `(?)`: "Takes Livery's outfit off #{Name} and forgets their
   situational outfits. Items moved from your inventory stay with them."
-- On a group target the ticks dress nobody. Exit, Escape or a switch of the target (a pick in
-  the target dropdown, the Groups page's `Dress` and `Set Situations`), from any page, with the
-  ticks changed since they were shown (`HasUnappliedTicks`), first asks `Discard your
+- On a group target the ticks dress nobody. As the page is left for a tab, by Exit or Escape
+  or by a switch, the ticks of the outfit and the layer its preview shows leave their unticked
+  items off on the group's rows (docs/target-switching.md §7), while an item under that heading
+  stays ticked. Exit, Escape or a switch of the target (a pick in the target dropdown, the
+  Groups page's `Dress` and `Set Situations`), from any page, with the other ticks changed
+  since they were shown (`HasUnappliedTicks`, `UnappliedTicks`), first asks `Discard your
   changes?`, then `You are dressing the group {0}.` / `To apply your changes to the group,
   save them to the {0} and assign the outfit in {1}.` (Wardrobe and Situations, each after its
-  tab's icon), over the items unticked since under `Removed` and those ticked since under `Added`,
-  each after its icon (a heading with no item is left out): Discard Changes and Back (Escape).
-  From another page, that page's own edits are settled first (the Wardrobe page's alert, a save
-  of the Situations page, the Groups page or the chest editor), then the window turns to the
-  Dress page and asks there. A tab keeps the ticks and asks nothing; a close the game makes (a
-  load) cannot ask.
+  tab's icon), over those items unticked since under `Removed` and those ticked since under
+  `Added`, each after its icon (a heading with no item is left out): Discard Changes and Back
+  (Escape). From another page, that page's own edits are settled first (the Wardrobe page's
+  alert, a save of the Situations page, the Groups page or the chest editor), then the window
+  turns to the Dress page and asks there. A tab keeps the ticks and asks nothing; a close the
+  game makes (a load) cannot ask and gives the group nothing.
 - `Assignments::Choices` exposes the armor FormIDs of the pieces Livery has on them, which
   the headings are built from.
 
@@ -242,5 +245,6 @@ The Dress page has no Apply; docs/realtime-dress.md has the rules.
 Checks: an item unticked on a dressed NPC comes off at once and stays listed, unticked, after
 the window closes and opens again; an item added over an outfit stays until their situation
 changes; Update while a Town outfit is worn updates that outfit and they wear it at once;
-Wear puts the outfit back as saved; on a group, Exit with the ticks changed asks `Discard your
+Wear puts the outfit back as saved; on a group, an outfit's item unticked goes to the group's
+row as the page is left, and Exit with an item outside the outfits ticked asks `Discard your
 changes?` with the group named under it.

@@ -486,7 +486,8 @@ would have to be kept in step).
 - NPC groups (docs/npc-groups.md): `groups.json` beside the library (`src/GroupStore.cpp`;
   the format in `src/GroupTable.h`): every group's name, removed flag and conditions, the
   presets' and the user's, in the window's order, and the groups' outfit rows by group key
-  then situation key (§4 there). The same load and write rules as the library, each write
+  then situation key, with the items each outfit leaves off by plugin and FormID (§4 there;
+  version 2). The same load and write rules as the library, each write
   read back before it is made; loaded at `kDataLoaded` after `SituationStore::Load`, whether
   or not the `[Window] NpcGroups` setting (off by default) shows the Groups tab and lets
   groups dress. The co-save names a member's group keys (`GRPM`, §5), never a group's rows.

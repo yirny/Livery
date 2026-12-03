@@ -55,11 +55,15 @@ The Dress page has no Apply: a tick dresses the actor.
     to the Default's `EXCL`, the rest an adjustment made for that Default, which their next
     dressing wears if the Default is due with the same outfit and layer and drops otherwise.
     `AtDefaultOf` shows that adjustment. Nothing moves; Update and Wear work as on an NPC with 3D.
-  - Group: the ticks dress nobody. The Dress page has no Apply; Exit or a switch with the ticks
+  - Group: the ticks dress nobody. As the window leaves the Dress page for a tab, closes or
+    turns to another target, the unticked items of the outfit and the layer the preview shows
+    go to the group's rows they are shown for as `EXCL` does on an actor
+    (`Request::onGroupTicks`; nothing for an outfit with none of its items ticked;
+    docs/npc-groups.md §4). The Dress page has no Apply; Exit or a switch with its other ticks
     changed asks `Discard your changes?`, under it `You are dressing the group {0}.` (the group
     after the Groups tab's icon) and `To apply your changes to the group, save them to the {0}
     and assign the outfit in {1}.` (Wardrobe and Situations, each after its tab's icon), then
-    what the ticks changed. Update saves them to the outfit the preview wears; the Wardrobe
+    those changes. Update saves the ticks to the outfit the preview wears; the Wardrobe
     page's Apply and Save to Wardrobe... give the group an outfit (docs/target-switching.md §7).
 - **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour
   (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).

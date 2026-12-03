@@ -2870,9 +2870,16 @@ namespace Assignments
 		}
 		auto& assignment = FindOrAddAssignment(id);
 		assignment.groups = std::move(a_groups);
+		// The base or the layer they wear leaving other items off on its row now (a group's row
+		// edited) goes on again, as it leaves them off now.
+		const auto leftOff = [&assignment](const OutfitRows::Rows& a_from) {
+			const auto layer = assignment.layerRow ? OutfitRows::ExcludedOf(a_from[RowOf(*assignment.layerRow)], assignment.layer) : std::vector<std::uint32_t>{};
+			return std::pair{ OutfitRows::ExcludedOf(a_from[RowOf(assignment.worn)], assignment.wornOutfit), layer };
+		};
+		const bool relaid = leftOff(assignment.rows) != leftOff(a_rows);
 		assignment.rows = a_rows;
 		const auto before = assignment.worn;  // a new record's: the Default
-		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows));
+		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows), { .force = relaid });
 		if (redressed) {
 			logger::info("Dressed {:08X} as a member of {} NPC group(s) for {}: {} piece(s) on", id, assignment.groups.size(), Situations::Name(assignment.worn),
 				assignment.pieces.size());
@@ -2943,10 +2950,15 @@ namespace Assignments
 		return wearing;
 	}
 
-	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing)
+	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing, const OutfitRows::Rows& a_rows)
 	{
-		const auto base = LoadedPiecesOf(a_wearing.outfit);
-		const auto layer = LoadedPiecesOf(a_wearing.layer);
+		// Each outfit's loaded pieces less those it leaves off on its row, as ArmorFor reads them.
+		const auto worn = [&a_rows](std::uint32_t a_outfit, Situation a_row) {
+			return OutfitRows::WornPieces(LoadedPiecesOf(a_outfit), OutfitRows::ExcludedOf(a_rows[RowOf(a_row)], a_outfit),
+				[](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		};
+		const auto base = worn(a_wearing.outfit, a_wearing.row);
+		const auto layer = a_wearing.layerRow ? worn(a_wearing.layer, *a_wearing.layerRow) : std::vector<RE::TESObjectARMO*>{};
 		if (base.empty() && layer.empty()) {
 			return {};
 		}

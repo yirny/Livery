@@ -128,6 +128,29 @@ TEST_CASE("A merged row is random when a row that gave it a kind is", "[groups]"
 	CHECK(OutfitRows::ChanceOf(both, 51) == 30);
 }
 
+TEST_CASE("Each outfit given leaves off the items it leaves off on the giving row", "[groups]")
+{
+	Row everyone{ .outfits = { 1, 50 } };
+	OutfitRows::SetExcluded(everyone, 1, { 0x11 });
+	OutfitRows::SetExcluded(everyone, 50, { 0x52, 0x51 });
+	Row guards{ .outfits = { 3, 4 }, .random = true };
+	OutfitRows::SetExcluded(guards, 4, { 0x41 });
+	const std::vector<StoredRow> rows{
+		{ "Everyone", "Default", everyone },
+		{ "Guards", "Default", guards },
+	};
+
+	const auto guard = Merge(rows, { "Everyone", "Guards" })[0];
+	CHECK(guard.outfits == std::vector<std::uint32_t>{ 3, 4, 50 });
+	CHECK(OutfitRows::ExcludedOf(guard, 3).empty());
+	CHECK(OutfitRows::ExcludedOf(guard, 4) == std::vector<std::uint32_t>{ 0x41 });
+	CHECK(OutfitRows::ExcludedOf(guard, 50) == std::vector<std::uint32_t>{ 0x51, 0x52 });
+	CHECK(OutfitRows::ExcludedOf(guard, 1).empty());  // the base everyone's row gave no one
+
+	const auto commoner = Merge(rows, { "Everyone" })[0];
+	CHECK(OutfitRows::ExcludedOf(commoner, 1) == std::vector<std::uint32_t>{ 0x11 });
+}
+
 TEST_CASE("A random merged row keeps the member's picks while they are on its list", "[groups]")
 {
 	const std::vector<StoredRow> rows{ { "Guards", "Default", { .outfits = { 3, 4, 50, 51 }, .random = true } } };
