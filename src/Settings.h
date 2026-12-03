@@ -189,6 +189,10 @@ namespace Settings
 	// Safe from any thread.
 	bool ReleaseEveryoneOnLoad();
 
+	// Whether the console may open over the window ([Debug] AllowConsole, a testing aid not in the
+	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
+	bool AllowConsole();
+
 	// Whether a keyboard key going down (DirectInput scan code) is the capture hotkey:
 	// the configured key, with its modifier held when one is configured.
 	// Contract: call from the input path while handling that key's event, since the

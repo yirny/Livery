@@ -3914,13 +3914,16 @@ namespace
 	}
 
 	// The capture window's overlay (sarrai-common): Livery's menu name and asset folder, the
-	// piece icons for its rows, and the capture window behind every callback.
+	// piece icons for its rows, the console over the window only with [Debug] AllowConsole, and
+	// the capture window behind every callback.
+	// Contract: after Settings::Load, which reads AllowConsole.
 	void InstallOverlay()
 	{
 		Overlay::Install({ .menuName = "LiveryMenu",
 			.pluginName = "Livery",
 			.assetFolder = L"Data/SKSE/Plugins/Livery",
 			.defaultIconKey = std::string{ OutfitIcons::kDefaultKey },
+			.allowConsole = Settings::AllowConsole(),
 			.iconFiles = PieceIcons::FindFiles,
 			.isOpen = CaptureWindow::IsOpen,
 			.queueInput = CaptureWindow::QueueInput,
