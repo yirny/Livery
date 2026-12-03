@@ -90,6 +90,8 @@ namespace
 	constexpr auto kNotifyChangesKey = L"NotifyChanges";
 	constexpr auto kUninstallSection = L"Uninstall";
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
+	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
+	constexpr auto kAllowConsoleKey = L"AllowConsole";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -353,6 +355,7 @@ namespace
 	std::atomic<bool>          g_showNotifications{ true };
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
+	std::atomic<bool>          g_allowConsole{ false };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
 	void (*g_groupsChanged)() = nullptr;      // the same
@@ -1700,6 +1703,13 @@ namespace Settings
 		::GetPrivateProfileStringW(kUninstallSection, kReleaseEveryoneKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_releaseEveryoneOnLoad = std::wstring_view{ value } == L"1";
 		logger::info("ReleaseEveryoneOnLoad = {}", g_releaseEveryoneOnLoad.load());
+
+		// A missing key keeps the default (off); logged only when on.
+		::GetPrivateProfileStringW(kDebugSection, kAllowConsoleKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_allowConsole = std::wstring_view{ value } == L"1";
+		if (g_allowConsole) {
+			logger::info("AllowConsole = true: the console opens over the window; never save there while it is open");
+		}
 	}
 
 	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
@@ -1928,5 +1938,10 @@ namespace Settings
 	bool ReleaseEveryoneOnLoad()
 	{
 		return g_releaseEveryoneOnLoad.load();
+	}
+
+	bool AllowConsole()
+	{
+		return g_allowConsole.load();
 	}
 }
