@@ -85,6 +85,7 @@ namespace CaptureWindow::Internal
 				if (Theme::OutfitRow(chests[i].name.c_str(), a_selected == index, {}, drawn % 2 == 1, a_grip, &kChestIcon)) {
 					clicked = index;
 				}
+				ShowClippedTip();
 				ImGui::PopID();
 				++drawn;
 			}
@@ -330,6 +331,7 @@ namespace CaptureWindow::Internal
 		const Theme::RowIcon icon{ piece.icon, piece.iconColor };
 		ImGui::PushID(static_cast<int>(a_piece));
 		const bool clicked = Theme::OutfitRow(piece.name.c_str(), false, {}, a_striped, Theme::Grip::kFlush, &icon);
+		ShowClippedTip();
 		ImGui::PopID();
 		return clicked;
 	}

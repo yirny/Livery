@@ -1,0 +1,112 @@
+# Real-time Dress page
+
+The Dress page's ticks dress the actor; this is the spec of what they change and how. Other
+docs point here for the Dress page's dressing.
+
+## Behaviour
+
+The Dress page has no Apply: a tick dresses the actor.
+
+- **A row keeps its outfit.** Every loaded item of the worn outfit and layer is listed under its
+  heading, worn or not, carried or not (Plugin.cpp `UnwornOutfitGroup`), so an item left off
+  (`EXCL` included) stays in view after the ticks go on and when the window opens again; while
+  the player dresses from their inventory only, one they do not carry stays unlisted. Unticked
+  items persist on the row it is worn for (`EXCL`, `OutfitRows::ExcludedByTicks`): a ticked item is worn; an unticked
+  one that no ticked item outside the outfit covers (body slot) is left off; an unticked one
+  such an item covers keeps the state it had. An outfit with every item unticked writes nothing
+  (the last non-empty state stays), so the next evaluation wears the outfit again.
+- **Items outside the outfit are a temporary adjustment**, and so is every change `EXCL` does
+  not take. The adjustment lives while (worn row, worn outfit, layer row, layer) stay the same:
+  a dressing with the same four puts it on again (a Situations page save, `Library::Update`), a
+  dressing with another four drops it (a situation change, a reroll).
+- **Layer**: its unticked items persist by the same rule, the base's ticked items being outside
+  it, and the base's by the layer's. A base item a layer item hid is left off once that layer
+  item is unticked. Every item unticked is temporary, as for the base; a layer leaves a row only
+  on the Situations page.
+- **Empty is not their own clothes.** Own clothes come back only by Restore Outfit; Nothing goes
+  on a row only when set by hand. No tick over Nothing or over an outfit is a temporary state.
+- **An NPC with no outfit on the Default** (dressed for the Default): the ticks persist as the
+  Default's items (`ASGN`, as 1.2.0). Every item unticked there is temporary: the Default's
+  items are left off by the adjustment and stay on the row. The Situations
+  page never shows `Items not in the Wardrobe`: a Default with them alone has its name as one
+  that wears something and nothing under it. Dropping a base (Nothing too) on that Default row
+  asks first (`The Default has items that are not a saved outfit.` / `Replace them with {0}?`,
+  Yes / Cancel; `DropOrAsk`, `src/SituationPage.cpp`); a layer goes over them, unasked. They
+  leave the Default only by that drop, the Wardrobe page's Apply or Restore Outfit.
+- **Situation rows hold no items**: `Row::pieces` is on the Default only, and `PCES` is gone
+  (never released, so no reader stays; a save that has the record loads without it).
+- **Add from Wardrobe... / Add from Chest...**: the items ticked from them are added items. An
+  outfit is assigned to a row only by the Wardrobe page's Apply, Create and Apply and the
+  Situations page.
+- **Player's Inventory items** move (or are copied, by the setting) as the ticks go on (the
+  window leaves the Dress page for a tab, closes or turns to another target), and stay under
+  Player's Inventory until then.
+- **Live Preview off**: ticks still dress the model; the toggle keeps the camera and the game's
+  halt only.
+- **Targets**
+  - NPC assigned by hand: as above.
+  - Group member: every Dress page change is temporary (unticked outfit items too) and they stay
+    a member.
+  - Player: no adjustment is recorded (it dresses them once); unticked outfit items go to
+    `EXCL`, the items they do not carry counting as ticked while they dress from their
+    inventory only. With no outfit on the Default, as an NPC: the Default's items.
+  - NPC whose 3D is not loaded: the ticks go on as for an NPC with 3D, read against the Default
+    the window shows (`Assignments::WearTicksAway`): the unticked items of its outfit and layer
+    to the Default's `EXCL`, the rest an adjustment made for that Default, which their next
+    dressing wears if the Default is due with the same outfit and layer and drops otherwise.
+    `AtDefaultOf` shows that adjustment. Nothing moves; Update and Wear work as on an NPC with 3D.
+  - Group: ticks are ignored. The Dress page has no Apply; Exit or a switch with the ticks
+    changed asks `Discard your changes?`, under it `You are dressing the group {0}.` (the group
+    after the Groups tab's icon) and `Changes not saved to the Wardrobe are lost.`, then what
+    the ticks changed. The Wardrobe page's Apply and Save to Wardrobe... give
+    the group its Default.
+- **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour
+  (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
+  Pressed, it asks `Update {0}?` (`{0}` the outfit's icon in its colour and its name in the
+  emphasis colour), over `Removed`, its loaded items not ticked, and `Added`, the ticks less
+  the layer's it does not hold, each item after its icon; Update / Cancel (Escape). Update
+  writes the outfit so (`Library::Update`, the Missing items popup first when it holds items
+  not loaded; CLAUDE.md §2.1), then the ticks go on.
+  Greyed without the icon while no library outfit is worn (`No outfit to update.`); greyed with
+  the icon while nothing but the layer's items is ticked (`Select at least one item.`), an item
+  no outfit may hold is ticked, or the ticks equal the outfit (`No changes to save.`). Tooltip:
+  `Update {0} with the equipped items.`, `{0}` the outfit's icon and name in the emphasis
+  colour; Japanese `{0}を現在の装備で更新する`. Not shown on a group target.
+- **Wear** link at the right end of the OUTFIT heading (`Theme::ListHeadingLink`), where the
+  ticks dress the actor and a library outfit is their base: the ticks become the listed items of
+  the outfit and the layer as worn together (`LayeredOver`), so as they go on `EXCL` empties and
+  the adjustment goes (a base item a ticked layer item covers keeps its `EXCL` state). Hidden
+  when it would change nothing. Tooltip `Equips {0} as saved in the Wardrobe.` /
+  `Items you added here are unequipped.`; Japanese `{0}をワードローブの保存内容で装備する` /
+  `ここで追加したアイテムは外す`.
+
+## Mechanism
+
+- **Adjustment** (`OutfitRows::Adjustment`) on the actor's record: the four values it was made
+  for (`IsFor`), the items added, the items of what the rows put on left off for now.
+  `Wear()` (`src/Assignments.cpp`), once the armor list is put together and before
+  `Dressing::Dress`, applies it when the four match what is due and erases it otherwise.
+  Applying (`Adjusted`) takes the left-off items out, takes out every item an added item covers
+  (body slot), and puts the added items first: `Dressing::Dress` and the preview leave off a
+  piece whose slot an earlier one holds.
+- **Commit** (`Assignments::WearTicks`, called with the preview ended): the window hands its
+  ticks over as they change (`Request::onDressTicks`, `Plugin.cpp` `g_dressTicks`), and they go
+  on as it leaves the Dress page for a tab (`Request::onDressCommit`), so the page opened writes
+  to the rows and the library as that dressing left them, and in `LeaveTarget` (close, switch).
+  The Player's Inventory items move first; then `EXCL` is written for the base and the layer
+  (`ExcludedByTicks`), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
+  under a layer over their own clothes those clothes count, and unticking one of them is not
+  kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
+  (`Refresh`). The poll after the close finds them in what is due and leaves the adjustment on.
+- **While the window is open** the ticks reach the actor through the preview's inventory-only
+  dressing (`src/OutfitPreview.cpp`), which writes nothing; the preview stays on with Live
+  Preview off, rebuilding an NPC's model while the game is halted. Any other dressing in the
+  window drops the ticks not yet gone on (the Dress page follows what they wear); Update makes
+  them go on after its write. Restore and a load drop them.
+- **Co-save**: the adjustment has a record of its own, `ADJS` (design.md §5), attached after
+  `ASGN`. `ASGN`, `EXCL`, `LAYR` keep their versions.
+
+## Open
+
+- Order of the queued tick and untick tasks from `UntickSharingSlots` against the preview's
+  list order.

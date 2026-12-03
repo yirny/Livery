@@ -239,9 +239,11 @@ namespace CaptureWindow::Internal
 				Theme::Tooltip(Strings::Get(a_kind == Kind::kRace ? Text::kRemoveThisRace : Text::kRemoveThisFaction));
 			} else if (a_hovered == Theme::RemovableRowPart::kRow) {
 				if (a_form.formID == 0) {
-					Theme::Tooltip(Strings::Format(Text::kPluginNotLoaded, a_form.ref.plugin).c_str());
+					Theme::Tooltip(AfterClippedText(Strings::Format(Text::kPluginNotLoaded, a_form.ref.plugin)).c_str());
 				} else if (const auto* choice = ChoiceOf(a_state, a_kind, a_form)) {
-					Theme::Tooltip(choice->tip.c_str());
+					Theme::Tooltip(AfterClippedText(choice->tip).c_str());
+				} else {
+					ShowClippedTip();
 				}
 			}
 		}

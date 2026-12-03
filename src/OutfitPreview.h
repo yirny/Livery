@@ -35,14 +35,15 @@ namespace OutfitPreview
 	void Show(const std::vector<RE::TESObjectARMO*>& pieces);
 
 	// After the engine's worn-gear pass on this NPC (OwnOutfitGuard), whose
-	// best-armor step can put on armor the preview does not show (a hat Apply
+	// best-armor step can put on armor the preview does not show (a hat the ticks
 	// took off, their outfit boots): when the preview shows them, dresses them
 	// in its pieces again, which takes that armor off. Returns whether the
 	// preview shows them; false leaves them to Assignments.
 	bool Reapply(RE::FormID actor);
 
 	// Puts back what Begin found, the same copies, so an NPC's pieces rolled from
-	// leveled lists stay as rolled: the window closes or Live Preview goes off.
+	// leveled lists stay as rolled: the window closes or leaves the actor, Livery dresses them
+	// with the window open, or the preview on a far target's actor in view goes off.
 	// Does nothing without Begin. With `gameHalts` the game is about to freeze (Live Preview goes
 	// off, the window turns to a target it shows with the preview off), so an NPC's model is
 	// rebuilt now: the frozen game skips the actor update that would show what was put back.

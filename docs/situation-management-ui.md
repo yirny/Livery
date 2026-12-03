@@ -25,13 +25,14 @@ Per actor, per row:
 - `chosenLayer`: the layer worn with random off over the base, 0 for none; with random on,
   the last layer picked (a draw of none leaves it). Always on `outfits` or 0. Which of the two
   an outfit is, is read from the library each time (design.md §7 Layers).
-- `pieces`: armor FormIDs not in the Wardrobe (`Items not in the Wardrobe`), worn while the
-  row has no base on it; a layer goes over them. A row never holds both: giving a base drops
-  them, and giving them takes every base off `outfits` (Changes below).
+- `pieces`: the Default's only: armor FormIDs not in the Wardrobe, worn while the row has no
+  base on it; a layer goes over them. The page never shows them. A row never holds both:
+  giving a base drops them, and giving them takes every base off `outfits` (Changes below).
 - `excluded`: per outfit on `outfits`, the armor FormIDs it leaves off for this actor
   (`OutfitRows::Exclusion`; design.md §2). Set by Apply to #{Name} from the Wardrobe page's
-  ticks and by the ticks of the details of an outfit selected under the row (§5); the Dress
-  page's Apply and Create and Apply give the outfit with all its items. An outfit that
+  ticks, by the ticks of the details of an outfit selected under the row (§5) and by the Dress
+  page's ticks as they go on (`OutfitRows::ExcludedByTicks`; docs/realtime-dress.md); Create
+  and Apply gives the outfit with all its items. An outfit that
   leaves `outfits` (taken off, or replaced as `chosen`) loses them. Kept in the co-save's
   `EXCL` record (design.md §5).
 - `chances`: per outfit on `outfits`, its selection chance, 0 to 200, 100 when not set
@@ -68,37 +69,29 @@ What a row wears (the base and the layer apart; design.md §7 Layers):
   show.
 
 Every row reads its outfit from the library each time it goes on, the Default included;
-only the rows' `pieces` are kept as given.
+only the Default's `pieces` are kept as given.
 
 Changes:
 
-- Giving a row an outfit (Apply, Apply to #{Name}, Create and Apply, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
+- Giving a row an outfit (Apply to #{Name}, Create and Apply, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
   of `outfits` (a drop: the drop place), or moves there if it is on it already. Random off
   the list keeps its length: an outfit on it becomes the chosen one of its kind (`chosen` for
   a base, `chosenLayer` for a layer) where it is; one not on it takes the place of the one of
   its kind, and the replaced outfit leaves the list; with none of its kind it goes in at the
   front (a drop: the drop place). Either way it is the one of its kind, with no question.
-  Apply, Apply to #{Name} and Create and Apply then dress the actor; with random on and the row
+  Apply to #{Name} and Create and Apply then dress the actor; with random on and the row
   worn now, it is worn as the pick.
-- A base given to a row, random on or off, drops its `pieces`; a layer goes over them.
+- A base given to the Default, random on or off, drops its `pieces` (a drop on the page asks
+  first, §4); a layer goes over them.
 - Turning random off (`OutfitRows::SetRandom`) keeps `chosen` and `chosenLayer` on: the last
   picks worn, or the outfits chosen before random went on; with none, the first base and the
-  first layer of the list, but no base on a row with `pieces`. A base kept on drops them.
+  first layer of the list, but no base on a Default with `pieces`. A base kept on drops them.
 - Taking an outfit off a row (a drag off it on the page; `OutfitRows::Take`) takes it off
   `outfits`; `chosen` or `chosenLayer` becomes 0 if it was that.
-- Giving a row `pieces` (`OutfitRows::GivePieces`): every base leaves `outfits`, with the items
-  it left off and its chance, and `chosen` is 0; the layers and `random` stay. The Dress page's
-  Apply gives them to the row the base the actor wears is from, the Default for their own
-  clothes (design.md §2): over a library outfit by `Apply Only (?)` in its popup, whose help
-  reads `Dresses #{Name} in the selected items without adding them to the Wardrobe.`, then
-  `"X" is no longer #{Name}'s Town outfit, but stays in the Wardrobe.` (`... default outfit
-  ...` for the Default); over Nothing by `Apply Only (?)` in the popup `Dress #{Name} in the
-  selected items instead of Nothing?`, which offers `Save to Wardrobe...` too; over items or
-  their own clothes at once.
-- While the base is an outfit or Nothing picked from a random row, the Dress page's popups offer
-  no `Apply Only (?)`, so no row with random on loses its `outfits` to `pieces` there:
-  `Save to Wardrobe...` takes its place, whose Create and Apply adds the new outfit to that
-  row's `outfits` (docs/ui-redesign.md §4).
+- Giving the Default `pieces` (`OutfitRows::GivePieces`): every base leaves `outfits`, with the
+  items it left off and its chance, and `chosen` is 0; the layers and `random` stay. Only the
+  Dress page's ticks give them, as they go on for an actor dressed for the Default with no
+  outfit there (their own clothes or the Default's items; docs/realtime-dress.md).
 - Remove (`Assignments::ForgetOutfit`): the outfit leaves every row's `outfits`; a `chosen`
   or `chosenLayer` that was it becomes 0, so an outfit hidden behind it is not worn. When this
   leaves the Default wearing nothing (random off: `chosen` was it; random on: it was the only
@@ -118,7 +111,7 @@ Changes:
 
 The co-save keeps the rows in the `ASGN` record (version 6, situations by key; the Default's
 `pieces` too), the items left off in `EXCL`, the selection chances in `CHNC`, `chosenLayer` in
-`LAYR` and the situations' `pieces` in `PCES`; the layout is in design.md §5.
+`LAYR` and the Dress page's adjustments in `ADJS`; the layout is in design.md §5.
 
 ## 2. Situation data
 
@@ -168,8 +161,7 @@ nothing for the Default; the summary line names the Default too. Only these:
 | Change HUD, the end | `. Dressed now for Town` |
 | Refresh HUD | `Livery: Lydia now wears "X" for Town` |
 
-The names also show in: the Apply popup's `This is Lydia's Town outfit.`, the star's `For Town,
-Cold`, the Situation headings, the rows' labels,
+The names also show in: the star's `For Town, Cold`, the Situation headings, the rows' labels,
 Remove's popup (`Lydia: Default, Town`), the Change HUD's `"X" for Town, Cold` and `no
 outfit for Town any more`.
 
@@ -242,17 +234,16 @@ outfit for Town any more`.
   list, or one their layer is from with a layer on it; `SituationSave::reroll` names the row); an outfit's details close and the outfit is deselected, so the preview shows what they wear. Else a click
   there does nothing, the die stays grey, and hovering it shows the same first sentence, then
   why: `#{Name} is not wearing one of them now.` or `Add another to pick from.`
-- Random off, a heading shows the base it wears, then the layer over it; a row holding no
-  base shows its `Items not in the Wardrobe` line first, a layer or not. A drop replaces only
+- Random off, a heading shows the base it wears, then the layer over it. A drop replaces only
   the outfit of its own kind (§1).
 - Under a heading, its outfits as rows of the outfit list (name, the form marks but no
   star, since each is chosen for a situation), each with a drag grip: two columns of three
   dots, in LabelText's grey at low alpha, here level with the headings' names (`Theme::Grip::kName`), in the
   outfit list where its fold headings' text starts, after the chevron (`kEdge`); the name
   starts 12px past the dots. Random on: every outfit on the list. Random off: `chosen`
-  only. A row that wears nothing shows nothing under its heading; a row wearing its
-  `pieces` shows a `Items not in the Wardrobe` line with no grip; an id the library no longer
-  has (another save's) shows nothing (§1).
+  only. A row that wears nothing shows nothing under its heading, and so does a Default
+  holding its `pieces` alone, its name shown as one that wears something; an id the library
+  no longer has (another save's) shows nothing (§1).
 - While the player dresses from their inventory only (`Request::carriedOnly`), an outfit row
   here, in the outfit list or as the name row of its details carries a dot nearest
   the name (`OutfitMarks::dot`, 7px across in a 21px square that takes the mouse too) for how
@@ -285,15 +276,18 @@ Drag and drop (`ImGui::BeginDragDropSource` / `Target`):
 
 | From | Dropped on | Result |
 | --- | --- | --- |
-| an outfit list row | a heading, its rule, its `Items...` line | added at the front (§1) |
+| an outfit list row | a heading or its rule | added at the front (§1) |
 | an outfit list row | between two outfit rows of a situation | added there |
 | a situation's outfit row | another situation, as above | moved: off the source row (its `chosen` 0 if it was that), added to the target with the items it left off there and its selection chance, unless the target has it already; its selection, when selected under the source, follows it |
 | a situation's outfit row | its own situation | reordered |
-| a situation's outfit row, or `Items not in the Wardrobe` | the outfit list's column, or the details' beside it | taken off that row (`chosen` 0 if it was that; the `pieces` dropped) |
+| a situation's outfit row | the outfit list's column, or the details' beside it | taken off that row (`chosen` 0 if it was that) |
 
 - Random on: an outfit the target already holds moves to the drop position instead of being
   added twice. Random off: the outfit dropped becomes `chosen` by §1's rule, the one it
   replaces leaving the list, so the list keeps its length.
+- A base (Nothing too) dropped on a Default holding `pieces` asks first (`DropOrAsk`, popup
+  `Replace items?`): `The Default has items that are not a saved outfit.` / `Replace them with
+  #{Outfit}?`, Yes / Cancel; Yes drops the items. A layer goes over them, unasked.
 - Between two outfit rows (random on): over a row's upper half the drop goes before it,
   over its lower half after it. With random off a drop on a situation shows only `chosen`.
   While a drop would land, a line in the accent colour shows where, across the pane; over
@@ -323,8 +317,7 @@ or its arrow to see its items.`, a line each; under it the shared outfit list (d
 its own search and sort, each row with the drag grip, and nothing under the list. Its star and
 Default marks (and the star's `For Town, Cold`) follow the page's edits, saved or not, at
 once; in the Situation List too, the Default mark does. `Nothing` comes first, whatever the
-search and the sort, with no icon (its name where the others' icons are, as the Default's
-`Items not in the Wardrobe` line; a line naming it shows its name alone, in the names' colour); it drags and shows its
+search and the sort, with no icon (its name where the others' icons are; a line naming it shows its name alone, in the names' colour); it drags and shows its
 marks as an outfit does, its hover says `Wear no armor or clothing.`, and a click on it, here or under a heading,
 selects nothing. The count line counts the library's outfits alone.
 
@@ -427,10 +420,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   (`Theme::LineHelpLink`).
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
-  and a renamed or edited one gets its name and conditions back. Their order and nobody's
-  outfits change.` It always asks: `Restore the preset situations?`, then the changes (`Town: restored`,
-  `Home: name reset`, `Cold: conditions reset`, `Sleep: name and conditions reset`; Unequip
-  weapons and Allow during combat count as conditions and go back off); `Restore` / `Cancel`. The page's edits are
+  and a renamed or edited one gets its name and conditions back. Unequip weapons is turned
+  off. Their order and nobody's outfits change.` It always asks: `Restore the preset situations?`,
+  then the changes (`Town: restored`, `Home: name reset`, `Cold: conditions reset`,
+  `Sleep: name and conditions reset`, Allow during combat counting as a condition; an Unequip
+  weapons that is on has a line of its own after them, `Cold: Unequip weapons off`); `Restore` / `Cancel`. The page's edits are
   saved first, and a refused save opens no popup. Restore writes `situations.json` (a refused
   or failed write changes nothing and shows the error) and keeps the selection.
 - Saving: each edit (a drop, Random Outfit, a tick of an outfit's details, a selection
@@ -501,7 +495,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 
 - Rows: save and load again; Remove
   of a chosen outfit with another hidden behind it wears neither; Remove of the Default's
-  outfit keeps its pieces on; `Apply Only`; Update of an outfit an NPC wears for a
+  outfit keeps its pieces on; Update of an outfit an NPC wears for a
   situation shows at their next change. Unit tests cover the row rules.
 - Situation data: no `situations.json` until something is written; the summary line and the
   HUD read ` for Town`; the summary line `as Default` for the Default.

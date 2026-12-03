@@ -39,7 +39,6 @@ namespace CaptureWindow::Internal
 	constexpr float       kMaxWindowHeightRatio = 0.9f;      // of the screen height: the window, or a popup, its lists scroll to keep within
 	constexpr const char* kConfirmPopup = "Replace items?";  // IDs shared by OpenPopup and BeginPopupModal
 	constexpr const char* kCreateApplyPopup = "Apply outfit?###createAndApply";
-	constexpr const char* kApplyPopup = "Update the outfit?";
 	// Before a save that updates an outfit with pieces whose form is not found (DrawMissingItemsPopup).
 	constexpr const char* kMissingItemsPopup = "Missing items";
 	// the Wardrobe page's popups.
@@ -52,9 +51,11 @@ namespace CaptureWindow::Internal
 	constexpr const char* kRestorePopup = "Restore original outfit?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
-	// The Dress page's alert when Exit or a switch of the target, from any page, would leave its
-	// ticks unapplied (HasUnappliedTicks).
+	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a
+	// group target's changed ticks (HasUnappliedTicks).
 	constexpr const char* kApplyChangesPopup = "Apply changes?";
+	// The Dress page's Update: `Update X?` over what it removes from and adds to the outfit (DrawUpdateWornPopup).
+	constexpr const char* kUpdateWornPopup = "Update outfit?";
 	// Reasons a button is greyed out, shown on hover (and in the empty name field).
 	constexpr Strings::Ref kNeedName{ Strings::Text::kNeedName };
 	constexpr Strings::Ref kNeedPiece{ Strings::Text::kNeedPiece };
@@ -108,14 +109,18 @@ namespace CaptureWindow::Internal
 
 	// What an outfit row of the Situations page carries while it is dragged (OfferOutfitDrag).
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
-	// A button of a centred row: its label and the icon before it, if any (Theme::Button).
+	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
+	// outfit's icon after it (`after`, Theme::Button(label, icon)).
 	struct RowButton
 	{
 		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone) :
 			label(a_label), icon(a_icon) {}
+		RowButton(const char* a_label, const Theme::RowIcon* a_after) :
+			label(a_label), after(a_after) {}
 
-		const char*        label;
-		Theme::HeadingIcon icon;
+		const char*           label;
+		Theme::HeadingIcon    icon = Theme::HeadingIcon::kNone;
+		const Theme::RowIcon* after = nullptr;
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf), in order, with the hover
@@ -143,7 +148,7 @@ namespace CaptureWindow::Internal
 	struct OutfitPayload
 	{
 		int           from = -1;   // the situation it is dragged from: index into request.situations; -1 for the outfit list
-		std::uint32_t outfit = 0;  // its library id; 0 for the Default's pieces not in the wardrobe
+		std::uint32_t outfit = 0;  // its library id
 	};
 
 	// Sound descriptors in Skyrim.esm, whose load index is always 00.
@@ -290,6 +295,10 @@ namespace CaptureWindow::Internal
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
 		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List keeps it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
+		// A base dropped on the Default while it has items not in the Wardrobe, held until the
+		// popup that asks is answered, and where on the row it goes (DropOnSituation's index).
+		std::optional<OutfitPayload> heldDrop;
+		std::size_t                  heldDropIndex = 0;
 		// The Place or Spell row the Add place or Add spell popup adds to: index into the selected
 		// entry's rules.rows.
 		int formRow = -1;
@@ -427,11 +436,15 @@ namespace CaptureWindow::Internal
 		CaptureWindow::Request   request;
 		std::unique_ptr<bool[]>  pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
 		std::vector<std::size_t> wornPieces;   // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
-		// The Dress page's ticks as the window opened, as their last dressing left them, or as an
-		// Apply that took left them (indices, ascending): HasUnappliedTicks compares with them.
+		// The Dress page's ticks as the window opened or as their last dressing left them (indices,
+		// ascending): HasUnappliedTicks compares with them.
 		std::vector<std::size_t> appliedTicks;
-		bool                     applying = false;   // a Dress page Apply runs: its ticks become appliedTicks once it took
-		std::uint32_t            memberLayer = 0;    // ActorPieces::memberLayer as the last SetOutfits with pieces left it
+		// The Dress page's ticks last handed to Request::onDressTicks (indices, ascending), so each
+		// change goes once (HandOverTicks); wornPieces as a request starts.
+		std::vector<std::size_t> handedTicks;
+		// A tab left the Dress page with ticks to go on (Request::onDressCommit): the page opened
+		// shows its own preview once that dressing's SetOutfits refreshed it, not from the rows before.
+		bool                     previewAfterRedress = false;
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
 		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details
@@ -440,13 +453,10 @@ namespace CaptureWindow::Internal
 		std::vector<InputRecord> pending;
 		bool                     resetImGui = false;  // set by Open, handled on the next frame
 		Page                     page = Page::kCapture;
-		std::string              applyTooltip;            // "Dress #{Name} in the selected items."
-		std::string              applyFromPlayerTooltip;  // that, then what happens to the player's items among them
-		std::string              applyNothingTooltip;     // with no item ticked: "Unequip every item #{Name} wears."
-		GroupHeadings            headings;                // over each group's pieces (CaptureWindow::PieceGroup)
-		std::vector<std::size_t> pieceOrder;              // indices into request.pieces as the list shows them (SortPieces)
-		int                      sortColumn = 0;          // the piece list's sorted column: Name, Type or Slot
-		bool                     showSlots = false;       // the piece list has the Slot column (Settings::ShowSlotColumn at Open)
+		GroupHeadings            headings;           // over each group's pieces (CaptureWindow::PieceGroup)
+		std::vector<std::size_t> pieceOrder;         // indices into request.pieces as the list shows them (SortPieces)
+		int                      sortColumn = 0;     // the piece list's sorted column: Name, Type or Slot
+		bool                     showSlots = false;  // the piece list has the Slot column (Settings::ShowSlotColumn at Open)
 		bool                     sortDescending = false;
 		OutfitPieceOrder         outfitPieceOrder;                     // kept until the window closes; set again at Open
 		int                      previewedOutfit = -1;                 // on the Load page: index into request.existingOutfits, -1 for none
@@ -486,11 +496,10 @@ namespace CaptureWindow::Internal
 		std::string              situationsTitle;  // "Situational Outfits for #{Name}"
 		std::string              dressTitle;       // "Dress for #{Name}"
 		// Set while the Wardrobe page's unsaved-changes alert or the Dress page's alert is open, and
-		// while a save or an Apply a leave waits for runs.
+		// while a save a leave waits for runs.
 		std::optional<PendingLeave> leave;
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
-		bool                        applyThenLeave = false;    // the Dress page's alert chose Apply: the Apply it starts takes the leave (RequestApply)
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page or the chest editor saves its edits; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
@@ -532,11 +541,9 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitIcons::Icon> createIcon;
 		bool                             createLayer = false;        // the Create tab's Layer tick; a Create unticks it
 		bool                             createKeepBeneath = false;  // the Create tab's Keep items beneath tick, as createLayer
-		// The row the Dress page's Apply popup's Save to Wardrobe... came from (the row the base the
-		// actor wears is from, DirectApplyRow): while the Layer tick is off, the Create tab offers
-		// Create and Apply alone, which gives the new outfit that row with no popup (AutoApplyRow).
-		// nullopt otherwise; leaving the Save page forgets it (GoToPage).
-		std::optional<std::size_t> createApplyRow;
+		// The Create tab's Apply Now tick (CreateApplies): kept while the window is open, a Switch
+		// included, on again at Open.
+		bool createApplyNow = true;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
 		// the ask made when it last opened (Request::onListTargets), and whether it was open.
 		std::vector<CaptureWindow::TargetChoice> targets;
@@ -624,8 +631,11 @@ namespace CaptureWindow::Internal
 	float                                ListHeight(std::size_t a_rows, float a_rowHeight, float a_reserved = 0.0f);
 	float                                ListBottom();
 	void                                 PushListRowSpacing();
-	bool                                 FocusStandIn(const char* a_id);  // a keyboard focus stop over the last item, for a greyed one or text
-	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone);
+	bool                                 FocusStandIn(const char* a_id);                                      // a keyboard focus stop over the last item, for a greyed one or text
+	void                                 ShowClippedTip(bool a_standIn = false);                              // the list row's text cut short, as a tooltip of its own
+	std::string                          AfterClippedText(const std::string& a_tip, bool a_standIn = false);  // `a_tip` after the row's text cut short
+	std::string                          AfterClippedText(const char* a_tip, bool a_standIn = false);         // for a text constant (Strings::Ref)
+	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr);
 	float                                ButtonRowWidth(std::initializer_list<RowButton> a_buttons);
 	void                                 CentreButtonRow(std::initializer_list<RowButton> a_buttons);
 	float                                ButtonRowGap();

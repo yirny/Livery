@@ -3,7 +3,7 @@
 // FILE MAP
 //   Library writes - SaveOutfit adds the outfit to Livery's library (Library); UpdateOutfit
 //                    replaces a confirmed existing outfit's pieces and name;
-//                    UpdateWornPieces only its pieces (the Apply popup's Update)
+//                    UpdateWornPieces only its pieces (the Dress page's Update)
 //   Preview        - the captured actor wears the ticked pieces, or the outfit selected on the
 //                    outfit pages, through OutfitPreview, while the window's Live Preview tick
 //                    is on; FreeCamera shows them, saving is off and an NPC is held where they
@@ -17,10 +17,10 @@
 //                    their pieces nobody carries), then open the window with the worn pieces ticked; the window's Save
 //                    writes the library, then Create and Apply gives the outfit a row (Assignments::Change)
 //                    and Update dresses the actor again when they wear it, with the window open
-//                    (DressCaptured), which shows the rebuilt list; Apply moves
-//                    the ticked pieces from the player's inventory to an NPC (Dressing::MoveFromPlayer)
-//                    and dresses them (Assignments) with the window open (DressCaptured), as
-//                    the Wardrobe page's Apply does; Restore goes to Assignments;
+//                    (DressCaptured), which shows the rebuilt list; the Dress page's ticks, as
+//                    they go on, move the ticked pieces from the player's inventory to an NPC
+//                    (Dressing::MoveFromPlayer) and dress them (Assignments::WearTicks);
+//                    Restore goes to Assignments;
 //                    the Wardrobe page's Save writes the library and redresses the actor when they
 //                    wear the outfit; its Duplicate writes the library only; its Remove writes the library, clears the outfit from the
 //                    assignments (Assignments::ForgetOutfit) and takes those wearing it for a
@@ -196,7 +196,7 @@ namespace
 		return std::nullopt;
 	}
 
-	// Contract: game thread; the user chose Update in the Apply popup for the library outfit
+	// Contract: game thread; the user pressed the Dress page's Update for the library outfit
 	// Livery has on the actor. Only its pieces change (`removeMissing` as UpdateOutfit takes it);
 	// its name stays.
 	// Returns an error message, or nullopt on success (HUD message shown).
@@ -299,34 +299,45 @@ namespace
 		request.previewOn = PreviewWanted(opening);
 	}
 
-	// Wires the live preview into the window about to open, and starts it when
-	// `opening` wants it (PreviewWanted). While it is on, ticks change the pieces OutfitPreview
-	// dresses the actor in; the window's Live Preview tick starts and ends it.
-	// When the preview cannot start, the window greys the tick and says why.
+	// Wires the live preview into the window about to open. On the actor the window opens on (not
+	// `opening.away`) it begins at once and stays on while the window shows them, so the ticks
+	// dress them with Live Preview on or off (docs/realtime-dress.md): the tick only lets the
+	// game run (PreviewWanted) or halts it. On a far actor's actor in view the tick under Live
+	// Preview starts and ends it (GreyFarPreview). While it is on, ticks change the pieces
+	// OutfitPreview dresses the actor in. When the preview cannot start, the window greys the tick
+	// and says why.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachPreview(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const Opening& opening)
 	{
-		request.onPreviewOn = [handle = actor.GetHandle(), armors](const std::vector<std::size_t>& pieces) -> std::string {
+		const bool stays = !opening.away;
+		request.onPreviewOn = [handle = actor.GetHandle(), armors, stays](const std::vector<std::size_t>& pieces) -> std::string {
+			if (stays && OutfitPreview::IsActive()) {
+				return {};  // on since the window took them: only the game runs again
+			}
 			const auto target = handle.get();
 			if (!target) {
 				return Strings::Get(Strings::Text::kPreviewCharacterGone);
 			}
 			return OutfitPreview::Begin(*target, PickPieces(armors, pieces));
 		};
-		request.onPreviewOff = [] { OutfitPreview::End(true); };  // the window freezes the game next
-		// These two do nothing while Live Preview is off: no preview.
+		request.onPreviewOff = [stays] {
+			if (!stays) {
+				OutfitPreview::End(true);  // the window freezes the game next
+			}
+		};
+		// These two do nothing while no preview is on.
 		request.onPieceToggled = [armors](std::size_t index, bool on) { OutfitPreview::SetPiece(armors[index], on); };
 		request.onPreviewPieces = [armors](const std::vector<std::size_t>& pieces) { OutfitPreview::Show(PickPieces(armors, pieces)); };
 
-		if (PreviewWanted(opening)) {
+		if (stays) {
 			std::vector<std::size_t> ticked;
 			for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 				if (request.pieces[i].selected) {
 					ticked.push_back(i);
 				}
 			}
-			request.previewNote = request.onPreviewOn(ticked);
-			request.previewOn = request.previewNote.empty();
+			request.previewNote = OutfitPreview::Begin(actor, PickPieces(armors, ticked));
+			request.previewOn = request.previewNote.empty() && PreviewWanted(opening);
 		}
 	}
 
@@ -776,7 +787,13 @@ namespace
 	// outfit `livery` (or not a library one), worn as an outfit item (WornOutfitItem), or
 	// carried, worn or not: an item they were given and put on is listed with their inventory.
 	// A piece Livery put on from the layer over that outfit (`layer`, WornLibraryLayer) is listed
-	// under the layer's own heading.
+	// under the layer's own heading; one Livery put on that is in neither (the Dress page's
+	// adjustment, docs/realtime-dress.md) with their inventory.
+	bool OutfitHolds(const Library::Outfit* outfit, const RE::TESObjectARMO* armor)
+	{
+		return outfit && std::ranges::any_of(outfit->pieces, [armor](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == armor; });
+	}
+
 	CaptureWindow::PieceGroup OwnPieceGroup(const InventoryArmor& piece, const std::optional<Assignments::Choices>& choices, const Library::Outfit* livery,
 		const Library::Outfit* layer)
 	{
@@ -788,10 +805,30 @@ namespace
 		if (!byLivery) {
 			return piece.wornOutfitItem ? Group::kUnmanaged : Group::kCarried;
 		}
-		if (layer && std::ranges::any_of(layer->pieces, [&piece](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == piece.armor; })) {
+		if (OutfitHolds(layer, piece.armor)) {
 			return Group::kLiveryLayer;
 		}
-		return livery ? Group::kLiveryOutfit : Group::kNotInLibrary;
+		if (!livery) {
+			return Group::kNotInLibrary;
+		}
+		return OutfitHolds(livery, piece.armor) ? Group::kLiveryOutfit : Group::kCarried;
+	}
+
+	// The heading a piece of the library outfit `livery` or the layer `layer` they wear is listed
+	// under while they do not wear it (docs/realtime-dress.md): an item the Dress page left off
+	// stays in view, unticked, carried or not. nullopt for armor of neither.
+	std::optional<CaptureWindow::PieceGroup> UnwornOutfitGroup(const RE::TESObjectARMO* armor, const Library::Outfit* livery, const Library::Outfit* layer)
+	{
+		if (OutfitHolds(layer, armor)) {
+			return CaptureWindow::PieceGroup::kLiveryLayer;
+		}
+		return OutfitHolds(livery, armor) ? std::optional{ CaptureWindow::PieceGroup::kLiveryOutfit } : std::nullopt;
+	}
+
+	// The player dressing from what they carry only (CaptureWindow::Request::carriedOnly).
+	bool DressesFromCarried(const RE::Actor& actor)
+	{
+		return actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
 	}
 
 	// Index of the armor in `armors`; armor not there yet is appended to both
@@ -1243,6 +1280,25 @@ namespace
 	RE::FormID            g_capturedActor = 0;
 	std::function<void()> g_refreshCapturedWorn;
 
+	// The Dress page's ticks on the window's actor as it last handed them over
+	// (Request::onDressTicks, docs/realtime-dress.md): the armor ticked, and those of it
+	// under Player's Inventory.
+	struct PendingTicks
+	{
+		RE::ActorHandle                 actor;
+		std::vector<RE::TESObjectARMO*> ticked;
+		std::vector<RE::TESObjectARMO*> fromPlayer;
+		// The window took them with their 3D not loaded (g_awayActor): the ticks go on their rows
+		// for their next dressing (Assignments::WearTicksAway), and nothing moves.
+		bool away = false;
+	};
+
+	// Contract: game thread. nullopt while the ticks are what the actor wears. Dressed in as the
+	// window leaves the Dress page for a tab (Request::onDressCommit) or leaves the actor
+	// (LeaveTarget); dropped by any other dressing of them with the window open (DressCaptured),
+	// as the window then follows what they wear, by Restore and by a load.
+	std::optional<PendingTicks> g_dressTicks;
+
 	// Contract: game thread. The window's actor when their 3D was not loaded as it took them
 	// (docs/target-switching.md §7), whom it shows as a dressing for the Default alone would leave
 	// them (Assignments::AtDefaultOf); 0 otherwise. Set as the window takes an actor, cleared as
@@ -1405,31 +1461,6 @@ namespace
 		return choices && choices->dressed && choices->wornOutfit == 0 && !choices->rows[OutfitRows::RowOf(choices->worn)].pieces.empty();
 	}
 
-	// The row the Dress page's Apply gives items that are not a library outfit (Assignments::Assign's
-	// `a_row`, docs/design.md §2): the row the base they wear is from (`choices`, the Default for
-	// their own clothes or a situation removed since). The window offers no Apply Only over a base
-	// picked from a random row (WornRowRandom), whose list this would empty (OutfitRows::GivePieces).
-	Situations::Situation PiecesRow(const std::optional<Assignments::Choices>& choices)
-	{
-		using Situations::Situation;
-		if (!choices || !choices->dressed) {
-			return Situation::kDefault;
-		}
-		// As the window reads it (DirectApplyRow), so its popup said what this does.
-		return SituationStore::IsRemoved(choices->worn) ? Situation::kDefault : choices->worn;
-	}
-
-	// The Dress page's Apply after the move: `picked` as the actor's Default, `outfit` its
-	// library outfit, or with `outfit` 0 as row `row`'s items (PiecesRow), without the pieces
-	// that did not move (MovePlayerPieces). Returns whether they were dressed (Assignments::Assign).
-	// Contract: game thread; no preview is on (DressCaptured, or the window closed).
-	bool AssignMoved(RE::Actor& target, std::vector<RE::TESObjectARMO*> picked, const std::vector<RE::TESObjectARMO*>& notMoved, std::uint32_t outfit,
-		std::optional<Situations::Situation> row)
-	{
-		std::erase_if(picked, [&notMoved](const RE::TESObjectARMO* armor) { return std::ranges::find(notMoved, armor) != notMoved.end(); });
-		return Assignments::Assign(target, picked, outfit, row);
-	}
-
 	// Moves `moving`, the pieces ticked under Player's Inventory, to the NPC, when
 	// MoveFromPlayer is on, and says on the HUD how many went. Returns those that did not
 	// move, which the dressing then leaves out: never a copy in their place.
@@ -1450,6 +1481,14 @@ namespace
 		const auto message = notMoved.empty() ? Strings::Text::kHudMoved : Strings::Text::kHudMovedNotAll;
 		Notify(Strings::Format(message, moving.size() - notMoved.size(), moving.size(), who, left));
 		return notMoved;
+	}
+
+	// Dresses `target` in the Dress page's ticks `ticks` (Assignments::WearTicks), those under
+	// Player's Inventory moved to them first (MovePlayerPieces); those that did not move stay out.
+	// Contract: game thread; no preview is on; their 3D is loaded.
+	void WearPendingTicks(RE::Actor& target, const PendingTicks& ticks)
+	{
+		Assignments::WearTicks(target, ticks.ticked, MovePlayerPieces(target, ticks.fromPlayer));
 	}
 
 	// A row of the window (Request::assigned) as Assignments names it: Default, then the
@@ -1668,14 +1707,17 @@ namespace
 
 	// The pieces the open window lists (CaptureWindow::ActorPieces) for `choices`, what Livery has
 	// on them, and `inventory`, their armor: each piece of `armors` in the group Open would give it
-	// (`offered`: the player's armor the window lists), the worn ones ticked. Armor they carry
-	// that `armors` does not have stays unlisted, since the window's indices are fixed.
+	// (`offered`: the player's armor the window lists; the worn outfit's and layer's unworn pieces
+	// under their headings, UnwornOutfitGroup, but those the player does not carry while
+	// `carriedOnly`), the worn ones ticked. Armor they carry that `armors` does not have stays
+	// unlisted, since the window's indices are fixed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
 	CaptureWindow::ActorPieces ActorPiecesOf(const std::optional<Assignments::Choices>& choices, const std::vector<InventoryArmor>& inventory,
-		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered)
+		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool carriedOnly)
 	{
 		using Group = CaptureWindow::PieceGroup;
 		const auto*                livery = WornLibraryOutfit(choices);
+		const auto*                layer = WornLibraryLayer(choices);
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
 		if (auto base = WornBaseOf(choices); base || WearsRowPieces(choices)) {
 			if (base) {
@@ -1683,11 +1725,8 @@ namespace
 				pieces.wornOutfit = base->id;
 			}
 			pieces.wornFor = choices->worn;
-			if (choices->worn != Situations::Situation::kDefault) {
-				pieces.wornSituation = SituationStore::Name(choices->worn);
-			}
 		}
-		if (const auto* layer = WornLibraryLayer(choices)) {
+		if (layer) {
 			pieces.wornLayer = layer->id;
 			pieces.layerName = layer->name;
 		}
@@ -1696,13 +1735,18 @@ namespace
 		}
 		for (std::size_t i = 0; i < armors.size(); ++i) {
 			const auto own = std::ranges::find(inventory, armors[i], &InventoryArmor::armor);
-			if (own == inventory.end()) {
+			const bool carried = own != inventory.end();
+			if (!carried) {
 				pieces.groups[i] = std::ranges::find(offered, armors[i]) != offered.end() ? Group::kPlayer : Group::kNotCarried;
-				continue;
+			} else {
+				pieces.groups[i] = OwnPieceGroup(*own, choices, livery, layer);
+				if (own->worn) {
+					pieces.ticked.push_back(i);
+					continue;
+				}
 			}
-			pieces.groups[i] = OwnPieceGroup(*own, choices, livery, WornLibraryLayer(choices));
-			if (own->worn) {
-				pieces.ticked.push_back(i);
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer); group && (carried || !carriedOnly)) {
+				pieces.groups[i] = *group;
 			}
 		}
 		return pieces;
@@ -1714,7 +1758,7 @@ namespace
 	CaptureWindow::ActorPieces CurrentActorPieces(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<RE::TESObjectARMO*>& offered)
 	{
-		return ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered);
+		return ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered, DressesFromCarried(actor));
 	}
 
 	// `inventory` (CollectArmor) as a dressing for the Default alone would leave it
@@ -1766,7 +1810,7 @@ namespace
 		if (at) {
 			inventory = AtDefaultInventory(std::move(inventory), *at);
 		}
-		return ActorPiecesOf(at ? std::optional{ at->choices } : std::nullopt, inventory, armors, offered);
+		return ActorPiecesOf(at ? std::optional{ at->choices } : std::nullopt, inventory, armors, offered, false);
 	}
 
 	// What Livery has on them as the window shows it: for an NPC whose 3D is not loaded
@@ -1782,44 +1826,6 @@ namespace
 		return at ? std::optional{ at->choices } : std::nullopt;
 	}
 
-	// The Dress page's Apply on an NPC whose 3D is not loaded, as on one dressed for the Default
-	// alone (docs/target-switching.md §7, AtDefaultOf): their rows change as that Apply would change
-	// them, and nothing is put on them (Assignments::AssignAway, ChangeAway, MarkPending).
-	// `picked`, `outfit`, `updateWorn`, `removeMissing`, `excluded` and `layer` as Request::onApply
-	// hands them, read against that view. Returns false when the library write of `updateWorn`
-	// failed (the window shows why), which changes no row.
-	// Contract: game thread; their 3D is not loaded.
-	bool ApplyAway(RE::Actor& target, const std::vector<RE::TESObjectARMO*>& picked, std::uint32_t outfit, bool updateWorn, bool removeMissing,
-		const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer)
-	{
-		if (updateWorn) {
-			if (const auto error = UpdateWornPieces(outfit, picked, removeMissing)) {
-				CaptureWindow::SetError(*error);
-				return false;
-			}
-		}
-		constexpr auto kDefault = Situations::Situation::kDefault;
-		const auto     id = target.GetFormID();
-		const auto     at = Assignments::AtDefaultOf(target);
-		const auto     layerRow = at ? at->choices.layerRow.value_or(kDefault) : kDefault;
-		const auto     wornLayer = at ? at->choices.layer : 0;
-		const bool     layerChanged = (layer.excluded && Assignments::SetLayerExcludedOn(id, layerRow, wornLayer, *layer.excluded)) ||
-		                              (layer.takeOff && Assignments::TakeOffLayerOn(id, layerRow, wornLayer));
-		const bool     wornNow = outfit != 0 && at && at->choices.wornOutfit == outfit;
-		if (!updateWorn && outfit != 0 && (wornNow || !excluded.empty())) {
-			Assignments::ChangeAway(target, { .outfit = outfit, .assign = { kDefault }, .excluded = excluded });
-		} else if (layer.only || picked.empty()) {
-			if (layerChanged) {
-				Assignments::MarkPending(id);
-			}
-		} else {
-			// Contract: a loaded outfit goes to the Default: the window offers them no situation
-			// (Request::wornFor is the Default's).
-			Assignments::AssignAway(target, picked, outfit, outfit == 0 ? std::optional{ PiecesRow(at ? std::optional{ at->choices } : std::nullopt) } : std::nullopt);
-		}
-		return true;
-	}
-
 	// Runs `dress` on the captured actor with the window open. Assignments run only with no
 	// preview on, as the preview puts back what it found at Begin: with it on, it ends, `dress`
 	// runs and it begins again on `shown`, or with none on what they wear now, on the actor in
@@ -1832,6 +1838,7 @@ namespace
 	CaptureWindow::ActorPieces DressCaptured(RE::Actor& actor, const std::function<void()>& dress, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<RE::TESObjectARMO*>& offered, const std::vector<RE::TESObjectARMO*>* shown)
 	{
+		g_dressTicks.reset();  // the Dress page follows what this leaves on them
 		const bool previewing = OutfitPreview::IsActive();
 		if (previewing) {
 			OutfitPreview::End();
@@ -1953,36 +1960,18 @@ namespace
 		return list;
 	}
 
-	// The Dress page's Apply with no item ticked (Request::onManageApply with Nothing): Nothing goes
-	// to window row `row`, the one its Apply popup chose, and the layer they wear comes off its
-	// row, as that page's Apply takes off a layer whose items are all unticked
-	// (Assignments::TakeOffLayer); then they are dressed with the window open (DressCaptured), the
-	// preview beginning again on no item. For an NPC whose 3D is not loaded their rows change as on
-	// one dressed for the Default alone (ApplyAway): the layer the window shows comes off, and
-	// nothing moves. Ends with SetOutfits.
-	// Contract: game thread; `armors` matches request.pieces index for index.
-	void ApplyNothing(RE::Actor& target, std::size_t row, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool unloaded)
+	// The Dress page's ticks `ticked` on an NPC whose 3D is not loaded go on their rows for their
+	// next dressing (Assignments::WearTicksAway); the window then shows them as a dressing for the
+	// Default alone would leave them now (AwayActorPieces). Nothing moves.
+	// Contract: game thread; their 3D is not loaded; `armors` matches request.pieces index for
+	// index, `offered` are the player's armor among them.
+	void WearAwayTicks(RE::Actor& target, const std::vector<RE::TESObjectARMO*>& ticked, const std::vector<RE::TESObjectARMO*>& armors,
+		const std::vector<RE::TESObjectARMO*>& offered)
 	{
-		constexpr auto             kDefault = Situations::Situation::kDefault;
-		const auto                 id = target.GetFormID();
-		const Assignments::Changes changes{ .outfit = OutfitRows::kNothing, .assign = { RowSituation(row) } };
-		CaptureWindow::ActorPieces dressed;
-		if (unloaded) {
-			if (const auto at = Assignments::AtDefaultOf(target)) {
-				Assignments::TakeOffLayerOn(id, at->choices.layerRow.value_or(kDefault), at->choices.layer);
-			}
-			Assignments::ChangeAway(target, changes);
-			dressed = AwayActorPieces(target, armors, offered);
-		} else {
-			const auto dress = [&target, id, &changes] {
-				Assignments::TakeOffLayer(id);
-				Assignments::Change(target, changes);
-			};
-			const std::vector<RE::TESObjectARMO*> none;
-			dressed = DressCaptured(target, dress, armors, offered, &none);
-		}
-		auto list = CurrentOutfitList(id, armors);  // after the dressing
-		list.actorPieces = std::move(dressed);
+		g_dressTicks.reset();  // the Dress page follows what this leaves on their rows
+		Assignments::WearTicksAway(target, ticked);
+		auto list = CurrentOutfitList(target.GetFormID(), armors);
+		list.actorPieces = AwayActorPieces(target, armors, offered);
 		CaptureWindow::SetOutfits(std::move(list));
 	}
 
@@ -2070,21 +2059,17 @@ namespace
 		};
 	}
 
-	// The window's Apply and Restore, and the line under the actor's name.
-	// Apply dresses them in the ticked pieces as the items of the row the base they wear is from
-	// (PiecesRow), or the loaded outfit on the row its popup gave it, the player's as an NPC's,
-	// those the window lists under Player's Inventory moved to an NPC first (a piece
-	// Livery put on them while the window was open is listed as theirs); with Update in its
-	// popup the worn library outfit takes the ticks before. Ticks that are all or some of the
-	// worn library outfit's items keep it on the row it is worn for, the unticked ones left
-	// off there (Assignments::Change with `excluded`). The window stays open: they are
-	// dressed with no preview on (DressCaptured), and the Dress page follows what they
-	// wear. Restore, shown while Livery has pieces on them, ends what Livery chose for them;
-	// it closes the window first, so the preview has put back what they wore before.
+	// The Dress page's ticks, Update and Restore, and the line under the actor's name. The window
+	// shows an actor no Apply: the ticks dress them (onDressTicks, onDressCommit,
+	// docs/realtime-dress.md), the player's items among them moved to an NPC first. The
+	// window stays open: they are dressed with no preview on (DressCaptured), and the Dress page
+	// follows what they wear. Restore, shown while Livery has pieces on them, ends what Livery
+	// chose for them; it closes the window first, so the preview has put back what they wore
+	// before.
 	// For an actor whose 3D is not loaded (`unloaded`) the window shows them as a dressing for the
-	// Default alone would leave them, and Apply changes their rows as it would on them dressed so
-	// (ApplyAway); nothing moves, and Restore is hidden (docs/target-switching.md §7). `choices`:
-	// ShownChoices for them.
+	// Default alone would leave them, and the ticks change their rows as they would on them dressed
+	// so (WearAwayTicks); nothing moves, and Restore is hidden (docs/target-switching.md §7).
+	// `choices`: ShownChoices for them.
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
 	// player's armor among them. A refused or failed library write moves and assigns nothing
 	// (CLAUDE.md §2.1).
@@ -2096,86 +2081,61 @@ namespace
 		request.movesFromPlayer = !unloaded && Settings::MoveFromPlayer();
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
-		request.carriedOnly = actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
-		request.onApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](const std::vector<std::size_t>& pieces,
-							  const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn, bool removeMissing,
-							  const std::vector<std::uint32_t>& excluded, const CaptureWindow::LayerApply& layer, std::optional<std::size_t> row) {
+		request.carriedOnly = DressesFromCarried(actor);
+		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
+		// dressed in for real as the window leaves the Dress page for a tab, or leaves them
+		// (LeaveTarget); for an NPC whose 3D is not loaded they go on their rows for their next
+		// dressing (WearAwayTicks).
+		request.onDressTicks = [handle, armors, unloaded](const std::optional<CaptureWindow::DressTicks>& ticks) {
+			if (!ticks) {
+				g_dressTicks.reset();
+				return;
+			}
+			g_dressTicks =
+				PendingTicks{ .actor = handle, .ticked = PickPieces(armors, ticks->pieces), .fromPlayer = PickPieces(armors, ticks->fromPlayer), .away = unloaded };
+		};
+		request.onDressCommit = [handle, actorID, armors, offered] {
+			const auto ticks = std::exchange(g_dressTicks, std::nullopt);
 			const auto target = handle.get();
-			if (!target) {
+			if (ticks && target && ticks->away) {
+				WearAwayTicks(*target, ticks->ticked, armors, offered);
+				return;
+			}
+			if (!ticks || !target || !target->Is3DLoaded()) {
+				return;
+			}
+			auto dressed = DressCaptured(*target, [&] { WearPendingTicks(*target, *ticks); }, armors, offered, nullptr);
+			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
+			list.actorPieces = std::move(dressed);
+			CaptureWindow::SetOutfits(std::move(list));
+		};
+		// The Dress page's Update: the library write comes first, and a refused or failed one
+		// changes nothing (CLAUDE.md §2.1); then the ticks dress them as at a leave, which leaves
+		// the outfit's items as ticked on its row and no adjustment once the ticks are the outfit.
+		request.onUpdateWorn = [handle, actorID, armors, offered, unloaded, name = request.actorName](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces,
+								   const CaptureWindow::DressTicks& ticks, bool removeMissing) {
+			const auto target = handle.get();
+			if (!target || (!unloaded && !target->Is3DLoaded())) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
 			}
-			if (unloaded) {
-				if (ApplyAway(*target, PickPieces(armors, pieces), outfit, updateWorn, removeMissing, excluded, layer)) {
-					auto list = CurrentOutfitList(actorID, armors);
-					list.actorPieces = AwayActorPieces(*target, armors, offered);
-					CaptureWindow::SetOutfits(std::move(list));
-				}
+			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing)) {
+				CaptureWindow::SetError(*error);
 				return;
 			}
-			// The row they wear as the window shows it, which follows a redress made while it is
-			// open.
-			const auto current = Assignments::ChoicesOf(actorID);
-			const bool forSituation = current && current->worn != Situations::Situation::kDefault;
-			// The outfit they wear, ticked whole or in part: it stays on the row it is worn for
-			// (the Default when that changed since the click, or the situation was removed),
-			// `excluded` left off there from now on, as the Wardrobe page's Apply leaves its
-			// unticked items.
-			const bool wornNow = outfit != 0 && current && current->wornOutfit == outfit;
-			const auto wornRow = wornNow && !SituationStore::IsRemoved(current->worn) ? current->worn : Situations::Situation::kDefault;
-			const bool reapply = !updateWorn && outfit != 0 && (wornNow || !excluded.empty());
-			const auto picked = PickPieces(armors, pieces);
-			if (updateWorn) {
-				if (const auto error = UpdateWornPieces(outfit, picked, removeMissing)) {
-					CaptureWindow::SetError(*error);
-					return;
-				}
+			if (unloaded) {
+				WearAwayTicks(*target, PickPieces(armors, ticks.pieces), armors, offered);
+				return;
 			}
-			const auto dress = [&] {
-				const auto notMoved = MovePlayerPieces(*target, PickPieces(armors, fromPlayer));
-				// The layer's unticked items are left off on its row first, or with every one
-				// unticked the layer comes off, so the one dressing below wears it so
-				// (docs/ui-redesign.md §5). Each branch below dresses them even in what is due when
-				// it changed (Assignments::TakeOffLayer's contract).
-				const bool layerChanged = (layer.excluded && Assignments::SetLayerExcluded(actorID, *layer.excluded)) ||
-				                          (layer.takeOff && Assignments::TakeOffLayer(actorID));
-				// A situation outfit is read from the library, so the update is what goes on;
-				// the default is not touched.
-				if (updateWorn && forSituation) {
-					Assignments::Refresh(*target, notMoved);
-					return;
-				}
-				if (reapply) {
-					Assignments::Change(*target, { .outfit = outfit, .assign = { wornRow }, .leaveOut = notMoved, .excluded = excluded });
-					return;
-				}
-				// Only the layer's items changed, over what is no library outfit (their own
-				// clothes, a row's items): nothing is made their Default.
-				if (layer.only || picked.empty()) {
-					if (layerChanged) {
-						Assignments::Refresh(*target, notMoved);
-					}
-					return;
-				}
-				// The loaded outfit goes to the row its Apply popup gave it, as the Wardrobe page's
-				// Apply gives one.
-				if (!updateWorn && outfit != 0 && row) {
-					Assignments::Change(*target, { .outfit = outfit, .assign = { RowSituation(*row) }, .leaveOut = notMoved });
-					return;
-				}
-				// A new Default waits for its turn under a situation's outfit, so nothing was
-				// dressed: the layer's change goes on now.
-				if (!AssignMoved(*target, picked, notMoved, outfit, outfit == 0 ? std::optional{ PiecesRow(current) } : std::nullopt) && layerChanged) {
-					Assignments::Refresh(*target, notMoved);
-				}
-			};
-			auto dressed = DressCaptured(*target, dress, armors, offered, nullptr);
-			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
+			const PendingTicks dressIn{ .actor = handle, .ticked = PickPieces(armors, ticks.pieces), .fromPlayer = PickPieces(armors, ticks.fromPlayer) };
+			auto               dressed = DressCaptured(*target, [&] { WearPendingTicks(*target, dressIn); }, armors, offered, nullptr);
+			auto               list = CurrentOutfitList(actorID, armors);  // after the dressing
 			list.actorPieces = std::move(dressed);
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		if (!unloaded) {
 			request.onRestore = [handle] {
+				g_dressTicks.reset();  // Restore ends what Livery chose: the close dresses them in no ticks
 				CaptureWindow::Close();
 				if (const auto target = handle.get()) {
 					Assignments::Unassign(*target);
@@ -2332,10 +2292,6 @@ namespace
 			const auto target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
-				return;
-			}
-			if (outfit == OutfitRows::kNothing) {
-				ApplyNothing(*target, row, armors, offered, unloaded);
 				return;
 			}
 			const auto* stored = Library::Find(outfit);
@@ -2588,25 +2544,22 @@ namespace
 		};
 	}
 
-	// The Dress page's Apply and the Wardrobe page's Apply while group `key` is the window's target
+	// The Wardrobe page's Apply while group `key` is the window's target
 	// (docs/target-switching.md §7): the library outfit goes to the group's Default
 	// (GiveGroupDefault), and the window, still open, shows the rows as written. Nothing moves
-	// from the player's inventory. The window hands a group only a library outfit: the Dress page's
-	// ticks that are exactly one (others open the Save page), with no row but the Default (no
-	// outfit is worn for a group) and no item left off (the Wardrobe page shows no ticks on one).
+	// from the player's inventory. The window hands a group only a library outfit, with no row
+	// but the Default (no outfit is worn for a group) and no item left off (the Wardrobe page
+	// shows no ticks on one).
 	// Contract: game thread; after AttachManage, which sets no Apply for a group.
 	void AttachGroupApply(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
 	{
-		const auto give = [key, armors](std::uint32_t outfit) {
+		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) {
 			if (const auto error = GiveGroupDefault(key, outfit)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
 			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
 		};
-		request.onApply = [give](const std::vector<std::size_t>&, const std::vector<std::size_t>&, std::uint32_t outfit, bool, bool, const std::vector<std::uint32_t>&,
-							  const CaptureWindow::LayerApply&, std::optional<std::size_t>) { give(outfit); };
-		request.onManageApply = [give](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) { give(outfit); };
 	}
 
 	// The Chests page and the chest editor (docs/chest-ui.md): each handler writes chests.json
@@ -2773,7 +2726,8 @@ namespace
 	// Contract: game thread.
 	RE::FormID g_openedOn = 0;
 
-	// Leaves the window's actor as the window's close leaves them: the preview ends on them, the
+	// Leaves the window's actor as the window's close leaves them: the preview ends on them, they
+	// are dressed in the Dress page's ticks (g_dressTicks), the
 	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
 	// wear a situation whose Unequip weapons was turned on have their hands emptied, the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
@@ -2793,6 +2747,18 @@ namespace
 		g_groupTarget.clear();
 		g_memberSummary.reset();
 		OutfitPreview::End(gameHalts);
+		// The Dress page's ticks go on for real (Request::onDressTicks), for an NPC whose 3D is not
+		// loaded on their rows; for a game about to halt, an NPC's model is rebuilt, as End rebuilt it.
+		if (const auto ticks = std::exchange(g_dressTicks, std::nullopt)) {
+			if (const auto target = ticks->actor.get(); target && ticks->away) {
+				Assignments::WearTicksAway(*target, ticks->ticked);
+			} else if (target && target->Is3DLoaded()) {
+				WearPendingTicks(*target, *ticks);
+				if (gameHalts && !target->IsPlayerRef()) {
+					Dressing::RefreshModel(*target);
+				}
+			}
+		}
 		RedressAtClose();
 		if (const auto unequip = std::exchange(g_unequipAtClose, {}); !unequip.empty()) {
 			Assignments::UnequipWeaponsWornFor(unequip);
@@ -2867,9 +2833,6 @@ namespace
 				request.wornOutfit = base->id;
 			}
 			request.wornFor = listed->worn;
-			if (listed->worn != Situations::Situation::kDefault) {
-				request.wornSituation = SituationStore::Name(listed->worn);
-			}
 		}
 		if (const auto* layer = WornLibraryLayer(listed)) {
 			request.wornLayer = layer->id;
@@ -2888,7 +2851,16 @@ namespace
 			armors.push_back(piece.armor);
 		}
 		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces);
-		request.existingOutfits = ExistingOutfits(armors, request.pieces);
+		request.existingOutfits = ExistingOutfits(armors, request.pieces);  // every loaded piece of the worn outfit and layer in `armors` now
+		// As ActorPiecesOf lists them; a Save only window lists what they wear alone.
+		const bool carriedOnly = DressesFromCarried(actor);
+		for (std::size_t i = 0; i < request.pieces.size() && !saveOnly; ++i) {
+			auto&      piece = request.pieces[i];
+			const bool carried = piece.group != CaptureWindow::PieceGroup::kNotCarried;
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, WornLibraryLayer(listed)); group && !piece.selected && (carried || !carriedOnly)) {
+				piece.group = *group;
+			}
+		}
 		// The chests' items join the list only while the window offers them, so a window
 		// without the Chests tab lists nothing of theirs.
 		g_chestsOffered = !saveOnly && Settings::ItemChests();
@@ -3057,7 +3029,6 @@ namespace
 		}
 		pieces.outfitName = base ? base->name : std::string{};
 		pieces.layerName = layer ? layer->name : std::string{};
-		pieces.memberLayer = layer ? layer->id : 0;
 		// Named as DescribeAssignment names what an actor wears: both outfits, for the base's row.
 		const bool hasBase = base || nothing;
 		const auto baseName = base ? base->name : std::string{ Strings::Get(Strings::Text::kNothing) };
@@ -3117,7 +3088,7 @@ namespace
 	// `#{Name}'s Inventory` (the player's alone when they are the one), then the player's other
 	// armor; shows and saves the group's rows (AttachGroupRows); greys Live Preview and offers
 	// the preview on the actor in view only, as the group's member (Preview on #{Name},
-	// AttachMemberPreview). Apply, Create and Apply and the
+	// AttachMemberPreview). Create and Apply and the
 	// Wardrobe page's Apply give the group's Default (AttachGroupApply, AttachSave, AttachManage),
 	// Restore is hidden. The camera and the movement hold stay on the actor in view; nobody is
 	// dressed and nothing moves.
@@ -3270,7 +3241,7 @@ namespace
 		for (const auto index : TargetOrder::Order(candidates, kOthersOffered)) {
 			auto*       actor = actors[index];
 			const char* name = actor->GetName();
-			choices.push_back({ .actor = actor->GetFormID(), .name = name && *name ? name : Strings::Get(Strings::Text::kNpc), .current = actor->GetFormID() == current });
+			choices.push_back({ .actor = actor->GetFormID(), .name = name && *name ? name : Strings::Get(Strings::Text::kNpc), .current = actor->GetFormID() == current, .unloaded = !actor->Is3DLoaded() });
 		}
 		if (g_groupsOffered) {
 			for (const auto& entry : GroupStore::Table().entries) {
@@ -3544,6 +3515,7 @@ namespace
 			OutfitPreview::Abandon();
 			g_unequipAtClose.clear();
 			g_redressAtClose.clear();  // its actor is going away with the world
+			g_dressTicks.reset();      // likewise: the close dresses nobody in them
 			CaptureWindow::Close();    // discard a pending capture; its actor is going away
 			break;
 

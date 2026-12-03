@@ -22,6 +22,7 @@
 #include "OutfitPreview.h"
 
 #include "Assignments.h"
+#include "Dressing.h"
 
 #include <algorithm>
 #include <array>
@@ -486,7 +487,7 @@ namespace
 
 	// Rebuilds the player's model now: equip calls alone leave it as it was until
 	// something else rebuilds it, so the preview would lag behind the ticks. An NPC
-	// needs none: the actor update applies their equips while the game runs.
+	// needs none while the game runs: the actor update applies their equips.
 	// Tailor's RefreshPlayerModel. CommonLibSSE-NG's Update3DModel also sends SKSE's
 	// NiNodeUpdate event, so body-morph mods refit the new pieces.
 	void RefreshModel(RE::Actor& player)
@@ -501,10 +502,12 @@ namespace
 
 	// --- API ------------------------------------------------------------------
 
+	// Contract: an NPC's model is rebuilt too while the game is halted (Live Preview off, which
+	// keeps the preview on: docs/realtime-dress.md), as the halted game skips their actor update.
 	void Redress(RE::Actor& actor)
 	{
 		Dress(actor);
-		if (g_isPlayer) {
+		if (g_isPlayer || Dressing::GameHalted()) {
 			RefreshModel(actor);
 		}
 	}

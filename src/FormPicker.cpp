@@ -91,16 +91,14 @@ namespace CaptureWindow::Internal
 			const std::array<float, 1>       columnX{ a_source.HasIcons() ? Theme::RowIconRoom() : 0.0f };
 			ImGui::BeginDisabled(row.held);
 			const bool toggled = Theme::TickRow(cells, columnX, &ticked, row.icon);
-			bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+			const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			ImGui::EndDisabled();
 			// The keyboard still reaches a greyed row, so the list scrolls.
-			if (row.held && FocusStandIn("##row")) {
-				hovered = true;
-			}
-			// After EndDisabled, so the tooltip is not drawn faded.
-			if (hovered) {
+			const bool focused = row.held && FocusStandIn("##row");
+			// After EndDisabled, so the tooltip is not drawn faded; the name first when it is cut short.
+			if (hovered || focused) {
 				const auto tip = a_source.Tip(a_entry);
-				Theme::Tooltip(row.held ? (tip + "\n\n" + Strings::Get(Text::kAlreadyListed)).c_str() : tip.c_str());
+				Theme::Tooltip(AfterClippedText(row.held ? tip + "\n\n" + Strings::Get(Text::kAlreadyListed) : tip, focused).c_str());
 			}
 			if (toggled) {
 				QueueMenuSound(kFocusSound);

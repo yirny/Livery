@@ -132,7 +132,7 @@ polled.
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
-  group is its target, and the Dress page's Apply, Create and Apply and the Wardrobe page's Apply
+  group is its target, and Create and Apply and the Wardrobe page's Apply
   while a group is its target (the group's Default; docs/target-switching.md §7). Nothing else
   writes the file.
 
@@ -206,7 +206,8 @@ message tells of a member's dressings; the log does.
   released: in reach one per second; the others keep their record and are released as they
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
-  group keys go, and no group dresses them again while it lasts. There is no other way to
+  group keys go, and no group dresses them again while it lasts. The Dress page's ticks keep
+  them a member, every change in their adjustment (docs/realtime-dress.md). There is no other way to
   leave someone out. Until then the Dress and Situations pages name the group under the title
   (docs/ui-redesign.md §1).
 - Release everyone releases members as it releases anyone, and groups dress no one from then
@@ -338,8 +339,9 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   the group's (§4), through a handler of its own; a random row's die is no button (each member
   picks their own), an outfit's details opened from a row and the Wardrobe page's items have no
   ticks (§1), there is no note on the Default's own items, and the texts that name the NPC name
-  the group (the Apply popup's question says `this group`). Apply, Create and Apply and the
-  Wardrobe page's Apply give the group's Default (§4). Live Preview shows a group only on the
+  the group (the Apply popup's question says `this group`). Create and Apply and the
+  Wardrobe page's Apply give the group's Default (§4); the Dress page's ticks dress nobody and
+  it has no Update. Live Preview shows a group only on the
   actor in view, and the Dress page lists that actor's items (docs/target-switching.md §6, §7).
   The target group renamed on the Groups tab, by its editor or Restore Presets, is
   named anew at once (`OutfitList::targetName`); removed there, the window turns back to the

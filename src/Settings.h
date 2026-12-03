@@ -140,8 +140,9 @@ namespace Settings
 	// Contract: writes the file, so call it as the window closes, never per frame.
 	void SaveSorts();
 
-	// Whether Apply in an NPC's window moves the ticked pieces from the player's inventory to
-	// the NPC; off, the NPC gets new copies. Safe from any thread.
+	// Whether the Dress page's ticks (and Create and Apply) in an NPC's window move the ticked
+	// pieces from the player's inventory to the NPC; off, the NPC gets new copies. Safe from any
+	// thread.
 	bool MoveFromPlayer();
 
 	// Whether situations dress anyone ([Situations] Enable); off, Situations::Evaluate finds

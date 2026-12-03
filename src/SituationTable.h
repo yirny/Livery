@@ -551,7 +551,9 @@ namespace SituationTable
 
 	// What Restore Presets changes, one line per preset that differs from as installed, the
 	// Default first, each under its name now (DisplayName): "Town: restored" for a removed one,
-	// else "Home: name reset", "Cold: conditions reset" or "Home: name and conditions reset".
+	// else "Home: name reset", "Cold: conditions reset" or "Home: name and conditions reset"
+	// (Allow during combat counts as a condition), then a line of its own for an Unequip weapons
+	// that is on, "Cold: Unequip weapons off": no preset is installed with it.
 	// Empty while every preset is as installed.
 	inline std::vector<std::string> RestoreChanges(const Table& a_table)
 	{
@@ -561,15 +563,20 @@ namespace SituationTable
 			const auto& entry = a_table[i];
 			const auto  preset = Preset(static_cast<Situations::Situation>(i));
 			const bool  renamed = entry.name != preset.name;
-			const bool  ruled = entry.rules != preset.rules;
+			const bool  ruled = entry.rules.rows != preset.rules.rows || entry.rules.applyInCombat != preset.rules.applyInCombat;
 			if (entry.removed) {
 				lines.push_back(Strings::Format(Text::kRestoreLineRestored, DisplayName(entry, i)));
-			} else if (renamed && ruled) {
+				continue;
+			}
+			if (renamed && ruled) {
 				lines.push_back(Strings::Format(Text::kRestoreLineBoth, DisplayName(entry, i)));
 			} else if (renamed) {
 				lines.push_back(Strings::Format(Text::kRestoreLineName, DisplayName(entry, i)));
 			} else if (ruled) {
 				lines.push_back(Strings::Format(Text::kRestoreLineConditions, DisplayName(entry, i)));
+			}
+			if (entry.rules.unequipWeapons != preset.rules.unequipWeapons) {
+				lines.push_back(Strings::Format(Text::kRestoreLineUnequipWeapons, DisplayName(entry, i)));
 			}
 		}
 		return lines;

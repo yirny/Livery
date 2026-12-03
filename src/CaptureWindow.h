@@ -39,8 +39,8 @@ namespace RE
 // onGroupDuplicate, onGroupsSave, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
 // page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
 // onSwitchTarget,
-// Apply and Restore go to
-// Request::onApply and Request::onRestore, each piece tick to
+// the Dress page's ticks to Request::onDressTicks and onDressCommit, its Update to onUpdateWorn,
+// Restore to Request::onRestore, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
 // Request::onPreviewPieces and the Live Preview tick to Request::onPreviewOn /
 // onPreviewOff, in an SKSE task.
@@ -60,8 +60,8 @@ namespace CaptureWindow
 	// group, in this order.
 	enum class PieceGroup
 	{
-		kLiveryOutfit,  // worn, put on by Livery from the library outfit Request::outfitName names
-		kLiveryLayer,   // worn, put on by Livery from the library layer Request::layerName names, over that outfit
+		kLiveryOutfit,  // worn, put on by Livery from the library outfit Request::outfitName names, or a piece of it they do not wear
+		kLiveryLayer,   // as kLiveryOutfit for the library layer Request::layerName names, over that outfit
 		kNotInLibrary,  // worn, put on by Livery, not a library outfit (outfit id 0, or the outfit left the library); "Not in Wardrobe"
 		kUnmanaged,     // worn, not put on by Livery, an outfit item (ExtraOutfitItem of any outfit)
 		kCarried,       // in the actor's inventory, not worn, or worn but neither put on by Livery nor an outfit item
@@ -172,7 +172,8 @@ namespace CaptureWindow
 		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget; 0 for a group
 		std::string   group;      // a group's key (GroupInfo::key), handed to Request::onSwitchTarget; "" for an actor
 		std::string   name;
-		bool          current = false;  // the window's target now
+		bool          current = false;   // the window's target now
+		bool          unloaded = false;  // an actor whose 3D is not loaded (docs/target-switching.md §7): greyed in the list
 	};
 
 	// What the chest editor saves.
@@ -235,18 +236,13 @@ namespace CaptureWindow
 		std::optional<Situations::Situation> reroll;
 	};
 
-	// What the Dress page's Apply asks of the layer the actor wears (Request::wornLayer), by
-	// the ticks of the layer's pieces.
-	struct LayerApply
+	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
+	// Request::pieces (ascending, maybe empty), and those of them the window lists under Player's
+	// Inventory now (PieceGroup::kPlayer), which move to the NPC first or are copied.
+	struct DressTicks
 	{
-		// The armor (FormIDs) of the layer's pieces left unticked, which it is to leave off on the
-		// row it is from; nullopt with no layer worn, or with every one unticked (`takeOff`).
-		std::optional<std::vector<std::uint32_t>> excluded;
-		// Every piece of the layer is unticked: the layer comes off (Assignments::TakeOffLayer).
-		bool takeOff = false;
-		// The other ticks are what they wear outside a library outfit, unchanged: only the layer
-		// changes, and nothing is made their Default.
-		bool only = false;
+		std::vector<std::size_t> pieces;
+		std::vector<std::size_t> fromPlayer;
 	};
 
 	// What the Save page and the Wardrobe page's Save hand over: the outfit to write, and for
@@ -312,9 +308,8 @@ namespace CaptureWindow
 		std::size_t        piecesNotWorn = 0;  // of those, the ones they wear no copy of now (taken back in the trade menu, taken off)
 		std::size_t        extraWorn = 0;      // worn armor Livery did not put on, while it has pieces on them
 		std::string        outfitName;         // the library outfit of PieceGroup::kLiveryOutfit's heading
-		std::uint32_t      wornOutfit = 0;     // that outfit's library id, which the Apply popup offers to update; 0 for none
-		std::string        wornSituation;      // what it is worn for: a situation's name, "" for the default
-		std::vector<Piece> pieces;             // shown as a checkbox list; Save and Apply need at least one ticked
+		std::uint32_t      wornOutfit = 0;     // that outfit's library id, which the Dress page's Update updates; 0 for none
+		std::vector<Piece> pieces;             // shown as a checkbox list; Save needs at least one ticked
 		bool               previewOn = false;  // Live Preview is on as the window opens; off, the window freezes the game
 		std::string        previewNote;        // why Live Preview cannot be on, shown over its greyed tick; "" when it can
 		std::string        suggestedName;      // the Create tab's name as the window opens; after a Create, OutfitList::suggestedName
@@ -330,9 +325,9 @@ namespace CaptureWindow
 		// The target is an NPC group (docs/target-switching.md §7, docs/npc-groups.md §9):
 		// `actorName` is its name, `assigned` its rows, and no one wears anything for it here, so a
 		// random row's die is no button, and an outfit's details opened from a row and the Wardrobe
-		// page's items have no ticks (a group's rows leave no item off). Apply hands onApply only a
-		// library outfit the ticks are exactly, and opens the Save page for other ticks; every Apply
-		// gives the Default (no outfit is worn for a group), and its popup names "this group".
+		// page's items have no ticks (a group's rows leave no item off). The Dress page's ticks give
+		// it nothing (docs/realtime-dress.md); the Wardrobe page's Apply and Create and Apply
+		// give the Default (no outfit is worn for a group), and their popups name "this group".
 		bool groupTarget = false;
 		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
 		// only turn the page for it; "" unless `groupTarget`.
@@ -340,7 +335,7 @@ namespace CaptureWindow
 		// The target is an NPC whose 3D is not loaded (docs/target-switching.md §7): the window shows
 		// them as a dressing for the Default alone would leave them (`wornOutfit` and `wornLayer` the
 		// Default's), and nothing they wear changes while it is open, so a random row's die is no
-		// button.
+		// button and the ticks go on their rows for their next dressing (onDressCommit).
 		bool unloaded = false;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
@@ -395,7 +390,7 @@ namespace CaptureWindow
 		// hold) and the races (the playable ones, those the groups hold).
 		std::vector<GroupFormChoice> groupFactions;
 		std::vector<GroupFormChoice> groupRaces;
-		// Apply moves PieceGroup::kPlayer pieces to the NPC; off, the NPC gets copies.
+		// The ticks move PieceGroup::kPlayer pieces to the NPC as they go on; off, the NPC gets copies.
 		bool movesFromPlayer = true;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
 		bool protectsFavorites = true;
@@ -407,8 +402,8 @@ namespace CaptureWindow
 		// stay as they are: not carrying an item now leaves nothing off the outfit for good.
 		bool carriedOnly = false;
 		// The window only saves what the actor wears as an outfit: `pieces` holds only that, its
-		// ticks stay as they are, and the Wardrobe and Situations tabs, Apply and Create and Apply
-		// are gone. A Live Preview here must not dress them (onPieceToggled, onPreviewPieces empty).
+		// ticks stay as they are and dress nobody, and the Wardrobe and Situations tabs, Update and
+		// Create and Apply are gone. A Live Preview here must not dress them (onPieceToggled, onPreviewPieces empty).
 		// SetOutfits keeps its `actorSummary`.
 		bool saveOnly = false;
 
@@ -422,23 +417,24 @@ namespace CaptureWindow
 		// tab, or SetError().
 		std::function<void(const SaveRequest& save)> onSave;
 
-		// Runs on the game thread when the user applies the ticked pieces, with their indices
-		// into `pieces` (ascending, never empty), those of them the window lists under
-		// Player's Inventory now (PieceGroup::kPlayer) in `fromPlayer`, and `outfit`: with
-		// `updateWorn` (Update in the Apply popup) `wornOutfit`, which the ticks are to replace the
-		// pieces of first, its pieces whose form is not found leaving it too with `removeMissing`
-		// (SaveRequest::removeMissing); else `wornOutfit` when the ticks are all or some of its pieces and
-		// nothing else, `excluded` holding the armor (FormIDs) of those left unticked, which it
-		// is to leave off on the row it is worn for; else the outfit last loaded when the ticks
-		// are exactly its pieces, with `row` the row of `assigned` it goes to (the Wardrobe page's
-		// Apply popup's choice; nullopt for a group, which gets its Default), or 0: the ticks
-		// become items not in the Wardrobe. While they wear a layer (`wornLayer`), `pieces` and all of
-		// that are the ticks less the layer's pieces, which may leave none, and `layer` says what
-		// the layer's ticks ask (LayerApply). The window stays open: it must end by calling
-		// SetOutfits(), with the actor's pieces as they are dressed now, or SetError().
-		std::function<void(const std::vector<std::size_t>& pieces, const std::vector<std::size_t>& fromPlayer, std::uint32_t outfit, bool updateWorn,
-			bool removeMissing, const std::vector<std::uint32_t>& excluded, const LayerApply& layer, std::optional<std::size_t> row)>
-			onApply;
+		// Run on the game thread for an actor target (docs/realtime-dress.md), where the ticks
+		// dress the actor and the Dress page has no Apply: onDressTicks each time the Dress page's
+		// ticks change, with them, or nullopt once they are what the actor wears (a pick of
+		// `pieces`' `selected`, or the ticks of the last SetOutfits with OutfitList::actorPieces);
+		// onDressCommit as the window leaves the Dress page for a tab, which dresses the actor in
+		// the ticks last handed over, when there are any (an NPC whose 3D is not loaded on their
+		// rows for their next dressing), and then ends with SetOutfits() with their pieces as
+		// dressed. The close and a switch of the target dress them in those ticks too, with no
+		// handler of the window's. Both empty on a group, whose ticks give nothing.
+		std::function<void(const std::optional<DressTicks>& ticks)> onDressTicks;
+		std::function<void()>                                       onDressCommit;
+		// Run on the game thread with onDressTicks when the user presses the Dress page's Update:
+		// library outfit `outfit` (`wornOutfit`) takes `outfitPieces`, the ticks less the layer's
+		// pieces, first, its pieces whose form is not found leaving it too with `removeMissing`
+		// (SaveRequest::removeMissing); a refused or failed write changes nothing. Then the actor
+		// is dressed in `ticks` as onDressCommit dresses them. It must end by calling SetOutfits(),
+		// with their pieces as dressed, or SetError().
+		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().
@@ -586,17 +582,12 @@ namespace CaptureWindow
 		std::vector<std::size_t> ticked;          // the listed pieces they wear, ascending
 		std::string              outfitName;      // as Request::outfitName
 		std::uint32_t            wornOutfit = 0;  // as Request::wornOutfit
-		std::string              wornSituation;   // as Request::wornSituation
 		// As Request::wornFor.
 		Situations::Situation wornFor = Situations::Situation::kDefault;
 		// As Request::wornLayer, layerName and wornLayerFor.
 		std::uint32_t                        wornLayer = 0;
 		std::string                          layerName;
 		std::optional<Situations::Situation> wornLayerFor;
-		// A group target's (docs/target-switching.md §6): the layer the preview on the actor in view
-		// shows as the group's member, under `layerName`'s heading, whose items a group's Apply
-		// leaves out; 0 for none. `wornOutfit` and `wornLayer` stay 0 on a group.
-		std::uint32_t memberLayer = 0;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.
@@ -663,7 +654,7 @@ namespace CaptureWindow
 	void SetSituationsNow(std::uint32_t ask, const Situations::Applicable& now);
 	bool IsOpen();
 
-	// Ends an Apply, a Save page save, or a Wardrobe page or Situations page change the library,
+	// Ends a dressing, a Save page save, or a Wardrobe page or Situations page change the library,
 	// situations.json or the actor's rows took: the window shows `list` and lets the user
 	// edit again, Restore shown while `list.dressed`. A Save page save goes back to the Dress
 	// page, as Back does, the Create tab starting again from `list.suggestedName` with its icon
@@ -678,7 +669,7 @@ namespace CaptureWindow
 	// selection found again by key), and Manage Wardrobe's edits start again from the library, or
 	// the preview shows the Dress page's ticks when its outfit is gone. The heading of the pieces Livery put on
 	// from Request::wornOutfit takes the outfit's name now; when the outfit is gone they
-	// join the other worn pieces and Apply no longer offers to update it.
+	// join the other worn pieces and Update no longer offers it.
 	// With `list.actorPieces` the Dress page lists the pieces as they say, its ticks become
 	// the pieces worn, the loaded outfit is let go, and the preview is left as the handler
 	// began it.

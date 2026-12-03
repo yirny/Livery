@@ -112,7 +112,7 @@ as a link at the row's right end, as the Wardrobe page's:
   leaves the list goes), and has the chest icon while a chest was loaded last, the bare
   form after an outfit's Load. Loading an outfit still replaces every tick with its items
   and lists them alone. Ticking a chest item unticks the ticked items on its body slots, as any
-  tick does; Apply then dresses the actor as it would in any ticked items (an NPC gets a copy of
+  tick does, and the ticks dress the actor in it as in any ticked items (an NPC gets a copy of
   an item they do not carry; the player gets one only with `AddMissingPieces`).
 - On the Edit page, `Load` of a chest lists its items unticked beside the page's ticks, under
   the heading naming the outfits and chests they came from, with the chest icon when a chest
@@ -144,6 +144,6 @@ uses), `src/OutfitPages.cpp` (the Load page's chest mode and targets), `src/Capt
   takes the chest out of the file; Dress with Chest... right after an edit saves it and
   shows the Dress page with the chest's items listed unticked under its heading.
 - Dress page: `Add from Chest...` lists the chest's items unticked under their
-  heading; ticking one unticks the item on its slot; Apply dresses the NPC in it (HUD message,
-  the window's Dress page follows).
+  heading; ticking one unticks the item on its slot and dresses the NPC in it; as the window
+  closes it stays on (HUD message).
 - Load a save: nothing changes for anyone (chests are never assigned).
