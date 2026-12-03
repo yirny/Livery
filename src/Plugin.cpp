@@ -1336,8 +1336,9 @@ namespace
 	// Contract: game thread. The preview on the actor in view as the window's group's member
 	// (OpenGroupWindow), while it is on: whom it dresses, the player's armor the list offers, and
 	// what it shows, whose random picks stay while the window shows the group (a die's click,
-	// `reroll`, draws that row's anew). Recorded nowhere else. nullopt while the preview could not
-	// start; cleared as the window leaves the target (LeaveTarget).
+	// `reroll`, draws that row's anew; an outfit an Apply gave a row, `given`, is that row's pick).
+	// Recorded nowhere else. nullopt while the preview could not start; cleared as the window
+	// leaves the target (LeaveTarget).
 	struct MemberPreview
 	{
 		RE::ActorHandle                      shown;
@@ -1345,6 +1346,8 @@ namespace
 		Assignments::Wearing                 wearing;
 		MemberOutfits                        outfits;
 		std::optional<Situations::Situation> reroll;
+		// The row and the outfit GiveGroupRow gave it, until FollowMemberPreview shows it.
+		std::optional<std::pair<Situations::Situation, std::uint32_t>> given;
 	};
 	std::optional<MemberPreview> g_memberPreview;
 
@@ -1605,24 +1608,30 @@ namespace
 		return std::nullopt;
 	}
 
-	// Gives group `key`'s Default library outfit `outfit` (docs/target-switching.md §7) as the
-	// Wardrobe page's Apply gives an actor's (OutfitRows::Give), to the row as the window shows it:
-	// random off, in the place of the outfit of its kind, which the Apply popup named; random on,
-	// first on its list. Nobody is dressed here; members get copies as they are dressed.
+	// Gives window row `row` (RowSituation) of group `key` library outfit `outfit`
+	// (docs/target-switching.md §7) as the Wardrobe page's Apply gives an actor's
+	// (OutfitRows::Give): the Default, or the situation the preview on the actor in view wears
+	// another outfit for, which the Apply popup offered. It goes to the row as the window shows it:
+	// random off, in the place of the outfit of its kind, which the popup named; random on, first
+	// on its list. Nobody is dressed here; members get copies as they are dressed, and the preview
+	// shows the outfit as that row's pick (MemberPreview::given).
 	// Contract: game thread. groups.json is written first, and a refused or failed write changes
 	// no member (CLAUDE.md §2.1).
-	std::optional<std::string> GiveGroupDefault(const std::string& key, std::uint32_t outfit)
+	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row)
 	{
 		if (!Library::Find(outfit)) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
-		constexpr auto kDefault = Situations::Situation::kDefault;
-		auto           row = ShownGroupRow(key, kDefault);
-		OutfitRows::Give(row, outfit, {}, Library::IsLayer);
-		if (auto error = WriteGroupRows(key, { { .situation = kDefault, .row = std::move(row) } })) {
+		const auto situation = RowSituation(row);
+		auto       shown = ShownGroupRow(key, situation);
+		OutfitRows::Give(shown, outfit, {}, Library::IsLayer);
+		if (auto error = WriteGroupRows(key, { { .situation = situation, .row = std::move(shown) } })) {
 			return error;
 		}
-		logger::info("Gave outfit {} to the Default of the group {} in groups.json.", outfit, key);
+		if (g_memberPreview) {
+			g_memberPreview->given = { situation, outfit };
+		}
+		logger::info("Gave outfit {} to the row for {} of the group {} in groups.json.", outfit, Situations::Name(situation), key);
 		return std::nullopt;
 	}
 
@@ -2008,7 +2017,7 @@ namespace
 	// goes back to the Dress page (SetOutfits). For an actor whose 3D is not loaded (`unloaded`)
 	// both change their rows only (docs/target-switching.md §7), and nothing moves.
 	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
-	// dressed, and Create and Apply gives the outfit to the group's Default (GiveGroupDefault).
+	// dressed, and Create and Apply gives the outfit to the group's row its popup named (GiveGroupRow).
 	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
 	// player's armor among them. A refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void AttachSave(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors,
@@ -2041,11 +2050,10 @@ namespace
 			}
 			const auto* saved = save.outfit ? Library::Find(save.outfit) : Library::FindByName(save.name);
 			const auto  outfit = saved ? saved->id : 0;
-			// A group's applyRow is its Default: the window offers it no other row (WornSituationRow).
 			// The outfit is saved by then: a refusal here is shown with the lists as written.
 			std::string groupError;
 			if (outfit != 0 && save.applyRow && !group.empty()) {
-				groupError = GiveGroupDefault(group, outfit).value_or(std::string{});
+				groupError = GiveGroupRow(group, outfit, *save.applyRow).value_or(std::string{});
 			}
 
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -2182,7 +2190,7 @@ namespace
 	// For an actor whose 3D is not loaded (`unloaded`) the changes to their rows are made without
 	// dressing them (docs/target-switching.md §7): Assignments::ChangeAway, MarkPending.
 	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
-	// dressed, Save and Apply gives the outfit to the group's Default (GiveGroupDefault), and
+	// dressed, Save and Apply gives the outfit to the group's row its popup named (GiveGroupRow), and
 	// AttachGroupApply sets Apply to #{Name}.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered,
@@ -2225,7 +2233,7 @@ namespace
 			// The edits are saved by then: a refusal here is shown with the lists as written.
 			std::string groupError;
 			if (toGroup) {
-				groupError = GiveGroupDefault(group, edit.outfit).value_or(std::string{});
+				groupError = GiveGroupRow(group, edit.outfit, *edit.applyRow).value_or(std::string{});
 			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
@@ -2579,15 +2587,16 @@ namespace
 	}
 
 	// The Wardrobe page's Apply while group `key` is the window's target
-	// (docs/target-switching.md §7): the library outfit goes to the group's Default
-	// (GiveGroupDefault), and the window, still open, shows the rows as written. Nothing moves
-	// from the player's inventory. The window hands a group only a library outfit, with no row
-	// but the Default and no item left off (the Wardrobe page shows no ticks on one).
+	// (docs/target-switching.md §7): the library outfit goes to the group's row the window hands
+	// over, the Default or the situation its popup offered (GiveGroupRow), and the window, still
+	// open, shows the rows as written. Nothing moves from the player's inventory. The window
+	// hands a group only a library outfit, with no item left off (the Wardrobe page shows no
+	// ticks on one).
 	// Contract: game thread; after AttachManage, which sets no Apply for a group.
 	void AttachGroupApply(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
 	{
-		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t, const std::vector<std::uint32_t>&) {
-			if (const auto error = GiveGroupDefault(key, outfit)) {
+		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>&) {
+			if (const auto error = GiveGroupRow(key, outfit, row)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -3213,6 +3222,15 @@ namespace
 				kept.layerRow.reset();
 			}
 		}
+		if (const auto given = std::exchange(preview.given, std::nullopt)) {
+			// The outfit an Apply gave a row is the one shown for it, a random row's draw aside.
+			if (Library::IsLayer(given->second)) {
+				kept.layerRow = given->first;
+				kept.layer = given->second;
+			} else if (kept.row == given->first) {
+				kept.outfit = given->second;
+			}
+		}
 		const auto wearing = Assignments::WouldPick(*shown, MemberRows(g_groupTarget), &kept);
 		auto       outfits = MemberOutfitsOf(wearing);
 		g_memberSummary = MemberSummaryOf(*shown, g_groupTarget, wearing);
@@ -3239,7 +3257,8 @@ namespace
 	// (`previewOn`) only letting the game run, as for a near actor (AttachPreview), and follows
 	// every write made meanwhile (g_memberPreview, FollowMemberPreview). Nothing is
 	// written for it: the preview dresses through the inventory only, and a random row's draw is
-	// kept for the window alone. Create and Apply and the Wardrobe page's Apply give the group's Default
+	// kept for the window alone. Create and Apply and the Wardrobe page's Apply give the group's
+	// Default, or the situation the preview wears another outfit for after Yes on their popup
 	// (AttachGroupApply, AttachSave, AttachManage), Restore is hidden. The camera and the movement
 	// hold stay on the actor in view; nobody is dressed for good and nothing moves.
 	// Contract: game thread, the window open; `a_entry` is a group not removed.

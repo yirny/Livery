@@ -333,7 +333,8 @@ namespace CaptureWindow
 		// row's die draws for that preview alone. An outfit's details opened from a row and the
 		// Wardrobe page's items have no ticks (a group's rows leave no item off). The Dress page's
 		// ticks give it nothing (docs/realtime-dress.md); the Wardrobe page's Apply and Create and
-		// Apply give the Default, and their popups name "this group".
+		// Apply give the Default (their popups name "this group") or the situation the preview
+		// wears another outfit for.
 		bool groupTarget = false;
 		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
 		// only turn the page for it; "" unless `groupTarget`.
