@@ -155,6 +155,10 @@ window gets no camera input, as at Open. Game thread.
   nothing: `This group has no outfits yet.`, `#{Outfit}'s items are from plugins that are not
   loaded.`, `Not dressed by Livery for the current situation.`, or with situations off `Not
   dressed by Livery. This group has no Default outfit.` Items not worn are not counted there.
+- The Situations page colours a group's Situation List and the Edit situation popup's
+  conditions as an actor's, for the actor in view as the group's member: the group's rows as
+  written, read as the preview reads them (`AttachGroupChecks` in `src/Plugin.cpp`), so the
+  situation in green is the one the preview wears.
 - A group's preview follows every write made while the window shows it (the Situations page's
   save, an Apply, the Dress page's Update, Clear Group Outfits, an outfit saved or removed):
   its picks stay while their rows keep them, an outfit an Apply gave a row is shown as that

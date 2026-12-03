@@ -41,7 +41,8 @@ namespace RE
 // onSwitchTarget,
 // the Dress page's ticks to Request::onDressTicks and onDressCommit (a group's to onGroupTicks),
 // its Update to onUpdateWorn,
-// Restore to Request::onRestore, a group's Clear Group Outfits to onClearGroup, each piece tick to
+// Restore to Request::onRestore, a group's Clear Group Outfits (the Dress page's or the Groups
+// page's) to onClearGroup, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
 // Request::onPreviewPieces and the Live Preview tick to Request::onPreviewOn /
 // onPreviewOff, in an SKSE task.
@@ -472,11 +473,12 @@ namespace CaptureWindow
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().
 		std::function<void()> onRestore;
 
-		// Runs on the game thread when the user confirms the Dress page's Clear Group Outfits on a
-		// group (`groupTarget`), shown in Restore's place and greyed while no row of `assigned`
-		// holds an outfit: every outfit leaves the group's rows, the write first. Empty hides it.
-		// It must end by calling SetOutfits() or SetError().
-		std::function<void()> onClearGroup;
+		// Runs on the game thread when the user confirms Clear Group Outfits on group `key`: the
+		// Dress page's on a group (`groupTarget`), shown in Restore's place and greyed while no row
+		// of `assigned` holds an outfit, or the Groups page's on the selected group, greyed while it
+		// has none (GroupInfo::hasOutfit). Every outfit leaves the group's rows, the write first.
+		// Empty hides both. It must end by calling SetOutfits() or SetError().
+		std::function<void(const std::string& key)> onClearGroup;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Save: `edit` holds
 		// the outfit, its new name and pieces; no row changes. The library
@@ -492,7 +494,7 @@ namespace CaptureWindow
 		// Empty greys Remove.
 		std::function<void(std::uint32_t outfit)> onManageRemove;
 
-		// Runs on the game thread when the user presses the Wardrobe page's Duplicate Outfit:
+		// Runs on the game thread when the user presses the Wardrobe page's Duplicate:
 		// library outfit `outfit` as the library has it (its unsaved edits given up first) is
 		// copied under `name`, an unused one; no row changes. The library write comes first. As
 		// onManageUpdate, it must end by calling SetOutfits(), with OutfitList::duplicatedOutfit
@@ -550,7 +552,7 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
-		// onGroupDuplicate with the group Duplicate Group was pressed on and the copy's name (its
+		// onGroupDuplicate with the group Duplicate was pressed on and the copy's name (its
 		// conditions and rows, right after it; OutfitList::createdGroup names it),
 		// onGroupsSave with the page's edits, shortly after the last one, as another group is
 		// selected or as the page is left: the selected group as its editor left it (`edit`;

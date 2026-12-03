@@ -2698,26 +2698,6 @@ namespace
 		};
 	}
 
-	// The Dress page's Clear Group Outfits while group `key` is the window's target, after its
-	// popup: every outfit leaves the group's rows in groups.json (GroupStore::ClearRows), its name
-	// and conditions staying. The write comes first, and a refused or failed one changes nothing;
-	// then the members are judged again once the window closes (GroupMembers::OnGroupsChanged),
-	// and the window, still open, shows the rows as written, the preview on the actor in view
-	// following them (CurrentOutfitList).
-	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachGroupClear(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
-	{
-		request.onClearGroup = [key, armors] {
-			if (const auto error = GroupStore::ClearRows(key)) {
-				CaptureWindow::SetError(*error);
-				return;
-			}
-			logger::info("Cleared the rows of the group {} in groups.json.", key);
-			GroupMembers::OnGroupsChanged();
-			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
-		};
-	}
-
 	// The Chests page and the chest editor (docs/chest-ui.md): each handler writes chests.json
 	// first and changes nothing on a refused or failed write; no chest is worn, so no row or
 	// dressing changes. The window, still open, shows the chests as written.
@@ -2852,6 +2832,19 @@ namespace
 			}
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Get(Strings::Text::kHudRestoredGroupPresets));
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		// Clear Group Outfits on group `key`, the Dress page's on the window's group or the Groups
+		// page's on the selected one: every outfit leaves its rows (GroupStore::ClearRows), its name
+		// and conditions staying. With the group the window's target, the preview on the actor in
+		// view follows the rows as written (CurrentOutfitList).
+		request.onClearGroup = [actorID, armors](const std::string& key) {
+			if (const auto error = GroupStore::ClearRows(key)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			logger::info("Cleared the rows of the group {} in groups.json.", key);
+			GroupMembers::OnGroupsChanged();
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 	}
@@ -3322,6 +3315,26 @@ namespace
 		return std::move(view.pieces);
 	}
 
+	// What applies now to `shown`, the actor in view, as group `key`'s member, for the Situation
+	// List's colours and the Edit situation popup's conditions, as AttachSituations asks for an
+	// actor: the group's rows as written, read as the preview reads them (Assignments::WouldPick).
+	// Nothing is written and nobody is redressed.
+	// Contract: game thread; after AttachSituations, which attaches neither on a group.
+	void AttachGroupChecks(CaptureWindow::Request& request, RE::Actor& shown, const std::string& key)
+	{
+		const auto handle = shown.GetHandle();
+		request.onCheckConditions = [handle](std::uint32_t ask, const std::vector<SituationRules::Row>& rows) {
+			if (const auto target = handle.get()) {
+				CaptureWindow::SetConditionsHeld(ask, Situations::RowsHold(*target, rows));
+			}
+		};
+		request.onCheckSituations = [handle, key](std::uint32_t ask) {
+			if (const auto target = handle.get()) {
+				CaptureWindow::SetSituationsNow(ask, Situations::Evaluate(*target, MemberRows(key)));
+			}
+		};
+	}
+
 	// Turns the open window to group `a_entry` (docs/target-switching.md §6, §7, docs/npc-groups.md
 	// §9), after LeaveTarget left the target before. It lists the actor in view's armor under
 	// `#{Name}'s Inventory` (the player's alone when they are the one), then the player's other
@@ -3400,9 +3413,9 @@ namespace
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachGroupUpdate(request, armors);
 		AttachGroupTicks(request, a_entry.key, armors);
-		AttachGroupClear(request, a_entry.key, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
 		AttachGroupRows(request, a_entry.key, armors);
+		AttachGroupChecks(request, shown, a_entry.key);
 		if (request.offersChests) {
 			AttachChests(request, shown, armors);  // CurrentOutfitList reads the group, not `shown`
 		}

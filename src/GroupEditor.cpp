@@ -17,8 +17,9 @@
 //   Pickers   - Add faction / Add race over the request's choices of that kind
 //   Edits     - the selected group's edits: filled from the request, what of them is to save, a
 //               name that cannot be kept
-//   Column    - the name, the conditions in an area that scrolls, Dress and Set Situations; a
-//               hint with no group selected
+//   Column    - the name, the conditions in an area that scrolls, Clear Group Outfits, Dress and
+//               Set Situations with Duplicate and Remove at the line's ends; a hint with no group
+//               selected
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -50,6 +51,9 @@ namespace CaptureWindow::Internal
 
 		constexpr const char* kAddFactionPopup = "Add faction";
 		constexpr const char* kAddRacePopup = "Add race";
+		// Clear Group Outfits' line sits this much closer to the conditions above it and to Dress
+		// and Set Situations below it than the item spacing and ButtonRowGap would put it.
+		constexpr float kClearLineTrim = 4.0f;  // pixels at 1080p, each side
 
 		// --- Kinds ------------------------------------------------------------
 
@@ -600,24 +604,52 @@ namespace CaptureWindow::Internal
 			}
 		}
 
-		// Dress and Set Situations centred under the conditions, each greyed while the window
-		// cannot switch to the group. Returns the page of the one pressed.
-		std::optional<Page> DrawGroupLinks(const State& a_state, const CaptureWindow::GroupInfo& a_group)
+		// Height of Clear Group Outfits' line with the item spacing under it, less the trim on
+		// either side (kClearLineTrim), which the editor keeps free under its conditions.
+		float GroupClearLineHeight()
+		{
+			Theme::PushSmallFont();
+			const float height = ImGui::GetTextLineHeightWithSpacing();
+			Theme::PopSmallFont();
+			return height - 2.0f * kClearLineTrim * Theme::Scale();
+		}
+
+		// Under the conditions, Clear Group Outfits at the right end of a line of its own, as tall
+		// as GroupClearLineHeight, greyed while the group has no outfit; then Dress and Set
+		// Situations centred, each greyed while the window cannot switch to the group, Duplicate at
+		// that line's left end and Remove at its right end. Sets `a_result`'s clicks.
+		void DrawGroupLinks(const State& a_state, const CaptureWindow::GroupInfo& a_group, GroupEditorResult& a_result)
 		{
 			const RowButton dress{ Strings::Get(Text::kPageDress), Theme::HeadingIcon::kBareForm };
 			const RowButton situations{ Strings::Get(Text::kSetSituations), Theme::HeadingIcon::kStar };
 			const auto&     request = a_state.request;
 			const bool      target = request.groupTarget && request.targetGroup == a_group.key;
+			const float     trim = kClearLineTrim * Theme::Scale();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - trim);
+			Theme::PushSmallFont();
+			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));  // the line LineLink ends
+			Theme::PopSmallFont();
+			BeginItemDisabled(a_state, !a_group.hasOutfit || !request.onClearGroup);
+			a_result.clear = Theme::LineLink(Strings::Get(Text::kClearGroupOutfits));
+			EndItemDisabled();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - trim);
 			BeginButtonRow({ dress, situations });
 			BeginItemDisabled(a_state, !target && !request.onSwitchTarget);
 			const bool toDress = ReasonButton(dress.label, nullptr, Strings::Get(Text::kGroupDressTip), dress.icon);
 			ImGui::SameLine();
 			const bool toSituations = ReasonButton(situations.label, nullptr, Strings::Get(Text::kGroupSituationsTip), situations.icon);
 			EndItemDisabled();
+			BeginItemDisabled(a_state, !request.onGroupRemove);
+			a_result.remove = Theme::LineLink(Strings::Get(Text::kRemove));
+			EndItemDisabled();
+			BeginItemDisabled(a_state, !request.onGroupDuplicate);
+			a_result.duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
+			EndItemDisabled();
 			if (toDress) {
-				return Page::kCapture;
+				a_result.go = Page::kCapture;
+			} else if (toSituations) {
+				a_result.go = Page::kSituations;
 			}
-			return toSituations ? std::optional{ Page::kSituations } : std::nullopt;
 		}
 	}
 
@@ -669,8 +701,8 @@ namespace CaptureWindow::Internal
 
 	// The selected group's name, then `Conditions` (?) over the conditions (DrawConditionEditor)
 	// in an area that scrolls to keep the window within kMaxWindowHeightRatio of the screen
-	// (ListBottom), then Dress and Set Situations; with no group selected, a line that says to
-	// select one.
+	// (ListBottom), then Clear Group Outfits, Dress and Set Situations, Duplicate and Remove
+	// (DrawGroupLinks); with no group selected, a line that says to select one.
 	GroupEditorResult DrawGroupEditor(State& a_state)
 	{
 		GroupEditorResult result;
@@ -687,15 +719,15 @@ namespace CaptureWindow::Internal
 		if (Theme::LabelHelpMark()) {
 			DrawHelpTooltip(Strings::Get(Text::kGroupConditionsHelp));
 		}
-		// Under the area: the item spacing, then the buttons' line (BeginButtonRow); under the
-		// columns, Restore Presets' line.
-		const float under = ImGui::GetStyle().ItemSpacing.y + ButtonRowGap() + Theme::ButtonHeight() + GroupRestoreLineHeight();
+		// Under the area: the item spacing, Clear Group Outfits' line, then the buttons' line
+		// (BeginButtonRow).
+		const float under = ImGui::GetStyle().ItemSpacing.y + GroupClearLineHeight() + ButtonRowGap() + Theme::ButtonHeight();
 		const float cap = ListBottom() - ImGui::GetCursorScreenPos().y - under;
 		if (Theme::BeginScrollArea("conditions", (std::max)(ImGui::GetFrameHeight(), cap))) {
 			result.changed = DrawConditionEditor(a_state, result.addForm) || result.changed;
 		}
 		Theme::EndScrollArea();
-		result.go = DrawGroupLinks(a_state, *group);
+		DrawGroupLinks(a_state, *group, result);
 		ImGui::PopID();
 		return result;
 	}

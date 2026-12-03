@@ -29,10 +29,10 @@
 //                  pieces, on the preview; Save, under the pieces, lists the changes
 //                  (Save changes?; Confirm / Cancel, or with unticked items it takes out,
 //                  Remove items from the outfit?; Save / Apply to #{Name} / Cancel) and hands
-//                  them to onManageUpdate, the ticked pieces becoming the outfit's, Remove
-//                  names who has the outfit (Remove outfit?) and hands it to onManageRemove,
-//                  Duplicate Outfit hands the outfit as saved to onManageDuplicate (Discard
-//                  changes / Keep editing first with unsaved edits),
+//                  them to onManageUpdate, the ticked pieces becoming the outfit's; Remove at
+//                  Save's right names who has the outfit (Remove outfit?) and hands it to
+//                  onManageRemove, Duplicate at its left hands the outfit as saved to
+//                  onManageDuplicate (Discard changes / Keep editing first with unsaved edits);
 //                  Apply to #{Name} changes what the actor wears now: the situation outfit
 //                  they wear, when they agree in Apply outfit? (Yes), else the Default (Apply
 //                  as Default; Apply outfit? first when it saves edits or replaces a Default),
@@ -1109,14 +1109,18 @@ namespace CaptureWindow::Internal
 		kNone,
 		kIcon,  // the icon field
 		kEdit,
-		kSave
+		kSave,
+		kDuplicate,
+		kRemove
 	};
 
 	// Right column: the selected outfit's icon and name as edited, then its pieces as
 	// edited over a count line ending in Edit, ticked as Apply would dress the actor in them
 	// (a tick puts the preview right), then Save centred, which needs Request::onManageUpdate
-	// (SaveReason). With no outfit selected, a hint alone. Returns what was clicked; the page
-	// opens the icon picker and Save's popup in its own ID scope.
+	// (SaveReason), Duplicate at its line's left end and Remove at its right end, links as
+	// Restore is, which need their Request handler (onManageDuplicate, onManageRemove). With no
+	// outfit selected, a hint alone. Returns what was clicked; the page opens the icon picker and
+	// the popups in its own ID scope.
 	ManageFormClick DrawManageForm(State& a_state)
 	{
 		auto& form = a_state.manage;
@@ -1161,11 +1165,23 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(!a_state.request.onManageUpdate);
 		const bool save = ReasonButton(saveLabel, SaveReason(a_state), nullptr, Theme::HeadingIcon::kWardrobe);
 		ImGui::EndDisabled();
+		ImGui::BeginDisabled(!a_state.request.onManageRemove);
+		const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
+		ImGui::EndDisabled();
+		ImGui::BeginDisabled(!a_state.request.onManageDuplicate);
+		const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateOutfit));
+		ImGui::EndDisabled();
 		if (icon) {
 			return ManageFormClick::kIcon;
 		}
 		if (save) {
 			return ManageFormClick::kSave;
+		}
+		if (duplicate) {
+			return ManageFormClick::kDuplicate;
+		}
+		if (remove) {
+			return ManageFormClick::kRemove;
 		}
 		return edit ? ManageFormClick::kEdit : ManageFormClick::kNone;
 	}
@@ -1173,13 +1189,11 @@ namespace CaptureWindow::Internal
 	enum class ManageAction
 	{
 		kNone,
-		kDuplicate,
-		kRemove,
 		kApply,
 		kCancel
 	};
 
-	// Discard changes / Keep editing before Duplicate Outfit copies the outfit as saved.
+	// Discard changes / Keep editing before Duplicate copies the outfit as saved.
 	constexpr const char* kDiscardDuplicatePopup = "Discard changes?###discardDuplicate";
 
 	// Apply to #{Name} changes what the actor wears now (docs/outfit-management-ui.md §4): the
@@ -1297,16 +1311,7 @@ namespace CaptureWindow::Internal
 	// reason `a_reason` on hover (`a_hovered`, read before EndDisabled) or focus.
 	// Contract: right after the link's EndDisabled, before any other item, so the stand-in takes
 	// its place and the tooltip is not drawn faded.
-	void DrawGreyedLinkTip(bool a_greyed, bool a_hovered, const char* a_id, const char* a_reason)
-	{
-		if (a_greyed && (FocusStandIn(a_id) || a_hovered)) {
-			Theme::Tooltip(a_reason);
-		}
-	}
-
-	// Apply to #{Name} / Exit centred below a gap, then Remove at the row's right end and
-	// Duplicate Outfit at its left end, links as Restore is. Both need a selected outfit and their
-	// Request handler (onManageRemove, onManageDuplicate); Apply needs Request::onManageApply
+	// Apply to #{Name} / Exit centred below a gap. Apply needs Request::onManageApply
 	// (ApplyReason), and says what it dresses the actor for on hover.
 	// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
 	ManageAction DrawManageButtons(const State& a_state, bool a_escapeTaken)
@@ -1319,25 +1324,6 @@ namespace CaptureWindow::Internal
 		ImGui::SameLine();
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 		const bool cancel = Theme::Button(Strings::Get(Text::kExit)) || escape;
-
-		const bool noOutfit = a_state.manage.outfit < 0;
-		ImGui::BeginDisabled(noOutfit || !a_state.request.onManageRemove);
-		const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
-		const bool removeHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-		ImGui::EndDisabled();
-		DrawGreyedLinkTip(noOutfit, removeHovered, "Remove", kNeedOutfit);
-		ImGui::BeginDisabled(noOutfit || !a_state.request.onManageDuplicate);
-		const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateOutfit));
-		const bool duplicateHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-		ImGui::EndDisabled();
-		DrawGreyedLinkTip(noOutfit, duplicateHovered, "Duplicate", kNeedOutfit);
-
-		if (duplicate) {
-			return ManageAction::kDuplicate;
-		}
-		if (remove) {
-			return ManageAction::kRemove;
-		}
 		if (applied) {
 			return ManageAction::kApply;
 		}
@@ -2113,18 +2099,18 @@ namespace CaptureWindow::Internal
 			if (!OpenMissingItems(a_state, a_state.manage.outfit)) {
 				ImGui::OpenPopup(kManageConfirmPopup);
 			}
-		}
-		if (action == ManageAction::kDuplicate) {
+		} else if (formClick == ManageFormClick::kDuplicate) {
 			QueueMenuSound(kOkSound);
 			if (HasManageEdits(a_state)) {
 				ImGui::OpenPopup(kDiscardDuplicatePopup);
 			} else {
 				RequestManageDuplicate(a_state);
 			}
-		} else if (action == ManageAction::kRemove) {
+		} else if (formClick == ManageFormClick::kRemove) {
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRemovePopup);
-		} else if (action == ManageAction::kApply) {
+		}
+		if (action == ManageAction::kApply) {
 			QueueMenuSound(kOkSound);
 			// Unsaved edits are saved first, which asks about the pieces that are not loaded.
 			a_state.missingThen = MissingThen::kApply;

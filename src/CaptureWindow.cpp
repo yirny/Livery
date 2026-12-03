@@ -2457,23 +2457,19 @@ namespace CaptureWindow::Internal
 		return restore;
 	}
 
-	// Hands Clear Group Outfits to onClearGroup after its popup (DrawClearGroupPopup); until
-	// SetOutfits or SetError the page is greyed.
-	void RequestClearGroup(State& a_state)
+	void RequestClearGroup(State& a_state, std::string a_key)
 	{
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
-		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearGroup] { onClear(); });
+		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearGroup, key = std::move(a_key)] { onClear(key); });
 	}
 
-	// `Clear outfits of #{Group}?`, what it takes off and what becomes of the members, then
-	// Clear / Cancel (Escape). Returns true on Clear.
-	bool DrawClearGroupPopup(const State& a_state)
+	bool DrawClearGroupPopup(const std::string& a_name)
 	{
 		if (!BeginModal(kClearGroupPopup)) {
 			return false;
 		}
-		RunLine(Text::kClearOutfitsOf, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+		RunLine(Text::kClearOutfitsOf, { Theme::SubtitleRun{ .text = a_name.c_str(), .icon = Theme::HeadingIcon::kPeople } });
 		ImGui::TextUnformatted(Strings::Get(Text::kClearEveryOutfit));
 		ImGui::TextUnformatted(Strings::Get(Text::kClearMembersGoBack));
 		const char* clearLabel = Strings::Get(Text::kClear);
@@ -2588,9 +2584,9 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Dress page's alert on a group target, as RequestLeave opens it: `Discard your
-	// changes?`, on a group how to give them to it, its changes (DrawTickChanges), then Discard
-	// Changes and Back. Back and Escape
-	// forget the leave; the page goes on Discard Changes.
+	// changes?` as its title, on a group how to give them to it, its changes (DrawTickChanges),
+	// then Discard Changes and Back. Back and Escape forget the leave; the page goes on Discard
+	// Changes.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
 	{
 		if (!BeginModal(kApplyChangesPopup)) {
@@ -2603,7 +2599,7 @@ namespace CaptureWindow::Internal
 		}
 		const char* leaveLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
-		ImGui::TextUnformatted(Strings::Get(Text::kDiscardYourChanges));
+		Theme::PopupTitle(Strings::Get(Text::kDiscardYourChanges));
 		if (a_state.request.groupTarget) {
 			// The ticks dress nobody on a group (docs/realtime-dress.md): the pages that give it
 			// an outfit, each after its tab's icon.
@@ -2666,8 +2662,8 @@ namespace CaptureWindow::Internal
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
 		}
-		if (DrawClearGroupPopup(a_state)) {
-			RequestClearGroup(a_state);
+		if (DrawClearGroupPopup(a_state.request.actorName)) {
+			RequestClearGroup(a_state, a_state.request.targetGroup);
 		}
 		if (DrawApplyChangesPopup(a_state) == LeaveChoice::kDiscard) {
 			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
