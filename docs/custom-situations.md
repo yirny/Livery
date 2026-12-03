@@ -25,7 +25,7 @@ Items marked *provisional* are tried in a prototype first and may change.
   the user's are. The one difference: Restore Presets brings a preset back as installed; a
   removed user's situation is gone. The Default is neither: no rules, no place in the order.
 - The settings page's `Enable custom situations` (`[Window] CustomSituations`, default off,
-  under the `Optional Features` heading with `Enable chests`; `Settings::CustomSituations`, read as the
+  under the `Optional Features` heading right below `Enable situations`; `Settings::CustomSituations`, read as the
   window opens, `Request::customSituations`) offers the editing: New Situation..., Duplicate Situation, the order's
   drag and the condition editor (the Edit situation popup's right column and the Applies text's
   links, §7). Off, every

@@ -92,7 +92,7 @@
 
 // The Dress page: its title, item list, Live Preview and its buttons and popups.
 #define LIVERY_STRINGS_DRESS(X)                                                                                                                          \
-	X(kDressFor, "Dress for {0}")                                                                                                                        \
+	X(kDressFor, "Dress {0}")                                                                                                                            \
 	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                              \
 	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                       \
 	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                   \
@@ -325,7 +325,7 @@
 	X(kMetNow, "Met now.")                                                                                                                                                                                                                           \
 	X(kNotMetNow, "Not met now.")                                                                                                                                                                                                                    \
 	X(kTurnOnCustom, "Turn on custom situations in the settings to edit.")                                                                                                                                                                           \
-	X(kSituationsDisabled, "Situations are disabled in the settings.")                                                                                                                                                                               \
+	X(kSituationsDisabled, "Situations are disabled in the settings.\nEveryone wears their Default outfit.")                                                                                                                                         \
 	X(kRandomOutfitFor, "Random Outfit (for {0})")                                                                                                                                                                                                   \
 	X(kRandomOutfitHelp, "On: Each time this situation begins, {0} wears a random outfit from the list until it ends.")                                                                                                                              \
 	X(kUnequipWeapons, "Unequip weapons")                                                                                                                                                                                                            \

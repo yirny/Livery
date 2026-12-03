@@ -1255,20 +1255,6 @@ namespace
 
 		SettingGap();
 
-		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
-		bool situationsEnabled = g_situationsEnabled.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableSituations), &situationsEnabled)) {
-			g_situationsEnabled = situationsEnabled;
-			SaveFlag(kSituationsSection, kSituationsEnableKey, situationsEnabled);
-			logger::info("Situations Enable = {} (SKSE Menu Framework)", situationsEnabled);
-			if (g_situationsChanged) {
-				g_situationsChanged();
-			}
-		}
-		SettingTooltip(Text::kSetEnableSituationsTip, Text::kSetOn);
-
-		SettingGap();
-
 		// Both apply at once. The tick under it only matters while it is on, so it is greyed otherwise.
 		bool showNotifications = g_showNotifications.load();
 		if (ImGuiMCP::Checkbox(PageText(Text::kSetShowNotifications), &showNotifications)) {
@@ -1293,17 +1279,21 @@ namespace
 
 		RenderUnusedSlots();
 
-		// Features that add to the window, each off by default.
+		// Features that can be turned off or on: situations on by default, the others, which add
+		// to the window, off.
 		Heading(PageText(Text::kSetOptionalFeatures));
 
-		// Takes effect the next time the window opens.
-		bool itemChests = g_itemChests.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableChests), &itemChests)) {
-			g_itemChests = itemChests;
-			SaveFlag(kWindowSection, kItemChestsKey, itemChests);
-			logger::info("ItemChests = {} (SKSE Menu Framework)", itemChests);
+		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
+		bool situationsEnabled = g_situationsEnabled.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableSituations), &situationsEnabled)) {
+			g_situationsEnabled = situationsEnabled;
+			SaveFlag(kSituationsSection, kSituationsEnableKey, situationsEnabled);
+			logger::info("Situations Enable = {} (SKSE Menu Framework)", situationsEnabled);
+			if (g_situationsChanged) {
+				g_situationsChanged();
+			}
 		}
-		SettingTooltip(Text::kSetEnableChestsTip, Text::kSetOff);
+		SettingTooltip(Text::kSetEnableSituationsTip, Text::kSetOn);
 
 		SettingGap();
 
@@ -1315,6 +1305,17 @@ namespace
 			logger::info("CustomSituations = {} (SKSE Menu Framework)", customSituations);
 		}
 		SettingTooltip(Text::kSetEnableCustomSituationsTip, Text::kSetOff);
+
+		SettingGap();
+
+		// Takes effect the next time the window opens.
+		bool itemChests = g_itemChests.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetEnableChests), &itemChests)) {
+			g_itemChests = itemChests;
+			SaveFlag(kWindowSection, kItemChestsKey, itemChests);
+			logger::info("ItemChests = {} (SKSE Menu Framework)", itemChests);
+		}
+		SettingTooltip(Text::kSetEnableChestsTip, Text::kSetOff);
 
 		SettingGap();
 

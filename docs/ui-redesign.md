@@ -10,7 +10,7 @@ dressing itself.
 
 ## 1. Dress page
 
-- Title: `Dress for #{Name}`, the actor's name. The summary line under it stays; for the
+- Title: `Dress #{Name}`, the actor's name. The summary line under it stays; for the
   player it names an outfit or is left out (no `Not dressed by Livery right now.` or
   `Dressed by Livery, 1 extra item worn.`).
 - A group's member wearing a library outfit of a group has a second line,

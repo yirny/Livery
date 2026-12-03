@@ -6,7 +6,7 @@ the Wardrobe page with Save and Remove, and the redress while the window is open
 Dress page's piece list and the Save page are in docs/ui-redesign.md, the Situations page in
 docs/situation-management-ui.md, the chests in docs/chest-ui.md.
 
-The Dress page is `Page::kCapture` in code, titled `Dress for #{Name}`. Docs call it the Dress page;
+The Dress page is `Page::kCapture` in code, titled `Dress #{Name}`. Docs call it the Dress page;
 code identifiers stay.
 
 Window-wide look: field labels, list headings (folding ones included) and column labels
