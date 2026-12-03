@@ -49,6 +49,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";
+	// The Dress page's Clear Group Outfits on a group target (DrawClearGroupPopup).
+	constexpr const char* kClearGroupPopup = "Clear group outfits?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
 	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a

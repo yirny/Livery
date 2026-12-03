@@ -50,6 +50,7 @@
 	X(kCreate, "Create")                                                                                                            \
 	X(kExit, "Exit")                                                                                                                \
 	X(kRestore, "Restore")                                                                                                          \
+	X(kClear, "Clear")                                                                                                              \
 	X(kUpdate, "Update")                                                                                                            \
 	X(kSaveChanges, "Save Changes")                                                                                                 \
 	X(kDiscardChanges, "Discard Changes")                                                                                           \
@@ -120,6 +121,7 @@
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
+	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                         \
 	X(kLivePreview, "Live Preview")                                                                                                                      \
 	X(kPreviewSummary, "Keeps the game running.")                                                                                                        \
 	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                          \
@@ -140,6 +142,9 @@
 	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
 	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
 	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                      \
+	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                          \
+	X(kClearEveryOutfit, "Every outfit is taken off this group's situations.")                                                                           \
+	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                  \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \
 	X(kApplyToActor, "Apply to {0}")

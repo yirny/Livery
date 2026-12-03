@@ -40,7 +40,7 @@ namespace RE
 // page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
 // onSwitchTarget,
 // the Dress page's ticks to Request::onDressTicks and onDressCommit, its Update to onUpdateWorn,
-// Restore to Request::onRestore, each piece tick to
+// Restore to Request::onRestore, a group's Clear Group Outfits to onClearGroup, each piece tick to
 // Request::onPieceToggled, each outfit selected on the outfit pages to
 // Request::onPreviewPieces and the Live Preview tick to Request::onPreviewOn /
 // onPreviewOff, in an SKSE task.
@@ -446,6 +446,12 @@ namespace CaptureWindow
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().
 		std::function<void()> onRestore;
+
+		// Runs on the game thread when the user confirms the Dress page's Clear Group Outfits on a
+		// group (`groupTarget`), shown in Restore's place and greyed while no row of `assigned`
+		// holds an outfit: every outfit leaves the group's rows, the write first. Empty hides it.
+		// It must end by calling SetOutfits() or SetError().
+		std::function<void()> onClearGroup;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Save: `edit` holds
 		// the outfit, its new name and pieces; no row changes. The library

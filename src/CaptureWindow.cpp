@@ -32,7 +32,8 @@
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
 //                  (Missing items first for an outfit holding items that are not loaded,
 //                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks give
-//                  nothing, Update updates the outfit its preview shows, and leaving the ticks
+//                  nothing, Update updates the outfit its preview shows, Clear Group Outfits
+//                  (in Restore Outfit's place) hands over to onClearGroup, and leaving the ticks
 //                  changed asks to discard them
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
@@ -2044,6 +2045,22 @@ namespace CaptureWindow::Internal
 		return restore;
 	}
 
+	// Clear Group Outfits at the right end of the Live Preview line, in Restore Outfit's place
+	// while a group is the target (Request::onClearGroup): greyed while none of its rows holds an
+	// outfit. Returns true when it is clicked.
+	// Contract: right after DrawPreviewToggle, on its line.
+	bool DrawClearGroupLink(const State& a_state)
+	{
+		if (!a_state.request.groupTarget || !a_state.request.onClearGroup) {
+			return false;
+		}
+		const bool none = std::ranges::none_of(a_state.request.assigned, [](const CaptureWindow::RowAssignment& a_row) { return !a_row.row.outfits.empty(); });
+		ImGui::BeginDisabled(none);
+		const bool clear = Theme::LineLink(Strings::Get(Text::kClearGroupOutfits));
+		ImGui::EndDisabled();
+		return clear;
+	}
+
 	// Where a refusal of the preview is told: over the greyed Live Preview tick, or on a far
 	// target over the greyed Preview on #{Name} tick, Live Preview keeping its own reason.
 	// Contract: under the window state's mutex.
@@ -2221,6 +2238,7 @@ namespace CaptureWindow::Internal
 		kSavePage,
 		kUpdate,
 		kRestore,
+		kClearGroup,
 		kExit
 	};
 
@@ -2283,7 +2301,8 @@ namespace CaptureWindow::Internal
 	// ticks dress the actor (Request::onDressTicks) and on a group, whose preview shows the
 	// outfit it updates (docs/realtime-dress.md): not in a Save only window. `a_load`: Add from Wardrobe... or
 	// Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
-	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
+	// `a_clearGroup`: DrawClearGroupLink was clicked.
+	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore, bool a_clearGroup)
 	{
 		const char* exitLabel = Strings::Get(Text::kExit);
 		const bool  updates = !a_state.request.saveOnly && (a_state.request.onDressTicks || a_state.request.groupTarget) && a_state.request.onUpdateWorn;
@@ -2320,6 +2339,9 @@ namespace CaptureWindow::Internal
 		}
 		if (a_restore) {
 			return CaptureAction::kRestore;
+		}
+		if (a_clearGroup) {
+			return CaptureAction::kClearGroup;
 		}
 		return exitPressed ? CaptureAction::kExit : CaptureAction::kNone;
 	}
@@ -2372,6 +2394,40 @@ namespace CaptureWindow::Internal
 		}
 		ImGui::EndPopup();
 		return restore;
+	}
+
+	// Hands Clear Group Outfits to onClearGroup after its popup (DrawClearGroupPopup); until
+	// SetOutfits or SetError the page is greyed.
+	void RequestClearGroup(State& a_state)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearGroup] { onClear(); });
+	}
+
+	// `Clear outfits of #{Group}?`, what it takes off and what becomes of the members, then
+	// Clear / Cancel (Escape). Returns true on Clear.
+	bool DrawClearGroupPopup(const State& a_state)
+	{
+		if (!BeginModal(kClearGroupPopup)) {
+			return false;
+		}
+		RunLine(Text::kClearOutfitsOf, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+		ImGui::TextUnformatted(Strings::Get(Text::kClearEveryOutfit));
+		ImGui::TextUnformatted(Strings::Get(Text::kClearMembersGoBack));
+		const char* clearLabel = Strings::Get(Text::kClear);
+		const char* cancelLabel = Strings::Get(Text::kCancel);
+		BeginButtonRow({ clearLabel, cancelLabel });
+		const bool clear = Theme::Button(clearLabel);
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(cancelLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (clear || cancel) {
+			QueueMenuSound(clear ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return clear;
 	}
 
 	// The Save page's ticks (State::saveTicked) start as the Dress page's each time it opens.
@@ -2538,8 +2594,9 @@ namespace CaptureWindow::Internal
 		}
 		DrawPreviewToggle(a_state, list);
 		const bool restore = DrawRestoreLink(a_state);
+		const bool clearGroup = DrawClearGroupLink(a_state);  // a group has no Restore
 		DrawInViewToggle(a_state, list);
-		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore);
+		const auto action = DrawCaptureButtons(a_state, links.wardrobe || links.chest, restore, clearGroup);
 		EndButtonRow();
 		ImGui::EndDisabled();
 
@@ -2551,6 +2608,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
+		}
+		if (DrawClearGroupPopup(a_state)) {
+			RequestClearGroup(a_state);
 		}
 		if (DrawApplyChangesPopup(a_state) == LeaveChoice::kDiscard) {
 			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
@@ -2580,6 +2640,10 @@ namespace CaptureWindow::Internal
 		case CaptureAction::kRestore:
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRestorePopup);
+			break;
+		case CaptureAction::kClearGroup:
+			QueueMenuSound(kOkSound);
+			ImGui::OpenPopup(kClearGroupPopup);
 			break;
 		case CaptureAction::kExit:
 			RequestLeave(a_state, { .exit = true });

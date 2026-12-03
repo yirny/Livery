@@ -515,6 +515,34 @@ TEST_CASE("Restore Presets brings the presets back as installed, in their places
 	CHECK(restored.rows == table.rows);
 }
 
+TEST_CASE("ClearRows takes every row off a group and leaves the rest as it was", "[groups]")
+{
+	Table table;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, table));
+	const Table before = table;
+	REQUIRE(GroupTable::ClearRows(table, "user:2"));
+	// Its rows are gone, the one for a situation unknown here too; Bandits' stays.
+	CHECK(std::ranges::find(table.rows, std::string{ "user:2" }, &GroupTable::StoredRow::group) == table.rows.end());
+	REQUIRE(table.rows.size() == 1);
+	CHECK(table.rows.front().group == "Bandits");
+	CHECK_FALSE(GroupTable::HasOutfit(table, "user:2"));
+	// The list, the names and the conditions stay.
+	CHECK(table.entries == before.entries);
+	CHECK(table.nextKey == before.nextKey);
+
+	REQUIRE(GroupTable::ClearRows(table, "user:2"));  // a group with no row: nothing to take
+	CHECK(table.rows.size() == 1);
+
+	const Table copy = table;
+	CHECK_FALSE(GroupTable::ClearRows(table, "Commoners"));  // removed
+	CHECK_FALSE(GroupTable::ClearRows(table, "user:7"));     // not on the list
+	CHECK(table == copy);
+
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK(readBack.rows == table.rows);
+}
+
 TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it", "[groups]")
 {
 	Table table;

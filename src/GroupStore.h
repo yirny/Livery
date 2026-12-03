@@ -81,6 +81,10 @@ namespace GroupStore
 	// file keeps (GroupTable::StoredForm, with the outfits gone from the library kept before).
 	std::optional<std::string> SetRows(const std::string& a_key, std::span<const GroupTable::StoredRow> a_rows);
 
+	// Every outfit off group `a_key`'s rows by the Dress page's Clear Group Outfits, after its
+	// popup (GroupTable::ClearRows); refused as SetRows refuses (CheckRows).
+	std::optional<std::string> ClearRows(const std::string& a_key);
+
 	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
 	// is written when no row holds it.
 	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit);

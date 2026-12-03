@@ -674,6 +674,19 @@ namespace GroupTable
 		return true;
 	}
 
+	// Takes every row of group `a_key` off the table, those for situations unknown here included;
+	// its name, conditions and place stay. Returns false, the table unchanged, when the list holds
+	// no such group not removed.
+	inline bool ClearRows(Table& a_table, const std::string& a_key)
+	{
+		const auto* entry = Find(a_table, a_key);
+		if (!entry || entry->removed) {
+			return false;
+		}
+		std::erase_if(a_table.rows, [&a_key](const StoredRow& a_row) { return a_row.group == a_key; });
+		return true;
+	}
+
 	// Takes `a_outfit` off every row with its chance (OutfitRows::Take); a row left with no outfit
 	// leaves the table. Returns whether a row held it.
 	inline bool ForgetOutfit(Table& a_table, std::uint32_t a_outfit)

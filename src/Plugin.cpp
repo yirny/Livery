@@ -2619,6 +2619,26 @@ namespace
 		};
 	}
 
+	// The Dress page's Clear Group Outfits while group `key` is the window's target, after its
+	// popup: every outfit leaves the group's rows in groups.json (GroupStore::ClearRows), its name
+	// and conditions staying. The write comes first, and a refused or failed one changes nothing;
+	// then the members are judged again once the window closes (GroupMembers::OnGroupsChanged),
+	// and the window, still open, shows the rows as written, the preview on the actor in view
+	// following them (CurrentOutfitList).
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachGroupClear(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		request.onClearGroup = [key, armors] {
+			if (const auto error = GroupStore::ClearRows(key)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			logger::info("Cleared the rows of the group {} in groups.json.", key);
+			GroupMembers::OnGroupsChanged();
+			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
+		};
+	}
+
 	// The Chests page and the chest editor (docs/chest-ui.md): each handler writes chests.json
 	// first and changes nothing on a refused or failed write; no chest is worn, so no row or
 	// dressing changes. The window, still open, shows the chests as written.
@@ -3282,6 +3302,7 @@ namespace
 		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachGroupUpdate(request, armors);
+		AttachGroupClear(request, a_entry.key, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
 		AttachGroupRows(request, a_entry.key, armors);
 		if (request.offersChests) {
