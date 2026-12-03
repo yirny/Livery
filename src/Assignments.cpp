@@ -1178,6 +1178,33 @@ namespace
 		return true;
 	}
 
+	// With Settings::LeaveItemsOnCorpses (read here, once per death event) the corpse behaves
+	// like vanilla: the locks go, the copies stay lootable, and their own pieces stay in the
+	// inventory. Without it an NPC is released as Unassign does, so the corpse's loot is what
+	// it would be without Livery: the copies Livery added go, the instances the player gave
+	// stay, and their own pieces go back on. The player's death is as with the setting on.
+	// `a_dead` is the TESDeathEvent's flag: false as they start to die, true once they are
+	// dead. The change of clothes waits for the second, so that it does not show during a
+	// kill move; the record stays until then. An event that never comes (a save or a cell
+	// left in between) is made up for at their next 3D load (PutPiecesBackOn).
+	void ReleaseDead(RE::FormID a_actor, bool a_dead)
+	{
+		auto* actor = FindAssignment(a_actor) ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
+		if (!actor) {
+			return;
+		}
+		if (Settings::LeaveItemsOnCorpses() || actor->IsPlayerRef()) {
+			ReleaseActor(*actor, false, false);
+			logger::info("Released {:08X}, who died", a_actor);
+			return;
+		}
+		if (!a_dead) {
+			return;
+		}
+		const auto putBack = ReleaseActor(*actor, true, true);
+		logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
+	}
+
 	void PutPiecesBackOn(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1186,6 +1213,10 @@ namespace
 		auto* assignment = FindAssignment(a_actor);
 		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor) {
+			return;
+		}
+		if (actor->IsDead()) {
+			ReleaseDead(a_actor, true);  // the death event with `dead` set never came
 			return;
 		}
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
@@ -1277,26 +1308,6 @@ namespace
 		}
 		refreshIfHalted();
 		return true;
-	}
-
-	// With Settings::LeaveItemsOnCorpses (read here, once per death) the corpse behaves like
-	// vanilla: the locks go, the copies stay lootable, and their own pieces stay in the
-	// inventory. Without it an NPC is released as Unassign does, so the corpse's loot is what
-	// it would be without Livery: the copies Livery added go, the instances the player gave
-	// stay, and their own pieces go back on. The player's death is as with the setting on.
-	void ReleaseDead(RE::FormID a_actor)
-	{
-		auto* actor = FindAssignment(a_actor) ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
-		if (!actor) {
-			return;
-		}
-		if (Settings::LeaveItemsOnCorpses() || actor->IsPlayerRef()) {
-			ReleaseActor(*actor, false, false);
-			logger::info("Released {:08X}, who died", a_actor);
-			return;
-		}
-		const auto putBack = ReleaseActor(*actor, true, true);
-		logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
 	}
 
 	// --- Co-save --------------------------------------------------------------
@@ -2358,7 +2369,8 @@ namespace
 			const auto* dying = a_event ? a_event->actorDying.get() : nullptr;
 			if (dying && IsManaged(dying->GetFormID())) {
 				const auto id = dying->GetFormID();
-				SKSE::GetTaskInterface()->AddTask([id] { ReleaseDead(id); });
+				const auto dead = a_event->dead;
+				SKSE::GetTaskInterface()->AddTask([id, dead] { ReleaseDead(id, dead); });
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}

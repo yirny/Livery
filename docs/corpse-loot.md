@@ -33,8 +33,10 @@ Rules, whatever the code looks like:
   them, whatever the setting says.
 - Their own pieces Livery took off go back on, after the locks on their outfit copies are
   released. A slot whose own piece is gone stays empty.
-- The actor is forgotten at death either way: no record of a corpse, no co-save change, no
-  hook, and the death sink is unchanged.
+- The actor is forgotten at death either way: no co-save change and no hook. Off waits for
+  the `TESDeathEvent` with `dead` set, since the change of clothes showed during a kill move
+  from the first; the record stays until then, and a corpse still recorded at its 3D load
+  is released there.
 
 At `8c1755f`: `Assignments::ReleaseDead` (`src/Assignments.cpp`) calls
 `ReleaseActor(actor, false, false)`; Restore's release is `ReleaseActor(actor, true, true)`

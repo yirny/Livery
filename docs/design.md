@@ -250,9 +250,11 @@ says so), so a lock would be needed anyway.
   by default; read once per death, in the death's task) an NPC's death releases them as
   Unassign does instead, so the corpse's loot is what it would be without Livery: the
   mod's copies are removed, the instances the player gave stay, and their own pieces go
-  back on after the locks on their outfit copies are released. The player's death is as
-  with the setting on. The death sink is the same either way, and no record of a corpse is
-  kept.
+  back on after the locks on their outfit copies are released. That release waits for the
+  event with `dead` set (the first comes as they start to die), so the change of clothes
+  does not show during a kill move; the record stays until then, and an event that never
+  comes (a save or a cell left in between) is made up for at their next 3D load. The
+  player's death is as with the setting on.
 - Release everything (for uninstall): Release everyone at the end of the SKSE Menu
   Framework settings page, confirmed in a popup, refused without a loaded save or while
   the capture window is open; no key does it. Without SKSE Menu Framework, `[Uninstall]
