@@ -326,10 +326,11 @@ makes that sort the one every page's list starts in when the window opens, writt
   selected, the Dress page's ticks. A layer shows over the Dress page's ticks, what they wear
   now, less the layer's own pieces among them: the ticks sharing a body slot with one of its
   pieces give way (`OverWorn`, `LayeredOver`).
-- Buttons `Apply to #{Name}` (dressed form before its label), `Exit`, then `Remove` (§5) at the row's right
-  end, a link drawn as Restore is, without the `(?)` (`Theme::LineLink`), and `Duplicate Outfit` at its left
-  end (`Theme::LeftLineLink`); both greyed with no outfit selected (`kNeedOutfit`). `Save` is in the right column, above.
-  - Duplicate Outfit: no popup. The selected outfit as saved is copied (`Request::onManageDuplicate`,
+- Buttons `Apply to #{Name}` (dressed form before its label) and `Exit`. `Save` is in the right
+  column, above, with `Remove` (§5) at its line's right end, a link drawn as Restore is, without
+  the `(?)` (`Theme::LineLink`), and `Duplicate` at its left end (`Theme::LeftLineLink`); the
+  column shows them only with an outfit selected.
+  - Duplicate: no popup. The selected outfit as saved is copied (`Request::onManageDuplicate`,
     `Library::Duplicate`) under `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
     library's names), and the copy is selected and shown on the preview. With unsaved edits, Discard
     changes / Keep editing first, as before another outfit is selected. HUD: `kHudSaved`.

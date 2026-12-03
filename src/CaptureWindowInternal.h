@@ -49,7 +49,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";
-	// The Dress page's Clear Group Outfits on a group target (DrawClearGroupPopup).
+	// Clear Group Outfits, the Dress page's on a group target and the Groups page's
+	// (DrawClearGroupPopup).
 	constexpr const char* kClearGroupPopup = "Clear group outfits?";
 	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
 	constexpr const char* kLeavePopup = "Unsaved changes";
@@ -826,9 +827,18 @@ namespace CaptureWindow::Internal
 
 	void DrawGroupsPage(State& a_state);
 
-	// Height of the line under the page's columns that holds Restore Presets (?), with the item
-	// spacing under it, which both columns keep free.
-	float GroupRestoreLineHeight();
+	// Height of the line over Dress and Set Situations that holds Clear Group Outfits, with the
+	// item spacing under it, which the editor keeps free under its conditions.
+	float GroupClearLineHeight();
+
+	// Clear Group Outfits' popup (kClearGroupPopup), the Dress page's on a group target and the
+	// Groups page's on the selected group: `Clear outfits of #{Group}?` (`a_name`), what it takes
+	// off and what becomes of the members, then Clear / Cancel (Escape). Returns true on Clear.
+	bool DrawClearGroupPopup(const std::string& a_name);
+
+	// Hands group `a_key` to Request::onClearGroup after that popup; until SetOutfits or SetError
+	// the page is greyed.
+	void RequestClearGroup(State& a_state, std::string a_key);
 
 	// Starts the page's order and the editor's edits from the request, keeping the order as
 	// dragged when the request lists the groups `a_before` listed, and the edits when the selected
@@ -869,10 +879,14 @@ namespace CaptureWindow::Internal
 		bool                holdsSave = false;  // the name is being typed, or cannot be kept: no save now
 		bool                addForm = false;    // a picker is asked for (GroupForm::pickerRow)
 		std::optional<Page> go;                 // Dress (Page::kCapture) or Set Situations (Page::kSituations) was pressed
+		bool                clear = false;      // Clear Group Outfits was pressed
+		bool                duplicate = false;  // Duplicate was pressed
+		bool                remove = false;     // Remove was pressed
 	};
 
-	// The page's right column: the selected group's name, its conditions, then Dress and Set
-	// Situations; a hint with no group selected.
+	// The page's right column: the selected group's name, its conditions, Clear Group Outfits,
+	// then Dress and Set Situations with Duplicate and Remove at the line's ends; a hint with no
+	// group selected.
 	// Contract: inside the page's second column (BeginColumns).
 	GroupEditorResult DrawGroupEditor(State& a_state);
 

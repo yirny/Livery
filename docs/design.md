@@ -472,7 +472,7 @@ would have to be kept in step).
   flags.
 - `Library::Duplicate` adds a copy of an outfit as stored (every piece, those of plugins not
   loaded included, the icon and the layer flags) under a new id and an unused name; the
-  Wardrobe page's Duplicate Outfit names it `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName`).
+  Wardrobe page's Duplicate names it `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName`).
 - `Library::Remove` takes an outfit out; ids are never reused. `Assignments::ForgetOutfit`
   then takes it off every row in this save (a `chosen` or `chosenLayer` that was it becomes
   0), and a Default this leaves wearing nothing gets the outfit's pieces, read before the

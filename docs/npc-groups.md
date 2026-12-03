@@ -137,7 +137,7 @@ polled.
   leaves a file a later session refuses. After `Library::Remove` took an outfit out of the
   library, `GroupStore::ForgetOutfit` takes it off the groups' rows; a failed write there is
   logged and undoes nothing, as the id left on a row gives nothing (§5).
-- Writers: the Groups tab's New popup (a name, no conditions, no outfit), its Duplicate Group (a
+- Writers: the Groups tab's New popup (a name, no conditions, no outfit), its Duplicate (a
   user's group right after the source with its conditions and rows, `GroupTable::Duplicate`), the tab's save of the
   user's edits (the selected group's name and conditions, the order dragged in the list; one
   write, shortly after the last edit, as another group is selected, as the page is left, or
@@ -148,8 +148,8 @@ polled.
   while a group is its target (the group's Default, or the situation its preview wears another
   outfit for; docs/target-switching.md §7), the Dress page's ticks on that target as the page is
   left (the items of the outfit and the layer its preview shows left off on their rows), and
-  the Dress page's Clear Group Outfits on that target (every row of the group). Nothing else
-  writes the file.
+  Clear Group Outfits (every row of the group): the Dress page's on that target, or the Groups
+  tab's on the selected group. Nothing else writes the file.
 
 ## 5. Who fits
 
@@ -293,12 +293,13 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   wide as the Situations page's. On the left the Group List label, its help (?) saying which
   group wins and that a grip drags; the list, top to bottom, each group dragged by its grip
   to another place; a click selects a group, another click on it lets it go. On the right the
-  selected group's editor, or a line saying to select one. Under both columns, Restore
-  Presets (?) at the right end of a line of its own (both columns end above it). `New Group...`
-  (a name, as the New situation popup) and Exit centred; `Duplicate Group` at the button row's
-  left end and Remove at its right end, both for the selected group (Remove: a popup naming how
-  many NPCs it dresses now and, for a preset, what Restore Presets brings back). Duplicate Group
-  has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
+  selected group's editor, or a line saying to select one. Under the editor's conditions,
+  Clear Group Outfits at the right end of a line of its own (greyed while the group has no
+  outfit; the Dress page's popup and write, on the selected group), then Dress and Set
+  Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
+  a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
+  back). Under both columns `New Group...` (a name, as the New situation popup) and Exit
+  centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same
@@ -357,8 +358,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - **Target**: with `offersGroups`, the target dropdown in the title of the Situations page and
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
-  the group's (§4), through a handler of its own; a random row's die is no button (each member
-  picks their own), there is no note on the Default's own items, and the texts that name the
+  the group's (§4), through a handler of its own; a random row's die draws the preview's pick
+  anew (docs/target-switching.md §7), there is no note on the Default's own items, and the texts that name the
   NPC name the group (the Apply popup's question for the Default says `this group`). The items
   an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
   details opened from a row, by the Wardrobe page's Apply with its ticks, and by the Dress

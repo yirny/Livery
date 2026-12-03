@@ -11,11 +11,12 @@
 //               dresses no one at its right end, greyed; a click selects one, once the edits of
 //               the one before are saved; a drag by its grip moves it
 //   Popups    - New group (a name, then Create / Cancel), Remove group? (how many NPCs it
-//               dresses, what Restore Presets brings back), Restore presets? (what it changes)
-//   Page      - the list beside the selected group's editor, Restore Presets (?) at the right end
-//               of a line of its own, then New Group... / Exit, Duplicate Group at the row's left
-//               end and Remove at its right end; the edits saved shortly after the last one, each
-//               other write handed to the Request's handler once they are
+//               dresses, what Restore Presets brings back), Restore presets? (what it changes),
+//               Clear group outfits? (DrawClearGroupPopup) on the selected group
+//   Page      - the list beside the selected group's editor (its Clear Group Outfits, Duplicate
+//               and Remove), then New Group... / Exit with Restore Presets (?) at the row's right
+//               end; the edits saved shortly after the last one, each other write handed to the
+//               Request's handler once they are
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -176,7 +177,7 @@ namespace CaptureWindow::Internal
 			// No gap between rows, as the chest list's; popped before EndList.
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 			std::optional<std::size_t> clicked;
-			if (Theme::BeginList("groups", RowListHeight(form.order.size(), GroupRestoreLineHeight()))) {
+			if (Theme::BeginList("groups", RowListHeight(form.order.size(), 0.0f))) {
 				if (form.order.empty()) {
 					Theme::HintRow(Strings::Get(Text::kNoGroups), Theme::Grip::kEdge);
 				}
@@ -352,20 +353,18 @@ namespace CaptureWindow::Internal
 			kNew,
 			kDuplicate,
 			kRemove,
+			kClear,
 			kRestore,
 			kExit
 		};
 
-		// Restore Presets (?) at the right end of a line of its own, as tall as
-		// GroupRestoreLineHeight, greyed while every preset is as installed. Returns true when it
-		// is clicked.
-		bool DrawGroupRestoreLine(const State& a_state)
+		// Restore Presets (?) at the right end of the button row's line, greyed while every preset
+		// is as installed. Returns true when it is clicked.
+		// Contract: right after the row's buttons, on their line.
+		bool DrawGroupRestoreLink(const State& a_state)
 		{
 			const auto& request = a_state.request;
-			Theme::PushSmallFont();
-			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));  // the line LineHelpLink ends
-			Theme::PopSmallFont();
-			const bool installed = request.groupRestoreChanges.empty();
+			const bool  installed = request.groupRestoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onGroupRestorePresets);
 			bool       helpHovered = false;
 			const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestorePresets), &helpHovered);
@@ -383,42 +382,41 @@ namespace CaptureWindow::Internal
 			return restore;
 		}
 
-		// Restore Presets' line (DrawGroupRestoreLine), then New Group... and Exit centred, Remove
-		// at the row's right end and Duplicate Group at its left end, both greyed with no group
-		// selected.
+		// New Group... and Exit centred, Restore Presets (?) at the row's right end
+		// (DrawGroupRestoreLink).
 		GroupAction DrawGroupButtons(const State& a_state)
 		{
 			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
 
 			const auto& request = a_state.request;
-			const bool  selected = SelectedGroup(a_state).has_value();
-			const bool  restore = DrawGroupRestoreLine(a_state);
 			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
 			BeginItemDisabled(a_state, !request.onGroupCreate);
 			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
 			EndItemDisabled();
 			ImGui::SameLine();
 			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
-			BeginItemDisabled(a_state, !selected || !request.onGroupRemove);
-			const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
-			EndItemDisabled();
-			BeginItemDisabled(a_state, !selected || !request.onGroupDuplicate);
-			const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
-			EndItemDisabled();
+			const bool restore = DrawGroupRestoreLink(a_state);
 
 			if (create) {
 				return GroupAction::kNew;
-			}
-			if (duplicate) {
-				return GroupAction::kDuplicate;
-			}
-			if (remove) {
-				return GroupAction::kRemove;
 			}
 			if (restore) {
 				return GroupAction::kRestore;
 			}
 			return exit ? GroupAction::kExit : GroupAction::kNone;
+		}
+
+		// The editor's Clear Group Outfits, Duplicate or Remove when one was pressed, else the
+		// button row's `a_row`.
+		GroupAction EditorAction(const GroupEditorResult& a_editor, GroupAction a_row)
+		{
+			if (a_editor.clear) {
+				return GroupAction::kClear;
+			}
+			if (a_editor.duplicate) {
+				return GroupAction::kDuplicate;
+			}
+			return a_editor.remove ? GroupAction::kRemove : a_row;
 		}
 
 		// What a button asks of the page; the popups open once the page's edits are saved.
@@ -443,6 +441,10 @@ namespace CaptureWindow::Internal
 			case GroupAction::kRemove:
 				QueueMenuSound(kOkSound);
 				OpenAfterSave(a_state, kRemoveGroupPopup);
+				break;
+			case GroupAction::kClear:
+				QueueMenuSound(kOkSound);
+				OpenAfterSave(a_state, kClearGroupPopup);
 				break;
 			case GroupAction::kRestore:
 				QueueMenuSound(kOkSound);
@@ -475,7 +477,7 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	float GroupRestoreLineHeight()
+	float GroupClearLineHeight()
 	{
 		Theme::PushSmallFont();
 		const float height = ImGui::GetTextLineHeightWithSpacing();
@@ -564,7 +566,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Group List on the left, the selected group's editor on the right (DrawGroupEditor), then
-	// Restore Presets' line and New Group... / Exit with Remove at the row's right end. A drag
+	// New Group... / Exit with Restore Presets (?) at the row's right end. A drag
 	// moves a group and the editor edits the selected one; both are saved shortly after the last
 	// edit, as another group is selected, as the page is left, or before a popup opens. No save
 	// is made while the name is typed or cannot be kept.
@@ -620,7 +622,7 @@ namespace CaptureWindow::Internal
 			GoToGroupPage(a_state, *editor.go);
 			return;
 		}
-		TakeGroupAction(a_state, action);
+		TakeGroupAction(a_state, EditorAction(editor, action));
 		if (DrawNewGroupPopup(a_state)) {
 			RequestGroupCreate(a_state);
 		}
@@ -629,6 +631,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRestoreGroupsPopup(a_state)) {
 			RequestGroupRestore(a_state);
+		}
+		if (const auto selected = SelectedGroup(a_state); selected && DrawClearGroupPopup(a_state.request.groups[*selected].name)) {
+			RequestClearGroup(a_state, a_state.groupForm.selected);
 		}
 		if (a_state.page == Page::kGroups && !editor.holdsSave && TakeAutosaveDue(a_state)) {
 			SaveGroupEdits(a_state);
