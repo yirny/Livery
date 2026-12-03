@@ -51,6 +51,19 @@ namespace Settings
 	// when the window opens with Live Preview on. Safe from any thread.
 	bool NpcReaction();
 
+	// What the corpse of an NPC Livery dresses holds ([General] CorpseLoot, docs/corpse-loot.md):
+	// both outfits; Livery's, their own pieces it took off removed (Dressing::RemoveOwnCopies);
+	// or their own, Livery's copies taken back.
+	enum class CorpseLoot
+	{
+		kBoth,
+		kLivery,
+		kOriginal
+	};
+
+	// Safe from any thread.
+	CorpseLoot CorpseLootMode();
+
 	// The skin and colours of the palette [UI] Palette or a Window skin dropdown chose, from the
 	// files in Data/SKSE/Plugins/Livery/palettes (sarrai-common's Palettes), which Load writes
 	// when missing and reads once; Restore original palette rewrites and rereads one. Safe from

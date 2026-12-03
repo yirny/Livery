@@ -1,103 +1,88 @@
-# Items on corpses
+# Corpse loot
 
-A setting decides whether the items Livery gave an NPC stay on their corpse. On (the default)
-is today's behavior (docs/design.md §2, Death): the locks go, the copies stay, lootable. Off
-takes the copies back at death, so a corpse's loot is what it would be without Livery; it is
-meant for NPC groups that dress hostile NPCs (docs/npc-groups.md §7), where every corpse would
-otherwise yield an outfit.
+A setting decides which outfit stays on the corpse of an NPC Livery dresses, so that a looted
+NPC does not hold two outfits: Livery's copies and their own clothes Livery took off. It matters
+most for NPC groups that dress hostile NPCs (docs/npc-groups.md §7), whose corpses are looted
+often.
 
-Not built. Independent of NPC groups: a branch from `main`. Once built, its content moves into
-docs/design.md (§2 Death and Items, §3), the README and the Nexus page, and this file is
-removed.
-
-Written against `main` at `8c1755f`. The functions, arguments and files named here are that
-commit's: find them again in the current code before building, and keep to §2's rules where
-they differ.
+Built on `feat/corpse-loot`, in-game check open (§5). Its content is in docs/design.md (§2
+Death and Items), docs/npc-groups.md (§1, §6, §8), CLAUDE.md §2.1 and the README; this file is
+removed once §5 is checked. The release notes and the Nexus page must say that the default
+removes an NPC's original outfit from their corpse.
 
 ## 1. Setting
 
-- `[General] LeaveItemsOnCorpses`, default `1`. One setting for every NPC Livery dresses,
-  assigned by hand or a group's member.
-- A checkbox under Immersion on the settings page, saved to the INI as the others there are.
-  Read once per death, in the death task; takes effect at the next death.
+- `[General] CorpseLoot = Both | Livery | Original`, default `Livery`. One setting for every
+  NPC Livery dresses, assigned by hand or a group's member. Read once per death event, in the
+  death task (`Settings::CorpseLootMode`).
+- A dropdown, last in Immersion on the settings page, `Corpse loot`.
+- The player's death is as with `Both`.
 
 ## 2. Behavior
 
-Rules, whatever the code looks like:
+`Assignments::ReleaseDead`, from the `TESDeathEvent` task (and from `PutPiecesBackOn` for a corpse
+still recorded at its 3D load):
 
-- On: death is as today. The locks go, nothing is removed, their own pieces stay off.
-- Off: death releases the NPC as the window's Restore does.
-- Taken back: only the copies Livery added, by their instance keys, through the release that
-  already takes them back. This is no new place that deletes items.
-- Kept, and lootable as before: the NPC's own instances, and the instances the player gave
-  them, whatever the setting says.
-- Their own pieces Livery took off go back on, after the locks on their outfit copies are
-  released. A slot whose own piece is gone stays empty.
-- The actor is forgotten at death either way: no record of a corpse, no co-save change, no
-  hook, and the death sink is unchanged.
+| Mode       | Livery's copies | Their own pieces Livery took off (`takenOff`)            |
+| ---------- | --------------- | -------------------------------------------------------- |
+| `Both`     | stay, unlocked  | stay in the inventory                                     |
+| `Livery`   | stay, unlocked  | removed, but the exceptions below                         |
+| `Original` | taken back      | put back on (Unassign's release, `ReleaseActor(true, true)`) |
 
-At `8c1755f`: `Assignments::ReleaseDead` (`src/Assignments.cpp`) calls
-`ReleaseActor(actor, false, false)`; Restore's release is `ReleaseActor(actor, true, true)`
-(`removeCopies`, `putBack`), so off is that call. The copies Livery added are
-`Dressing::Piece::added`, taken back by `Dressing::Release` with `removeCopies`; the player's
-instances come from `Dressing::MoveFromPlayer` and are not `added`; `Dressing::PutBack` puts
-their own pieces on.
+- `Both` and `Livery` release at the first event (`dead` false); `Original` waits for the one
+  with `dead` set, so the change of clothes does not show during a kill move.
+- `Livery` removes with `Dressing::RemoveOwnCopies`, after the release (the locks are off), by
+  each piece's `ExtraUniqueID` key, read again after each removal. It keeps:
+  - everything of a unique NPC (`TESActorBaseData::IsUnique` on `GetActorBase()`; no base keeps
+    everything too);
+  - a copy they still wear (their own clothes beneath a layer, docs/design.md §7);
+  - an enchanted copy (the armor's `formEnchanting` or the instance's `ExtraEnchantment`);
+  - a quest item (`ExtraDataList::HasQuestObjectAlias`);
+  - armor a CorpseLoot file lists (§3).
+- Only `takenOff` is reached: an own instance Livery never took off, or one an item the player
+  gave them through Livery became, stays, and so do their spare outfit copies Livery only
+  locked (`lockedCopies`), so a corpse can still hold one of those. An item the player gave them otherwise (a trade) and
+  wore before Livery dressed them is in `takenOff` like their own clothes.
+- A group's member with a dynamic reference has no record after a load (docs/npc-groups.md §6):
+  nothing is removed, and the corpse holds both outfits.
+- No co-save change and no hook.
 
-## 3. Texts
+## 3. Exceptions files
 
-Whole sentences in `LIVERY_STRINGS` (`src/Strings.h`), their Japanese lines in
-`Livery_JAPANESE.txt` at the same place in the table's order, `Livery_ENGLISH.txt` rewritten
-(`liveryTests "[.write-template]"`). The `Default: On` line is the settings page's own
-(`SettingTooltip` with `Text::kSetOn`), not part of the tooltip's text.
+`Data/SKSE/Plugins/Livery/CorpseLoot/*.json`, every file read once at `kDataLoaded`, in name
+order, never written (`CorpseLootList`). Livery ships `Livery.json`; a player or another mod
+adds files beside it, so an update never overwrites them.
 
-Label:
-
-```
-Leave items on corpses
-死体にアイテムを残す
-```
-
-Tooltip:
-
-```
-Items Livery gave an NPC remain on their corpse and can be looted.
-Items you gave them yourself always stay.
-
-Off: Livery takes back its items when the NPC dies and restores their original outfit.
+```json
+{ "items": [ { "plugin": "Skyrim.esm", "formId": "0x05A9E3", "name": "Execution Hood" } ] }
 ```
 
-```
-Livery が NPC に与えたアイテムは死体に残り、回収できます。
-自分で渡したアイテムは設定にかかわらず残ります。
+- An item is `PieceFile::ParsePiece`'s piece; `name` is for people only. An entry that is not
+  one is skipped and counted; a file that is not JSON or has no `items` array is left out. Both
+  are logged, and the total: `Loaded N corpse loot exception(s) from M file(s) in CorpseLoot`.
+- An item whose plugin or form is not loaded is skipped.
+- `Livery.json` lists the vanilla and DLC armor that is unenchanted, no quest item, has no other
+  source (no recipe, no leveled list, nothing placed or in a container) and is worn only by
+  NPCs who are not unique, not essential and do not respawn: the Execution Hood (the Dark
+  Brotherhood's three captives). Armor worn also by respawning NPCs (guards, bandits, Thalmor)
+  is left out on purpose.
 
-オフ: NPC が死亡すると、Livery が与えたアイテムを回収し、NPC を元の衣装に戻します。
-```
+## 4. Texts
 
-## 4. Files
-
-As at `8c1755f`:
-
-- `src/Assignments.cpp`: `ReleaseDead` and its comment; `ReleaseActor`'s comment (a corpse
-  can get its pieces back).
-- `src/Settings.h`, `src/Settings.cpp`: the INI key, its load and log line, the checkbox.
-- `src/Strings.h` and the two translation files.
-- docs/design.md, `README.md`, `docs/nexus-bbcode.bbcode`.
-- docs/npc-groups.md: §1's "what a corpse's loot becomes" leaves the list of what the first
-  version lacks and points to this setting; §8's `HostileGroups` tooltip names it.
+The label, the three options (`Both outfits`, `Livery outfit only`, `Original outfit only`) and
+the tooltip (`kSetCorpseLoot*` in `src/Strings.h`); the tooltip names the second and third
+options as `{0}` and `{1}`. The `Default:` line is the settings page's own.
 
 ## 5. To check in game
 
-With the setting off, on an NPC wearing copies Livery added:
-
-- Kill them: the log's `Released ..., who died` line, the copies gone from the corpse's loot,
-  their own clothes worn by the corpse and in its loot.
-- Whether the unequip, the removal and the equip take on a dying actor from the task queued at
-  the first `TESDeathEvent`, and the corpse's 3D shows it.
-- A kill move: whether the change of clothes shows during it. If it does, the release waits for
-  the event with `dead` true, which changes the death sink (high impact).
-- An item the player gave them stays on the corpse.
-- With the setting on: unchanged from today.
-
-Open, for NPC groups: a member with a dynamic reference has no record after a load
-(docs/npc-groups.md §6), so their death releases nothing and the setting cannot reach their
-copies.
+- `Livery`: a non-unique NPC (a bandit through a group) dressed by Livery and killed: their own
+  cuirass is not in the corpse's loot; Livery's copies are. Log: `Released ..., who died;
+  removed N of the M own piece(s) Livery had taken off`.
+- `Livery`: a unique NPC, an enchanted own piece, the Execution Hood (a captive in the Dark
+  Brotherhood's abandoned shack) stay.
+- `Livery`: own clothes beneath a layer stay.
+- `Both`: unchanged from 1.2.0. `Original`: Livery's copies gone, their own clothes back on, no
+  change visible during a kill move.
+- `Original`: a save right after the kill and a load: the corpse is released at its 3D load.
+- Log at start: `CorpseLoot = Livery outfit only` and `Loaded 1 corpse loot exception(s) from
+  1 file(s) in CorpseLoot`.

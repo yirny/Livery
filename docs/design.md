@@ -244,9 +244,19 @@ says so), so a lock would be needed anyway.
   not on the player, below),
   forget the actor. A slot whose own piece is gone is left to the engine's next
   re-evaluation, which can be a cell change or two later.
-- Death: release the mod's locks (`TESDeathEvent`) and forget the actor, so the corpse
-  behaves like vanilla; the copies stay on it, lootable, and its own pieces are not put
-  back on.
+- Death: release the mod's locks (`TESDeathEvent`) and forget the actor; `[General]
+  CorpseLoot` (in game `Corpse loot`; read once per death, in the death's task;
+  docs/corpse-loot.md) decides the corpse's loot. `Both`: as vanilla, the copies stay on it,
+  lootable, and its own pieces are not put back on. `Livery` (the default): the same, but
+  the own pieces Livery took off and the corpse no longer wears are removed, except a
+  unique NPC's, an enchanted copy, a quest item and armor a `CorpseLoot/*.json` file lists.
+  `Original`: released as Unassign does, so the corpse's loot is what it would be without
+  Livery: the mod's copies are removed, the instances the player gave stay, and their own
+  pieces go back on after the locks on their outfit copies are released. That release
+  waits for the event with `dead` set (the first comes as they start to die), so the change
+  of clothes does not show during a kill move; the record stays until then, and an event
+  that never comes (a save or a cell left in between) is made up for at their next 3D
+  load. The player's death is as with `Both`.
 - Release everything (for uninstall): Release everyone at the end of the SKSE Menu
   Framework settings page, confirmed in a popup, refused without a loaded save or while
   the capture window is open; no key does it. Without SKSE Menu Framework, `[Uninstall]
@@ -314,17 +324,20 @@ everyone's refusal and result, and uninstall mode.
 
 ### Items
 
-Livery deletes an item in two places only, each by its own `ExtraUniqueID` key and only for a
-copy Livery added: `Dressing::Release` with `removeCopies` (Unassign, a redress, release everything) and the live
-preview's take-back of the copies it added. An actor's own instance is never deleted: the pieces
-Livery takes off stay in the inventory, and death releases the locks and removes nothing. The
+Livery deletes a copy it added in two places only, each by its own `ExtraUniqueID` key:
+`Dressing::Release` with `removeCopies` (Unassign, a redress, release everything, an NPC's death with
+`CorpseLoot = Original`) and the live
+preview's take-back of the copies it added. An actor's own instance is deleted in one place
+only, `Dressing::RemoveOwnCopies`, by its key: an NPC's death with `CorpseLoot = Livery` (Death
+above, docs/corpse-loot.md). Otherwise the pieces Livery takes off stay in the inventory. The
 one removal without an instance key is the rollback of a refused equip (`PutOn` in
 `Dressing.cpp`), one copy of the armor just added with `AddObjectToContainer`; it runs only when
 the actor had no unlocked copy, so it can reach the actor's own copy only when that copy is
 unworn and locked by another mod. `MoveFromPlayer` moves the player's instance to the NPC, who
 owns it from then on: lootable at their death, gone with a respawned NPC.
 
-Copies Livery adds to an NPC reach the player only by looting the corpse; through the trade,
+Copies Livery adds to an NPC reach the player only by looting the corpse (not even so with
+`CorpseLoot = Original`); through the trade,
 container or pickpocket menu of an NPC whose base has no `defaultOutfit`, or on a runtime where
 the filter found no call site (§3); through other mods' inventory access (follower frameworks,
 Papyrus `RemoveAllItems`), which the menu filter does not see; or from an actor out of reach at

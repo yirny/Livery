@@ -22,7 +22,7 @@ if(PLUGIN_TESTS_ONLY)
     # The situations.json and groups.json rules (src/SituationTable.h, src/GroupTable.h) parse and write JSON.
     find_package(nlohmann_json CONFIG REQUIRED)
 
-    add_executable(${PROJECT_NAME}Tests test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
+    add_executable(${PROJECT_NAME}Tests test/CorpseLootListTests.cpp test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
                                         test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp test/PieceFileTests.cpp
                                         test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StringsTests.cpp
                                         test/TargetOrderTests.cpp src/OutfitBrowser.cpp)
@@ -112,6 +112,7 @@ else()
         src/ChestPages.cpp
         src/Chests.cpp
         src/ConditionParts.cpp
+        src/CorpseLootList.cpp
         src/Dressing.cpp
         src/FormPicker.cpp
         src/GroupEditor.cpp
@@ -239,8 +240,8 @@ else()
     # No INI is deployed: the plugin creates Livery.ini with defaults on
     # first start and adds missing keys afterwards, so the player's settings survive updates.
 
-    # The piece icons, and sarrai-common's skin fonts (with their OFL licences) and textures. The
-    # palettes are not installed: the plugin writes those missing on start (sarrai-common's
+    # The piece icons, the corpse loot exceptions (CorpseLoot/Livery.json), and sarrai-common's
+    # skin fonts (with their OFL licences) and textures. The palettes are not installed: the plugin writes those missing on start (sarrai-common's
     # Palettes, called from src/Settings.cpp), so a deploy never overwrites the player's edits.
     install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Data/SKSE/Plugins/Livery"
             DESTINATION "${DEPLOY_DIR}/SKSE/Plugins")

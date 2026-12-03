@@ -17,9 +17,11 @@ situation registry) and layer outfits (docs/design.md §7 Layers).
 - In: non-unique NPCs (bandits, guards) as well as unique ones; conditions Faction, Sex, Race,
   Level; presets; the Groups tab; a group's outfit rows edited on the Situations page.
 - Not in the first version: items left off per row (`OutfitRows::Exclusion`) for a group's rows;
-  what a corpse's loot becomes; any limit on what enemies may wear; factions a mod adds, beyond
+  any limit on what enemies may wear; factions a mod adds, beyond
   what the picker reads from the window's NPC; a faction whose hostility changes in play.
 - Choosing another NPC, or a group, as the window's target: docs/target-switching.md.
+- What a corpse's loot becomes: `[General] CorpseLoot` (docs/corpse-loot.md), one setting
+  for everyone Livery dresses.
 
 ## 2. Names
 
@@ -238,7 +240,9 @@ message tells of a member's dressings; the log does.
   anew, and a member who fits none is released.
 - A member whose reference is dynamic (a FormID from `0xFF000000`) is written to neither record:
   the co-save cannot tell such ids apart. After a load they are met at attach or 3D load as
-  someone new.
+  someone new: the copies they carry from before the save and their own pieces Livery took
+  off are not known any more, so their death leaves both outfits on the corpse whatever
+  `[General] CorpseLoot` says (docs/corpse-loot.md).
 
 ## 7. Hostile factions
 
@@ -261,7 +265,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
 - `[Window] NpcGroups`, `Enable NPC groups`: adds the Groups tab and the groups in the target
   dropdown, and lets groups dress. Off: members are released (§6); `groups.json` is kept.
 - `[Window] HostileGroups`, `Include hostile NPCs`: §7. Indented under the first and greyed
-  while it is off.
+  while it is off. With it every corpse of a member yields Livery's outfit unless
+  `[General] CorpseLoot = Original` (docs/corpse-loot.md).
 - Turning either on or off takes effect at once (§5, §6), Restore default settings included
   (`GroupMembers::OnSettingsChanged`).
 

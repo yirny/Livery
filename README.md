@@ -137,6 +137,7 @@ Settings live in `Data\SKSE\Plugins\Livery.ini`, created with defaults on first 
 | `General`    | `OtherNPCs`            | `Off`            | The same, for every other adult NPC.                                                                                                                                                                                             |
 | `General`    | `LivePreview`          | `1`              | `1` opens the window with Live Preview on; `0` opens it with Live Preview off and the game paused.                                                                                                                               |
 | `General`    | `NpcReaction`          | `1`              | `1` has the NPC turn to you and say a greeting when the window opens with Live Preview on.                                                                                                                                       |
+| `General`    | `CorpseLoot`           | `Livery`         | Which outfit stays on the corpse of an NPC Livery dressed: `Both`, `Livery` or `Original`; in game **Corpse loot**. `Livery` removes their original outfit, with [exceptions](#files); `Original` takes Livery's items back. |
 | `General`    | `UnusedSlots`          | `ExceptHeadgear` | What NPCs in a Livery outfit may equip in slots the outfit doesn't use: `All`, `ExceptHeadgear` (no helmets, hoods or circlets) or `OutfitOnly`; in game **Gear in unused slots**. Their original outfit never goes back on. |
 | `UI`         | `Palette`              | By UI mod        | Look of the window: a file in `Livery\palettes\`, named without `.ini` (see [Palettes](#palettes)).                                                                                                                              |
 | `UI`         | `MenuSounds`           | `1`              | `1` plays the game's menu sounds in the window; in game on the **Appearance** tab.                                                                                                                                               |
@@ -171,6 +172,7 @@ All in `Data\SKSE\Plugins\Livery\`, shared by every save and character. Back the
 - `outfits.json`: the Wardrobe. Items are stored by plugin name and FormID, so outfits survive a load order change.
 - `situations.json`: your situations, with the presets' names, conditions, order and removals; written only once something differs from the installed ones.
 - `chests.json`: your item chests.
+- `CorpseLoot\`: with **Corpse loot** at its default, **Livery outfit only**, an NPC's original outfit is removed from their corpse, except a unique NPC's, enchanted items, quest items and the items listed in these files. Livery reads every `.json` file here and never writes them: copy `Livery.json` under a new name and list the items to keep by plugin name and FormID, as in `outfits.json`. Livery's own file lists the Execution Hood.
 
 A file that cannot be read is never overwritten; `Livery.log` says why. The log is in `Documents\My Games\Skyrim Special Edition\SKSE\` (`Skyrim Special Edition GOG` for the GOG version).
 
