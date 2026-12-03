@@ -321,7 +321,6 @@ namespace CaptureWindow::Internal
 		{
 			auto& form = a_state.situationForm;
 			if (a_target == 0 && !form.entries[0].row.pieces.empty() && !IsLayerOutfit(a_state, a_payload.outfit)) {
-				logger::info("Situations page: outfit {:08X} dropped on the Default, which has {} item(s) not in the Wardrobe; asking first", a_payload.outfit, form.entries[0].row.pieces.size());
 				form.heldDrop = a_payload;
 				form.heldDropIndex = a_index;
 				return;
@@ -2220,8 +2219,6 @@ namespace CaptureWindow::Internal
 			const auto* outfit = form.heldDrop ? KnownOutfit(a_state, form.heldDrop->outfit) : nullptr;
 			// The form may have been filled again under the popup: nothing held, or its row gone.
 			if (!outfit || form.entries.empty() || form.heldDrop->from >= static_cast<int>(form.entries.size())) {
-				logger::info("Replace items? closed by the page: the drop held is gone ({})", !form.heldDrop ? "nothing held" : !outfit ? "outfit unknown" :
-																																		  "its row gone");
 				form.heldDrop.reset();
 				ImGui::CloseCurrentPopup();
 				ImGui::EndPopup();
@@ -2230,10 +2227,11 @@ namespace CaptureWindow::Internal
 			ImGui::TextUnformatted(Strings::Get(Text::kDefaultHasItems));
 			RunLine(Text::kReplaceThemWith, { OutfitRun(*outfit) });
 			const bool yes = DrawPopupButtons(Strings::Get(Text::kYes));
-			const bool closed = !ImGui::IsPopupOpen(kReplaceItemsPopup);
 			ImGui::EndPopup();
-			if (closed) {
-				logger::info("Replace items?: {}", yes ? "Yes" : "Cancel");
+			// Contract: asked after EndPopup, in the page's window and popup level, where OpenPopup
+			// opened it. Inside the popup IsPopupOpen looks one level deeper, with the popup's own
+			// ID stack, and always says no.
+			if (!ImGui::IsPopupOpen(kReplaceItemsPopup)) {
 				const auto drop = *form.heldDrop;
 				form.heldDrop.reset();
 				if (yes) {
