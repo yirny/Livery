@@ -54,7 +54,8 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
 - Of the other NPCs Livery does not dress, only the `kOthersOffered` (10, a file constant in
   `src/Plugin.cpp`) nearest are offered, counted apart for 3 and for 4. Nobody else is cut.
 - Not offered: an NPC whose access is none, anyone the hotkey refuses (a child, a creature),
-  and the dead and disabled. The target now is always listed.
+  corpses (an actor raised by Reanimate is offered), NPCs in combat and the disabled
+  (docs/design.md, Combat and corpses). The target now is always listed.
 - Far actors offered, after the near ones: those Livery dresses in this save (an assignment in
   the co-save, `Assignments::ActorsAssignedByHand`) who are in memory, by their names. First
   those with 3D, the nearest first; then those without 3D whom the hotkey gives Full

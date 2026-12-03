@@ -316,11 +316,23 @@ restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults
 The tier is read only there: outfits an NPC already wears stay on when their tier changes,
 and a Save only NPC in a Livery outfit is released by Full management or Release everyone.
 
+#### Combat and corpses
+
+The window never opens or turns to a corpse (`Actor::IsDead`, not `ActorState::IsReanimated`:
+an actor raised by Reanimate counts as alive), nor while the player or the actor is in combat
+(`Actor::IsInCombat`; `BusyRefusal` in `src/Plugin.cpp`). A corpse under the crosshair is
+refused, not passed over for the player. The target dropdown leaves out corpses and NPCs in
+combat. While the window is open, `WatchForCombat` (the overlay menu's advance, once a frame)
+closes it as the player, the actor in view or the actor it dresses enters combat or dies: the
+Dress page's ticks are dropped, so the actor wears what they wore as it opened, and edits not
+saved yet are given up, as a load gives them up.
+
 With `[General] ShowNotifications` off (in game `Show notifications`, on by default), Livery's
 HUD messages go to the log only (the two `Notify` wrappers, `src/Plugin.cpp` and
 `src/Assignments.cpp`), `NotifyChanges` included. `NotifyAlways` still shows those that answer
-an action that opens no window: not ready, no window available, the hotkey's refusal, Release
-everyone's refusal and result, and uninstall mode.
+an action that opens no window or ends it: not ready, no window available, the hotkey's
+refusal (combat and corpses included), the close for combat or a death, Release everyone's
+refusal and result, and uninstall mode.
 
 ### Items
 
