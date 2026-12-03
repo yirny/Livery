@@ -787,7 +787,8 @@ namespace
 	// outfit `livery` (or not a library one), worn as an outfit item (WornOutfitItem), or
 	// carried, worn or not: an item they were given and put on is listed with their inventory.
 	// A piece Livery put on from the layer over that outfit (`layer`, WornLibraryLayer) is listed
-	// under the layer's own heading.
+	// under the layer's own heading; one Livery put on that is in neither (the Dress page's
+	// adjustment, docs/realtime-dress.md) with their inventory.
 	bool OutfitHolds(const Library::Outfit* outfit, const RE::TESObjectARMO* armor)
 	{
 		return outfit && std::ranges::any_of(outfit->pieces, [armor](const Library::PieceRef& ref) { return PieceFile::ArmorOf(ref) == armor; });
@@ -807,7 +808,10 @@ namespace
 		if (OutfitHolds(layer, piece.armor)) {
 			return Group::kLiveryLayer;
 		}
-		return livery ? Group::kLiveryOutfit : Group::kNotInLibrary;
+		if (!livery) {
+			return Group::kNotInLibrary;
+		}
+		return OutfitHolds(livery, piece.armor) ? Group::kLiveryOutfit : Group::kCarried;
 	}
 
 	// The heading a piece of the library outfit `livery` or the layer `layer` they wear is listed
