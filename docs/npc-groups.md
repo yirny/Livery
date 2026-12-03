@@ -26,8 +26,8 @@ situation registry) and layer outfits (docs/design.md §7 Layers).
 ## 2. Names
 
 - The feature's code: `GroupRules` (the model, a pure header), `GroupFactions` (the shipped
-  factions and presets), `GroupTable` (`groups.json`'s format, a pure header, as
-  `SituationTable`), `GroupStore` (`groups.json`), `GroupMerge` (the merged rows, a pure
+  factions and presets), `GroupTable` (the format of `groups.json` and `group-rows.json`, a
+  pure header, as `SituationTable`), `GroupStore` (the two files), `GroupMerge` (the merged rows, a pure
   header), `GroupMembers` (the sinks and who is judged), `GroupPages.cpp` (the tab).
 - The hotkey's access per kind of NPC is an access tier (`Settings::AccessTier`, `TierOf`,
   docs/design.md), so "group" means one thing.
@@ -66,13 +66,18 @@ polled.
 
 ## 4. Data
 
-`Data/SKSE/Plugins/Livery/groups.json` (`src/GroupStore.cpp`), shared by every save, read at
-`kDataLoaded` after `SituationStore::Load` whatever the setting says.
+Two files under `Data/SKSE/Plugins/Livery/` (`src/GroupStore.cpp`, the format in
+`src/GroupTable.h`), shared by every save, read at `kDataLoaded` after `SituationStore::Load`
+whatever the setting says: `groups.json`, the definitions, which hold no outfit id and so can
+go to another installation as they are, and `group-rows.json`, the groups' rows, which name
+library outfits by id.
+
+`groups.json`:
 
 ```json
 {
-  "version": 2,
-  "nextKey": 2,
+  "version": 1,
+  "nextKey": 412907734,
   "groups": [
     {
       "key": "Bandits",
@@ -83,7 +88,7 @@ polled.
       ]
     },
     {
-      "key": "user:1",
+      "key": "user:412907733",
       "name": "Whiterun guards",
       "conditions": [
         { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x086EEE", "name": "Guards" }] },
@@ -91,9 +96,17 @@ polled.
         { "kind": "sex", "not": false, "values": ["female"] }
       ]
     }
-  ],
+  ]
+}
+```
+
+`group-rows.json`:
+
+```json
+{
+  "version": 1,
   "rows": {
-    "user:1": {
+    "user:412907733": {
       "Default": {
         "outfits": [12], "random": false,
         "excluded": { "12": [{ "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" }] }
@@ -106,10 +119,16 @@ polled.
 
 - `groups` is the window's list, top to bottom; the order is the priority (§5). A preset has a
   fixed key and a `removed` flag, a user's group `user:<n>` from `nextKey`, never reused, as
-  situations.json keeps them.
-- `rows` is apart from the definitions, by group key then situation key (`Situations::Name`,
-  as the co-save's rows), so the rows alone can move to the co-save later. A row holds outfit
-  ids, `random` and `chances`, the selection chances other than 100 by outfit id
+  situations.json keeps them. The first user's key ever made in the file (`nextKey` 1) takes a
+  random number, 1 to 900,000,000 (`SituationTable::NextKeyNumber`, `DrawFirstKey`; situations.json
+  the same), so a groups.json deleted or replaced does not hand out the key of a group whose rows
+  outlived it. A `groups.json` that holds `rows` (a test build's) is refused.
+- `rows` is by group key then situation key (`Situations::Name`, as the co-save's rows), written
+  in key order, so a change of the list's order leaves the file as it was. A row of a group the
+  list does not hold (the files parted: groups.json replaced, or a change's second write failed)
+  is kept and written back, never worn or shown; an outfit removed from the library leaves it
+  too. A row holds outfit ids, `random` and `chances`, the selection chances other than 100 by
+  outfit id
   (docs/situation-management-ui.md §1; the object left out when there are none). No `chosen` or
   `chosenLayer` is stored: with random off the row wears the first base and the first layer on
   its list (as `OutfitRows::SetRandom` sets them when random turns off), and the group's edits
@@ -119,11 +138,10 @@ polled.
   object left out when there are none. `GroupStore` reads their FormIDs in this game's load
   order into the row (`OutfitRows::Row::excluded`) at load and after each write; an item whose
   plugin is not loaded stays in the file and is written back while its outfit stays on the
-  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). A version 1
-  file, which has no `excluded`, is read; every write is version 2. An outfit id the library
-  no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json brings
-  it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key the
-  registry does not know is kept and written back.
+  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). An outfit id the
+  library no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json
+  brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
+  the registry does not know is kept and written back.
 - A group's name is unique among the groups not removed, as stored or as shown (ASCII case
   ignored). A preset not renamed is stored under its key and shown in the chosen language
   (`GroupTable::DisplayName`, `StoredName`), as situations.json keeps a preset situation's. A
@@ -131,12 +149,18 @@ polled.
   (`GroupTable::IsReservedName`): only a name being given is refused, so a file written by hand
   that holds one still loads.
 - The same load and write rules as every shared file (CLAUDE.md §2.1): `GroupStore::Load` sets
-  the writable state once; a write goes through a temporary file and a rename
+  each file's writable state once; a write goes through a temporary file and a rename
   (`PieceFile::WriteText`), comes before any change to a member, and a refused or failed one
   changes none. Every write is read back as the next load reads it before it is made, so none
-  leaves a file a later session refuses. After `Library::Remove` took an outfit out of the
-  library, `GroupStore::ForgetOutfit` takes it off the groups' rows; a failed write there is
-  logged and undoes nothing, as the id left on a row gives nothing (§5).
+  leaves a file a later session refuses. A change writes only the files whose text it changes,
+  groups.json first; Duplicate and Remove may write both. When groups.json took and
+  group-rows.json failed, the groups' change stays and the rows stay as that file has them (a
+  group removed leaves its rows behind, a copy has none); the other order could lose a group's
+  rows while the group stays. group-rows.json is read only once groups.json could be used; while
+  it cannot be used, there are no rows, and Duplicate, Remove and every rows write are refused.
+  After `Library::Remove` took an outfit out of the library, `GroupStore::ForgetOutfit` takes it
+  off the groups' rows; a failed write there is logged and undoes nothing, as the id left on a
+  row gives nothing (§5).
 - Writers: the Groups tab's New popup (a name, no conditions, no outfit), its Duplicate (a
   user's group right after the source with its conditions and rows, `GroupTable::Duplicate`), the tab's save of the
   user's edits (the selected group's name and conditions, the order dragged in the list; one
@@ -149,7 +173,7 @@ polled.
   outfit for; docs/target-switching.md §7), the Dress page's ticks on that target as the page is
   left (the items of the outfit and the layer its preview shows left off on their rows), and
   Clear Group Outfits (every row of the group): the Dress page's on that target, or the Groups
-  tab's on the selected group. Nothing else writes the file.
+  tab's on the selected group. Nothing else writes the files.
 
 ## 5. Who fits
 
@@ -174,7 +198,7 @@ polled.
   rows as plain values, tested without the engine.
 - When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
   (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
-  (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to `groups.json`
+  (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to either file (§4)
   took, when either setting changes, and after an outfit left the library or its layer flag
   changed (`GroupMembers::OnOutfitsChanged`); the NPC the window showed, as it closes or
   turns to another target (`GroupMembers::Reconsider`), so one the window left assigned by
@@ -184,7 +208,7 @@ polled.
   someone whose set of groups changed has the rows merged anew, and someone who fits none any
   more is released; an unchanged set does nothing, so the second of the two events for one NPC
   costs a lookup. The first time a member is judged after a load, a settings change, a write
-  to `groups.json` or a change of the library's outfits, the rows are merged anew whatever the
+  to either file or a change of the library's outfits, the rows are merged anew whatever the
   set: the groups' rows may have changed under them.
 - The sinks: while no member is left and the feature is off or no group can dress (atomic
   flags), they return before anything else, so play without groups costs what it does today;
@@ -521,9 +545,11 @@ Each step is a branch from `main`, built, checked and merged before the next.
 9. Built, in-game check open: the Groups tab in two columns (§9): the editor in the right
    column in place of a popup, its edits saved as they are made, `Dress` and `Set Situations`.
 10. Built, in-game check open: the items an outfit leaves off on a group's rows (§4
-    `excluded`, `groups.json` version 2): set by the Situations page's outfit details, the
+    `excluded`): set by the Situations page's outfit details, the
     Wardrobe page's Apply and the Dress page's ticks on a group target, carried to the members
     by the merge (§6) and shown by the group's preview.
+11. Built, in-game check open: the rows in `group-rows.json` apart from `groups.json` (§4),
+    and the first user's key ever made a random number.
 
 Checked in game 2026-11-28, from a debug log on a branch that is not merged
 (`debug/group-checks`):

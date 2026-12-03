@@ -38,8 +38,8 @@ namespace GroupMembers
 	// Queues an SKSE task. Any thread.
 	void OnOutfitsChanged();
 
-	// A write to groups.json took (GroupStore's writes): which groups can dress is read anew, and
-	// the NPCs loaded now are judged again. Queues an SKSE task. Any thread.
+	// A write to groups.json or group-rows.json took (GroupStore's writes): which groups can dress
+	// is read anew, and the NPCs loaded now are judged again. Queues an SKSE task. Any thread.
 	void OnGroupsChanged();
 
 	// NPC `a_id` waits to be judged as an event would have them (Resume): the window that showed
@@ -59,7 +59,7 @@ namespace GroupMembers
 
 	// The key of the group of `a_groups` (a member's, Assignments::MemberGroups) that gives row
 	// `a_row` its base, or its layer with `a_layer`, as their rows are merged
-	// (GroupMerge::FindGiver); nullopt for none. Read from groups.json as it is now: rows edited
+	// (GroupMerge::FindGiver); nullopt for none. Read from group-rows.json as it is now: rows edited
 	// while the window is open are merged anew for the members only after it closes.
 	// Contract: game thread.
 	std::optional<std::string> FindGiver(const std::vector<std::string>& a_groups, Situations::Situation a_row, bool a_layer);

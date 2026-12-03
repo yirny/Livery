@@ -90,7 +90,7 @@ Nothing (`OutfitRows::kNothing`, id 0xFFFFFFFF, which no library outfit takes: `
 refuses a file holding it) is a base with no items that a row holds as it holds an outfit: the
 Situations page lists it first in its Outfit List, and only a drop there puts it on a row (the
 Dress page's ticks never do). Every filter of outfits gone from the library lets it through
-(`Library::IsKnown`); the co-save and `groups.json` keep its id as any outfit's. Dressed in it
+(`Library::IsKnown`); the co-save and `group-rows.json` keep its id as any outfit's. Dressed in it
 (`Assignments` `Wear`: `wornOutfit` Nothing, no piece, or a layer's pieces alone), an NPC has
 every worn armor taken off, step 4 even with no piece on and whatever `UnusedSlots` says
 (`Dressing::Others::kTakeOffAll`), what came off recorded as in step 4, and their outfit copies
@@ -510,14 +510,18 @@ would have to be kept in step).
   load and write rules; loaded at `kDataLoaded` after the library, whether or not the
   `[Window] ItemChests` setting (off by default) shows the window's Chests tab. Never named by
   the co-save.
-- NPC groups (docs/npc-groups.md): `groups.json` beside the library (`src/GroupStore.cpp`;
-  the format in `src/GroupTable.h`): every group's name, removed flag and conditions, the
-  presets' and the user's, in the window's order, and the groups' outfit rows by group key
-  then situation key, with the items each outfit leaves off by plugin and FormID (§4 there;
-  version 2). The same load and write rules as the library, each write
-  read back before it is made; loaded at `kDataLoaded` after `SituationStore::Load`, whether
-  or not the `[Window] NpcGroups` setting (off by default) shows the Groups tab and lets
-  groups dress. The co-save names a member's group keys (`GRPM`, §5), never a group's rows.
+- NPC groups (docs/npc-groups.md): two files beside the library (`src/GroupStore.cpp`; the
+  format in `src/GroupTable.h`, §4 there): `groups.json`, every group's name, removed flag and
+  conditions, the presets' and the user's, in the window's order, which name no outfit; and
+  `group-rows.json`, the groups' outfit rows by group key then situation key, with the items
+  each outfit leaves off by plugin and FormID, a group's the list does not hold kept. The same
+  load and write rules as the library, each write read back before it is made, groups.json
+  first when a change writes both; loaded at `kDataLoaded` after `SituationStore::Load`,
+  whether or not the `[Window] NpcGroups` setting (off by default) shows the Groups tab and
+  lets groups dress. The co-save names a member's group keys (`GRPM`, §5), never a group's rows.
+- A user's situation's or group's key (`user:<n>`) is never reused; the first one ever made in
+  its file takes a random number (`SituationTable::NextKeyNumber`), so a file deleted or
+  replaced does not hand out keys that rows elsewhere still hold.
 - Settings: `Data/SKSE/Plugins/Livery.ini`, written with defaults at first start; keys a newer
   version adds are appended to an existing file, so an update never resets it. Read once at
   start through the profile API; written only by Livery's own file I/O, which edits the file as

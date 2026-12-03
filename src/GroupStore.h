@@ -10,26 +10,29 @@
 #include <string>
 #include <vector>
 
-// The NPC groups (docs/npc-groups.md §4), the presets' and those the user defines, their order
-// and their outfit rows, shared by every save in Data/SKSE/Plugins/Livery/groups.json
-// (GroupTable.h), read whether or not groups are on.
+// The NPC groups (docs/npc-groups.md §4), the presets' and those the user defines, and their
+// order, shared by every save in Data/SKSE/Plugins/Livery/groups.json, and their outfit rows,
+// shared by every save in group-rows.json beside it (GroupTable.h), read whether or not groups
+// are on.
 //
 // Contract: every function runs on the game thread. Load runs once at kDataLoaded, when every
 // plugin is loaded (the groups' factions and races resolve against them), before any other
 // function.
 namespace GroupStore
 {
-	// Reads the file and resolves its forms. A missing or empty file (nothing but whitespace)
-	// means every preset as installed and is not written here. A file that cannot be read, or
-	// that a newer version wrote, leaves every preset as installed and is never written this
-	// session.
+	// Reads both files and resolves their forms. A missing or empty file (nothing but whitespace)
+	// means every preset as installed, or no rows, and is not written here. A file that cannot be
+	// read, or that a newer version wrote, is never written this session: groups.json leaves every
+	// preset as installed with no rows (group-rows.json is then not read), group-rows.json leaves
+	// no rows and refuses every change that may touch them.
 	void Load();
 
-	// Whether Load read the file, or found none; false for the whole session when it could not.
+	// Whether Load read groups.json, or found none; false for the whole session when it could not.
 	bool WasLoaded();
 
-	// The groups in the list's order with their rows; every preset as installed before Load and
-	// when the file could not be used. The reference holds until the next change of the table.
+	// The groups in the list's order with their rows, those of groups the list does not hold
+	// included (GroupTable::Table); every preset as installed before Load and when groups.json
+	// could not be used. The reference holds until the next change of the table.
 	const GroupTable::Table& Table();
 
 	// The shipped hostile factions (GroupFactions::kHostile) whose plugins are loaded, by their
@@ -38,11 +41,13 @@ namespace GroupStore
 
 	// --- Writes ---------------------------------------------------------------
 	//
-	// Each writes groups.json (docs/npc-groups.md §4) and only once the write took changes the
-	// table. Every refusal comes before the write: the file could not be read at Load, a group
-	// gone, a name empty or another group's (GroupTable::CheckNames), or a preset's name given to
-	// another group (GroupTable::IsReservedName). Each returns why it refused or failed, in the
-	// chosen language, or nullopt. None re-judges the NPCs (GroupMembers::OnGroupsChanged).
+	// Each writes the files whose text it changes (docs/npc-groups.md §4), groups.json first, and
+	// only once a write took changes that part of the table. Every refusal comes before the first
+	// write: a file it would change, or for Duplicate, Remove and the rows' writes either file,
+	// could not be read at Load, a group gone, a name empty or another group's
+	// (GroupTable::CheckNames), or a preset's name given to another group
+	// (GroupTable::IsReservedName). Each returns why it refused or failed, in the chosen language,
+	// or nullopt. None re-judges the NPCs (GroupMembers::OnGroupsChanged).
 
 	// One group's edit by the Groups tab: its name as the window shows it (a preset's name as
 	// installed is stored as its key, GroupTable::StoredName), and its conditions when given.
@@ -70,7 +75,7 @@ namespace GroupStore
 	// Every preset as installed (GroupTable::RestorePresets).
 	std::optional<std::string> RestorePresets();
 
-	// Why SetRows would refuse group `a_key`'s rows now (the file could not be read at Load, a
+	// Why SetRows would refuse group `a_key`'s rows now (either file could not be read at Load, a
 	// name breaking the rules as shown in this language (GroupTable::CheckNames), the group gone
 	// or removed), or nullopt. Writes nothing: asked before a library write that is to give the
 	// group an outfit, so nothing is saved for a request refused.

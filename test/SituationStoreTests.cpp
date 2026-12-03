@@ -83,7 +83,7 @@ TEST_CASE("A preset named as installed is shown in the language and stored as it
 	CHECK(DisplayName(table[home], home, Dutch) == "Town");
 
 	const auto user = table.size();
-	SituationTable::AddUserEntry(table, "Home", {});
+	SituationTable::AddUserEntry(table, 1, "Home", {});
 	CHECK(DisplayName(table[user], user, Dutch) == "Home");
 	CHECK(StoredName(user, "Thuis", Dutch) == "Thuis");
 }
@@ -91,7 +91,7 @@ TEST_CASE("A preset named as installed is shown in the language and stored as it
 TEST_CASE("Names clash as shown too, and the reason is in the language", "[situations]")
 {
 	auto table = SituationTable::Presets();
-	SituationTable::AddUserEntry(table, "stad", {});  // shown beside the Town preset as "Stad"
+	SituationTable::AddUserEntry(table, 1, "stad", {});  // shown beside the Town preset as "Stad"
 	CHECK_FALSE(SituationTable::CheckNames(table, Strings::English));
 	CHECK(SituationTable::CheckNames(table, Dutch) == std::optional<std::string>{ "Twee: stad" });
 	At(table, Situation::kTown).removed = true;
@@ -413,15 +413,38 @@ TEST_CASE("The co-save keeps an unknown user's situation's row only while situat
 	CHECK_FALSE(SituationTable::KeepsUnknownRow("user:0", false));
 }
 
+TEST_CASE("The first user's key ever made takes the start given, within the keys' limits", "[situations]")
+{
+	using SituationTable::kMaxFirstKey;
+	using SituationTable::NextKeyNumber;
+	CHECK(NextKeyNumber(1, 412'907'733) == 412'907'733u);
+	CHECK(NextKeyNumber(5, 412'907'733) == 5u);  // a key was made before: the next follows it
+	CHECK(NextKeyNumber(1, 0) == 1u);
+	CHECK(NextKeyNumber(1, 999'999'999) == kMaxFirstKey);
+	for (int i = 0; i < 100; ++i) {
+		const auto drawn = SituationTable::DrawFirstKey();
+		CHECK(drawn >= 1u);
+		CHECK(drawn <= kMaxFirstKey);
+	}
+
+	auto table = SituationTable::Presets();
+	CHECK(SituationTable::AddUserEntry(table, kMaxFirstKey, "Night", {}) == SituationTable::UserKey(kMaxFirstKey));
+	CHECK(table.nextKey == kMaxFirstKey + 1);
+	CHECK(SituationTable::AddUserEntry(table, 7, "Dawn", {}) == SituationTable::UserKey(kMaxFirstKey + 1));
+	SituationTable::Table read;
+	REQUIRE_FALSE(SituationTable::Parse(SituationTable::Serialize(table), read));
+	CHECK(read == table);
+}
+
 TEST_CASE("A user's situation is added under the next key, last or right after its source", "[situations]")
 {
 	auto table = SituationTable::Presets();
 	table.nextKey = 3;
 	const auto first = static_cast<Situation>(Situations::kPresetCount);
-	CHECK(SituationTable::AddUserEntry(table, "Night", {}) == "user:3");
+	CHECK(SituationTable::AddUserEntry(table, 500, "Night", {}) == "user:3");
 	CHECK(table.order.back() == first);
 
-	CHECK(SituationTable::AddUserEntry(table, "Town - Copy", SituationTable::PresetRules(Situation::kTown), Situation::kTown) == "user:4");
+	CHECK(SituationTable::AddUserEntry(table, 500, "Town - Copy", SituationTable::PresetRules(Situation::kTown), Situation::kTown) == "user:4");
 	const auto copy = static_cast<Situation>(Situations::kPresetCount + 1);
 	REQUIRE(table.size() == Situations::kPresetCount + 2);
 	CHECK(table[IndexOf(copy)].rules == SituationTable::PresetRules(Situation::kTown));

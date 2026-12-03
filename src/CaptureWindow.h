@@ -559,8 +559,9 @@ namespace CaptureWindow
 		// nullopt when it is as written) and the keys of `groups` in the order the user dragged
 		// them to (`order`; empty when it is as written), in one write; onGroupRemove with the
 		// group Remove's popup confirmed, onGroupRestorePresets after Restore Presets' popup.
-		// Each writes groups.json first; a refused or failed write changes nothing. Each must end
-		// by calling SetOutfits(), with `groups` as written, or SetError(). Empty greys the button.
+		// Each writes groups.json first (Duplicate and Remove group-rows.json after it); a refused
+		// or failed write changes nothing. Each must end by calling SetOutfits(), with `groups` as
+		// written, or SetError(). Empty greys the button.
 		std::function<void(const std::string& name)>                                                     onGroupCreate;
 		std::function<void(const std::string& key, const std::string& name)>                             onGroupDuplicate;
 		std::function<void(const std::optional<GroupEdit>& edit, const std::vector<std::string>& order)> onGroupsSave;
@@ -667,7 +668,7 @@ namespace CaptureWindow
 		std::string targetName;
 		// A refusal the window shows with the list (the Groups page's Remove of the target group,
 		// when the window cannot turn back to the actor it opened on; a group's Default that
-		// groups.json did not take after the library write took); "" shows none.
+		// group-rows.json did not take after the library write took); "" shows none.
 		std::string error;
 	};
 
