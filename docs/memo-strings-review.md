@@ -132,6 +132,12 @@
 | kRestoreOutfit | Dress ページ Live Preview 行の右端のリンク | Restore Outfit | 元の衣装に戻す | Livery が着せている間のみ表示。ポップアップのボタンは kRestore |
 | kRestoreOutfitHelp | ↑の (?) ツールチップ（NPC） | Takes Livery's outfit off {0} and forgets their situational outfits.⏎ Items moved from your inventory stay with them. | {0}から Livery の衣装を外し、シチュエーションごとの衣装も忘れます。⏎ あなたの所持品から移したアイテムは{0}の手元に残ります。 | {0} NPC 名。2 行 |
 | kRestoreOutfitHelpYou | ↑の (?) ツールチップ（プレイヤー） | Stops Livery from dressing you and forgets your situational outfits.⏎ You keep what you wear, except items Livery added. | Livery による着替えをやめ、シチュエーションごとの衣装も忘れます。⏎ 今の装備はそのままです（Livery が追加したアイテムを除く）。 | 2 行 |
+| kClearGroupOutfits | Dress ページ Live Preview 行の右端のリンク（グループ対象、Restore Outfit の位置） | Clear Group Outfits | グループの衣装をクリア | どの行にも衣装がなければ灰色化 |
+| kClearOutfitsOf | ↑の確認ポップアップの 1 行目 | Clear outfits of {0}? | {0}の衣装をクリアしますか? | {0} グループ名（Groups アイコン付き） |
+| kClearEveryOutfit | ↑の 2 行目 | Every outfit is taken off this group's situations. | このグループのすべてのシチュエーションから衣装を外します。 |  |
+| kClearMembersGoBack | ↑の 3 行目 | Its members go back to their own clothes. | メンバーは自分の服に戻ります。 |  |
+| kClear | ↑のボタン | Clear | クリア | もう一方は kCancel |
+| kDiscardGroupHowTo | Dress ページ「Discard your changes?」アラート（グループ対象）の 2 行目 | To apply your changes to the group, save them to the {0} and assign the outfit in {1}. | 変更をグループに適用するには、{0}に保存し、{1}で衣装を割り当ててください。 | {0} Wardrobe、{1} Situations（各タブのアイコン付き）。1 行目は kDiscardGroupTarget |
 | kLivePreview | Dress ページ（Edit ページも）のチェックボックスのラベル | Live Preview | ライブプレビュー | 他の文で Live Preview と大文字で言及される |
 | kPreviewSummary | ↑の (?) ツールチップ 1 行目 | Keeps the game running and dresses the character in the selected items. | 着替えをリアルタイムに反映します | 続けて kPreviewCamera 以下が 1 行ずつ |
 | kPreviewCamera | ↑ツールチップの操作一覧の見出し行 | Camera, with the cursor over the game: | カメラ（カーソルをLiveryウィンドウの外に置いて操作） |  |
@@ -1051,8 +1057,11 @@
 | kSummaryWearingFor | ↑同（シチュエーションの衣装） | Wearing {0} for {1}{2}. | {1}用に{0}を着ています{2}。 | {1} シチュエーション名 |
 | kSummaryAssignedAs | ↑同（デフォルト、未着用アイテムあり） | Assigned {0} as {1}{2}. | {1}として{0}を割り当てています{2}。 | 同上 |
 | kSummaryAssignedFor | ↑同（シチュエーション、未着用アイテムあり） | Assigned {0} for {1}{2}. | {1}用に{0}を割り当てています{2}。 | 同上 |
-| kSummaryPreviewingAs | ↑同（グループ対象でメンバーをプレビュー中、デフォルト） | Previewing {0} as {1}{2}. | {1}として{0}をプレビュー中{2}。 | {2} は空 |
-| kSummaryPreviewingFor | ↑同（シチュエーション） | Previewing {0} for {1}{2}. | {1}用の{0}をプレビュー中{2}。 | {2} は空 |
+| kSummaryPreviewingOn | ↑同（グループ対象: 視界内のキャラクターでプレビュー中、単独行） | Previewing on {0} | {0}でプレビュー中 | {0} キャラクター名。ピリオドなし。次の行は kSummaryWearingAs / For か下の理由 |
+| kSummaryGroupNoOutfits | ↑の次の行（グループに衣装が 1 つもない） | This group has no outfits yet. | このグループにはまだ衣装が設定されていません。 |  |
+| kSummaryGroupNotLoaded | ↑同（選ばれた衣装のアイテムがすべて未ロード） | {0}'s items are from plugins that are not loaded. | {0}のアイテムは、読み込まれていないプラグインのものです。 | {0} 衣装名 |
+| kSummaryGroupNoDefault | ↑同（シチュエーション機能オフ、デフォルトなし） | Not dressed by Livery. This group has no Default outfit. | Livery で着替えていません。このグループにはデフォルトの衣装がありません。 |  |
+| kSummaryGroupNotDressed | ↑同（今のシチュエーションに衣装なし） | Not dressed by Livery for the current situation. | 現在のシチュエーションでは Livery で着替えていません。 |  |
 | kGapNotWornOne | サマリー文の {2}（kSummaryDressed では {0}）に入る断片 | , {0} item not worn | （着ていないアイテム {0}個） | 先頭の ", " 込み。{0} は 1。他の Gap 断片と連結される |
 | kGapNotWornMany | 同上 | , {0} items not worn | （着ていないアイテム {0}個） | {0} 個数 |
 | kGapExtraOne | 同上 | , {0} extra item worn | （ほかに着ているアイテム {0}個） | {0} は 1 |
@@ -1064,7 +1073,6 @@
 | kPreviewCharacterGone | Live Preview の灰色化理由（ツールチップ）/ 開始失敗時のエラー行 | Preview off: the character is gone. | プレビュー終了: キャラクターがいなくなりました。 |  |
 | kNoLongerHere | ページの赤いエラー行 | {0} is no longer here. | {0}はもうここにいません。 | {0} キャラクター名 |
 | kPreviewFar | Live Preview チェックボックスの灰色化理由（ツールチップ） | {0} is too far away to preview. | {0}は遠すぎるため、プレビューできません。 | {0} キャラクター名 |
-| kPreviewGroup | ↑同（グループ対象） | A group cannot be previewed. | グループはプレビューできません。 |  |
 
 ## HUD メッセージ
 

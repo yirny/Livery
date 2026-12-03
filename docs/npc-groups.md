@@ -132,9 +132,10 @@ polled.
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto while a
-  group is its target, and Create and Apply and the Wardrobe page's Apply
-  while a group is its target (the group's Default; docs/target-switching.md §7). Nothing else
-  writes the file.
+  group is its target, Create and Apply and the Wardrobe page's Apply
+  while a group is its target (the group's Default, or the situation its preview wears another
+  outfit for; docs/target-switching.md §7), and the Dress page's Clear Group Outfits on that
+  target (every row of the group). Nothing else writes the file.
 
 ## 5. Who fits
 
@@ -339,10 +340,12 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   the group's (§4), through a handler of its own; a random row's die is no button (each member
   picks their own), an outfit's details opened from a row and the Wardrobe page's items have no
   ticks (§1), there is no note on the Default's own items, and the texts that name the NPC name
-  the group (the Apply popup's question says `this group`). Create and Apply and the
-  Wardrobe page's Apply give the group's Default (§4); the Dress page's ticks dress nobody and
-  it has no Update. Live Preview shows a group only on the
-  actor in view, and the Dress page lists that actor's items (docs/target-switching.md §6, §7).
+  the group (the Apply popup's question for the Default says `this group`). Create and Apply
+  and the Wardrobe page's Apply give the group's Default, or the situation its preview wears
+  another outfit for (§4); the Dress page's ticks dress nobody, its Update updates the outfit
+  the preview wears, and Clear Group Outfits takes every outfit off the group's rows. A group is
+  previewed on the actor in view from the moment it is the target, and the Dress page lists
+  that actor's items (docs/target-switching.md §6, §7).
   The target group renamed on the Groups tab, by its editor or Restore Presets, is
   named anew at once (`OutfitList::targetName`); removed there, the window turns back to the
   actor it opened on, as the dropdown would, or says why when it cannot take them.

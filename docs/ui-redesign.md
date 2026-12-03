@@ -69,7 +69,7 @@ dressing itself.
   end of the line below it (`Add from Chest...`'s, or a line of its own without it), tooltip
   `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
   its tick, and nothing else. Live Preview follows them.
-- Buttons: `Update` with the worn outfit's icon (§5; not on a group), `Save to Wardrobe...`
+- Buttons: `Update` with the worn outfit's icon (§5; on a group the outfit its preview wears), `Save to Wardrobe...`
   (needs a ticked piece; opens the Save page), `Exit` (Escape too: closes the window, and the
   ticks go on as it closes). `Restore Outfit` at the right end of the Live Preview line: a borderless text
   button lit on hover, with a `(?)`, shown only while Livery dresses the actor. It ends
@@ -78,8 +78,9 @@ dressing itself.
 - On a group target the ticks dress nobody. Exit, Escape or a switch of the target (a pick in
   the target dropdown, the Groups page's `Dress` and `Set Situations`), from any page, with the
   ticks changed since they were shown (`HasUnappliedTicks`), first asks `Discard your
-  changes?`, then `You are dressing the group {0}.` / `Changes not saved to the Wardrobe are
-  lost.`, over the items unticked since under `Removed` and those ticked since under `Added`,
+  changes?`, then `You are dressing the group {0}.` / `To apply your changes to the group,
+  save them to the {0} and assign the outfit in {1}.` (Wardrobe and Situations, each after its
+  tab's icon), over the items unticked since under `Removed` and those ticked since under `Added`,
   each after its icon (a heading with no item is left out): Discard Changes and Back (Escape).
   From another page, that page's own edits are settled first (the Wardrobe page's alert, a save
   of the Situations page, the Groups page or the chest editor), then the window turns to the
