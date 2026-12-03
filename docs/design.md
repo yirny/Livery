@@ -575,8 +575,8 @@ outfit off kept rows too, and a kept row then holding nothing goes.
   actor without an assignment or made for a row the session does not have is dropped, and so
   is an armor form whose plugin is gone.
 
-Per character and per save by construction. An export/import of assignment sets (JSON)
-can come later if sharing across characters is wanted.
+Per character and per save by construction. Export and import of a target's rows, and the
+Wardrobe per playthrough: docs/export-import.md (not built).
 
 ## 6. Verified facts (2026-10-19, in game, runtime 1.6.1170)
 
