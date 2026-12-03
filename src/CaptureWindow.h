@@ -438,8 +438,9 @@ namespace CaptureWindow
 		// library outfit `outfit` (`wornOutfit`) takes `outfitPieces`, the ticks less the layer's
 		// pieces, first, its pieces whose form is not found leaving it too with `removeMissing`
 		// (SaveRequest::removeMissing); a refused or failed write changes nothing. Then the actor
-		// is dressed in `ticks` as onDressCommit dresses them. It must end by calling SetOutfits(),
-		// with their pieces as dressed, or SetError().
+		// is dressed in `ticks` as onDressCommit dresses them. On a group (`groupTarget`) it runs
+		// with no onDressTicks: the outfit the preview shows is updated and nobody is dressed. It
+		// must end by calling SetOutfits(), with their pieces as dressed, or SetError().
 		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while

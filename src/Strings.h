@@ -139,7 +139,7 @@
 	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
 	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
 	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
-	X(kDiscardNotSaved, "Changes not saved to the Wardrobe are lost.")                                                                                   \
+	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                      \
 	X(kChangesRemoved, "Removed")                                                                                                                        \
 	X(kChangesAdded, "Added")                                                                                                                            \
 	X(kApplyToActor, "Apply to {0}")

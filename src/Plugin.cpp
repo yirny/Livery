@@ -2595,6 +2595,30 @@ namespace
 		};
 	}
 
+	// The Dress page's Update while a group is the window's target: the library outfit the
+	// preview shows (Request::wornOutfit) takes the ticks less the layer's, after the popup that
+	// names it (CLAUDE.md §2.1). The write comes first, and a refused or failed one changes
+	// nothing. No row changes and no item is left off for the group: the ticks dress nobody. The
+	// group's members with the outfit on a row wear it as saved from their next dressing, which
+	// the poll runs once the window is closed (Assignments::MarkPending), and the preview on the
+	// actor in view follows the outfit as written (CurrentOutfitList).
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachGroupUpdate(CaptureWindow::Request& request, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		request.onUpdateWorn = [armors](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const CaptureWindow::DressTicks&, bool removeMissing) {
+			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing)) {
+				CaptureWindow::SetError(*error);
+				return;
+			}
+			for (const auto& use : Assignments::UsesOf(outfit)) {
+				if (const auto groups = Assignments::MemberGroups(use.actor); groups && !groups->empty()) {
+					Assignments::MarkPending(use.actor);
+				}
+			}
+			CaptureWindow::SetOutfits(CurrentOutfitList(0, armors));
+		};
+	}
+
 	// The Chests page and the chest editor (docs/chest-ui.md): each handler writes chests.json
 	// first and changes nothing on a refused or failed write; no chest is worn, so no row or
 	// dressing changes. The window, still open, shows the chests as written.
@@ -3257,6 +3281,7 @@ namespace
 		}
 		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
 		AttachGroupApply(request, a_entry.key, armors);
+		AttachGroupUpdate(request, armors);
 		AttachSituations(request, nullptr, armors, offered, false);
 		AttachGroupRows(request, a_entry.key, armors);
 		if (request.offersChests) {

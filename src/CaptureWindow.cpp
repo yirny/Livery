@@ -32,7 +32,8 @@
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
 //                  (Missing items first for an outfit holding items that are not loaded,
 //                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks give
-//                  nothing, and leaving them changed asks to discard them
+//                  nothing, Update updates the outfit its preview shows, and leaving the ticks
+//                  changed asks to discard them
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
@@ -2259,8 +2260,8 @@ namespace CaptureWindow::Internal
 		return worn < 0 ? std::nullopt : std::optional(RowIconOf(OutfitAt(a_state, worn)));
 	}
 
-	// The Dress page's Update, for a target the ticks dress (Request::onDressTicks), with `a_icon`
-	// (UpdateIcon) after its label: greyed with its reason (UpdateReason), else
+	// The Dress page's Update, for a target the ticks dress (Request::onDressTicks) or a group,
+	// with `a_icon` (UpdateIcon) after its label: greyed with its reason (UpdateReason), else
 	// `Update X with the equipped items.` on hover, X the outfit they wear. Returns true when
 	// pressed.
 	bool DrawUpdateButton(const State& a_state, const Theme::RowIcon* a_icon)
@@ -2279,13 +2280,13 @@ namespace CaptureWindow::Internal
 
 	// Update (DrawUpdateButton), Save to Wardrobe... and Exit centred below a gap; Save to
 	// Wardrobe... acts on the ticked pieces, so it needs at least one. Update shows where the
-	// ticks dress the actor (Request::onDressTicks): not on a group, which the ticks give nothing
-	// (docs/realtime-dress.md), nor in a Save only window. `a_load`: Add from Wardrobe... or
+	// ticks dress the actor (Request::onDressTicks) and on a group, whose preview shows the
+	// outfit it updates (docs/realtime-dress.md): not in a Save only window. `a_load`: Add from Wardrobe... or
 	// Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore)
 	{
 		const char* exitLabel = Strings::Get(Text::kExit);
-		const bool  updates = !a_state.request.saveOnly && a_state.request.onDressTicks && a_state.request.onUpdateWorn;
+		const bool  updates = !a_state.request.saveOnly && (a_state.request.onDressTicks || a_state.request.groupTarget) && a_state.request.onUpdateWorn;
 		const auto  updateIcon = updates ? UpdateIcon(a_state) : std::nullopt;
 		const auto* afterUpdate = updateIcon ? &*updateIcon : nullptr;
 		if (updates) {
@@ -2326,7 +2327,8 @@ namespace CaptureWindow::Internal
 	// Hands the Update to onUpdateWorn after its popup (DrawUpdateWornPopup): the worn library
 	// outfit takes the ticks less the layer's, past the Missing items popup when it has pieces
 	// that are not loaded (State::removeMissing),
-	// then the actor is dressed in the ticks; until SetOutfits or SetError the page is greyed.
+	// then the actor is dressed in the ticks (a group's preview follows the outfit as written);
+	// until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
 		a_state.status = Status::kSaving;
@@ -2473,7 +2475,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Dress page's alert on a group target, as RequestLeave opens it: `Discard your
-	// changes?`, on a group why they are lost, its changes (DrawTickChanges), then Discard
+	// changes?`, on a group how to give them to it, its changes (DrawTickChanges), then Discard
 	// Changes and Back. Back and Escape
 	// forget the leave; the page goes on Discard Changes.
 	LeaveChoice DrawApplyChangesPopup(State& a_state)
@@ -2490,9 +2492,11 @@ namespace CaptureWindow::Internal
 		const char* backLabel = Strings::Get(Text::kBack);
 		ImGui::TextUnformatted(Strings::Get(Text::kDiscardYourChanges));
 		if (a_state.request.groupTarget) {
-			// Why they are lost: the ticks dress nobody on a group (docs/realtime-dress.md).
+			// The ticks dress nobody on a group (docs/realtime-dress.md): the pages that give it
+			// an outfit, each after its tab's icon.
 			RunLine(Text::kDiscardGroupTarget, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
-			ImGui::TextUnformatted(Strings::Get(Text::kDiscardNotSaved));
+			RunLine(Text::kDiscardGroupHowTo, { Theme::SubtitleRun{ .text = Strings::Get(Text::kPageWardrobe), .icon = Theme::HeadingIcon::kWardrobe },
+												  Theme::SubtitleRun{ .text = Strings::Get(Text::kPageSituations), .icon = Theme::HeadingIcon::kStar } });
 		}
 		DrawTickChanges(a_state);
 		BeginButtonRow({ leaveLabel, backLabel });
