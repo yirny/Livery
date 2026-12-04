@@ -283,6 +283,12 @@ message tells of a member's dressings; the log does.
   someone new: the copies they carry from before the save and their own pieces Livery took
   off are not known any more, so their death leaves both outfits on the corpse whatever
   `[General] CorpseLoot` says (docs/corpse-loot.md).
+- Another mod's distributed outfit (SPID): a member is an ordinary assignment, so the
+  own-outfit guard (docs/design.md §2) holds for them. A member in a base wears none of the
+  distributed items, which stay in the inventory; a layer over their own clothes goes over
+  the distributed outfit; released (the detach included), they wear the distributed outfit
+  again and keep nothing of Livery's. A faction SPID distributes holds for a Faction row
+  from the NPC's first 3D load of a session.
 
 ## 7. Hostile factions
 
@@ -565,10 +571,22 @@ Checked in game 2026-11-28, from a debug log on a branch that is not merged
   sinks and 7 µs sorting the lists; judging and dressing one NPC take 0.1–0.2 ms.
 - No two SKSE tasks ran at once in about 450 (docs/design.md §6).
 
+Checked in game 2026-12-03 and 2026-12-04 (runtime 1.6.1170, SPID 7.3.3, `main` at 1ec021c):
+
+- Whiterun guards with a distributed outfit: a group with a base, a group with a layer only,
+  the group's conditions removed, the feature turned off, Release everyone, doors and a load
+  went as §6 says; no item worn twice, nobody undressed, nothing of Livery's left after a
+  release.
+- The pickpocket menu of such a member listed none of Livery's copies.
+- A faction distributed to Whiterun guards (`Faction = 0x1F259~Skyrim.esm|Whiterun Guard`)
+  was offered by the picker and dressed them at their first 3D load after a game restart.
+- Leveled guards are in their hold's crime faction: two groups of `IsGuardFaction` and
+  `CrimeFactionWhiterun` / `CrimeFactionRift` dressed each hold's guards apart.
+- `CorpseLoot = Original`: a `PlaceAtMe` bandit killed with no load between left the original
+  outfit alone; one killed after a save and a load left both outfits (§6).
+
 Still to check:
 
 - Whether a respawned leveled NPC keeps its reference with another sex or race.
-- Whether leveled guards are in their hold's crime faction for `Actor::IsInFaction` (a row
-  of that faction alone).
 - Whether a dynamic member in an interior can be released at the detach through the event's
   own reference, kept until the task runs, where `LookupByID` gives nothing.

@@ -441,6 +441,10 @@ copies are left out while unworn (`Plugin.cpp`, `CollectArmor`), so the list sho
 trade menu shows; a worn piece Livery did not put on is listed there too unless its worn copy
 is an outfit item (`ExtraOutfitItem` of any outfit), which goes under `Outfit (Unmanaged)`.
 
+With SPID 7.3.3 on 1.6.1170 the pickpocket menu of an NPC group's member with a distributed
+outfit listed none of Livery's copies (2026-12-03); which of the two plugins' hooks runs
+around the other is not sourced.
+
 Call sites, Address Library IDs (the 1.6.1170, 1.6.1179 and 1.7.104 tables hold them all, the
 overlay's callees in sarrai-common's `src/Overlay.cpp` included), with SPID's offsets: AE from 1.6.1130, 1.7.x included,
 `51145+0xEB`, `51146+0x15B`, `51144+0x10F` (an AE function inlines the caller of the first); AE
@@ -645,6 +649,10 @@ export and import: docs/export-import.md (not built).
   In the log only the weapon was equipped at a give and at their 3D load, the three pieces
   stayed locked, and Restore put their own items back on. With a cuirass-only outfit, their own
   boots stayed off, after a cell change too.
+- The own-outfit guard on NPC groups' members (2026-12-03, runtime 1.6.1170, SPID 7.3.3):
+  Whiterun guards with a distributed outfit kept the group's outfit on through doors and a
+  load, the distributed items unworn in the inventory, and wore the distributed outfit again
+  once released (docs/npc-groups.md §11).
 - The take-off after the worn-gear pass (2026-11-10, runtime 1.6.1170): Create and Apply of a
   body-armor-only outfit on a follower carrying a hat, Live Preview off: the pass ran 26 ms
   after the dressing, in the frozen game, and the task took the hat and their outfit boots off
