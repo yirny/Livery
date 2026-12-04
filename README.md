@@ -103,15 +103,15 @@ A condition reads the NPC, or you when you pick **Player** instead of their name
 
 Situations lower in the list take priority; drag one by its heading to move it. A situation is skipped in combat unless **Allow during combat** is ticked. The presets' conditions can be edited the same way, and **Edit** also duplicates a situation.
 
-### Use item chests
+### Use collections
 
-Turn on **Enable chests** in the settings first.
+Turn on **Enable collections** in the settings first.
 
-1. Pick the **Chests** tab, press **Create New Chest...** and name it.
+1. Pick the **Collections** tab, press **Create New Collection...** and name it.
 2. Click items from your inventory or the NPC's to put them in. **Add from Wardrobe...** puts in a whole outfit.
-3. When dressing, press **Add from Chest...**, select the chest, **Load**. Select the items you want.
+3. When dressing, press **Add from Collection...**, select the collection, **Load**. Select the items you want.
 
-A chest can hold several items for one body slot, such as the variants of one armor. It is never worn or given to a situation.
+A collection can hold several items for one body slot, such as the variants of one armor. It is never worn or given to a situation.
 
 ### Live Preview
 
@@ -150,7 +150,7 @@ Settings live in `Data\SKSE\Plugins\Livery.ini`, created with defaults on first 
 | `Window`     | `ShowPlayerInventory`  | `1`              | `1` lists your armor in an NPC's window, under `<your name>'s Inventory`; never quest items.                                                                                                                                     |
 | `Window`     | `ShowPlayerWornPieces` | `0`              | `1` lists the armor you wear there too; `0` leaves it out unless you carry another copy; in game the tick **Exclude equipped items** is its opposite.                                                                            |
 | `Window`     | `ShowSlotColumn`       | `0`              | `1` adds a Slot column to the window's item list: each item's body slots by number.                                                                                                                                              |
-| `Window`     | `ItemChests`           | `0`              | `1` adds the Chests tab and **Add from Chest...** to the window (see [Use item chests](#use-item-chests)); in game the tick **Enable chests**.                                                                                   |
+| `Window`     | `ItemChests`           | `0`              | `1` adds the Collections tab and **Add from Collection...** to the window (see [Use collections](#use-collections)); in game the tick **Enable collections**.                                                                                   |
 | `Window`     | `CustomSituations`     | `0`              | `1` lets you create situations and edit the presets' conditions (see [Make your own situations](#make-your-own-situations)); in game the tick **Enable custom situations**.                                                     |
 | `Window`     | `OutfitSort`           | `Name`           | How the outfit lists are sorted: `Icon` or `Name`. Livery saves the column label you last clicked.                                                                                                                               |
 | `Window`     | `OutfitSortDescending` | `0`              | `1` reverses that order.                                                                                                                                                                                                         |
@@ -171,7 +171,7 @@ All in `Data\SKSE\Plugins\Livery\`, shared by every save and character. Back the
 
 - `outfits.json`: the Wardrobe. Items are stored by plugin name and FormID, so outfits survive a load order change.
 - `situations.json`: your situations, with the presets' names, conditions, order and removals; written only once something differs from the installed ones.
-- `chests.json`: your item chests.
+- `chests.json`: your collections.
 - `CorpseLoot\`: with **Corpse loot** at its default, **Livery outfit only**, an NPC's original outfit is removed from their corpse, except a unique NPC's, enchanted items, quest items and the items listed in these files. Livery reads every `.json` file here and never writes them: copy `Livery.json` under a new name and list the items to keep by plugin name and FormID, as in `outfits.json`. Livery's own file lists the Execution Hood.
 
 A file that cannot be read is never overwritten; `Livery.log` says why. The log is in `Documents\My Games\Skyrim Special Edition\SKSE\` (`Skyrim Special Edition GOG` for the GOG version).

@@ -191,7 +191,7 @@ window gets no camera input, as at Open. Game thread.
 - "The actor in view's and the player's": the actor in view's armor under one heading,
   `#{Name}'s Inventory` (their name, `Request::inventoryOwner`), their worn items ticked, then
   the player's other armor under the player's heading, with `Add from Wardrobe...` and
-  `Add from Chest...` as usual. Opened on the player, the player's items alone.
+  `Add from Collection...` as usual. Opened on the player, the player's items alone.
 - `Save to Wardrobe...` works on every target, and so does the Create tab's `Apply Now` tick
   (Create and Apply; on a group it gives a row of the group's, below).
 - `Restore Outfit` is hidden on a group and on an actor without 3D. A group has `Clear Group

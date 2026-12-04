@@ -477,7 +477,7 @@ namespace CaptureWindow::Internal
 		ImGui::SameLine();
 		const bool keep = Theme::Button(keepLabel);
 		if (ImGui::IsItemHovered()) {
-			Theme::Tooltip(Strings::Get(Text::kKeepMissingTip));
+			Theme::Tooltip(Strings::Format(Text::kKeepMissingTip, outfit.name).c_str());
 		}
 		ImGui::SameLine();
 		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
@@ -1171,6 +1171,9 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(!a_state.request.onManageDuplicate);
 		const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateOutfit));
 		ImGui::EndDisabled();
+		if (ImGui::IsItemHovered()) {
+			Theme::Tooltip(Strings::Get(Text::kDuplicateOutfitTip));
+		}
 		if (icon) {
 			return ManageFormClick::kIcon;
 		}

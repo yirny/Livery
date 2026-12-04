@@ -190,8 +190,8 @@ namespace
 		{ kWindowSection, kShowSlotColumnKey, L"0",
 			L"1 = the item list shows a Slot column: each item's body slot numbers (32, 34)." },
 		{ kWindowSection, kItemChestsKey, L"0",
-			L"1 = Livery has a Chests tab: a chest holds any number of items, several for one body slot too,\n"
-			L"which you can load on the Dress page. Chests are kept in chests.json beside outfits.json." },
+			L"1 = Livery has a Collections tab: a collection holds any number of items, several for one body slot too,\n"
+			L"which you can load on the Dress page. Collections are kept in chests.json beside outfits.json." },
 		{ kWindowSection, kCustomSituationsKey, L"0",
 			L"1 = the Situations page lets you create your own situations, order them and edit every situation's conditions.\n"
 			L"0 = situations you made stay in use, but none can be created or edited. They are kept in situations.json." },
@@ -1345,7 +1345,11 @@ namespace
 			SaveFlag(kSituationsSection, kNotifyChangesKey, notifyChanges);
 			logger::info("NotifyChanges = {} (SKSE Menu Framework)", notifyChanges);
 		}
-		SettingTooltip(Text::kSetSituationNotificationsTip, Text::kSetOff);
+		if (showNotifications) {
+			SettingTooltip(Text::kSetSituationNotificationsTip, Text::kSetOff);
+		} else {
+			ImGuiMCP::SetItemTooltip("%s", PageText(Text::kSetNeedsNotifications));
+		}
 		ImGuiMCP::EndDisabled();
 		ImGuiMCP::Unindent();
 
