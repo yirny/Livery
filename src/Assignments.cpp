@@ -976,17 +976,27 @@ namespace
 		return redressed;
 	}
 
-	// Whether what their hands hold comes off after a dressing that began on row `a_before`: they
-	// wear another situation now, one that says so (SituationRules::Rules::unequipWeapons), and
-	// are not in combat, where they would take the weapon out again at once. The Default, a
-	// fallback to it included, never does. Read before DropIfEmpty, which may end the record.
-	bool UnequipsWeaponsAfter(const Assignment& a_assignment, RE::Actor& a_actor, Situation a_before)
+	// Whether what their hands hold comes off after a dressing that began on row `a_before`, with
+	// Nothing as the base then or not (`a_wasNothing`): never in combat, where they would take the
+	// weapon out again at once. Nothing does on any row, the Default included, when the dressing
+	// put it on (another row, or another base on the same row), so one who already wore it there
+	// keeps what they drew since. Otherwise they wear another situation now, one that says so
+	// (SituationRules::Rules::unequipWeapons); the Default, a fallback to it included, never does.
+	// Contract: read before DropIfEmpty, which may end the record.
+	bool UnequipsWeaponsAfter(const Assignment& a_assignment, RE::Actor& a_actor, Situation a_before, bool a_wasNothing)
 	{
-		if (a_assignment.worn == a_before || a_assignment.worn == Situation::kDefault) {
+		if (a_actor.IsInCombat()) {
+			return false;
+		}
+		const bool moved = a_assignment.worn != a_before;
+		if (WearsNothing(a_assignment)) {
+			return moved || !a_wasNothing;
+		}
+		if (!moved || a_assignment.worn == Situation::kDefault) {
 			return false;
 		}
 		const auto* rules = SituationStore::RulesOf(a_assignment.worn);
-		return rules && rules->unequipWeapons && !a_actor.IsInCombat();
+		return rules && rules->unequipWeapons;
 	}
 
 	void UnequipWeapons(RE::Actor& a_actor, Situation a_row)
@@ -2569,6 +2579,7 @@ namespace Assignments
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
 		const auto before = assignment.worn;  // a new record's: the Default
+		const bool wasNothing = WearsNothing(assignment);
 		LeaveGroups(assignment);
 		ApplyChanges(assignment, a_changes);
 		auto text = ChangeHeadText(a_actor, assignment, a_changes);
@@ -2579,7 +2590,7 @@ namespace Assignments
 		const auto worn = assignment.worn;  // read before DropIfEmpty, which may end the record
 		const auto pieces = assignment.pieces.size();
 		const bool nothing = WearsNothing(assignment);
-		const bool unequip = result && UnequipsWeaponsAfter(assignment, a_actor, before);
+		const bool unequip = result && UnequipsWeaponsAfter(assignment, a_actor, before, wasNothing);
 		DropIfEmpty(id);
 		SyncManaged();
 		if (unequip) {
@@ -2774,6 +2785,7 @@ namespace Assignments
 			return;
 		}
 		const auto     before = assignment->worn;
+		const bool     wasNothing = WearsNothing(*assignment);
 		RedressOptions options{ .force = true, .leaveOut = a_leaveOut, .givenBase = a_picks.base, .givenLayer = a_picks.layer, .givenRows = { assignment->worn } };
 		if (assignment->layerRow) {
 			options.givenRows.push_back(*assignment->layerRow);
@@ -2784,7 +2796,7 @@ namespace Assignments
 		const auto pieces = assignment->pieces.size();
 		const auto layered = LayeredText(a_actor, *assignment);
 		const auto base = BaseName(*assignment);
-		const bool unequip = result && UnequipsWeaponsAfter(*assignment, a_actor, before);
+		const bool unequip = result && UnequipsWeaponsAfter(*assignment, a_actor, before, wasNothing);
 		DropIfEmpty(id);
 		SyncManaged();
 		if (unequip) {
@@ -2832,6 +2844,7 @@ namespace Assignments
 		}
 		const bool pending = assignment->pending;  // Wear clears it
 		const auto before = assignment->worn;
+		const bool wasNothing = WearsNothing(*assignment);
 		const auto redressed = Redress(*assignment, a_actor, a_now, { .force = pending });
 		if (!redressed) {
 			return false;
@@ -2843,7 +2856,7 @@ namespace Assignments
 		const auto text = redressed->fallback ? EndOf(Strings::Format(Strings::Text::kHudFallbackAlone, FallbackText(a_actor, *redressed->fallback))) :
 		                                        SituationChangeText(a_actor, *assignment);
 		const bool member = !assignment->groups.empty();  // a group's member changes without a message
-		const bool unequip = UnequipsWeaponsAfter(*assignment, a_actor, before);
+		const bool unequip = UnequipsWeaponsAfter(*assignment, a_actor, before, wasNothing);
 		const auto worn = assignment->worn;
 		DropIfEmpty(id);
 		SyncManaged();
@@ -2914,12 +2927,13 @@ namespace Assignments
 		const bool relaid = leftOff(assignment.rows) != leftOff(a_rows);
 		assignment.rows = a_rows;
 		const auto before = assignment.worn;  // a new record's: the Default
+		const bool wasNothing = WearsNothing(assignment);
 		const auto redressed = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows), { .force = relaid });
 		if (redressed) {
 			logger::info("Dressed {:08X} as a member of {} NPC group(s) for {}: {} piece(s) on", id, assignment.groups.size(), Situations::Name(assignment.worn),
 				assignment.pieces.size());
 		}
-		const bool unequip = redressed && UnequipsWeaponsAfter(assignment, a_actor, before);
+		const bool unequip = redressed && UnequipsWeaponsAfter(assignment, a_actor, before, wasNothing);
 		const auto worn = assignment.worn;
 		DropIfEmpty(id);
 		SyncManaged();

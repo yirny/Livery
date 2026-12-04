@@ -77,7 +77,7 @@
 	X(kNotCarriedHint, "This item isn't in your inventory.\nWith \"Dress yourself from inventory only\" on, it won't be equipped.") \
 	X(kOutfitGone, "an outfit no longer in the Wardrobe")                                                                           \
 	X(kNothing, "Nothing")                                                                                                          \
-	X(kNothingTip, "Wear no armor or clothing.")                                                                                    \
+	X(kNothingTip, "Unequip all clothing, armor and weapons.\nLayered outfits can still be worn.")                                  \
 	X(kOutfitOver, "{0} over {1}")                                                                                                  \
 	X(kOwnClothesTheir, "their own clothes")                                                                                        \
 	X(kOwnClothesYour, "your own clothes")                                                                                          \
