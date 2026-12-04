@@ -402,9 +402,9 @@ namespace CaptureWindow::Internal
 		// groupRaces, the ones offered) and those ticked, in the order they were ticked.
 		int                             pickerRow = -1;
 		std::optional<GroupRules::Kind> pickerNewKind;
-		FormPickerState          picker;
-		std::vector<std::size_t> pickerEntries;
-		std::vector<std::size_t> picks;
+		FormPickerState                 picker;
+		std::vector<std::size_t>        pickerEntries;
+		std::vector<std::size_t>        picks;
 	};
 
 	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
@@ -1098,6 +1098,22 @@ namespace CaptureWindow::Internal
 	float EndConditionBox(const ConditionBox& a_box);
 	// The width of a box whose content is `a_content` wide.
 	float ConditionBoxWidth(float a_content);
+
+	// A condition's phrase in an Applies sentence (AppliesSentenceRuns): its text, whether the
+	// condition is left out (nothing selected), and its colour otherwise (0 for the text's).
+	struct AppliesPhrase
+	{
+		std::string text;
+		bool        leftOut = false;
+		unsigned    color = 0;
+	};
+
+	// An Applies sentence for Theme::RunLinks: `a_phrases` in order, an ASCII first letter in upper
+	// case (SituationRules::CapitalizeFirst), joined by the list separator and ended by AppliesEnd,
+	// so run / 2 is the phrase; each a link while `a_links`, one left out greyed after a warning
+	// mark.
+	// Contract: `a_phrases` is not empty; the runs point into it and are valid while it is unchanged.
+	std::vector<Theme::LinkRun> AppliesSentenceRuns(std::vector<AppliesPhrase>& a_phrases, bool a_links);
 
 	// --- Form picker (FormPicker.cpp) -----------------------------------------
 	//

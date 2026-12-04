@@ -417,7 +417,17 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   page's edits, then opens the New situation popup (docs/custom-situations.md §7). At the row's right
   end `Restore Presets (?)`, a link drawn as the Edit situation popup's Remove Situation is, its
   `(?)` inside its click area, its text centred on the buttons' height
-  (`Theme::LineHelpLink`).
+  (`Theme::LineHelpLink`). At the row's left end `Refresh`, a link after its icon, two arrows
+  round a circle (`Theme::LeftLineLink` with `HeadingIcon::kReload`).
+- Refresh: the poll waits while the window is open, so what they wear can fall behind the
+  Situation List's colours. A click saves the page's edits at once, with `SituationSave::refresh`,
+  then dresses the actor anew for the situations that apply now (`Assignments::Refresh`), even in
+  what they wear and with no edit to save; a random row keeps its pick; an outfit's details
+  close and the outfit is deselected, as with a die's click. No row, file or library outfit
+  changes for it. Its tooltip: `Checks the situations again and dresses Lydia for the one that
+  applies now.`, `A random outfit keeps its pick.` Greyed on a group (`Not available for a
+  group.`) and for an NPC whose 3D is not loaded (`Lydia is too far away.`): nobody there to
+  dress.
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
   and a renamed or edited one gets its name and conditions back. Unequip weapons is turned

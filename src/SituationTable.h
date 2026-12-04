@@ -37,10 +37,14 @@
 // (the conditions: SituationRules::ToJson). Version 3 is version 2 with "unequipWeapons" on
 // every entry, written only while a situation has it on: a build that reads only up to version
 // 2 refuses the file, so it never writes the flags away. An entry's other fields are ignored.
+// Versions 2 and 3 also carry "presetRevision" (kPresetRevision), the presets' rules the file
+// was written against; a file without it was written against revision 1
+// (Detail::UpdatePresetRules).
 namespace SituationTable
 {
-	inline constexpr int kVersion = 3;       // the newest "version" this code reads and writes; 1 and 2 are read too
-	inline constexpr int kPlainVersion = 2;  // the one written while no situation unequips weapons
+	inline constexpr int kVersion = 3;         // the newest "version" this code reads and writes; 1 and 2 are read too
+	inline constexpr int kPlainVersion = 2;    // the one written while no situation unequips weapons
+	inline constexpr int kPresetRevision = 2;  // the presets' rules this code installs (PresetRules); 1 for those of Livery 1.2.0
 
 	struct Entry
 	{
@@ -411,9 +415,9 @@ namespace SituationTable
 			return ParsePreset(a_json, text, a_version, a_position, a_table, a_seen);
 		}
 
-		// The file's version, 1 to kVersion, and from 2 its nextKey. Returns why it cannot be
-		// read, or nullopt.
-		inline std::optional<std::string> ParseHeader(const nlohmann::json& a_json, int& a_version, Table& a_table)
+		// The file's version, 1 to kVersion, and from 2 its nextKey and presetRevision (1 when
+		// left out). Returns why it cannot be read, or nullopt.
+		inline std::optional<std::string> ParseHeader(const nlohmann::json& a_json, int& a_version, int& a_presetRevision, Table& a_table)
 		{
 			const auto version = a_json.find("version");
 			if (version == a_json.end() || !version->is_number_integer() || version->get<std::int64_t>() < 1 || version->get<std::int64_t>() > kVersion) {
@@ -426,8 +430,32 @@ namespace SituationTable
 					return "It has no nextKey.";
 				}
 				a_table.nextKey = static_cast<std::uint32_t>(next->get<std::uint64_t>());
+				if (const auto revision = a_json.find("presetRevision"); revision != a_json.end()) {
+					if (!revision->is_number_unsigned() || revision->get<std::uint64_t>() < 1) {
+						return "Its presetRevision is not a number from 1.";
+					}
+					a_presetRevision = static_cast<int>(std::min<std::uint64_t>(revision->get<std::uint64_t>(), kPresetRevision));
+				}
 			}
 			return std::nullopt;
+		}
+
+		// A version 2 or 3 file's presets written against the rules of revision `a_revision`
+		// (kPresetRevision), brought to this code's: revision 2 gave Cold an Outdoors row as snow
+		// came to hold indoors, so a Cold with revision 1's conditions alone (Weather {Snow,
+		// Freezing region}) gains it; any other Cold is the user's and stays. In the table only:
+		// the next write keeps it, with this revision, so a row the user removes after stays off.
+		inline void UpdatePresetRules(Table& a_table, int a_revision)
+		{
+			using Kind = SituationRules::Kind;
+			if (a_revision >= 2) {
+				return;
+			}
+			const std::vector<SituationRules::Row> revision1{ { .kind = Kind::kWeather, .values = SituationRules::kSnow | SituationRules::kFreezingRegion } };
+			auto&                                  rows = a_table[IndexOf(Situations::Situation::kCold)].rules.rows;
+			if (rows == revision1) {
+				rows.push_back({ .kind = Kind::kIndoors, .negated = true });
+			}
 		}
 
 		// The order a version 2 or 3 file gives: the presets it lacks first, as installed in the
@@ -448,8 +476,9 @@ namespace SituationTable
 
 	// Reads situations.json's text into `a_table`, from the presets: version 1 gives the presets'
 	// names and removed flags in the installed order; version 2 or 3 every situation's fields in the
-	// file's order (Detail::AddMissingPresets). An empty file (nothing but whitespace) is read as
-	// no file: the presets. All or nothing otherwise: one entry this version cannot read (an
+	// file's order (Detail::AddMissingPresets), the presets' rules brought to this code's
+	// (Detail::UpdatePresetRules). An empty file (nothing but whitespace) is read as no file: the
+	// presets. All or nothing otherwise: one entry this version cannot read (an
 	// unknown key or condition, a field of another type), more situations than
 	// Situations::kMaxSituations, or a name rule broken (CheckNames) makes the whole file
 	// unusable, so a rewrite never drops a situation or condition this version could not read;
@@ -464,11 +493,12 @@ namespace SituationTable
 		const auto                 json = nlohmann::json::parse(a_text, nullptr, false);
 		std::optional<std::string> problem;
 		int                        version = 1;
+		int                        presetRevision = 1;
 		if (json.is_discarded()) {
 			problem = "It is not valid JSON.";
 		} else if (!json.is_object()) {
 			problem = "It is not a JSON object.";
-		} else if (auto header = Detail::ParseHeader(json, version, a_table)) {
+		} else if (auto header = Detail::ParseHeader(json, version, presetRevision, a_table)) {
 			problem = std::move(header);
 		} else if (const auto list = json.find("situations"); list == json.end() || !list->is_array()) {
 			problem = "It has no situation list.";
@@ -488,6 +518,7 @@ namespace SituationTable
 			}
 			if (version >= 2) {
 				Detail::AddMissingPresets(a_table);
+				Detail::UpdatePresetRules(a_table, presetRevision);
 			}
 		}
 		if (problem) {
@@ -520,8 +551,8 @@ namespace SituationTable
 	// situations.json's text: version 1 while it holds the table (FitsVersion1), the presets that
 	// differ from as installed; else version 2, the window's list top to bottom (Table::order),
 	// every preset and every user's situation not removed, every field written, and version 3
-	// with unequipWeapons added while a situation has it on (UnequipsWeapons). The Default is
-	// in version 1 only, when renamed.
+	// with unequipWeapons added while a situation has it on (UnequipsWeapons); both with
+	// kPresetRevision. The Default is in version 1 only, when renamed.
 	// Contract: dump replaces bytes that are not UTF-8 instead of throwing.
 	inline std::string Serialize(const Table& a_table)
 	{
@@ -559,7 +590,8 @@ namespace SituationTable
 			json["conditions"] = SituationRules::ToJson(entry.rules.rows);
 			list.push_back(std::move(json));
 		}
-		nlohmann::ordered_json json{ { "version", weapons ? kVersion : kPlainVersion }, { "nextKey", a_table.nextKey }, { "situations", std::move(list) } };
+		nlohmann::ordered_json json{ { "version", weapons ? kVersion : kPlainVersion }, { "nextKey", a_table.nextKey }, { "presetRevision", kPresetRevision },
+			{ "situations", std::move(list) } };
 		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
 	}
 

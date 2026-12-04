@@ -1051,14 +1051,14 @@ namespace
 	bool g_groupsOffered = false;
 
 	// Why group `a_entry` dresses no one, as the Groups page's note, or "": no outfit, no
-	// condition (it fits no one), or a hostile faction while the hostile setting is off
-	// (docs/npc-groups.md §5, §7).
+	// condition with something selected (GroupRules::FitsNoOne), or a hostile faction while the
+	// hostile setting is off (docs/npc-groups.md §5, §7).
 	std::string UnableNote(const GroupTable::Table& table, const GroupTable::Entry& a_entry, bool hostileAllowed)
 	{
 		if (!GroupTable::HasOutfit(table, a_entry.key)) {
 			return Strings::Get(Strings::Text::kGroupNoOutfit);
 		}
-		if (a_entry.conditions.empty()) {
+		if (GroupRules::FitsNoOne(a_entry.conditions)) {
 			return Strings::Get(Strings::Text::kGroupNoConditions);
 		}
 		if (!hostileAllowed && GroupTable::HoldsHostile(a_entry)) {
@@ -2460,7 +2460,7 @@ namespace
 		// at once, Live Preview on or off (RedressCaptured, the preview begun again on the
 		// outfit selected on the page, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
-		// random.
+		// random. `refresh` (the page's Refresh) dresses them so with no row changed.
 		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {
 			const bool written = !save.edits.empty() || !save.order.empty();
 			if (written) {
@@ -2483,7 +2483,7 @@ namespace
 					Assignments::MarkPending(actorID);
 					redressed = AwayActorPieces(*target, armors, offered);
 				}
-			} else if (target && (!save.rows.empty() || save.reroll)) {
+			} else if (target && (!save.rows.empty() || save.reroll || save.refresh)) {
 				auto picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
 				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows));
 				if (picks && save.reroll) {

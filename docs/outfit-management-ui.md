@@ -162,8 +162,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   loaded chest's (docs/chest-ui.md).
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
-  `kNoOutfits` on hover, else `Choose an outfit from the Wardrobe and add its items to the
-  list.` (`Add from Collection...`: `Add a chest's items to the list.`). Not shown for the player while `Dress yourself from inventory only`
+  `kNoOutfits` on hover, else `Add items from an outfit in the Wardrobe.` (`Add from
+  Collection...`: `Add items from a collection.`). Not shown for the player while `Dress yourself from inventory only`
   is ticked (`Request::offersWardrobe`). The Load page lists the outfits and the selected one's
   details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
