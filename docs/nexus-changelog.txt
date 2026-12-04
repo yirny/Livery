@@ -1,4 +1,5 @@
 Version 1.3.0
+Added Refresh button to the Situations page.
 Rain and Snow now count indoors too, and ice caves count as outdoors. Cold gets an Outdoors condition so it still doesn't apply indoors; your Cold gets it too unless you changed its conditions.
 A condition with nothing selected is now ignored instead of stopping its situation or group, so a situation or group that never applied because of one may now apply. Such conditions show a warning mark.
 Version 1.2.0

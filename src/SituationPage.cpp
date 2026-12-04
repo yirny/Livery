@@ -2163,7 +2163,11 @@ namespace CaptureWindow::Internal
 				refreshHovered = true;
 			}
 			if (refreshHovered) {
-				DrawHelpTooltip(request.groupTarget ? Strings::Get(Text::kRefreshNoGroup) : Strings::Format(Text::kRefreshHelp, request.actorName));
+				if (request.groupTarget) {
+					DrawHelpTooltip(Strings::Get(Text::kRefreshNoGroup));
+				} else {
+					DrawHelpTooltip(Strings::Format(request.unloaded ? Text::kRefreshTooFar : Text::kRefreshHelp, request.actorName));
+				}
 			}
 
 			if (create) {

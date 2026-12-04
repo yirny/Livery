@@ -426,7 +426,8 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   close and the outfit is deselected, as with a die's click. No row, file or library outfit
   changes for it. Its tooltip: `Checks the situations again and dresses Lydia for the one that
   applies now.`, `A random outfit keeps its pick.` Greyed on a group (`Not available for a
-  group.`) and for an NPC whose 3D is not loaded: nobody there to dress.
+  group.`) and for an NPC whose 3D is not loaded (`Lydia is too far away.`): nobody there to
+  dress.
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
   and a renamed or edited one gets its name and conditions back. Unequip weapons is turned
