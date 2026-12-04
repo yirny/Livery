@@ -2460,7 +2460,7 @@ namespace
 		// at once, Live Preview on or off (RedressCaptured, the preview begun again on the
 		// outfit selected on the page, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
-		// random.
+		// random. `refresh` (the page's Refresh) dresses them so with no row changed.
 		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {
 			const bool written = !save.edits.empty() || !save.order.empty();
 			if (written) {
@@ -2483,7 +2483,7 @@ namespace
 					Assignments::MarkPending(actorID);
 					redressed = AwayActorPieces(*target, armors, offered);
 				}
-			} else if (target && (!save.rows.empty() || save.reroll)) {
+			} else if (target && (!save.rows.empty() || save.reroll || save.refresh)) {
 				auto picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
 				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows));
 				if (picks && save.reroll) {

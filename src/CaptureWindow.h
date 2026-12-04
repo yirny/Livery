@@ -236,6 +236,9 @@ namespace CaptureWindow
 		// The die of this situation's random row, which the actor wears now, was clicked: after
 		// `rows`, that row's picks are made again and go on (Assignments::PickAnother).
 		std::optional<Situations::Situation> reroll;
+		// Refresh was pressed: after `rows`, the actor is dressed anew for the situations that
+		// apply now, even in what they wear and with no edit to save (Assignments::Refresh).
+		bool refresh = false;
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
@@ -513,7 +516,8 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after
-		// the last one or as the page is left, or with them and `reroll` as a die is clicked,
+		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
+		// `refresh` as Refresh is,
 		// onSituationCreate with the New situation popup's name (no conditions; OutfitList::
 		// createdSituation names it), onSituationDuplicate with the situation the Edit situation
 		// popup's Duplicate was pressed on and the copy's name (its conditions, right after it;

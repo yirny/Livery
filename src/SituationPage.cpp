@@ -29,7 +29,8 @@
 //   Right pane      - the outfit list; beside it, while they are open, the selected outfit's details
 //                     with Open in Wardrobe, its pieces ticked as the row it was selected under wears
 //                     them; a drag from the Situation List dropped on either takes it off
-//   Buttons, popups - New Situation..., Exit, Restore Presets (?); the New situation, Remove's and
+//   Buttons, popups - New Situation..., Exit, Refresh at the row's left end, Restore Presets (?) at
+//                     its right; the New situation, Remove's and
 //                     Restore Presets' popups, each handing its write to the Request's handler;
 //                     the popup that asks before a drop replaces the Default's items;
 //                     the Edit situation popup (name, never worn, the Applies text with a link per
@@ -39,7 +40,8 @@
 //                     the selected situation's Place or Spell row; Add spell is a picker over the
 //                     spells (SpellSource, FormPicker.cpp)
 //   Saving          - an edit is saved shortly after the last one, as the page is left, or with
-//                     a die's click (ScheduleAutosave, SaveSituationEdits, RequestReroll)
+//                     a die's click or Refresh (ScheduleAutosave, SaveSituationEdits,
+//                     RequestReroll, RequestRefresh)
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -2102,6 +2104,7 @@ namespace CaptureWindow::Internal
 			kNone,
 			kNew,
 			kRestore,
+			kRefresh,
 			kExit
 		};
 
@@ -2115,7 +2118,9 @@ namespace CaptureWindow::Internal
 
 		// New Situation... (while the page offers it, Request::customSituations) and Exit, centred
 		// as the other pages' buttons, then Restore Presets (?) at the row's right end, a link as
-		// the Edit situation popup's Remove Situation is, greyed while every preset is as installed.
+		// the Edit situation popup's Remove Situation is, greyed while every preset is as installed,
+		// and Refresh after its icon at the row's left end, greyed for a group or an NPC whose 3D is
+		// not loaded: nobody there to dress.
 		// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
 		SituationAction DrawSituationButtons(const State& a_state, bool a_escapeTaken)
 		{
@@ -2149,11 +2154,26 @@ namespace CaptureWindow::Internal
 				DrawHelpTooltip(Strings::Get(Text::kRestorePresetsHelp));
 			}
 
+			const bool noOne = request.groupTarget || request.unloaded;
+			BeginItemDisabled(a_state, noOne || !request.onSituationsSave);
+			const bool refresh = Theme::LeftLineLink(Theme::HeadingIcon::kReload, Strings::Get(Text::kRefresh));
+			bool       refreshHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+			EndItemDisabled();
+			if (noOne && FocusStandIn("##refresh")) {
+				refreshHovered = true;
+			}
+			if (refreshHovered) {
+				DrawHelpTooltip(request.groupTarget ? Strings::Get(Text::kRefreshNoGroup) : Strings::Format(Text::kRefreshHelp, request.actorName));
+			}
+
 			if (create) {
 				return SituationAction::kNew;
 			}
 			if (restore) {
 				return SituationAction::kRestore;
+			}
+			if (refresh) {
+				return SituationAction::kRefresh;
 			}
 			return exit ? SituationAction::kExit : SituationAction::kNone;
 		}
@@ -2540,11 +2560,11 @@ namespace CaptureWindow::Internal
 		// Hands the page's edits to onSituationsSave: the names that changed, every row
 		// when any changed, and the outfit selected, which stays on
 		// the preview; with `a_reroll`, a die's click on that situation's heading
-		// (SituationSave::reroll). Until the handler ends with SetOutfits or SetError the page takes
-		// no input.
+		// (SituationSave::reroll); with `a_refresh`, Refresh (SituationSave::refresh). Until the
+		// handler ends with SetOutfits or SetError the page takes no input.
 		// Contract: the handler writes situations.json first and changes no row for a refused
 		// or failed write (CLAUDE.md §2.1).
-		void RequestSituationsSave(State& a_state, std::optional<Situations::Situation> a_reroll = std::nullopt)
+		void RequestSituationsSave(State& a_state, std::optional<Situations::Situation> a_reroll = std::nullopt, bool a_refresh = false)
 		{
 			const auto&                  form = a_state.situationForm;
 			const auto&                  request = a_state.request;
@@ -2573,6 +2593,7 @@ namespace CaptureWindow::Internal
 				save.previewPieces = ViewedOutfitPieces(a_state);
 			}
 			save.reroll = a_reroll;
+			save.refresh = a_refresh;
 			a_state.status = Status::kSaving;
 			a_state.error.clear();
 			a_state.autosaveAt = 0.0;
@@ -2597,6 +2618,19 @@ namespace CaptureWindow::Internal
 			form.viewedRow = -1;
 			form.detailsOpen = false;
 			RequestSituationsSave(a_state, a_state.request.situations[a_entry].situation);
+		}
+
+		// Refresh: the page's edits are saved with it, then the actor is dressed anew for the
+		// situations that apply now, a random row's pick kept. The details and the selection go as
+		// with a die's click.
+		void RequestRefresh(State& a_state)
+		{
+			auto& form = a_state.situationForm;
+			EndNameEditing(a_state);
+			form.viewedOutfit = 0;
+			form.viewedRow = -1;
+			form.detailsOpen = false;
+			RequestSituationsSave(a_state, std::nullopt, true);
 		}
 
 		void RequestSituationRemove(State& a_state)
@@ -3104,6 +3138,10 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			form.detailsOpen = false;
 			OpenAfterSave(a_state, kRestorePresetsPopup);
+			break;
+		case SituationAction::kRefresh:
+			QueueMenuSound(kOkSound);
+			RequestRefresh(a_state);
 			break;
 		case SituationAction::kExit:
 			RequestLeave(a_state, { .exit = true });
