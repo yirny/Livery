@@ -616,38 +616,22 @@ namespace CaptureWindow::Internal
 			return own ? form.conditionsHeld : kUnknown;
 		}
 
-		// A user's situation's Applies text as SituationRules::Text words it, for Theme::RunLinks:
-		// a phrase per even run, the separators and the full stop between (run / 2 is the row), a
-		// condition met by `a_held` (HeldFor) in the palette's positive colour, one with nothing
-		// selected greyed after a warning mark. `a_phrases` keeps the texts the runs point into.
+		// A user's situation's Applies text as SituationRules::Text words it, for Theme::RunLinks
+		// (AppliesSentenceRuns: run / 2 is the row), each condition a link, one met by `a_held`
+		// (HeldFor) in the palette's positive colour. `a_phrases` keeps the texts the runs point
+		// into.
 		// Contract: a_rules has rows; the runs are valid while `a_phrases` is.
-		std::vector<Theme::LinkRun> AppliesRuns(const SituationRules::Rules& a_rules, const std::vector<bool>& a_held, std::vector<std::string>& a_phrases)
+		std::vector<Theme::LinkRun> AppliesRuns(const SituationRules::Rules& a_rules, const std::vector<bool>& a_held, std::vector<AppliesPhrase>& a_phrases)
 		{
+			const bool known = a_held.size() == a_rules.rows.size();
+			const auto positive = Theme::PositiveColor();
 			a_phrases.clear();
 			a_phrases.reserve(a_rules.rows.size());
-			for (const auto& row : a_rules.rows) {
-				a_phrases.push_back(SituationRules::RowText(row));
+			for (std::size_t i = 0; i < a_rules.rows.size(); ++i) {
+				const auto& row = a_rules.rows[i];
+				a_phrases.push_back({ .text = SituationRules::RowText(row), .leftOut = SituationRules::NothingSelected(row), .color = known && a_held[i] ? positive : 0u });
 			}
-			auto& first = a_phrases.front();
-			if (!first.empty() && first[0] >= 'a' && first[0] <= 'z') {
-				first[0] = static_cast<char>(first[0] - 'a' + 'A');
-			}
-			const bool                  known = a_held.size() == a_rules.rows.size();
-			const auto                  positive = Theme::PositiveColor();
-			const auto                  grey = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-			std::vector<Theme::LinkRun> runs;
-			runs.reserve(a_phrases.size() * 2);
-			for (std::size_t i = 0; i < a_phrases.size(); ++i) {
-				if (i > 0) {
-					runs.push_back({ Strings::Get(Text::kListSeparator), false });
-				}
-				const bool     left = SituationRules::NothingSelected(a_rules.rows[i]);
-				const unsigned color = left ? grey : known && a_held[i] ? positive :
-				                                                          0u;
-				runs.push_back({ .text = a_phrases[i].c_str(), .link = true, .color = color, .warning = left });
-			}
-			runs.push_back({ Strings::Get(Text::kAppliesEnd), false });
-			return runs;
+			return AppliesSentenceRuns(a_phrases, true);
 		}
 
 		// A blank line between two blocks of a tooltip, as "\n\n" leaves in one text.
@@ -684,8 +668,8 @@ namespace CaptureWindow::Internal
 				ImGui::TextUnformatted(SituationRules::Text(rules).c_str());
 			} else {
 				CheckConditions(a_state, rules);
-				std::vector<std::string> phrases;
-				const auto               runs = AppliesRuns(rules, HeldFor(a_state, rules), phrases);
+				std::vector<AppliesPhrase> phrases;
+				const auto                 runs = AppliesRuns(rules, HeldFor(a_state, rules), phrases);
 				Theme::RunLinks(runs, false);
 			}
 			EndHelpTooltip();
@@ -1796,10 +1780,10 @@ namespace CaptureWindow::Internal
 				DrawFieldText(SituationRules::Text(a_rules).c_str());  // "-"
 				return -1;
 			}
-			const auto&              held = HeldFor(a_state, a_rules);
-			const bool               known = !held.empty();
-			std::vector<std::string> phrases;
-			const auto               runs = AppliesRuns(a_rules, held, phrases);
+			const auto&                held = HeldFor(a_state, a_rules);
+			const bool                 known = !held.empty();
+			std::vector<AppliesPhrase> phrases;
+			const auto                 runs = AppliesRuns(a_rules, held, phrases);
 
 			const bool editable = a_state.request.customSituations;
 			int        hovered = -1;

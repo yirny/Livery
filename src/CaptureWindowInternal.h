@@ -1099,6 +1099,22 @@ namespace CaptureWindow::Internal
 	// The width of a box whose content is `a_content` wide.
 	float ConditionBoxWidth(float a_content);
 
+	// A condition's phrase in an Applies sentence (AppliesSentenceRuns): its text, whether the
+	// condition is left out (nothing selected), and its colour otherwise (0 for the text's).
+	struct AppliesPhrase
+	{
+		std::string text;
+		bool        leftOut = false;
+		unsigned    color = 0;
+	};
+
+	// An Applies sentence for Theme::RunLinks: `a_phrases` in order, an ASCII first letter in upper
+	// case (SituationRules::CapitalizeFirst), joined by the list separator and ended by AppliesEnd,
+	// so run / 2 is the phrase; each a link while `a_links`, one left out greyed after a warning
+	// mark.
+	// Contract: `a_phrases` is not empty; the runs point into it and are valid while it is unchanged.
+	std::vector<Theme::LinkRun> AppliesSentenceRuns(std::vector<AppliesPhrase>& a_phrases, bool a_links);
+
 	// --- Form picker (FormPicker.cpp) -----------------------------------------
 	//
 	// A popup that picks forms for a condition's row from a list (the Add spell popup): a line

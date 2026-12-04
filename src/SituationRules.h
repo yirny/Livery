@@ -537,8 +537,17 @@ namespace SituationRules
 		return Strings::Get(clause);
 	}
 
+	// `a_text` with an ASCII first letter in upper case, as an Applies sentence starts; any other
+	// first letter stays.
+	inline void CapitalizeFirst(std::string& a_text)
+	{
+		if (!a_text.empty() && a_text[0] >= 'a' && a_text[0] <= 'z') {
+			a_text[0] = static_cast<char>(a_text[0] - 'a' + 'A');
+		}
+	}
+
 	// The Applies line: one clause per row in order, "In a town, in rain or snow, sleeping.", an
-	// ASCII first letter in upper case; "-" with no rows.
+	// ASCII first letter in upper case (CapitalizeFirst); "-" with no rows.
 	inline std::string Text(const Rules& a_rules)
 	{
 		if (a_rules.rows.empty()) {
@@ -548,9 +557,7 @@ namespace SituationRules
 		for (const auto& row : a_rules.rows) {
 			text += (text.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + RowText(row);
 		}
-		if (text[0] >= 'a' && text[0] <= 'z') {
-			text[0] = static_cast<char>(text[0] - 'a' + 'A');
-		}
+		CapitalizeFirst(text);
 		return text + Strings::Get(Strings::Text::kAppliesEnd);
 	}
 

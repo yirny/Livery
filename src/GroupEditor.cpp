@@ -184,10 +184,9 @@ namespace CaptureWindow::Internal
 			return {};
 		}
 
-		// The conditions as edited in one sentence, a clause each (ClauseOf) in their order, an
-		// ASCII first letter in upper case, ended by AppliesEnd; one GroupRules leaves out greyed
-		// after a warning mark; "-" with none. Plain text where a field's text sits
-		// (DrawFieldText), no links.
+		// The conditions as edited in one sentence (AppliesSentenceRuns), a clause each (ClauseOf)
+		// in their order, one GroupRules leaves out greyed after a warning mark; "-" with none.
+		// Plain text where a field's text sits (DrawFieldText), no links.
 		void DrawGroupApplies(const State& a_state)
 		{
 			const auto& conditions = a_state.groupForm.conditions;
@@ -195,26 +194,12 @@ namespace CaptureWindow::Internal
 				DrawFieldText(Strings::Get(Text::kNeverApplies));
 				return;
 			}
-			std::vector<std::string> phrases;
+			std::vector<AppliesPhrase> phrases;
 			phrases.reserve(conditions.size());
 			for (const auto& condition : conditions) {
-				phrases.push_back(ClauseOf(condition));
+				phrases.push_back({ .text = ClauseOf(condition), .leftOut = GroupRules::NothingSelected(condition.row) });
 			}
-			auto& first = phrases.front();
-			if (!first.empty() && first[0] >= 'a' && first[0] <= 'z') {
-				first[0] = static_cast<char>(first[0] - 'a' + 'A');
-			}
-			const auto                  grey = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-			std::vector<Theme::LinkRun> runs;
-			runs.reserve(phrases.size() * 2);
-			for (std::size_t i = 0; i < phrases.size(); ++i) {
-				if (i > 0) {
-					runs.push_back({ Strings::Get(Text::kListSeparator), false });
-				}
-				const bool left = GroupRules::NothingSelected(conditions[i].row);
-				runs.push_back({ .text = phrases[i].c_str(), .link = false, .color = left ? grey : 0u, .warning = left });
-			}
-			runs.push_back({ Strings::Get(Text::kAppliesEnd), false });
+			const auto runs = AppliesSentenceRuns(phrases, false);
 			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetStyle().FramePadding.y);
 			Theme::RunLinks(runs, false);
 		}

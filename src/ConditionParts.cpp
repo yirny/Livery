@@ -10,6 +10,8 @@
 //               multi-choice over bits); a line's plain text level with them
 //   Form list - the list of a row's forms, as tall as its rows
 //   Box       - a condition's box: a 1px rule-coloured line with round corners, padded inside
+//   Applies   - the conditions as one sentence of runs, each phrase as its editor words and
+//               colours it
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -22,6 +24,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace CaptureWindow::Internal
 {
@@ -202,5 +205,24 @@ namespace CaptureWindow::Internal
 		ImGui::GetWindowDrawList()->AddRect(a_box.topLeft, ImVec2(a_box.right, bottom), ImGui::GetColorU32(ImGuiCol_Border), a_box.rounding, ImDrawFlags_None, 1.0f);
 		ImGui::SetCursorScreenPos(ImVec2(a_box.topLeft.x, bottom + std::round(kConditionBoxGap * Theme::Scale())));
 		return bottom - a_box.topLeft.y;
+	}
+
+	// --- Applies ----------------------------------------------------------------
+
+	std::vector<Theme::LinkRun> AppliesSentenceRuns(std::vector<AppliesPhrase>& a_phrases, bool a_links)
+	{
+		SituationRules::CapitalizeFirst(a_phrases.front().text);
+		const auto                  grey = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+		std::vector<Theme::LinkRun> runs;
+		runs.reserve(a_phrases.size() * 2);
+		for (std::size_t i = 0; i < a_phrases.size(); ++i) {
+			if (i > 0) {
+				runs.push_back({ Strings::Get(Strings::Text::kListSeparator), false });
+			}
+			const auto& phrase = a_phrases[i];
+			runs.push_back({ .text = phrase.text.c_str(), .link = a_links, .color = phrase.leftOut ? grey : phrase.color, .warning = phrase.leftOut });
+		}
+		runs.push_back({ Strings::Get(Strings::Text::kAppliesEnd), false });
+		return runs;
 	}
 }
