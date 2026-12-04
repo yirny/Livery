@@ -645,6 +645,9 @@ namespace CaptureWindow::Internal
 			BeginItemDisabled(a_state, !request.onGroupDuplicate);
 			a_result.duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
 			EndItemDisabled();
+			if (ImGui::IsItemHovered()) {
+				Theme::Tooltip(Strings::Get(Text::kDuplicateGroupTip));
+			}
 			if (toDress) {
 				a_result.go = Page::kCapture;
 			} else if (toSituations) {

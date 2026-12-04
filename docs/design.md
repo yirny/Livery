@@ -508,7 +508,7 @@ would have to be kept in step).
   items that are never worn, several on one body slot too, offered when dressing; a chest may
   be empty. The pieces are stored as the library's (`src/PieceFile.h`, shared), with the same
   load and write rules; loaded at `kDataLoaded` after the library, whether or not the
-  `[Window] ItemChests` setting (off by default) shows the window's Chests tab. Never named by
+  `[Window] ItemChests` setting (off by default) shows the window's Collections tab. Never named by
   the co-save.
 - NPC groups (docs/npc-groups.md): two files beside the library (`src/GroupStore.cpp`; the
   format in `src/GroupTable.h`, §4 there): `groups.json`, every group's name, removed flag and
@@ -938,7 +938,7 @@ Checks the design rests on:
 Built and checked in game: the dressing core (§2), the library and the capture window
 (hotkey Shift + V by default), the trade-menu filter (§3), situation outfits for NPCs and
 the player (§7), the window's pages (docs/ui-redesign.md, docs/outfit-management-ui.md,
-docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable chests`
+docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable collections`
 setting, off by default) and the user-defined situations (docs/custom-situations.md: the
 conditions, one order for the presets and the user's, the presets' rules editable, behind the
 `Enable custom situations` setting, off by default) and the NPC groups (docs/npc-groups.md:

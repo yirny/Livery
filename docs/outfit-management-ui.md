@@ -51,7 +51,7 @@ makes that sort the one every page's list starts in when the window opens, writt
 - Wording: the window calls the library the Wardrobe (`12 outfits in the Wardrobe`,
   `Not in Wardrobe`). A page or tab name (Wardrobe, Dress, Situations, Chests) and Live Preview
   are capitalised everywhere; a chest, situation or outfit is a common noun, lower case in running
-  text and capitalised only in a Title Case button, link or heading (`Dress with Chest...`).
+  text and capitalised only in a Title Case button, link or heading (`Dress with Collection...`).
 - One category group, Situation: the captured actor's rows (`SITUATIONS (#{Name})`) that
   hold the outfit (Default and the situations), from `Request::assigned`. Never stored in
   the library.
@@ -163,7 +163,7 @@ makes that sort the one every page's list starts in when the window opens, writt
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
   `kNoOutfits` on hover, else `Choose an outfit from the Wardrobe and add its items to the
-  list.` (`Add from Chest...`: `Add a chest's items to the list.`). Not shown for the player while `Dress yourself from inventory only`
+  list.` (`Add from Collection...`: `Add a chest's items to the list.`). Not shown for the player while `Dress yourself from inventory only`
   is ticked (`Request::offersWardrobe`). The Load page lists the outfits and the selected one's
   details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
   `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
