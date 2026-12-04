@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // FILE MAP
-//   Constants - the poll interval and redress hold, the water reach and leave, the snowy
+//   Constants - the poll intervals and redress hold, the water reach and leave, the snowy
 //               percent, the location depth
 //   Climate   - RegionClimate's climate of the place the player stands in, and the snowy
 //               regions
@@ -15,9 +15,9 @@
 //               ingredient of the loaded plugins with a visible effect; a spell's visible effects
 //   Poll      - a thread queues one SKSE task per interval; the task evaluates every
 //               assigned actor with situation outfits, the player included, and
-//               redresses at most one
+//               redresses at most one, the first in DressPriority's order
 //   API       - Evaluate / RowsHold / PlacesAround / PlaceFacts / SpellsAround / AllSpells /
-//               VisibleEffectsOf / Start / Stop
+//               VisibleEffectsOf / DressPriority / Start / Stop
 //
 // The rules the presets are installed with (SituationTable::PresetRules) follow Tailor 3.0's
 // src/events/SituationHandler.cpp and its policy headers (SwimmingPolicy, SleepStatePolicy,
@@ -59,9 +59,12 @@ namespace
 	// --- Constants ------------------------------------------------------------
 
 	constexpr auto kPollInterval = std::chrono::seconds(1);
+	// The interval while someone's turn was left to a later poll (one redress per poll), so a
+	// change for many at once (the weather) is not spread over as many seconds.
+	constexpr auto kBacklogInterval = std::chrono::milliseconds(250);
 	// The poll redresses an actor at most once in this long, so a situation that flips back
 	// and forth (a shore, a combat edge) does not redress them every poll.
-	constexpr auto kRedressHold = std::chrono::seconds(3);
+	constexpr auto kRedressHold = std::chrono::seconds(2);
 	// Tailor's rule: an actor is in water while the engine reports a water height for them
 	// that is no lower than this under their feet, so wading counts.
 	constexpr float kWaterReach = 40.0f;  // game units
@@ -908,6 +911,9 @@ namespace
 
 	std::atomic<bool> g_running{ false };  // between Start and Stop
 	std::atomic<bool> g_queued{ false };   // a poll task waits to run
+	// The last poll left someone's turn to a later one, here or for the groups, so the next comes
+	// after kBacklogInterval. Contract: written by the poll task, read by the poll thread.
+	std::atomic<bool> g_backlog{ false };
 	// The last poll that ran found nobody to watch and left nothing remembered of anyone, so
 	// the polls may stop until someone is watched again (RunPoller).
 	std::atomic<bool> g_settled{ false };
@@ -935,8 +941,10 @@ namespace
 
 	// Nothing while the game is paused or loading, during a conversation (the dialogue menu does
 	// not pause the game, and a redress then would change the speaker mid-line), or while the
-	// capture window has an actor on the preview. At most one actor is redressed per poll, so a change for everyone at
-	// once (the weather) is spread out; the others follow at the next polls. An actor the
+	// capture window has an actor on the preview. At most one actor is dressed per poll, here
+	// or by the groups, so a change for everyone at once (the weather) is spread out: those whose
+	// situations changed are taken in DressPriority's order, and the others follow at the next
+	// polls, kBacklogInterval apart. An actor the
 	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
 	// so it is evaluated again at a later poll. The player in
 	// beast form is skipped: a redress then would put Livery's pieces in the transformation's
@@ -944,6 +952,7 @@ namespace
 	// Contract: game thread (SKSE task).
 	void Poll()
 	{
+		g_backlog = false;
 		if (!g_running) {
 			return;
 		}
@@ -952,7 +961,7 @@ namespace
 			OutfitPreview::IsActive()) {
 			return;
 		}
-		GroupMembers::Resume();  // returns at once while no NPC waits for the groups
+		const bool groupsDressed = GroupMembers::Resume();  // false at once while no NPC waits for the groups
 		const auto actors = Assignments::ActorsWithSituations();
 		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
 		std::erase_if(g_lastSeen, gone);
@@ -964,7 +973,15 @@ namespace
 		std::erase_if(g_inWater, [&actors, playerID](RE::FormID a_actor) { return a_actor != playerID && std::ranges::find(actors, a_actor) == actors.end(); });
 		g_settled = actors.empty();
 		const auto time = std::chrono::steady_clock::now();
-		bool       redressed = false;
+		// Those whose situations changed since they were last seen, their hold over.
+		// Contract: the actor pointers are used within this task only.
+		struct Due
+		{
+			RE::Actor*             actor = nullptr;
+			Situations::Applicable now;
+			std::pair<bool, float> priority;
+		};
+		std::vector<Due> due;
 		for (const auto id : actors) {
 			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
 			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || Situations::IsPlayerInBeastForm(*actor)) {
@@ -975,15 +992,24 @@ namespace
 			if (const auto seen = g_lastSeen.find(id); seen != g_lastSeen.end() && seen->second == now) {
 				continue;
 			}
-			if (redressed || IsHeld(id, time)) {
+			if (IsHeld(id, time)) {
 				continue;  // their turn comes at a later poll
 			}
-			g_lastSeen[id] = now;
-			redressed = Assignments::WearFor(*actor, now);
-			if (redressed) {
+			due.push_back({ actor, now, Situations::DressPriority(*actor) });
+		}
+		std::ranges::sort(due, {}, &Due::priority);
+		// Those left past `next` are not marked seen: their turn comes at a later poll.
+		std::size_t next = 0;
+		while (!groupsDressed && next < due.size()) {
+			const auto& entry = due[next++];
+			const auto  id = entry.actor->GetFormID();
+			g_lastSeen[id] = entry.now;
+			if (Assignments::WearFor(*entry.actor, entry.now)) {
 				g_lastRedressed[id] = time;
+				break;
 			}
 		}
+		g_backlog = next < due.size() || GroupMembers::AnyWaiting();
 	}
 
 	// No task is queued while nobody is watched and no NPC waits for the groups, once a poll
@@ -993,7 +1019,7 @@ namespace
 	void RunPoller(std::stop_token a_stop)
 	{
 		while (!a_stop.stop_requested()) {
-			std::this_thread::sleep_for(kPollInterval);
+			std::this_thread::sleep_for(g_backlog ? kBacklogInterval : kPollInterval);
 			if (a_stop.stop_requested() || !g_running) {
 				continue;
 			}
@@ -1146,6 +1172,17 @@ namespace Situations
 	{
 		const auto* race = a_actor.IsPlayerRef() ? a_actor.GetRace() : nullptr;
 		return race && !race->HasKeywordString("ActorTypeNPC"sv);
+	}
+
+	// The player counts as on screen: in first person their own body is not in the frustum.
+	std::pair<bool, float> DressPriority(const RE::Actor& a_actor)
+	{
+		auto*       camera = RE::Main::WorldRootCamera();
+		auto*       model = a_actor.Get3D();
+		const bool  onScreen = a_actor.IsPlayerRef() || (camera && model && camera->NodeInFrustum(model));
+		const auto* player = RE::PlayerCharacter::GetSingleton();
+		const float distance = player ? a_actor.GetPosition().GetSquaredDistance(player->GetPosition()) : 0.0f;
+		return { !onScreen, distance };
 	}
 
 	void Start()

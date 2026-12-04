@@ -219,10 +219,11 @@ library outfits by id.
   events name every reference of a cell and arrive on several threads (step 0), so the task,
   on the game thread, looks the actor up and filters. An NPC already on the list takes the
   newer event: a member who steps out and back in before the task stays dressed. A task
-  releases every member whose cell detached (§6), then judges up to the first NPC it dresses
-  or releases; the rest wait for the situation poll, which judges on in the same way once a
-  second (`GroupMembers::Resume`), and everyone waits while the window is open or a preview
-  is on.
+  releases every member whose cell detached (§6), then judges those waiting in
+  `Situations::DressPriority`'s order (on screen first, nearer the player first) up to the
+  first NPC it dresses or releases; the rest wait for the situation poll, which judges on in
+  the same way at each of its passes (`GroupMembers::Resume`; docs/design.md, Switching), and
+  everyone waits while the window is open or a preview is on.
 - Nobody is judged between `kPreLoadGame` and the load's end (`kPostLoadGame`, `kNewGame`),
   after Release everyone until a save is loaded, or in the uninstall mode (`[Uninstall]
   ReleaseEveryone`).
@@ -236,7 +237,7 @@ situation poll, the locks, the death release and the trade filter treat it as an
 message tells of a member's dressings; the log does.
 
 - Rows changed (§4's last writer): every member of that group has the rows merged anew; the
-  poll redresses those in memory, one per second. The merged rows carry the items each outfit
+  poll redresses those in memory, one per pass. The merged rows carry the items each outfit
   leaves off on the row of the group that gave it (`GroupMerge::Merge`), so a member is dressed
   as an actor with those rows would be; one whose worn base or layer leaves other items off now
   is dressed again in it (`Assignments::DressMember`).
@@ -244,10 +245,10 @@ message tells of a member's dressings; the log does.
   gives a member no pieces for their Default, and the members wearing it, as their Default
   too, are redressed at the window's close. Then, and after an outfit's layer flag changed
   (the Wardrobe page's Save popup), every member in reach has the rows merged anew, one per
-  second, and one whose rows give nothing is released.
+  pass, and one whose rows give nothing is released.
 - Group removed or no longer able to dress: its members who fit another group have the rows
   merged anew without it. The rest, and every member when the feature is turned off, are
-  released: in reach one per second; the others keep their record and are released as they
+  released: in reach one per pass; the others keep their record and are released as they
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. The Dress page's ticks keep
@@ -262,7 +263,7 @@ message tells of a member's dressings; the log does.
   and leaves nothing on NPCs out of reach at an uninstall. The detach is the signal, not the 3D
   unload: in step 0 a guard whose 3D stayed loaded got no unload, while every NPC tried got the
   detach, and its task still found them, 3D loaded, and released them, worn and carried.
-  Every member whose cell detached is released in that one task, not one per second: their 3D
+  Every member whose cell detached is released in that one task, not one per pass: their 3D
   goes some seconds later (bandits ~16 s in step 0), and one left waiting could be out of reach
   by then. A member the task cannot find keeps the items until met again, with a warning in
   the log. A dynamic member (below) in an interior can be missed by that task (§11): they keep

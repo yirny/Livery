@@ -48,10 +48,11 @@ namespace GroupMembers
 	// Contract: game thread.
 	void Reconsider(RE::FormID a_id);
 
-	// Releases the members whose cell detached, then judges who still waits, up to the first NPC
-	// dressed or released; returns at once when nobody waits.
+	// Releases the members whose cell detached, then judges who still waits, on screen and
+	// nearer first (Situations::DressPriority), up to the first NPC dressed or released; returns
+	// whether one was, false at once when nobody waits.
 	// Contract: game thread; the situation poll calls it, so the game is not paused or loading.
-	void Resume();
+	bool Resume();
 
 	// False only while no NPC waits for Resume: the situation poll's thread queues no task for
 	// them then. Any thread; no lock, allocation or log.

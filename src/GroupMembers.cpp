@@ -31,6 +31,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cfloat>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -241,39 +242,60 @@ namespace
 		}
 	}
 
-	// Releases the members whose cell detached, then judges who waits, oldest first, up to the
-	// first NPC dressed or released, so a camp that loads at once is spread out; the rest wait
-	// for Resume. Nothing while the window is open or a preview is on: the lists wait too.
+	// Puts those waiting in Situations::DressPriority's order: on screen first, nearer first.
 	// Contract: game thread.
-	void ProcessWaiting()
+	void SortWaiting()
+	{
+		if (g_waiting.size() < 2) {
+			return;
+		}
+		std::vector<std::pair<std::pair<bool, float>, RE::FormID>> keyed;
+		keyed.reserve(g_waiting.size());
+		for (const auto id : g_waiting) {
+			const auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			// One not found is judged last, and dropped (Judge).
+			keyed.emplace_back(actor ? Situations::DressPriority(*actor) : std::pair{ true, FLT_MAX }, id);
+		}
+		std::ranges::stable_sort(keyed, {}, &decltype(keyed)::value_type::first);
+		std::ranges::transform(keyed, g_waiting.begin(), &decltype(keyed)::value_type::second);
+	}
+
+	// Releases the members whose cell detached, then judges who waits in SortWaiting's order, up
+	// to the first NPC dressed or released, so a camp that loads at once is spread out; the rest
+	// wait for Resume. Nothing while the window is open or a preview is on: the lists wait too.
+	// Returns whether one waiting was dressed or released.
+	// Contract: game thread.
+	bool ProcessWaiting()
 	{
 		SyncEpoch();
 		if (g_waiting.empty() && g_leaving.empty()) {
-			return;
+			return false;
 		}
 		if (g_held) {
 			g_waiting.clear();
 			g_leaving.clear();
-			return;
+			return false;
 		}
 		if (CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
-			return;
+			return false;
 		}
 		ReleaseLeaving();
+		SortWaiting();
 		std::size_t judged = 0;
-		while (judged < g_waiting.size()) {
-			if (Judge(g_waiting[judged++])) {
-				break;
-			}
+		bool        dressed = false;
+		while (!dressed && judged < g_waiting.size()) {
+			dressed = Judge(g_waiting[judged++]);
 		}
 		g_waiting.erase(g_waiting.begin(), g_waiting.begin() + static_cast<std::ptrdiff_t>(judged));
+		return dressed;
 	}
 
 	// Contract: game thread.
-	void Process()
+	bool Process()
 	{
-		ProcessWaiting();
+		const bool dressed = ProcessWaiting();
 		g_anyWaiting = !g_waiting.empty() || !g_leaving.empty();
+		return dressed;
 	}
 
 	// Contract: game thread, after SyncEpoch.
@@ -466,9 +488,9 @@ namespace GroupMembers
 		Wait(a_id);
 	}
 
-	void Resume()
+	bool Resume()
 	{
-		Process();
+		return Process();
 	}
 
 	bool AnyWaiting()
