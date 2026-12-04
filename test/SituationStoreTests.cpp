@@ -940,9 +940,16 @@ TEST_CASE("A situation is never worn while one lower applies whenever it does", 
 	CHECK_FALSE(CoveredBy(RulesOf({ town }, true), RulesOf({ town }), none));
 	CHECK_FALSE(CoveredBy(RulesOf({ town, combat }), RulesOf({ town }), none));
 	// A situation that never applies is never marked and covers nothing.
+	const Row noWeather{ .kind = Kind::kWeather };
 	CHECK_FALSE(CoveredBy(RulesOf({}), RulesOf({ town }), none));
 	CHECK_FALSE(CoveredBy(RulesOf({ town }), RulesOf({}), none));
-	CHECK_FALSE(CoveredBy(RulesOf({ town, { .kind = Kind::kWeather } }), RulesOf({ town }), none));
+	CHECK_FALSE(CoveredBy(RulesOf({ noWeather }), RulesOf({ town }), none));
+	CHECK_FALSE(CoveredBy(RulesOf({ town }), RulesOf({ noWeather }), none));
+	CHECK(SituationRules::NeverApplies(RulesOf({ noWeather, { .kind = Kind::kSpell } })));
+	CHECK_FALSE(SituationRules::NeverApplies(RulesOf({ noWeather, town })));
+	// A row with nothing selected is left out on either side.
+	CHECK(CoveredBy(RulesOf({ town, noWeather }), RulesOf({ town }), none));
+	CHECK(CoveredBy(RulesOf({ town }), RulesOf({ town, noWeather }), none));
 	// The presets as installed: Sleep and Cold are not covered by each other.
 	CHECK_FALSE(CoveredBy(SituationTable::PresetRules(Situation::kCold), SituationTable::PresetRules(Situation::kSleep), none));
 	CHECK_FALSE(CoveredBy(SituationTable::PresetRules(Situation::kHome), SituationTable::PresetRules(Situation::kTown), none));

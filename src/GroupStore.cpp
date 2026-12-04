@@ -310,15 +310,19 @@ namespace GroupStore
 		return g_hostile;
 	}
 
-	std::optional<std::string> Create(const std::string& a_name)
+	std::optional<std::string> Create(const std::string& a_name, std::string& a_created)
 	{
 		auto name = std::string(ExampleMod::TrimWhitespace(a_name));
 		if (GroupTable::IsReservedName({}, name)) {
 			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
 		}
 		auto table = g_table;
-		GroupTable::AddUser(table, SituationTable::DrawFirstKey(), std::move(name));
-		return Commit(std::move(table));
+		auto key = GroupTable::AddUser(table, SituationTable::DrawFirstKey(), std::move(name));
+		if (auto problem = Commit(std::move(table))) {
+			return problem;
+		}
+		a_created = std::move(key);
+		return std::nullopt;
 	}
 
 	std::optional<std::string> Duplicate(const std::string& a_source, const std::string& a_name, std::string& a_created)

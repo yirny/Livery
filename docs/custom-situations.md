@@ -45,8 +45,8 @@ values holds (OR), and `not` inverts the row. Rows do not nest: there are no OR 
 kinds (*provisional*: revisited after use; so far every wanted rule fits, "night or rain" being
 two situations); the actor's states are one kind's values (State) so that one row can join them
 by OR. The same kind may appear in several rows ("Rain" and "not Freezing region"). A row with
-values and none selected never holds, so its situation never applies; the Situations page says
-so (§7). A situation with no rows never applies either.
+nothing selected (values, places or spells) is left out, as if the situation had no such row;
+the Situations page marks it (§7). A situation with no other row never applies.
 
 Combat: every situation but the Default has the flag `Allow during combat`:
 off, the situation does not apply in combat, so a fight is fought in the Default unless another
@@ -290,7 +290,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   condition.`, over the
   Applies text (below), each condition's phrase a link (`Theme::RunLinks`). A condition met
   now is in the palette's `Positive` colour (`#B7DA7B` in every shipped palette), one with
-  nothing selected is greyed; a hovered
+  nothing selected is greyed after a warning mark (`LinkRun::warning`); a hovered
   phrase's tooltip says `Met now.` or `Not met now.` With `Request::customSituations` the rest
   is in the text colour, a hovered phrase is lit and underlined, and a click scrolls the editor
   to that condition and fills its box in a selected row's colour, fading out over 1.5 s. Off,
@@ -325,9 +325,11 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   It stays hidden a frame longer than ImGui's own, so its first opening is centred at its full
   height.
 - The editor: each condition is in a box, in every skin a 1px line of the rule colour with 4px
-  round corners, 12x8px inside and 8px apart. Its heading is the kind's name as a field label
-  (`Theme::LabelText`, `KindInfo::label`) with a (?) carrying the kind's help and a `Remove`
-  link (`Theme::LabelLineLink`; a word, not the forms' ×) at the line's right end, its capitals
+  round corners, 12x8px inside (12px at the foot) and 8px apart. Its heading is the kind's name
+  as a field label (`Theme::LabelText`, `KindInfo::label`) with a (?) carrying the kind's help,
+  while nothing is selected a warning mark after it in the label's grey
+  (`Theme::LabelWarningMark`, its tooltip `Nothing is selected, so this condition is ignored.`),
+  and a `Remove` link (`Theme::LabelLineLink`; a word, not the forms' ×) at the line's right end, its capitals
   level with the label's. Under it the
   row reads as a sentence. No `Not` checkbox: the row's `not` is a dropdown of two choices. A
   kind that reads an actor's state (`Targetable`) starts with whose, a dropdown of the actor's
@@ -362,7 +364,9 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   list's left. In Vanilla and Nordic a
   row's dropdowns have the palette's stripe colour behind them, the frame padding at both ends (`FieldStyle::filled`). Then `Add Condition...`, a dropdown with the Add links' plus mark before its text (`FieldIcon::kAdd`), of the
   kinds in a fixed order, the same in every language (State, Crafting, Location type, Specific Location, Indoors / Outdoors, Weather, Time of day, Active Effects), as wide as its widest kind, each kind but Indoors / Outdoors with a one-line tooltip of what it covers (`KindInfo::addTip`), closed by the choice, which adds a row with nothing selected
-  (a Place or Spell row opens its Add popup at once; an Indoors / Outdoors row starts as Indoors).
+  (an Indoors / Outdoors row starts as Indoors). Specific Location or Active Effects opens its
+  Add popup instead, and its row joins the conditions last on the popup's Add, with what it adds;
+  closed without Add, nothing joins (`SituationForm::formNewKind`).
 - `Add Location...` opens the `Add location` popup, its choices read as the window opens
   (`Situations::PlacesAround`): `This Location (<name>)`, the actor's current location; a
   `Parent Location (<name>)` for each location it is in, nearest first, up to the first hold
@@ -429,8 +433,9 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   combat or at the ready.` Negated, `not in combat`, `not in a town`, `not at the ready`, and
   Indoors / Outdoors `outdoors` (`Clauses::negated`); reading the player, `while you are in combat`, `while you are not
   sleeping`, `while Stoneflesh is on you`, `while you are at the ready` (`Clauses::you`,
-  `youNegated`). A row with nothing selected reads `Weather (nothing selected)`; a situation
-  without rows `-` (a new situation's first state, no error).
+  `youNegated`). A row with nothing selected reads `Weather (nothing selected)`, after a warning
+  mark where the line is drawn; a situation without rows `-` (a new situation's first state, no
+  error).
 - The editor's edits save once its popup closes (the page's autosave waits while a popup is
   open) or as the page is left, the file first. The captured actor is dressed for the changed conditions at once when another row or outfit is due; for the others the poll, which waits
   while the window is open, follows them once it closes.
@@ -481,8 +486,9 @@ A place's keywords, parents and the locations within it are read as the window o
 the Add place popup offers; one pass over the loaded locations, only when one of them is a
 location); a place whose plugin is not loaded gives none. The page works the mark out
 (`SituationForm::neverWornBy`, the nearest covering situation below) before it draws after the
-form was filled, a condition edited or the order changed. A situation that never applies (no rows, or a row with nothing selected) is
-not marked, as its Applies line shows (`-`, or the row greyed), and covers nothing. Nothing else is told, so a missing
+form was filled, a condition edited or the order changed. Rows with nothing selected are left
+out on both sides. A situation that never applies (no row with something selected) is not
+marked, as its Applies line shows (`-`, or every row greyed), and covers nothing. Nothing else is told, so a missing
 mark proves nothing; the tooltip names what was found. The mark does not read the actor's rows
 (whether they have an outfit for B): the file is every save's; revisited after use.
 

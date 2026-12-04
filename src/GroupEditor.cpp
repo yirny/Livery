@@ -9,17 +9,19 @@
 //   Constants - the pickers' popups
 //   Kinds     - each kind's name, help and first words; the operators
 //   Labels    - a form's label and tip from the request's choices
-//   Rows      - a condition's box: its kind's name with (?) and Remove, a line that reads as a
-//               sentence (the subject, an operator dropdown, Sex's values or Level's range), the
-//               factions or races listed under it with a × each, then Add Faction... or Add Race...
+//   Applies   - the conditions as one sentence
+//   Rows      - a condition's box: its kind's name with (?), a warning while nothing is selected,
+//               and Remove, a line that reads as a sentence (the subject, an operator dropdown,
+//               Sex's values or Level's range), the factions or races listed under it with a ×
+//               each, then Add Faction... or Add Race...
 //   Editor    - the conditions in their boxes, then Add Condition... (Sex, Race and Level once
-//               each)
+//               each; a Faction or Race condition joins once its picker adds to it)
 //   Pickers   - Add faction / Add race over the request's choices of that kind
 //   Edits     - the selected group's edits: filled from the request, what of them is to save, a
 //               name that cannot be kept
-//   Column    - the name, the conditions in an area that scrolls, Clear Group Outfits, Dress and
-//               Set Situations with Duplicate and Remove at the line's ends; a hint with no group
-//               selected
+//   Column    - the name, the Applies text, the conditions in an area that scrolls, Clear Group
+//               Outfits, Dress and Set Situations with Duplicate and Remove at the line's ends; a
+//               hint with no group selected
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -145,6 +147,76 @@ namespace CaptureWindow::Internal
 				return choice->label;
 			}
 			return a_form.ref.name.empty() ? std::format("{} {:06X}", a_form.ref.plugin, a_form.ref.localID) : a_form.ref.name;
+		}
+
+		// --- Applies ----------------------------------------------------------
+
+		// The condition's clause in the Applies text: "in Guards or Stormcloaks", "not in
+		// Thalmor", "female", "Nord or Imperial", "level 10 to 30", "below level 10"; "Faction
+		// (nothing selected)" for one GroupRules leaves out.
+		std::string ClauseOf(const GroupCondition& a_condition)
+		{
+			const auto& row = a_condition.row;
+			if (GroupRules::NothingSelected(row)) {
+				return Strings::Format(Text::kNothingSelected, Strings::Get(TextOf(row.kind).label));
+			}
+			switch (row.kind) {
+			case Kind::kFaction:
+				return Strings::Format(row.negated ? Text::kGroupClauseNotFaction : Text::kGroupClauseFaction, SituationRules::JoinWithOr(a_condition.labels));
+			case Kind::kRace:
+				return Strings::Format(row.negated ? Text::kGroupClauseNotRace : Text::kGroupClauseRace, SituationRules::JoinWithOr(a_condition.labels));
+			case Kind::kSex:
+				{
+					std::vector<std::string> sexes;
+					for (const auto& [bit, phrase] : { std::pair{ GroupRules::kMale, Text::kPhraseMale }, std::pair{ GroupRules::kFemale, Text::kPhraseFemale } }) {
+						if (row.values & bit) {
+							sexes.emplace_back(Strings::Get(phrase));
+						}
+					}
+					return Strings::Format(row.negated ? Text::kGroupClauseNotSex : Text::kGroupClauseSex, SituationRules::JoinWithOr(sexes));
+				}
+			case Kind::kLevel:
+				if (row.maxLevel == GroupRules::kNoMaxLevel) {
+					return Strings::Format(row.negated ? Text::kGroupClauseNotLevelUp : Text::kGroupClauseLevelUp, row.minLevel);
+				}
+				return Strings::Format(row.negated ? Text::kGroupClauseNotLevel : Text::kGroupClauseLevel, row.minLevel, row.maxLevel);
+			}
+			return {};
+		}
+
+		// The conditions as edited in one sentence, a clause each (ClauseOf) in their order, an
+		// ASCII first letter in upper case, ended by AppliesEnd; one GroupRules leaves out greyed
+		// after a warning mark; "-" with none. Plain text where a field's text sits
+		// (DrawFieldText), no links.
+		void DrawGroupApplies(const State& a_state)
+		{
+			const auto& conditions = a_state.groupForm.conditions;
+			if (conditions.empty()) {
+				DrawFieldText(Strings::Get(Text::kNeverApplies));
+				return;
+			}
+			std::vector<std::string> phrases;
+			phrases.reserve(conditions.size());
+			for (const auto& condition : conditions) {
+				phrases.push_back(ClauseOf(condition));
+			}
+			auto& first = phrases.front();
+			if (!first.empty() && first[0] >= 'a' && first[0] <= 'z') {
+				first[0] = static_cast<char>(first[0] - 'a' + 'A');
+			}
+			const auto                  grey = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+			std::vector<Theme::LinkRun> runs;
+			runs.reserve(phrases.size() * 2);
+			for (std::size_t i = 0; i < phrases.size(); ++i) {
+				if (i > 0) {
+					runs.push_back({ Strings::Get(Text::kListSeparator), false });
+				}
+				const bool left = GroupRules::NothingSelected(conditions[i].row);
+				runs.push_back({ .text = phrases[i].c_str(), .link = false, .color = left ? grey : 0u, .warning = left });
+			}
+			runs.push_back({ Strings::Get(Text::kAppliesEnd), false });
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ImGui::GetStyle().FramePadding.y);
+			Theme::RunLinks(runs, false);
 		}
 
 		// --- Rows -------------------------------------------------------------
@@ -282,10 +354,11 @@ namespace CaptureWindow::Internal
 			return removed.has_value();
 		}
 
-		// One condition: its heading (the kind's name, its help on the (?), a Remove link at the
-		// line's right end, `a_lineRight`), then its line: the subject, the operator and a Sex
-		// row's values or a Level row's range, which go under the line when they do not fit it; a
-		// Faction or Race row lists its forms under the line (DrawFormList).
+		// One condition: its heading (the kind's name, its help on the (?), a warning mark while
+		// nothing is selected, a Remove link at the line's right end, `a_lineRight`), then its
+		// line: the subject, the operator and a Sex row's values or a Level row's range, which go
+		// under the line when they do not fit it; a Faction or Race row lists its forms under the
+		// line (DrawFormList).
 		ConditionEdit DrawConditionRow(const State& a_state, GroupCondition& a_condition, float a_lineRight)
 		{
 			constexpr float kListIndent = 16.0f;  // pixels at 1080p, what sits under the line in from its left
@@ -295,6 +368,10 @@ namespace CaptureWindow::Internal
 			Theme::LabelText(Strings::Get(text.label), Theme::HeadingIcon::kNone, false);  // the box sets the conditions apart
 			if (text.tip && Theme::LabelHelpMark()) {
 				Theme::Tooltip(Strings::Get(*text.tip));
+			}
+			// After the (?), so it stays put as the mark comes and goes.
+			if (GroupRules::NothingSelected(row) && Theme::LabelWarningMark()) {
+				Theme::Tooltip(Strings::Get(Text::kNothingSelectedTip));
 			}
 			const bool removed = Theme::LabelLineLink(Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
 
@@ -384,8 +461,9 @@ namespace CaptureWindow::Internal
 
 		// The conditions as edited, each in a box of a 1px rule-coloured line with round corners
 		// (DrawConditionRow), then Add Condition.... Sets `a_addForm` and GroupForm::pickerRow when
-		// a Faction or Race row's Add link was pressed, or such a row was just added: its picker
-		// opens. Returns true when a condition changed, was added or removed.
+		// a Faction or Race row's Add link was pressed, or GroupForm::pickerNewKind when Add
+		// Condition... chose Faction or Race: its picker opens, and the condition joins on its Add
+		// alone (DrawPicker). Returns true when a condition changed, was added or removed.
 		bool DrawConditionEditor(State& a_state, bool& a_addForm)
 		{
 			auto&                      form = a_state.groupForm;
@@ -400,6 +478,7 @@ namespace CaptureWindow::Internal
 				EndConditionBox(box);
 				if (edit == ConditionEdit::kAddForm) {
 					form.pickerRow = static_cast<int>(i);
+					form.pickerNewKind.reset();
 					a_addForm = true;
 					continue;
 				}
@@ -412,12 +491,14 @@ namespace CaptureWindow::Internal
 				form.conditions.erase(form.conditions.begin() + static_cast<std::ptrdiff_t>(*removed));
 			}
 			if (const auto kind = DrawAddCondition(form.conditions)) {
-				form.conditions.push_back({ .row = { .kind = *kind } });
-				changed = true;
-				// A Faction or Race row starts empty, so its Add link is pressed for the user.
+				// A Faction or Race row would start empty: its picker opens for the user instead.
 				if (GroupRules::HasForms(*kind)) {
-					form.pickerRow = static_cast<int>(form.conditions.size() - 1);
+					form.pickerRow = -1;
+					form.pickerNewKind = *kind;
 					a_addForm = true;
+				} else {
+					form.conditions.push_back({ .row = { .kind = *kind } });
+					changed = true;
 				}
 			}
 			if (changed) {
@@ -428,15 +509,27 @@ namespace CaptureWindow::Internal
 
 		// --- Pickers ----------------------------------------------------------
 
-		// The Faction or Race condition GroupForm::pickerRow names, or nullptr.
+		// The Faction or Race condition GroupForm::pickerRow names, or nullptr (also while the
+		// picker is for a condition to come, GroupForm::pickerNewKind).
 		GroupCondition* PickerCondition(State& a_state)
 		{
 			auto& form = a_state.groupForm;
-			if (form.pickerRow < 0 || static_cast<std::size_t>(form.pickerRow) >= form.conditions.size()) {
+			if (form.pickerNewKind || form.pickerRow < 0 || static_cast<std::size_t>(form.pickerRow) >= form.conditions.size()) {
 				return nullptr;
 			}
 			auto& condition = form.conditions[static_cast<std::size_t>(form.pickerRow)];
 			return GroupRules::HasForms(condition.row.kind) ? &condition : nullptr;
+		}
+
+		// The kind the picker adds: the condition to come's, else PickerCondition's; nullopt for
+		// none.
+		std::optional<Kind> PickerKind(State& a_state)
+		{
+			if (a_state.groupForm.pickerNewKind) {
+				return a_state.groupForm.pickerNewKind;
+			}
+			const auto* condition = PickerCondition(a_state);
+			return condition ? std::optional{ condition->row.kind } : std::nullopt;
 		}
 
 		const char* PickerPopupOf(Kind a_kind)
@@ -497,17 +590,17 @@ namespace CaptureWindow::Internal
 			const std::vector<CaptureWindow::GroupFormChoice>& choices;
 		};
 
-		// Opens the picker of the condition GroupForm::pickerRow names, over the offered choices
-		// of its kind, with nothing typed or ticked.
+		// Opens the picker of the condition GroupForm::pickerRow names, or of the one to come
+		// (PickerKind), over the offered choices of its kind, with nothing typed or ticked.
 		// Contract: in the ID scope the picker is drawn in (DrawPicker).
 		void OpenPicker(State& a_state)
 		{
-			const auto* condition = PickerCondition(a_state);
-			if (!condition) {
+			const auto picked = PickerKind(a_state);
+			if (!picked) {
 				return;
 			}
 			auto&       form = a_state.groupForm;
-			const auto  kind = condition->row.kind;
+			const auto  kind = *picked;
 			const auto& choices = ChoicesOf(a_state, kind);
 			form.pickerEntries.clear();
 			for (std::size_t i = 0; i < choices.size(); ++i) {
@@ -519,16 +612,19 @@ namespace CaptureWindow::Internal
 			OpenFormPicker(a_state, form.picker, ChoiceSource(a_state, kind), PickerPopupOf(kind));
 		}
 
-		// The picker over the condition GroupForm::pickerRow names (DrawFormPicker). On Add the
-		// choices ticked join its forms, in the order they were ticked, each once. Returns true
-		// when any joined.
+		// The picker over the condition GroupForm::pickerRow names, or the one to come
+		// (DrawFormPicker). On Add the choices ticked join its forms, in the order they were
+		// ticked, each once; the one to come joins the conditions last with them. Closed without
+		// Add, nothing joins. Returns true when any joined.
 		bool DrawPicker(State& a_state)
 		{
-			auto* condition = PickerCondition(a_state);
-			if (!condition || !ImGui::IsPopupOpen(PickerPopupOf(condition->row.kind))) {
+			auto&      form = a_state.groupForm;
+			const auto picked = PickerKind(a_state);
+			if (!picked || !ImGui::IsPopupOpen(PickerPopupOf(*picked))) {
+				form.pickerNewKind.reset();
 				return false;
 			}
-			const auto            kind = condition->row.kind;
+			const auto            kind = *picked;
 			const bool            race = kind == Kind::kRace;
 			ChoiceSource          source(a_state, kind);
 			const FormPickerTexts texts{ .popup = PickerPopupOf(kind),
@@ -537,7 +633,15 @@ namespace CaptureWindow::Internal
 				.selected = race ? Text::kRacesSelected : Text::kFactionsSelected,
 				.more = Text::kMoreSpells,
 				.needPick = race ? Text::kSelectRace : Text::kSelectFaction };
-			if (!DrawFormPicker(a_state, a_state.groupForm.picker, source, texts)) {
+			if (!DrawFormPicker(a_state, form.picker, source, texts)) {
+				return false;
+			}
+			if (std::exchange(form.pickerNewKind, std::nullopt)) {
+				form.conditions.push_back({ .row = { .kind = kind } });
+				form.pickerRow = static_cast<int>(form.conditions.size() - 1);
+			}
+			auto* condition = PickerCondition(a_state);
+			if (!condition) {
 				return false;
 			}
 			const auto& choices = ChoicesOf(a_state, kind);
@@ -662,6 +766,7 @@ namespace CaptureWindow::Internal
 		form.editName.fill('\0');
 		form.conditions.clear();
 		form.pickerRow = -1;
+		form.pickerNewKind.reset();
 		const auto* group = SelectedGroup(a_state);
 		if (!group) {
 			return;
@@ -702,7 +807,8 @@ namespace CaptureWindow::Internal
 		return CaptureWindow::GroupEdit{ .key = group->key, .name = std::move(name), .conditions = ruled ? std::optional{ std::move(rows) } : std::nullopt };
 	}
 
-	// The selected group's name, then `Conditions` (?) over the conditions (DrawConditionEditor)
+	// The selected group's name, `Applies` over the conditions in a sentence (DrawGroupApplies),
+	// then `Conditions` (?) over the conditions (DrawConditionEditor)
 	// in an area that scrolls to keep the window within kMaxWindowHeightRatio of the screen
 	// (ListBottom), then Clear Group Outfits, Dress and Set Situations, Duplicate and Remove
 	// (DrawGroupLinks); with no group selected, a line that says to select one.
@@ -718,6 +824,8 @@ namespace CaptureWindow::Internal
 		}
 		ImGui::PushID("groupEditor");
 		DrawGroupNameField(a_state, *group, result);
+		Theme::LabelText(Strings::Get(Text::kApplies));
+		DrawGroupApplies(a_state);
 		Theme::LabelText(Strings::Get(Text::kConditions));
 		if (Theme::LabelHelpMark()) {
 			DrawHelpTooltip(Strings::Get(Text::kGroupConditionsHelp));

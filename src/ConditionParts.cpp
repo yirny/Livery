@@ -190,11 +190,15 @@ namespace CaptureWindow::Internal
 
 	float EndConditionBox(const ConditionBox& a_box)
 	{
+		// Under the last line, on top of the padding: the heading's line keeps a gap above its
+		// capitals that the last control has not below it, which reads as less room at the foot.
+		constexpr float kBottomExtra = 4.0f;  // pixels at 1080p
+
 		auto* window = ImGui::GetCurrentWindow();
 		window->WorkRect.Max.x += a_box.padding.x;
 		window->ContentRegionRect.Max.x += a_box.padding.x;
 		ImGui::Unindent(a_box.padding.x);
-		const float bottom = std::round(ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y + a_box.padding.y);
+		const float bottom = std::round(ImGui::GetCursorScreenPos().y - ImGui::GetStyle().ItemSpacing.y + a_box.padding.y + kBottomExtra * Theme::Scale());
 		ImGui::GetWindowDrawList()->AddRect(a_box.topLeft, ImVec2(a_box.right, bottom), ImGui::GetColorU32(ImGuiCol_Border), a_box.rounding, ImDrawFlags_None, 1.0f);
 		ImGui::SetCursorScreenPos(ImVec2(a_box.topLeft.x, bottom + std::round(kConditionBoxGap * Theme::Scale())));
 		return bottom - a_box.topLeft.y;

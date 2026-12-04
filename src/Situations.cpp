@@ -598,7 +598,8 @@ namespace
 	}
 
 	// Whether one row of a situation's rules holds: its kind's test of the wearer or the player
-	// (Row::target), inverted by `not`. A row with nothing selected never holds.
+	// (Row::target), inverted by `not`. A row with nothing selected holds never; RulesHold leaves
+	// it out.
 	bool RowHolds(const SituationRules::Row& a_row, Evaluation& a_evaluation)
 	{
 		using Kind = SituationRules::Kind;
@@ -643,13 +644,15 @@ namespace
 	}
 
 	// A situation applies: in combat only when it is allowed during combat, then while every row
-	// holds; never with no rows.
+	// with something selected holds (SituationRules::NothingSelected); never with no such row.
 	bool RulesHold(const SituationRules::Rules& a_rules, Evaluation& a_evaluation, bool a_inCombat)
 	{
-		if (a_rules.rows.empty() || (a_inCombat && !SituationRules::AppliesInCombat(a_rules))) {
+		if (SituationRules::NeverApplies(a_rules) || (a_inCombat && !SituationRules::AppliesInCombat(a_rules))) {
 			return false;
 		}
-		return std::ranges::all_of(a_rules.rows, [&a_evaluation](const SituationRules::Row& a_row) { return RowHolds(a_row, a_evaluation); });
+		return std::ranges::all_of(a_rules.rows, [&a_evaluation](const SituationRules::Row& a_row) {
+			return SituationRules::NothingSelected(a_row) || RowHolds(a_row, a_evaluation);
+		});
 	}
 
 	// --- Places ---------------------------------------------------------------
