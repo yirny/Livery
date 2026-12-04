@@ -617,7 +617,7 @@ namespace CaptureWindow::Internal
 		// A user's situation's Applies text as SituationRules::Text words it, for Theme::RunLinks:
 		// a phrase per even run, the separators and the full stop between (run / 2 is the row), a
 		// condition met by `a_held` (HeldFor) in the palette's positive colour, one with nothing
-		// selected greyed. `a_phrases` keeps the texts the runs point into.
+		// selected greyed after a warning mark. `a_phrases` keeps the texts the runs point into.
 		// Contract: a_rules has rows; the runs are valid while `a_phrases` is.
 		std::vector<Theme::LinkRun> AppliesRuns(const SituationRules::Rules& a_rules, const std::vector<bool>& a_held, std::vector<std::string>& a_phrases)
 		{
@@ -639,9 +639,10 @@ namespace CaptureWindow::Internal
 				if (i > 0) {
 					runs.push_back({ Strings::Get(Text::kListSeparator), false });
 				}
-				const unsigned color = SituationRules::NothingSelected(a_rules.rows[i]) ? grey : known && a_held[i] ? positive :
-				                                                                                                      0u;
-				runs.push_back({ a_phrases[i].c_str(), true, color });
+				const bool     left = SituationRules::NothingSelected(a_rules.rows[i]);
+				const unsigned color = left ? grey : known && a_held[i] ? positive :
+				                                                          0u;
+				runs.push_back({ .text = a_phrases[i].c_str(), .link = true, .color = color, .warning = left });
 			}
 			runs.push_back({ Strings::Get(Text::kAppliesEnd), false });
 			return runs;
@@ -1430,10 +1431,11 @@ namespace CaptureWindow::Internal
 			return width;
 		}
 
-		// One condition: its heading (the kind's name, its help on the (?), a Remove link at the
-		// line's right end, `a_lineRight`), then the row under it as the section says; a Place or
-		// Spell row lists its forms under that, each with a ×; values or times that do not fit the
-		// row go under it. `a_combatAllowed`: the situation applies in combat (DrawRowValues).
+		// One condition: its heading (the kind's name, its help on the (?), a warning mark while
+		// nothing is selected, a Remove link at the line's right end, `a_lineRight`), then the row
+		// under it as the section says; a Place or Spell row lists its forms under that, each with
+		// a ×; values or times that do not fit the row go under it. `a_combatAllowed`: the
+		// situation applies in combat (DrawRowValues).
 		ConditionEdit DrawConditionRow(const CaptureWindow::Request& a_request, SituationRules::Row& a_row, float a_lineRight, bool a_combatAllowed)
 		{
 			constexpr float kListIndent = 16.0f;  // pixels at 1080p, what sits under the row in from its left
@@ -1442,6 +1444,10 @@ namespace CaptureWindow::Internal
 			Theme::LabelText(Strings::Get(info.label), Theme::HeadingIcon::kNone, false);  // the box sets the conditions apart
 			if (Theme::LabelHelpMark()) {
 				Theme::Tooltip(Strings::Format(info.tip, a_request.actorName).c_str());
+			}
+			// After the (?), so it stays put as the mark comes and goes.
+			if (SituationRules::NothingSelected(a_row) && Theme::LabelWarningMark()) {
+				Theme::Tooltip(Strings::Get(Text::kNothingSelectedTip));
 			}
 			const bool removed = Theme::LabelLineLink(Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
 
@@ -1593,7 +1599,8 @@ namespace CaptureWindow::Internal
 		// 1px rule-coloured line with round corners, the one clicked in the Applies text lit
 		// (LightFocusedCondition), then Add Condition... and Allow during combat. Returns true on
 		// a change; sets `a_addForm` when a Place or Spell row's Add link was pressed, that row in
-		// SituationForm::formRow.
+		// SituationForm::formRow, or when Add Condition... chose Place or Spell, its kind in
+		// SituationForm::formNewKind: the row joins on its popup's Add alone (DrawAddFormPopups).
 		bool DrawConditionEditor(State& a_state, SituationRules::Rules& a_rules, bool& a_addForm)
 		{
 			auto&                      form = a_state.situationForm;
@@ -1615,7 +1622,8 @@ namespace CaptureWindow::Internal
 					form.editorFocusHeight = height;
 				}
 				if (edit == ConditionEdit::kAddForm) {
-					a_state.situationForm.formRow = static_cast<int>(i);
+					form.formRow = static_cast<int>(i);
+					form.formNewKind.reset();
 					a_addForm = true;
 					continue;
 				}
@@ -1629,12 +1637,14 @@ namespace CaptureWindow::Internal
 				form.editorFocus = -1;  // its index may now name another
 			}
 			if (const auto kind = DrawAddCondition()) {
-				a_rules.rows.push_back({ .kind = *kind });
-				changed = true;
-				// A Place or Spell row starts empty, so its Add link is pressed for the user.
+				// A Place or Spell row would start empty: its popup opens for the user instead.
 				if (SituationRules::HasForms(*kind)) {
-					form.formRow = static_cast<int>(a_rules.rows.size() - 1);
+					form.formRow = -1;
+					form.formNewKind = *kind;
 					a_addForm = true;
+				} else {
+					a_rules.rows.push_back({ .kind = *kind });
+					changed = true;
 				}
 			}
 			Theme::SectionGap();  // not a condition: apart from the list
@@ -2270,11 +2280,12 @@ namespace CaptureWindow::Internal
 		}
 
 		// The row of `a_kind` the Add place or Add spell popup adds to (SituationForm::formRow) as
-		// edited; nullptr once it is gone.
+		// edited; nullptr once it is gone, or while the popup is for a row to come
+		// (SituationForm::formNewKind).
 		SituationRules::Row* FormRow(State& a_state, SituationRules::Kind a_kind)
 		{
 			auto& form = a_state.situationForm;
-			if (form.selected < 0 || static_cast<std::size_t>(form.selected) >= form.entries.size() || form.formRow < 0) {
+			if (form.formNewKind || form.selected < 0 || static_cast<std::size_t>(form.selected) >= form.entries.size() || form.formRow < 0) {
 				return nullptr;
 			}
 			auto&      rows = form.entries[static_cast<std::size_t>(form.selected)].rules.rows;
@@ -2424,18 +2435,26 @@ namespace CaptureWindow::Internal
 			State& state;
 		};
 
-		// Opens the popup of the row SituationForm::formRow names: Add place on its first choice
-		// (This Location, or This Cell outside any location), or Add spell on the actor's spells
-		// with nothing typed or ticked.
+		// Whether the Add place or Add spell popup is for a row of `a_kind`: the one to come
+		// (SituationForm::formNewKind) or FormRow's.
+		bool AddsTo(State& a_state, SituationRules::Kind a_kind)
+		{
+			const auto& form = a_state.situationForm;
+			return form.formNewKind ? *form.formNewKind == a_kind : FormRow(a_state, a_kind) != nullptr;
+		}
+
+		// Opens the popup of the row SituationForm::formRow names, or of the one to come
+		// (AddsTo): Add place on its first choice (This Location, or This Cell outside any
+		// location), or Add spell on the actor's spells with nothing typed or ticked.
 		// Contract: inside the Edit situation popup, as the popups are drawn there
 		// (DrawAddFormPopups).
 		void OpenAddFormPopup(State& a_state)
 		{
 			auto& form = a_state.situationForm;
-			if (FormRow(a_state, SituationRules::Kind::kPlace)) {
+			if (AddsTo(a_state, SituationRules::Kind::kPlace)) {
 				form.placePick = 0;
 				ImGui::OpenPopup(kAddPlacePopup);
-			} else if (FormRow(a_state, SituationRules::Kind::kSpell)) {
+			} else if (AddsTo(a_state, SituationRules::Kind::kSpell)) {
 				form.spellShowAll = false;
 				form.spellShowPlayer = false;
 				form.spellPicks.clear();
@@ -2645,27 +2664,48 @@ namespace CaptureWindow::Internal
 			}
 		}
 
-		// The Add place and Add spell popups over the Edit situation popup, and what they add.
+		// The row the popup's Add adds to: the one to come (SituationForm::formNewKind), put last
+		// in the selected entry's rules now, else FormRow's; nullptr once that is gone.
+		SituationRules::Row* RowToAddTo(State& a_state, SituationRules::Kind a_kind)
+		{
+			auto& form = a_state.situationForm;
+			if (!std::exchange(form.formNewKind, std::nullopt)) {
+				return FormRow(a_state, a_kind);
+			}
+			if (form.selected < 0 || static_cast<std::size_t>(form.selected) >= form.entries.size()) {
+				return nullptr;
+			}
+			auto& rows = form.entries[static_cast<std::size_t>(form.selected)].rules.rows;
+			rows.push_back({ .kind = a_kind });
+			form.formRow = static_cast<int>(rows.size() - 1);
+			return &rows.back();
+		}
+
+		// The Add place and Add spell popups over the Edit situation popup, and what they add: a
+		// row to come joins the conditions on Add alone, and is dropped as they close without it.
 		// An edit, saved as the others are (the autosave waits while a popup is open).
 		// Contract: inside the Edit situation popup, where OpenAddFormPopup opens them.
 		void DrawAddFormPopups(State& a_state)
 		{
 			auto& form = a_state.situationForm;
 			if (auto place = DrawAddPlacePopup(a_state)) {
-				if (auto* row = FormRow(a_state, SituationRules::Kind::kPlace)) {
+				if (auto* row = RowToAddTo(a_state, SituationRules::Kind::kPlace)) {
 					row->places.push_back(std::move(*place));
 					form.neverWornStale = true;
 					ScheduleAutosave(a_state);
 				}
 			}
 			if (auto spells = DrawAddSpellPopup(a_state); !spells.empty()) {
-				if (auto* row = FormRow(a_state, SituationRules::Kind::kSpell)) {
+				if (auto* row = RowToAddTo(a_state, SituationRules::Kind::kSpell)) {
 					for (auto& spell : spells) {
 						row->spells.push_back(std::move(spell));
 					}
 					form.neverWornStale = true;
 					ScheduleAutosave(a_state);
 				}
+			}
+			if (form.formNewKind && !ImGui::IsPopupOpen(kAddPlacePopup) && !ImGui::IsPopupOpen(kAddSpellPopup)) {
+				form.formNewKind.reset();
 			}
 		}
 

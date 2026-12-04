@@ -60,7 +60,9 @@ polled.
   condition, so a follower taken on or dismissed is judged again at their next attach or 3D
   load (§5); a follower assigned by hand fits no group.
 - A form whose plugin is not loaded stays in the file and never holds, as a situation's.
-- A group with no row fits no one. A group for everyone holds `Sex is any of male, female`.
+- A row with nothing selected (Sex with no value, Faction or Race with no form) is left out
+  (`GroupRules::NothingSelected`); a group with no other row fits no one. A group for everyone
+  holds `Sex is any of male, female`.
 - Evaluation takes the sex, the race, the level and a faction predicate as plain values, so the
   tests need no engine (`test/GroupRulesTests.cpp`).
 
@@ -328,8 +330,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   outfit; the Dress page's popup and write, on the selected group), then Dress and Set
   Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
   a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
-  back). Under both columns `New Group...` (a name, as the New situation popup) and Exit
-  centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
+  back). Under both columns `New Group...` (a name, as the New situation popup; the new group
+  is selected, `OutfitList::createdGroup`) and Exit centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same
@@ -345,13 +347,21 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   reserved); selecting another group, leaving the page or opening a popup then gives the group
   its own name back, with no message, and saves the rest. After a refused or failed write the edits stay
   with the reason shown; selecting or leaving again gives them up.
-- **Group editor** (`src/GroupEditor.cpp`), the right column: the name and the conditions, in
+- **Group editor** (`src/GroupEditor.cpp`), the right column: the name, `Applies` over the
+  conditions as edited in one sentence, a clause per row in order joined as a situation's Applies
+  line (`In Guards or Stormcloaks, not in Thalmor, female, Nord or Imperial, level 10 to 30.`;
+  `level 10 or higher`, negated `below level 10`; the forms by the names the boxes show), plain
+  text with no links, a row with nothing selected `Faction (nothing selected)` greyed after a
+  warning mark, `-` with no row; then the conditions, in
   the condition editor's look (a box per row; `The NPC is in` / `is not in` / `is in any of` /
   `is in none of` for a faction, `is` / `is not` / `is any of` / `is none of` for Sex and
   Race, `The level is between` / `not between` with two dropdowns, 1 to 100, the second with
   `Max` (no maximum) first, a bound chosen past the other taking it along; forms with ×,
   `Add Faction...` / `Add Race...`; `Add Condition...`, Sex, Race and Level greyed once
-  held), the conditions in an area that scrolls to keep the window's height. A
+  held; Faction or Race opens its picker instead, and its row joins last on the picker's Add,
+  with the forms ticked, nothing joining when it closes without Add, `GroupForm::pickerNewKind`;
+  a row with nothing selected has the situations' warning mark after its heading), the
+  conditions in an area that scrolls to keep the window's height. A
   name taken or reserved turns the field red as it is typed, with the reason under it; the
   group's own name always stays. Under the conditions, `Dress` and `Set Situations`, each
   with its icon: the window's target becomes the group (docs/target-switching.md §4) and the

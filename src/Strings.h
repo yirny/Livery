@@ -527,6 +527,7 @@
 	X(kAppliesEnd, ".")                                                                                                                                                                                              \
 	X(kNeverApplies, "-")                                                                                                                                                                                            \
 	X(kNothingSelected, "{0} (nothing selected)")                                                                                                                                                                    \
+	X(kNothingSelectedTip, "Nothing is selected, so this condition is ignored.")                                                                                                                                     \
 	X(kTimeAm, "{0} AM")                                                                                                                                                                                             \
 	X(kTimeAmMinutes, "{0}:{1} AM")                                                                                                                                                                                  \
 	X(kTimePm, "{0} PM")                                                                                                                                                                                             \
@@ -546,8 +547,9 @@
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
 // Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'
-// order (GroupTable::kPresetNames), each in English its key; the group editor's buttons, conditions
-// and its pickers; the shipped factions' labels (GroupFactions::kShipped).
+// order (GroupTable::kPresetNames), each in English its key; the group editor's buttons, conditions,
+// the clauses of its Applies line and its pickers; the shipped factions' labels
+// (GroupFactions::kShipped).
 #define LIVERY_STRINGS_GROUPS(X)                                                                                                                                               \
 	X(kGroupsSubtitle, "NPCs that match a group wear its outfits.")                                                                                                            \
 	X(kGroupList, "Group List")                                                                                                                                                \
@@ -594,6 +596,18 @@
 	X(kValueMale, "Male")                                                                                                                                                      \
 	X(kValueFemale, "Female")                                                                                                                                                  \
 	X(kLevelNoMax, "Max")                                                                                                                                                      \
+	X(kGroupClauseFaction, "in {0}")                                                                                                                                           \
+	X(kGroupClauseNotFaction, "not in {0}")                                                                                                                                    \
+	X(kGroupClauseSex, "{0}")                                                                                                                                                  \
+	X(kGroupClauseNotSex, "not {0}")                                                                                                                                           \
+	X(kPhraseMale, "male")                                                                                                                                                     \
+	X(kPhraseFemale, "female")                                                                                                                                                 \
+	X(kGroupClauseRace, "{0}")                                                                                                                                                 \
+	X(kGroupClauseNotRace, "not {0}")                                                                                                                                          \
+	X(kGroupClauseLevel, "level {0} to {1}")                                                                                                                                   \
+	X(kGroupClauseLevelUp, "level {0} or higher")                                                                                                                              \
+	X(kGroupClauseNotLevel, "not level {0} to {1}")                                                                                                                            \
+	X(kGroupClauseNotLevelUp, "below level {0}")                                                                                                                               \
 	X(kAddFaction, "Add Faction...")                                                                                                                                           \
 	X(kAddRace, "Add Race...")                                                                                                                                                 \
 	X(kRemoveThisFaction, "Remove this faction.")                                                                                                                              \

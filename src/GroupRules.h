@@ -22,9 +22,9 @@
 // stay English.
 //
 // A group fits an NPC while every row holds; a row holds while any of its values does (a Level row
-// while the NPC's level is in its range), `negated` inverts it, and a row with nothing selected
-// never holds. A group with no row fits no one. Faction rows may repeat; Sex, Race and Level once
-// each.
+// while the NPC's level is in its range), `negated` inverts it, and a row with nothing selected is
+// left out. A group with no other row fits no one. Faction rows may repeat; Sex, Race and Level
+// once each.
 namespace GroupRules
 {
 	enum class Kind : std::uint8_t
@@ -81,7 +81,7 @@ namespace GroupRules
 	};
 
 	// Whether the row has nothing to hold by: Sex with no value ticked, Faction or Race with no
-	// form. A Level row always has its range.
+	// form; Fits leaves it out. A Level row always has its range.
 	inline bool NothingSelected(const Row& a_row)
 	{
 		if (a_row.kind == Kind::kLevel) {
@@ -92,7 +92,7 @@ namespace GroupRules
 
 	// Whether the row holds for an NPC who is female or not (`a_female`), of race `a_race` (a
 	// FormID) and level `a_level`, in the factions `a_inFaction(formID)` accepts. A form not loaded
-	// matches no one.
+	// matches no one; a row with nothing selected holds for no one.
 	template <class InFaction>
 	bool RowHolds(const Row& a_row, bool a_female, std::uint32_t a_race, std::uint16_t a_level, InFaction&& a_inFaction)
 	{
@@ -117,12 +117,22 @@ namespace GroupRules
 		return any != a_row.negated;
 	}
 
-	// Whether a group with these rows fits the NPC (RowHolds): every row holds; no row fits no one.
+	// Whether a group with these rows fits the NPC (RowHolds): every row with something selected
+	// holds (NothingSelected); with no such row it fits no one.
 	template <class InFaction>
 	bool Fits(const std::vector<Row>& a_rows, bool a_female, std::uint32_t a_race, std::uint16_t a_level, InFaction&& a_inFaction)
 	{
-		return !a_rows.empty() &&
-		       std::ranges::all_of(a_rows, [&](const Row& a_row) { return RowHolds(a_row, a_female, a_race, a_level, a_inFaction); });
+		bool ruled = false;
+		for (const auto& row : a_rows) {
+			if (NothingSelected(row)) {
+				continue;
+			}
+			if (!RowHolds(row, a_female, a_race, a_level, a_inFaction)) {
+				return false;
+			}
+			ruled = true;
+		}
+		return ruled;
 	}
 
 	// --- groups.json ------------------------------------------------------------

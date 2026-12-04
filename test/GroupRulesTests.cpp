@@ -76,12 +76,16 @@ TEST_CASE("A row holds while any of its values does, and not turns it around", "
 	CHECK_FALSE(GroupRules::Fits({ Sex(GroupRules::kMale) }, true, kNord, kGuardLevel, InWhiterunGuards));
 }
 
-TEST_CASE("A row with nothing selected never holds, even turned around", "[groups]")
+TEST_CASE("A row with nothing selected is left out, and with only such rows a group fits no one", "[groups]")
 {
 	CHECK_FALSE(FitsMaleNordGuard({ Row{ .kind = Kind::kFaction } }));
 	CHECK_FALSE(FitsMaleNordGuard({ Row{ .kind = Kind::kFaction, .negated = true } }));
 	CHECK_FALSE(FitsMaleNordGuard({ Sex(0, true) }));
-	CHECK_FALSE(FitsMaleNordGuard({ Row{ .kind = Kind::kRace, .negated = true } }));
+	CHECK_FALSE(FitsMaleNordGuard({ Row{ .kind = Kind::kRace, .negated = true }, Sex(0) }));
+	CHECK(FitsMaleNordGuard({ Row{ .kind = Kind::kFaction }, Factions({ kGuards }) }));
+	CHECK(FitsMaleNordGuard({ Sex(0), Factions({ kGuards }), Row{ .kind = Kind::kRace, .negated = true } }));
+	CHECK_FALSE(FitsMaleNordGuard({ Row{ .kind = Kind::kFaction }, Factions({ kBandits }) }));
+	CHECK_FALSE(GroupRules::RowHolds(Row{ .kind = Kind::kFaction, .negated = true }, false, kNord, kGuardLevel, InWhiterunGuards));
 }
 
 TEST_CASE("A form whose plugin is not loaded matches no one", "[groups]")

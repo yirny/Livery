@@ -2786,14 +2786,18 @@ namespace
 		request.groupRestoreChanges = GroupRestoreChanges();
 		request.groupFactions = GroupFactionChoices(actor);
 		request.groupRaces = GroupRaceChoices();
+		// A new group at the bottom of the list. The window selects it.
 		request.onGroupCreate = [actorID, armors](const std::string& name) {
-			if (const auto error = GroupStore::Create(name)) {
+			std::string created;
+			if (const auto error = GroupStore::Create(name, created)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
 			GroupMembers::OnGroupsChanged();
 			Notify(Strings::Format(Strings::Text::kHudCreatedGroup, name));
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+			auto list = CurrentOutfitList(actorID, armors);
+			list.createdGroup = std::move(created);
+			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// The source's conditions and rows under a new name, right after it: the copy takes the
 		// source's members, in the same outfits (GroupMembers::OnGroupsChanged). The window selects it.

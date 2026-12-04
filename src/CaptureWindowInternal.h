@@ -303,8 +303,10 @@ namespace CaptureWindow::Internal
 		std::optional<OutfitPayload> heldDrop;
 		std::size_t                  heldDropIndex = 0;
 		// The Place or Spell row the Add place or Add spell popup adds to: index into the selected
-		// entry's rules.rows.
-		int formRow = -1;
+		// entry's rules.rows; or, with `formNewKind`, the kind Add Condition... chose, whose row the
+		// popup's Add puts last, with what it adds (nothing while it is not open).
+		int                                 formRow = -1;
+		std::optional<SituationRules::Kind> formNewKind;
 		// The Edit situation popup: the width of a column of the page and the gap between two,
 		// last drawn, which its columns take; the condition clicked in its Applies text
 		// (index into the selected entry's rules.rows; -1 for none), lit from `editorFocusFrom`
@@ -394,10 +396,12 @@ namespace CaptureWindow::Internal
 		std::optional<std::string> selectAfterSave;
 		bool                       duplicateAfterSave = false;  // the selected group is duplicated once the running save took
 		// The Add faction or Add race popup: the condition it adds to (index into
-		// `conditions`; -1 for none), its picker, the entries it lists (indices into
-		// request.groupFactions or groupRaces, the ones offered) and those ticked, in the order
-		// they were ticked.
-		int                      pickerRow = -1;
+		// `conditions`; -1 for none), or with `pickerNewKind` the kind Add Condition... chose,
+		// whose condition the popup's Add puts last with the choices ticked (nothing while it is
+		// not open); its picker, the entries it lists (indices into request.groupFactions or
+		// groupRaces, the ones offered) and those ticked, in the order they were ticked.
+		int                             pickerRow = -1;
+		std::optional<GroupRules::Kind> pickerNewKind;
 		FormPickerState          picker;
 		std::vector<std::size_t> pickerEntries;
 		std::vector<std::size_t> picks;

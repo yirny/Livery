@@ -214,7 +214,7 @@ outfit for Town any more`.
   Hovering the star or the name shows a tooltip (`SituationHeadingLook::nameHovered`): for an
   outranked situation `Met now, but #{Situation} takes priority.` naming the one worn, with its
   star, then a blank line; then the situation's `Applies` text (§5's, each condition met now in
-  the `Positive` colour, one with nothing selected greyed, asked for the hovered situation as the
+  the `Positive` colour, one with nothing selected greyed after a warning mark, asked for the hovered situation as the
   popup asks for its own; the Default's words without its star). The never-worn mark's tooltip
   (docs/custom-situations.md §7) ends with the same `Applies` text after a blank line.
 - Click areas: from the chevron (with its padding) to the die (to Edit with no die), rule

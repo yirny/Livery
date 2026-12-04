@@ -553,7 +553,7 @@ namespace CaptureWindow
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
 		// onGroupDuplicate with the group Duplicate was pressed on and the copy's name (its
-		// conditions and rows, right after it; OutfitList::createdGroup names it),
+		// conditions and rows, right after it); OutfitList::createdGroup names the new group,
 		// onGroupsSave with the page's edits, shortly after the last one, as another group is
 		// selected or as the page is left: the selected group as its editor left it (`edit`;
 		// nullopt when it is as written) and the keys of `groups` in the order the user dragged
@@ -661,7 +661,8 @@ namespace CaptureWindow
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;
-		// After onGroupDuplicate: the copy's key, which the Groups page then selects; "" otherwise.
+		// After onGroupCreate or onGroupDuplicate: the new group's key, which the Groups page then
+		// selects; "" otherwise.
 		std::string createdGroup;
 		// The target's name (Request::actorName) when a group target was renamed since, on the
 		// Groups page or by Restore Presets; "" leaves it as it is.

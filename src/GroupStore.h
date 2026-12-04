@@ -58,8 +58,9 @@ namespace GroupStore
 		std::optional<std::vector<GroupRules::Row>> conditions;
 	};
 
-	// A user's group at the bottom of the list, named `a_name`, with no conditions and no outfit.
-	std::optional<std::string> Create(const std::string& a_name);
+	// A user's group at the bottom of the list, named `a_name`, with no conditions and no outfit;
+	// `a_created` gets its key.
+	std::optional<std::string> Create(const std::string& a_name, std::string& a_created);
 
 	// A user's group right after group `a_source`, named `a_name`, with its conditions and its rows
 	// (GroupTable::Duplicate); `a_created` gets its key.
