@@ -48,7 +48,7 @@ The fifth tab (a chest: a box with a domed lid), between Situations and Appearan
 `offersChests`. Its heading's subtitle: `Items in a chest can be loaded on the Dress page.`
 Under `Select a chest to open` the page lists the chests by name over a count line, each after
 the chest icon in the text colour, at the list's left edge (`Theme::Grip::kFlush`: Modern keeps
-its padding); a click opens the editor on that chest. `Create New Collection...` (the chest icon before its label) opens the `New chest` popup: a name field (`Chest Name` on
+its padding); a click opens the editor on that chest. `Create New Collection...` (the chest icon before its label) opens the `New chest` popup: a name field (`Collection Name` on
 hover), `Create` (Enter) and `Cancel` (Escape); Create hands the name to `onChestCreate`, which
 adds an empty chest, and the list shows it. Create is greyed with no name (`kNeedName`) or one
 another chest has (ASCII case ignored): the field turns red as it is typed, `A chest named "X"
@@ -98,7 +98,7 @@ as a link at the row's right end, as the Wardrobe page's:
 ### Using a chest when dressing
 
 - The Dress page's and the Edit page's count line end in `Add from Wardrobe...`; while
-  `offersChests`, `Add from Collection...` (greyed with `No chests yet.`) is right-aligned on the
+  `offersChests`, `Add from Collection...` (greyed with `No collections yet.`) is right-aligned on the
   line below it (`Theme::LinkLine::kNext`, 4px further apart). Each link has its icon before
   the last word, `[+] Add from <icon> Wardrobe...` (`Theme::LabelLink`'s `icon` and `afterIcon`):
   the Wardrobe tab's wardrobe, the chest. On the Dress page both are hidden for the

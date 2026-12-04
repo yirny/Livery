@@ -120,8 +120,8 @@
 | kAddFrom | 件数行の下のリンクの先頭語（Dress ページ・チェスト編集ページ） | Add from | 追加: | 断片。直後にアイコンと kAddFromWardrobe / kAddFromChest が続き「Add from [icon] Wardrobe...」の 1 行になる |
 | kAddFromWardrobe | ↑のリンク本体（Load ページへ） | Wardrobe... | ワードローブ... | 断片（kAddFrom の後）。末尾 ... |
 | kAddFromChest | ↑のリンク本体（チェスト選択へ） | Chest... | チェスト... | 断片（kAddFrom の後）。末尾 ... |
-| kAddFromWardrobeTip | Dress ページの Wardrobe... リンクのツールチップ | Choose an outfit from the Wardrobe and add its items to the list. | ワードローブから衣装を選び、そのアイテムをリストに追加します。 |  |
-| kAddFromChestTip | Dress ページの Chest... リンクのツールチップ | Add a chest's items to the list. | チェストのアイテムをリストに追加します。 |  |
+| kAddFromWardrobeTip | Dress ページの Wardrobe... リンクのツールチップ | Add items from an outfit in the Wardrobe. | ワードローブの衣装からアイテムを追加します。 |  |
+| kAddFromChestTip | Dress ページの Chest... リンクのツールチップ | Add items from a collection. | コレクションからアイテムを追加します。 |  |
 | kAddToChestFromWardrobeTip | チェスト編集ページの Wardrobe... リンクのツールチップ | Choose an outfit from the Wardrobe and put its items in the chest. | ワードローブから衣装を選び、そのアイテムをチェストに入れます。 |  |
 | kAddToChestFromChestTip | チェスト編集ページの Chest... リンクのツールチップ | Put another chest's items in this chest. | 別のチェストのアイテムをこのチェストに入れます。 | 「another」= 編集中以外のチェスト |
 

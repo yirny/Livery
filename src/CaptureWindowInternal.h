@@ -402,9 +402,9 @@ namespace CaptureWindow::Internal
 		// groupRaces, the ones offered) and those ticked, in the order they were ticked.
 		int                             pickerRow = -1;
 		std::optional<GroupRules::Kind> pickerNewKind;
-		FormPickerState          picker;
-		std::vector<std::size_t> pickerEntries;
-		std::vector<std::size_t> picks;
+		FormPickerState                 picker;
+		std::vector<std::size_t>        pickerEntries;
+		std::vector<std::size_t>        picks;
 	};
 
 	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
