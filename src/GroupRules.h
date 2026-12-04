@@ -23,8 +23,8 @@
 //
 // A group fits an NPC while every row holds; a row holds while any of its values does (a Level row
 // while the NPC's level is in its range), `negated` inverts it, and a row with nothing selected is
-// left out. A group with no other row fits no one. Faction rows may repeat; Sex, Race and Level
-// once each.
+// left out. A group with no other row fits no one (FitsNoOne). Faction rows may repeat; Sex, Race
+// and Level once each.
 namespace GroupRules
 {
 	enum class Kind : std::uint8_t
@@ -117,22 +117,22 @@ namespace GroupRules
 		return any != a_row.negated;
 	}
 
+	// A group that fits no one: no row with something selected (NothingSelected). The Groups
+	// page says so as it says a group has no conditions.
+	inline bool FitsNoOne(const std::vector<Row>& a_rows)
+	{
+		return std::ranges::all_of(a_rows, NothingSelected);
+	}
+
 	// Whether a group with these rows fits the NPC (RowHolds): every row with something selected
-	// holds (NothingSelected); with no such row it fits no one.
+	// holds; never while it fits no one (FitsNoOne).
 	template <class InFaction>
 	bool Fits(const std::vector<Row>& a_rows, bool a_female, std::uint32_t a_race, std::uint16_t a_level, InFaction&& a_inFaction)
 	{
-		bool ruled = false;
-		for (const auto& row : a_rows) {
-			if (NothingSelected(row)) {
-				continue;
-			}
-			if (!RowHolds(row, a_female, a_race, a_level, a_inFaction)) {
-				return false;
-			}
-			ruled = true;
+		if (FitsNoOne(a_rows)) {
+			return false;
 		}
-		return ruled;
+		return std::ranges::all_of(a_rows, [&](const Row& a_row) { return NothingSelected(a_row) || RowHolds(a_row, a_female, a_race, a_level, a_inFaction); });
 	}
 
 	// --- groups.json ------------------------------------------------------------

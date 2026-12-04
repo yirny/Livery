@@ -1051,14 +1051,14 @@ namespace
 	bool g_groupsOffered = false;
 
 	// Why group `a_entry` dresses no one, as the Groups page's note, or "": no outfit, no
-	// condition (it fits no one), or a hostile faction while the hostile setting is off
-	// (docs/npc-groups.md §5, §7).
+	// condition with something selected (GroupRules::FitsNoOne), or a hostile faction while the
+	// hostile setting is off (docs/npc-groups.md §5, §7).
 	std::string UnableNote(const GroupTable::Table& table, const GroupTable::Entry& a_entry, bool hostileAllowed)
 	{
 		if (!GroupTable::HasOutfit(table, a_entry.key)) {
 			return Strings::Get(Strings::Text::kGroupNoOutfit);
 		}
-		if (a_entry.conditions.empty()) {
+		if (GroupRules::FitsNoOne(a_entry.conditions)) {
 			return Strings::Get(Strings::Text::kGroupNoConditions);
 		}
 		if (!hostileAllowed && GroupTable::HoldsHostile(a_entry)) {

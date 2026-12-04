@@ -61,7 +61,7 @@ polled.
   load (§5); a follower assigned by hand fits no group.
 - A form whose plugin is not loaded stays in the file and never holds, as a situation's.
 - A row with nothing selected (Sex with no value, Faction or Race with no form) is left out
-  (`GroupRules::NothingSelected`); a group with no other row fits no one. A group for everyone
+  (`GroupRules::NothingSelected`); a group with no other row fits no one (`GroupRules::FitsNoOne`). A group for everyone
   holds `Sex is any of male, female`.
 - Evaluation takes the sex, the race, the level and a faction predicate as plain values, so the
   tests need no engine (`test/GroupRulesTests.cpp`).
@@ -336,8 +336,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same
   outfits. The copy is selected. A
-  group that cannot dress says why at its row's right end, greyed (no outfit, no condition,
-  hostile setting off). The handlers write first, then judge the NPCs again
+  group that cannot dress says why at its row's right end, greyed (no outfit, no condition
+  with something selected (`GroupRules::FitsNoOne`), hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
 - **Save**: the order and the selected group's name and conditions are saved as they are
   edited, in one write (`Request::onGroupsSave`, `GroupStore::Apply`): `kAutosaveDelay` after
