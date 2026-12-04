@@ -515,6 +515,42 @@ TEST_CASE("Serialize writes version 3 only while a situation unequips weapons, a
 	CHECK(SituationTable::Serialize(table).find("\"version\": 2") != std::string::npos);
 }
 
+TEST_CASE("A file written before preset revision 2 gives Cold its Outdoors row, once", "[situations]")
+{
+	const auto withCold = [](const char* a_header, const char* a_conditions) {
+		return std::format(R"({{ {}, "situations": [ {{ "key": "Cold", "name": "Cold", "conditions": [ {} ] }} ] }})", a_header, a_conditions);
+	};
+	constexpr auto        kRevision1Cold = R"({ "kind": "weather", "values": ["snow", "freezingRegion"] })";
+	SituationTable::Table table;
+
+	// Revision 1's conditions alone, in version 2 or 3: Cold as installed now.
+	for (const char* header : { R"("version": 2, "nextKey": 1)", R"("version": 3, "nextKey": 1)" }) {
+		REQUIRE_FALSE(SituationTable::Parse(withCold(header, kRevision1Cold), table));
+		CHECK(At(table, Situation::kCold).rules == SituationTable::PresetRules(Situation::kCold));
+		CHECK(SituationTable::RestoreChanges(table).empty());
+	}
+	// A Cold the user changed stays.
+	REQUIRE_FALSE(SituationTable::Parse(withCold(R"("version": 2, "nextKey": 1)", R"({ "kind": "weather", "values": ["snow"] })"), table));
+	CHECK(At(table, Situation::kCold).rules.rows.size() == 1);
+	// Written at revision 2, the same row stays alone: the user removed the Outdoors row.
+	REQUIRE_FALSE(SituationTable::Parse(withCold(R"("version": 2, "nextKey": 1, "presetRevision": 2)", kRevision1Cold), table));
+	CHECK(At(table, Situation::kCold).rules.rows.size() == 1);
+	// A revision that is not a number from 1 makes the whole file unusable.
+	CHECK(SituationTable::Parse(withCold(R"("version": 2, "nextKey": 1, "presetRevision": "2")", kRevision1Cold), table));
+	CHECK(SituationTable::Parse(withCold(R"("version": 2, "nextKey": 1, "presetRevision": 0)", kRevision1Cold), table));
+
+	// Versions 2 and 3 are written with this revision, so the row removed stays off; version 1
+	// has no conditions and no revision.
+	CHECK(SituationTable::Serialize(SituationTable::Presets()).find("presetRevision") == std::string::npos);
+	table = SituationTable::Presets();
+	At(table, Situation::kCold).rules.rows.pop_back();
+	const auto text = SituationTable::Serialize(table);
+	CHECK(text.find("\"presetRevision\": 2") != std::string::npos);
+	SituationTable::Table read;
+	REQUIRE_FALSE(SituationTable::Parse(text, read));
+	CHECK(read == table);
+}
+
 TEST_CASE("Parse reads version 2's user's situations after the presets, in the file's order", "[situations]")
 {
 	SituationTable::Table table;

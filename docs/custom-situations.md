@@ -89,9 +89,10 @@ Notes:
   2026-11-18): rain no longer counts, and a freezing region follows Survival Mode's classes
   instead of the sky region's snow. Its Outdoors row (decided 2026-12-05) keeps it outdoors
   now that snow holds indoors too, and its ice caves count as outdoors. A situations.json of
-  version 2 keeps the conditions it holds, so a Cold saved before keeps its one row until
-  the user adds the row or restores the presets. Town and Cold by weather, verified through
-  the fixed rules, are checked again through the model (§10).
+  version 2 or 3 written before it (no `presetRevision`, §6) whose Cold has the one row as
+  installed then gains the row as it is read; a Cold with other conditions keeps them. Town
+  and Cold by weather, verified through the fixed rules, are checked again through the model
+  (§10).
 - Wading keeps its hysteresis in a per-actor list of those last told in water
   (`g_inWater`, changed only as someone goes in or out). Swimming needs none: the flag is the
   engine's. The list counts swimming as in water, so one who swims back to the shallows wades
@@ -198,13 +199,19 @@ situations winning over the presets, as they did then. A preset entry without `c
 keeps its installed rules. While a situation the file keeps has `Unequip weapons` on
 (docs/design.md §7 Switching), it is written as version 3: version 2 with `"unequipWeapons"`
 on every entry after `applyInCombat`. A Livery that reads only up to version 2 refuses it, so
-it never writes the flag away; with every flag off the file is version 2 again. Shape
-(version 2):
+it never writes the flag away; with every flag off the file is version 2 again. Versions 2
+and 3 carry `presetRevision` (`SituationTable::kPresetRevision`, now 2), the presets' rules
+the file was written against; a file without it was written against revision 1 (Livery 1.2.0
+and before). As such a file is read (`Detail::UpdatePresetRules`), a preset whose conditions
+are still revision 1's as installed takes the next revision's: Cold's one Weather row gains
+Outdoors (§3). Only in the table: the next write keeps it, with the revision, so a row the
+user removes after that stays off. A newer revision is read as this one. Shape (version 2):
 
 ```json
 {
   "version": 2,
   "nextKey": 3,
+  "presetRevision": 2,
   "situations": [
     {
       "key": "Town",
@@ -220,7 +227,7 @@ it never writes the flag away; with every flag off the file is version 2 again. 
       "name": "Cold",
       "removed": true,
       "applyInCombat": false,
-      "conditions": [{ "kind": "weather", "not": false, "values": ["snow", "freezingRegion"] }]
+      "conditions": [{ "kind": "weather", "not": false, "values": ["snow", "freezingRegion"] }, { "kind": "indoors", "not": true }]
     },
     { "key": "Sleep", "name": "Sleep", "removed": false, "applyInCombat": false, "conditions": [{ "kind": "state", "not": false, "values": ["sleeping"] }] },
     {
