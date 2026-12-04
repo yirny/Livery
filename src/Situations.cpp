@@ -152,6 +152,14 @@ namespace
 		return a_id != 0 && std::ranges::find(a_ids, a_id) != a_ids.end();
 	}
 
+	// Survival Mode's ice caves, by the location (not its parents) or the cell: Freezing for
+	// Weather, outdoors for the Indoors / Outdoors kind (docs/custom-situations.md §3).
+	bool IsIceCave(RE::FormID a_cell, RE::FormID a_location)
+	{
+		const auto& forms = Forms();
+		return Listed(forms.iceCaveLocations, a_location) || Listed(forms.iceCaveCells, a_cell);
+	}
+
 	// What RegionClimate reads of a place, all but its height.
 	struct ClimatePlace
 	{
@@ -173,7 +181,7 @@ namespace
 			place.setting = Setting::kOtherworld;
 		} else if (a_cell.IsExteriorCell() && !Listed(forms.interiorWorlds, worldID)) {
 			place.setting = Setting::kOutdoors;
-		} else if (Listed(forms.iceCaveLocations, place.location) || Listed(forms.iceCaveCells, place.cell)) {
+		} else if (IsIceCave(place.cell, place.location)) {
 			place.setting = Setting::kIceCave;
 		}
 		auto* list = place.setting == Setting::kOutdoors ? a_cell.GetRegionList(false) : nullptr;  // not const: the library's const walk does not compile
@@ -474,22 +482,25 @@ namespace
 		return location && HasLocationType(*location, a_values);
 	}
 
-	// Whether the actor's cell is an interior, with or without a location.
+	// Whether the actor's cell is an interior, with or without a location, other than an ice cave
+	// (IsIceCave), which counts as outdoors.
 	bool IsIndoors(Facts& a_facts)
 	{
 		const auto* cell = a_facts.Cell();
-		return cell && cell->IsInteriorCell();
+		if (!cell || !cell->IsInteriorCell()) {
+			return false;
+		}
+		const auto* location = a_facts.Location();
+		return !IsIceCave(cell->GetFormID(), location ? location->GetFormID() : 0);
 	}
 
 	// Weather's values (SituationRules) that hold now around the player (Climate): Rain and Snow
-	// by the sky while they are in an exterior cell, a region by the climate where they stand.
+	// by the sky wherever they are, indoors too, a region by the climate where they stand.
 	bool HasWeather(std::uint32_t a_values, Facts& a_player)
 	{
 		using Flag = RE::TESWeather::WeatherDataFlag;
 		using Climate = RegionClimate::Climate;
-		const auto* cell = a_player.Cell();
-		if (cell && cell->IsExteriorCell() &&
-			(((a_values & SituationRules::kRain) && WeatherHas(Flag::kRainy)) || ((a_values & SituationRules::kSnow) && WeatherHas(Flag::kSnow)))) {
+		if (((a_values & SituationRules::kRain) && WeatherHas(Flag::kRainy)) || ((a_values & SituationRules::kSnow) && WeatherHas(Flag::kSnow))) {
 			return true;
 		}
 		if ((a_values & (SituationRules::kWarmRegion | SituationRules::kCoolRegion | SituationRules::kFreezingRegion)) == 0) {

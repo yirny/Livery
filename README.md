@@ -78,7 +78,7 @@ Drag an outfit back to the list to clear it. Situational outfits are saved per c
 - **Castle**: a jarl's palace or keep.
 - **Home**: a house.
 - **Sleep**: going to bed, in it or getting up.
-- **Cold**: in snow, or anywhere in a freezing region: snowy lands, high mountains, the northern coast and ice caves.
+- **Cold**: outdoors in snow or a freezing region (snowy lands, high mountains, the northern coast), and in ice caves.
 
 The **Default** outfit is worn where no situation applies, and in every fight. A castle or home without an outfit of its own uses the Town one. With **Random Outfit** on, a situation picks one of its outfits each time it begins; click the die beside the situation worn now to pick again at once. In a situation's **Edit** window, **Selection Chances** lists how likely each outfit is to be picked; click one to set its weight: 200 is picked twice as often as 100, 0 never. **Edit** on a situation's heading renames or removes it; **Restore Presets** brings the presets back as installed.
 
@@ -94,7 +94,7 @@ A condition reads the NPC, or you when you pick **Player** instead of their name
 
 - **State**: in combat, weapon drawn, wading, swimming or sleeping.
 - **Location type**: a town, castle, inn, player home or dungeon.
-- **Indoors / Outdoors**.
+- **Indoors / Outdoors**: ice caves count as outdoors.
 - **Specific Location**: locations you choose, such as Whiterun or Bleak Falls Barrow. **This Cell**, **This Location** and **Parent Location** add where you stand.
 - **Weather**: rain, snow, or the climate of the region (warm, cool or freezing), read around you.
 - **Time of day**: a range of game time, such as 8 PM to 6 AM.
