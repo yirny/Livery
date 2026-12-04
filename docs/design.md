@@ -807,7 +807,8 @@ The conditions of the user's situations are in docs/custom-situations.md §3.
 
 ### Switching
 
-A thread (`std::jthread`, no hook) queues one SKSE task per second, and none while nobody
+A thread (`std::jthread`, no hook) queues one SKSE task per second, every 0.25 s while the
+last task left someone's turn to a later one (here or for the groups), and none while nobody
 has a situation outfit or waits for a dressing and no NPC waits for the groups
 (`Assignments::AnyWatched`, `GroupMembers::AnyWaiting`). The task does nothing
 while the game is paused, the loading menu or the dialogue menu is up (a conversation does
@@ -817,9 +818,12 @@ outfit, or still wearing one whose row a Remove cleared (a layer the Default had
 ActorTypeNPC keyword: werewolf, Vampire Lord; a vampire's race is not playable but has it; the transformation takes the gear off and puts it back
 on), it evaluates the situations and, when they differ from the last poll's, calls `Assignments::WearFor`, which redresses only when the resolved
 rows or the base or layer they wear differ from those worn (`worn`, `wornOutfit`, `layerRow`,
-`layer` in the record). One redress per poll: when the
-weather turns for everyone, the others follow at the next polls. The poll redresses an
-actor at most once in 3 seconds; a change it holds back is not marked seen, so it is
+`layer` in the record). One dressing per poll, the groups' (`GroupMembers::Resume`) first:
+when the weather turns for everyone, those due are taken in `Situations::DressPriority`'s order
+(on screen, by the world camera's view frustum with walls not counted and the player always
+counted, before the others; nearer the player first), and the others follow at the next
+polls. The poll redresses an
+actor at most once in 2 seconds; a change it holds back is not marked seen, so it is
 evaluated again at a later poll. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
 again until the situations change. A situation with `Unequip weapons` on

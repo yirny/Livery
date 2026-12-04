@@ -257,6 +257,12 @@ namespace Situations
 	// Contract: game thread.
 	bool IsPlayerInBeastForm(RE::Actor& a_actor);
 
+	// The order the poll and the NPC groups dress those waiting in, as a key sorted ascending:
+	// those on screen (the world camera's view frustum; walls hide nobody) before the others,
+	// each nearer the player first (squared distance, game units).
+	// Contract: game thread.
+	std::pair<bool, float> DressPriority(const RE::Actor& a_actor);
+
 	// The poll that keeps assigned actors dressed for their situations: Start at
 	// kPostLoadGame and kNewGame, Stop at kPreLoadGame.
 	void Start();

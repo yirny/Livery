@@ -172,7 +172,8 @@ What a row reads of the actor (the location, in water) is read once per evaluati
 list of forms compares FormIDs resolved as the store reads or saves the rules
 (`PieceFile::FormIDOf`) and kept with them (`SituationRules::FormRef::formID`), so the poll
 compares integers and walks parents (at most 32, against a loop in a mod's data); no name lookups, no allocation,
-no logging. The poll, its one-redress-per-run rule and the 3 s hold are unchanged.
+no logging. The poll, its one-redress-per-run rule and its hold (docs/design.md, Switching)
+are unchanged.
 
 The registry is mutable: `SituationStore::Load` adds the file's user situations at
 `kDataLoaded`, before any co-save load, `SituationStore::Create` and `Duplicate` add one after their write
