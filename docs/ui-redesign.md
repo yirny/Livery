@@ -66,7 +66,7 @@ dressing itself.
   and while it is Slot, on a list without that column.
 - The count line `x of y items selected` sits under the list, ending in `Add from
   Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). `Unequip All` sits at the left
-  end of the line below it (`Add from Chest...`'s, or a line of its own without it), tooltip
+  end of the line below it (`Add from Collection...`'s, or a line of its own without it), tooltip
   `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
   its tick, and nothing else. Live Preview follows them.
 - Buttons: `Update` with the worn outfit's icon (§5; on a group the outfit its preview wears), `Save to Wardrobe...`

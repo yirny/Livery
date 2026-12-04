@@ -1,11 +1,15 @@
 # Chests
 
+The window, the settings page and the player docs call a chest a **collection** (the Collections
+tab, `Enable collections`, `Add from Collection...`, `Dress with Collection...`). This document, the
+code, `chests.json` and `[Window] ItemChests` keep the name chest.
+
 A chest is a named set of items that is never worn: any number of them, several on one body
 slot too, kept so the variants of one armor (a visor open and closed, a wig in each colour, an
 alternate design) can be picked from when dressing someone, without one outfit per variant and
-without the real items in an inventory. Chests are off by default: the `Enable chests` setting
-(`[Window] ItemChests`, SKSE Menu Framework page, General section) adds the Chests tab and the
-`Add from Chest...` link the next time the window opens. `chests.json` is read either way.
+without the real items in an inventory. Chests are off by default: the `Enable collections` setting
+(`[Window] ItemChests`, SKSE Menu Framework page, General section) adds the Collections tab and the
+`Add from Collection...` link the next time the window opens. `chests.json` is read either way.
 
 ## 1. Data
 
@@ -38,13 +42,13 @@ so a chest edit moves indices of that fixed list and never meets a new form. `Re
 `OutfitList::chests` the window takes as it takes the outfits, finding the edited and the
 selected chest again by id.
 
-### Chests tab
+### Collections tab
 
 The fifth tab (a chest: a box with a domed lid), between Situations and Appearance, while
 `offersChests`. Its heading's subtitle: `Items in a chest can be loaded on the Dress page.`
 Under `Select a chest to open` the page lists the chests by name over a count line, each after
 the chest icon in the text colour, at the list's left edge (`Theme::Grip::kFlush`: Modern keeps
-its padding); a click opens the editor on that chest. `Create New Chest...` (the chest icon before its label) opens the `New chest` popup: a name field (`Chest Name` on
+its padding); a click opens the editor on that chest. `Create New Collection...` (the chest icon before its label) opens the `New chest` popup: a name field (`Chest Name` on
 hover), `Create` (Enter) and `Cancel` (Escape); Create hands the name to `onChestCreate`, which
 adds an empty chest, and the list shows it. Create is greyed with no name (`kNeedName`) or one
 another chest has (ASCII case ignored): the field turns red as it is typed, `A chest named "X"
@@ -58,7 +62,7 @@ field once it is entered, by Enter or the field losing focus. A name left empty,
 chest has (ASCII case ignored), gives way to the name as saved; while one another chest has is
 typed, the field is red with the reason under it, as the New chest popup's. Both lists' rows start at the list's left edge
 (`Theme::Grip::kFlush`), level with the group headings. The name field, then two
-columns, `Dress with Chest...` (the Dress tab's bare form before it), `Back`, and `Remove`
+columns, `Dress with Collection...` (the Dress tab's bare form before it), `Back`, and `Remove`
 as a link at the row's right end, as the Wardrobe page's:
 
 - Left, `Items` (the backpack before the label): the items someone carries that are not in the chest, under the Dress
@@ -66,7 +70,7 @@ as a link at the row's right end, as the Wardrobe page's:
   non-playable outfit item (`Piece::npcOnly`, docs/ui-redesign.md) left out; then,
   under `Taken Out of Chest` (the chest icon), the items taken out that nobody carries, listed
   until the page is left. A click puts the item in. Under the list, each on its own line at the
-  column's right end, `Add from Wardrobe...` and `Add from Chest...` (each with its icon before the last word)
+  column's right end, `Add from Wardrobe...` and `Add from Collection...` (each with its icon before the last word)
   open the Load page (`LoadTarget::kChest`) listing the outfits or the other
   chests; its `Add` puts the selection's items in and returns. `No other chests.` greys the
   second link while this is the only chest. Otherwise they show `Choose an outfit from the
@@ -83,8 +87,8 @@ as a link at the row's right end, as the Wardrobe page's:
   stays and shows the error, and leaving again with the error showing drops the edits and
   returns. `Remove` asks (`Remove #{Chest}?`, Remove / Cancel) and hands the chest to
   `onChestRemove`; the editor returns to the Chests page.
-- `Dress with Chest...` leaves as `Back` does (`PendingLeave::loadChest`), but for the Dress
-  page with the chest as written loaded there, as its `Add from Chest...` and `Load` would. Greyed
+- `Dress with Collection...` leaves as `Back` does (`PendingLeave::loadChest`), but for the Dress
+  page with the chest as written loaded there, as its `Add from Collection...` and `Load` would. Greyed
   with `None of its items is loaded.` while the chest as edited has no loaded item, and with
   `Not available while "Dress yourself from inventory only" is on.` while the Dress page hides its links
   (`Request::offersWardrobe` off).
@@ -94,7 +98,7 @@ as a link at the row's right end, as the Wardrobe page's:
 ### Using a chest when dressing
 
 - The Dress page's and the Edit page's count line end in `Add from Wardrobe...`; while
-  `offersChests`, `Add from Chest...` (greyed with `No chests yet.`) is right-aligned on the
+  `offersChests`, `Add from Collection...` (greyed with `No chests yet.`) is right-aligned on the
   line below it (`Theme::LinkLine::kNext`, 4px further apart). Each link has its icon before
   the last word, `[+] Add from <icon> Wardrobe...` (`Theme::LabelLink`'s `icon` and `afterIcon`):
   the Wardrobe tab's wardrobe, the chest. On the Dress page both are hidden for the
@@ -137,13 +141,13 @@ uses), `src/OutfitPages.cpp` (the Load page's chest mode and targets), `src/Capt
 - Build; `dumpbin /exports` shows the three SKSE exports.
 - Log: `No chests.json yet; no chests` on the first start, `Loaded N chest(s) from chests.json`
   after; `ItemChests = 1` once the setting is on.
-- Setting off: the window has four tabs and no `Add from Chest...` link.
-- Setting on: Chests tab; Create New Chest... writes `chests.json` with the empty chest; the editor
+- Setting off: the window has four tabs and no `Add from Collection...` link.
+- Setting on: Collections tab; Create New Collection... writes `chests.json` with the empty chest; the editor
   moves items between the columns and about 0.5 s later they are in the file; Back right after
   an edit saves it with no alert; a name left empty or taken goes back to the saved one; Remove
-  takes the chest out of the file; Dress with Chest... right after an edit saves it and
+  takes the chest out of the file; Dress with Collection... right after an edit saves it and
   shows the Dress page with the chest's items listed unticked under its heading.
-- Dress page: `Add from Chest...` lists the chest's items unticked under their
+- Dress page: `Add from Collection...` lists the chest's items unticked under their
   heading; ticking one unticks the item on its slot and dresses the NPC in it; as the window
   closes it stays on (HUD message).
 - Load a save: nothing changes for anyone (chests are never assigned).

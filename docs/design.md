@@ -97,7 +97,8 @@ every worn armor taken off, step 4 even with no piece on and whatever `UnusedSlo
 locked; they stay in the own-outfit guard's list (`IsDressed`), so the take-offs at a 3D load,
 a menu's close and after the worn-gear pass keep them so (§6). A layer still goes over it, with
 nothing beneath. It never falls back to the Default, and a random row records it as any pick.
-The player has everything taken off once, unlocked. The HUD and the summary line name it
+The player has everything taken off once, unlocked. A dressing that puts Nothing on also
+empties their hands, on any row (§7 Switching). The HUD and the summary line name it
 (`Livery: Lydia now wears Nothing for Home.`, `Wearing Nothing for Home.`), the window's lines in
 the names' colour with no icon.
 
@@ -512,7 +513,7 @@ would have to be kept in step).
   items that are never worn, several on one body slot too, offered when dressing; a chest may
   be empty. The pieces are stored as the library's (`src/PieceFile.h`, shared), with the same
   load and write rules; loaded at `kDataLoaded` after the library, whether or not the
-  `[Window] ItemChests` setting (off by default) shows the window's Chests tab. Never named by
+  `[Window] ItemChests` setting (off by default) shows the window's Collections tab. Never named by
   the co-save.
 - NPC groups (docs/npc-groups.md): two files beside the library (`src/GroupStore.cpp`; the
   format in `src/GroupTable.h`, §4 there): `groups.json`, every group's name, removed flag and
@@ -830,7 +831,10 @@ situation they are in). When the Situations page's save turns the flag on, those
 situation have their hands emptied as the window closes or switches target
 (`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Never while the actor is in
 combat; a fallback to the Default never does, and a dressing that keeps `worn` and a 3D load do
-not. With `[Situations] Enable` off (in game `Enable situations`,
+not. Nothing as the base does the same on any row, the Default included, with no flag: once, when
+a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
+Nothing), the player included; not while they keep wearing it, at a 3D load or in the live
+preview. With `[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no
 row or file changes, and the Situations page stays editable with a line saying situations are
@@ -946,7 +950,7 @@ Checks the design rests on:
 Built and checked in game: the dressing core (§2), the library and the capture window
 (hotkey Shift + V by default), the trade-menu filter (§3), situation outfits for NPCs and
 the player (§7), the window's pages (docs/ui-redesign.md, docs/outfit-management-ui.md,
-docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable chests`
+docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable collections`
 setting, off by default) and the user-defined situations (docs/custom-situations.md: the
 conditions, one order for the presets and the user's, the presets' rules editable, behind the
 `Enable custom situations` setting, off by default) and the NPC groups (docs/npc-groups.md:
