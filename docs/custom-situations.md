@@ -90,7 +90,8 @@ Notes:
   instead of the sky region's snow. Its Outdoors row (decided 2026-12-05) keeps it outdoors
   now that snow holds indoors too, and its ice caves count as outdoors. A situations.json of
   version 2 or 3 written before it (no `presetRevision`, §6) whose Cold has the one row as
-  installed then gains the row as it is read; a Cold with other conditions keeps them. Town
+  installed then gains the row as it is read (checked in game 2026-12-05); a Cold with other
+  conditions keeps them. Town
   and Cold by weather, verified through the fixed rules, are checked again through the model
   (§10).
 - Wading keeps its hysteresis in a per-actor list of those last told in water
