@@ -100,7 +100,7 @@ namespace SituationTable
 		case Situation::kSleep:
 			return { .rows = { { .kind = Kind::kState, .values = SituationRules::kSleeping } } };
 		case Situation::kCold:
-			return { .rows = { { .kind = Kind::kWeather, .values = SituationRules::kSnow | SituationRules::kFreezingRegion } } };
+			return { .rows = { { .kind = Kind::kWeather, .values = SituationRules::kSnow | SituationRules::kFreezingRegion }, { .kind = Kind::kIndoors, .negated = true } } };
 		default:
 			return {};
 		}

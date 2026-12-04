@@ -67,9 +67,9 @@ whose plugin is not loaded never holds. "Verified" means the rule runs in Livery
 |---|---|---|---|---|
 | State (key `state`) | In combat, Weapon drawn, Wading, Swimming, Sleeping (keys `inCombat`, `weaponDrawn`, `wading`, `swimming`, `sleeping`) | In combat = the actor is in combat. Weapon drawn = a weapon, spell or fists drawn, or being put away (`kDrawn`, `kWantToSheathe`, `kSheathing`). Wading = in water by the in-water rule (swimming, or water no lower than 40 units under their feet; once in, out only past 60 units; on a mount swimming only) and not swimming. Swimming = the actor state's swimming flag. The two never hold together: in water at all is both ticked. Sleeping = the sleeping rule of docs/design.md §7 | `Actor::IsInCombat`, `ActorState::IsWeaponDrawn`, `IsSwimming`, `GetWaterHeight`, `GetSitSleepState`, CanSleep furniture | In combat yes (as the first release's rule); the in-water rule by wading yes; the rest not yet |
 | Location type | Town, Castle, Inn, Player home, Dungeon (keys `town`, `castle`, `inn`, `playerHome`, `dungeon`) | their current location's own keywords: Town = `LocTypeCity`, `LocTypeTown`, `LocTypeSettlement`, `LocTypeDwelling`, `LocTypeInn`, `LocTypeHouse` or `LocTypePlayerHouse`, for every actor, Castle = `LocTypeCastle`, Inn = `LocTypeInn`, Player home = `LocTypePlayerHouse`, Dungeon = `LocTypeDungeon` | `BGSLocation::HasKeywordString` | Town yes; Castle, the rest not yet |
-| Indoors / Outdoors (key `indoors`) | none: the row's `not` chooses, off Indoors, on Outdoors | Indoors = their cell is an interior cell, with or without a location; Outdoors = it is not | `TESObjectCELL::IsInteriorCell` | no |
+| Indoors / Outdoors (key `indoors`) | none: the row's `not` chooses, off Indoors, on Outdoors | Indoors = their cell is an interior cell, with or without a location, other than one of Survival Mode's ice caves (Weather's, by their location, not its parents, or cell); Outdoors = it is not | `TESObjectCELL::IsInteriorCell`, `GetCurrentLocation` | no |
 | Place (Specific Location in the editor) | a list of locations and cells | their current location or any of its parents (`parentLoc`), or their cell, is in the list. The open country belongs to no place: most of its cells have no location (Skyrim.esm: 930 of Tamriel's 11,187 exterior cells have one, one of them a hold's), so `GetCurrentLocation` is null there | `GetCurrentLocation`, `GetParentCell` | yes (a home, a city; the open country checked null) |
-| Weather | Rain, Snow, Warm region, Cool region, Freezing region (keys `rain`, `snow`, `warmRegion`, `coolRegion`, `freezingRegion`) | read around the player, whoever wears the situation. Rain = the player is in an exterior cell and the deciding weather has `kRainy`, Snow = `kSnow` (while the sky blends, the last weather decides until the new one is halfway in). A region = the climate of the player's place (`RegionClimate`): outdoors Survival Mode's classes by the cell's regions and the player's height (the conditions of its `Survival_RegionInfoSpell`, in its order: the two mountain areas, warm, cool, then freezing), Windhelm's city region freezing too; a place it does not class (a mod's land) Freezing when a region of its cell has snow weathers for at least 40% of its weather chance, Cool otherwise; indoors (an interior cell, or one of its interior worldspaces such as Blackreach) none, but its ice caves (by location or cell) Freezing; its Oblivion planes (Sovngarde, the Soul Cairn, Apocrypha) none. The place is read again only as the player's cell or location changes | `Sky::currentWeather`, `lastWeather`, `currentWeatherPct`; `TESObjectCELL::GetRegionList`, `GetPositionZ`, `GetWorldspace`, `GetCurrentLocation` | Rain and Snow by the sky yes, outdoors only not yet; the climate matched Survival Mode's own answer in 17 cells (2026-11-18); the region rows not yet |
+| Weather | Rain, Snow, Warm region, Cool region, Freezing region (keys `rain`, `snow`, `warmRegion`, `coolRegion`, `freezingRegion`) | read around the player, whoever wears the situation. Rain = the deciding weather has `kRainy`, Snow = `kSnow`, wherever the player is, indoors too, as the sky keeps its weather there (while the sky blends, the last weather decides until the new one is halfway in). A region = the climate of the player's place (`RegionClimate`): outdoors Survival Mode's classes by the cell's regions and the player's height (the conditions of its `Survival_RegionInfoSpell`, in its order: the two mountain areas, warm, cool, then freezing), Windhelm's city region freezing too; a place it does not class (a mod's land) Freezing when a region of its cell has snow weathers for at least 40% of its weather chance, Cool otherwise; indoors (an interior cell, or one of its interior worldspaces such as Blackreach) none, but its ice caves (by location or cell) Freezing; its Oblivion planes (Sovngarde, the Soul Cairn, Apocrypha) none. The place is read again only as the player's cell or location changes | `Sky::currentWeather`, `lastWeather`, `currentWeatherPct`; `TESObjectCELL::GetRegionList`, `GetPositionZ`, `GetWorldspace`, `GetCurrentLocation` | Rain and Snow by the sky outdoors yes, indoors not yet; the climate matched Survival Mode's own answer in 17 cells (2026-11-18); the region rows not yet |
 | Time of day | From, To (game hours, minutes allowed) | the game clock is in the range; a range whose To is before its From wraps midnight; default 20:00 to 6:00 | `Calendar::GetHour` | no |
 | Active Effects (key `spell`) | a list of `MagicItem`s | a visible effect on the actor, neither inactive nor dispelled, comes from an item whose visible effects are exactly those of one of them | `MagicTarget::VisitEffects`, `ActiveEffect::spell`, `ActiveEffect::flags`, `MagicItem::effects` | no |
 | Crafting (key `crafting`) | Alchemy, Cooking, Enchanting, Smithing, Smelting, Tanning, Mining, Woodcutting (keys `alchemy`, `cooking`, `enchanting`, `smithing`, `smelting`, `tanning`, `mining`, `woodcutting`) | the furniture the actor occupies is for one of them, by its workbench data and the keywords the game's own furniture has (Skyrim.esm and the three DLCs). Alchemy = bench type Alchemy; Enchanting = bench type Enchanting, or a plain workbench (Create object) using the Enchanting skill (the staff enchanter); Smithing = bench type Smithing weapon (the grindstone) or Smithing armor (the workbench), or a plain workbench using the Smithing skill (a forge, an anvil); a plain workbench by its keyword first: Smelting = `CraftingSmelter`, Tanning = `CraftingTanningRack`, Cooking = `CraftingCookpot` (pots and the spit) or `BYOHCraftingOven`; Mining = `isPickaxeFloor`, `isPickaxeTable`, `isPickaxeWall` or their `DLC2IsPickaxe...` (Stalhrim); Woodcutting = `FurnitureWoodChoppingBlock`. On no furniture nothing is read further | `Actor::GetOccupiedFurniture`, `TESFurniture::workBenchData`, `BGSKeywordForm::HasKeywordString` | no |
@@ -82,13 +82,16 @@ Notes:
 
 - The presets as installed (`SituationTable::PresetRules`), each with `Allow during combat` off:
   Town = Location type {Town}; Castle = Location type {Castle}; Home = Location type
-  {Player home}; Cold = Weather {Snow, Freezing region}; Sleep = State {Sleeping}.
-  Two changes from the first release's fixed rules, decided 2026-11-14 since a rule cannot
-  depend on who the actor is: Home no longer holds in any house for an NPC (`LocTypeHouse`),
-  and Town holds in any house for the player too. Cold changed too (decided 2026-11-18): rain
-  no longer counts, and a freezing region follows Survival Mode's classes instead of the sky
-  region's snow. Town and Cold by weather, verified through the fixed rules, are checked
-  again through the model (§10).
+  {Player home}; Cold = Weather {Snow, Freezing region} and Outdoors; Sleep = State
+  {Sleeping}. Two changes from the first release's fixed rules, decided 2026-11-14 since a
+  rule cannot depend on who the actor is: Home no longer holds in any house for an NPC
+  (`LocTypeHouse`), and Town holds in any house for the player too. Cold changed too (decided
+  2026-11-18): rain no longer counts, and a freezing region follows Survival Mode's classes
+  instead of the sky region's snow. Its Outdoors row (decided 2026-12-05) keeps it outdoors
+  now that snow holds indoors too, and its ice caves count as outdoors. A situations.json of
+  version 2 keeps the conditions it holds, so a Cold saved before keeps its one row until
+  the user adds the row or restores the presets. Town and Cold by weather, verified through
+  the fixed rules, are checked again through the model (§10).
 - Wading keeps its hysteresis in a per-actor list of those last told in water
   (`g_inWater`, changed only as someone goes in or out). Swimming needs none: the flag is the
   engine's. The list counts swimming as in water, so one who swims back to the shallows wades
@@ -98,7 +101,8 @@ Notes:
 - Indoors / Outdoors is a kind of its own, the cell's kind and not a keyword, so that it joins
   a Location type row by AND (a town's interiors: a Town row and an Indoors row); as a value of
   Location type it read as one, and joined by OR. For the never-worn mark a place never implies
-  Indoors (a location may have outdoor cells). Worldspaces that are underground or elsewhere
+  Indoors (a location may have outdoor cells). Survival Mode's ice caves count as outdoors,
+  so that Cold's Outdoors row holds there. Worldspaces that are underground or elsewhere
   (Blackreach, Sovngarde, the Soul Cairn) count as outdoors; a known quirk, documented, not
   worked around.
 - Location type reads the location's own keywords only, as the presets do (a room of a city is
@@ -109,8 +113,9 @@ Notes:
   climates read them; regions have editor IDs only, `WeatherTundra`) would cover the open
   country, if wanted.
 - Weather reads around the player, not the wearer: the sky is theirs, and the actors the poll
-  dresses are near them, so all change together. Its indoors is Survival Mode's, which counts
-  worldspaces such as Blackreach as indoors, unlike the Indoors / Outdoors kind.
+  dresses are near them, so all change together. Its regions' indoors is Survival Mode's,
+  which counts worldspaces such as Blackreach as indoors and ice caves as indoors but
+  Freezing, unlike the Indoors / Outdoors kind. Rain and Snow read the sky indoors too.
 - Time of day: game time, so waiting and sleeping jump the clock; the poll sees the new hour at
   its next run. From equal to To is the whole day.
 - Active Effects: the row lists spells, powers, shouts (by their words' spells), potions,

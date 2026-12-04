@@ -410,9 +410,9 @@
 	X(kKindCrafting, "Crafting")                                                                                                                                                                                     \
 	X(kTipState, "In combat: fighting.\nWeapon drawn: a weapon, spell or fists at the ready.\nWading: wading in water, not swimming.\nSwimming: deep enough to swim.\nSleeping: going to bed, in it or getting up.") \
 	X(kTipLocationType, "Town: a city, town, settlement, inn or house.\nCastle: a jarl's palace or keep.\nInn: an inn or tavern.\nPlayer home: a house you own.\nDungeon: a cave, ruin, fort or other dungeon.")     \
-	X(kTipIndoors, "Indoors: inside a building, cave or other interior.\nOutdoors: anywhere else.")                                                                                                                  \
+	X(kTipIndoors, "Indoors: inside a building, cave or other interior.\nOutdoors: anywhere else, ice caves included.")                                                                                              \
 	X(kTipPlace, "In one of the locations listed.\nA location counts with every room and area in it.")                                                                                                               \
-	X(kTipWeather, "Rain and Snow: the weather now, outdoors only.\nWarm, Cool and Freezing region: the climate of the area, whatever the weather.\nIndoors is none of them, except ice caves.")                     \
+	X(kTipWeather, "Rain and Snow: the weather outside, indoors too.\nWarm, Cool and Freezing region: the climate of the area, whatever the weather.\nIndoors is no region, except ice caves.")                      \
 	X(kTipTimeOfDay, "Game time.\nA range past midnight wraps, as 8 PM to 6 AM.")                                                                                                                                    \
 	X(kTipSpell, "A spell, power, shout, potion, food or other effect currently affecting {0}.\nListed by spell name, not effect name.\nAny spell, scroll or potion with the same effects counts.")                  \
 	X(kTipCrafting, "Cooking: a cooking pot, spit or oven.\nSmithing: a forge, anvil, workbench or grindstone.")                                                                                                     \
