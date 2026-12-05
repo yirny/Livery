@@ -248,9 +248,9 @@ namespace Assignments
 	// Contract: game thread; with no preview on them, which their own clothes are read without.
 	std::vector<RE::TESObjectARMO*> ArmorOf(RE::Actor& a_actor, const Wearing& a_wearing, const OutfitRows::Rows& a_rows);
 
-	// Their own clothes while Livery dresses them: the armor they wear that Livery did not put on
-	// and their own copies it took off; nullopt for one Livery does not dress, whose own clothes
-	// are what they wear. Nothing is dressed or written: a group's window lists and previews them
+	// Their own clothes while Livery dresses them, what a release would leave on them: the armor
+	// they wear less the copies Livery added, then their own copies it took off; nullopt for one
+	// Livery does not dress, whose own clothes are what they wear. Nothing is dressed or written: a group's window lists and previews them
 	// (docs/target-switching.md §6).
 	// Contract: game thread; with no preview on them.
 	std::optional<std::vector<RE::TESObjectARMO*>> OwnClothesOf(RE::Actor& a_actor);

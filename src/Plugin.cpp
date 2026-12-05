@@ -3186,7 +3186,7 @@ namespace
 
 	// The actor in view's pieces as a group's window lists them (OpenGroupWindow): their armor
 	// under the Inventory heading, their own clothes ticked (their worn items, or for one Livery
-	// dresses those it did not put on and their own it took off, Assignments::OwnClothesOf: the
+	// dresses those but the copies it added and their own it took off, Assignments::OwnClothesOf: the
 	// group's member wears those when it gives them nothing), then the player's other armor
 	// (`offered`) under the player's.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; read

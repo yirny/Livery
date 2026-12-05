@@ -195,7 +195,8 @@ window gets no camera input, as at Open. Game thread.
   own clothes it took off are listed too, their outfit copies included, which an actor's own
   window leaves out (`Assignments::OwnClothesOf`, `CollectArmor`'s `own`). When the group gives
   them nothing to wear now, their own clothes are ticked and previewed: what they wear, or for
-  one Livery dresses the armor it did not put on and their own it took off (`InViewPieces`).
+  one Livery dresses what a release would leave on them, their worn armor less the copies it
+  added, then their own it took off (`InViewPieces`).
 - `Save to Wardrobe...` works on every target, and so does the Create tab's `Apply Now` tick
   (Create and Apply; on a group it gives a row of the group's, below).
 - `Restore Outfit` is hidden on a group and on an actor without 3D. A group has `Clear Group
