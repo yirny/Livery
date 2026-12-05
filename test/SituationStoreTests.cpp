@@ -312,6 +312,12 @@ TEST_CASE("The Applies line has a phrase per row, not first", "[situations]")
 	CHECK(SituationRules::Text({ .rows = { { .kind = Kind::kState, .values = SituationRules::kInCombat | SituationRules::kWeaponDrawn | SituationRules::kSleeping },
 									 { .kind = Kind::kState, .negated = true, .values = SituationRules::kWeaponDrawn } } }) ==
 		  "In combat, at the ready or sleeping, not at the ready.");
+	const Row asleepOrSneaking{ .kind = Kind::kState, .values = SituationRules::kSleeping | SituationRules::kSneaking };
+	CHECK(SituationRules::Text({ .rows = { asleepOrSneaking } }) == "Sleeping or sneaking.");
+	CHECK(SituationRules::ToJson({ asleepOrSneaking })[0].dump() == R"({"kind":"state","not":false,"values":["sleeping","sneaking"]})");
+	std::vector<Row> read;
+	CHECK_FALSE(SituationRules::ParseRows(nlohmann::json::parse(R"([{ "kind": "state", "values": ["sneaking"] }])"), read));
+	CHECK(read == std::vector<Row>{ { .kind = Kind::kState, .values = SituationRules::kSneaking } });
 	CHECK(SituationRules::Text({ .rows = { { .kind = Kind::kLocationType,
 									 .values = SituationRules::kTown | SituationRules::kPlayerHome | SituationRules::kDungeon } } }) ==
 		  "In a town, a player home or a dungeon.");
