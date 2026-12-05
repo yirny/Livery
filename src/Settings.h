@@ -193,6 +193,11 @@ namespace Settings
 	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
 	bool AllowConsole();
 
+	// The situation poll's interval in seconds while someone's turn was left to a later poll
+	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at
+	// Load. Safe from any thread.
+	float DressInterval();
+
 	// Whether a keyboard key going down (DirectInput scan code) is the capture hotkey:
 	// the configured key, with its modifier held when one is configured.
 	// Contract: call from the input path while handling that key's event, since the
