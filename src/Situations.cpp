@@ -474,6 +474,9 @@ namespace
 		if ((a_values & SituationRules::kWading) && a_facts.InWater() && !swimming) {
 			return true;
 		}
+		if ((a_values & SituationRules::kSneaking) && state && state->IsSneaking()) {  // the sneak flag, standing still too
+			return true;
+		}
 		return (a_values & SituationRules::kSleeping) && IsSleeping(actor);
 	}
 
