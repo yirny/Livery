@@ -166,7 +166,8 @@ window gets no camera input, as at Open. Game thread.
   row's pick, and while the actor would wear the same items nothing moves, so the Dress page's
   ticks stay (`FollowMemberPreview` in `src/Plugin.cpp`), as they do after the Dress page's own
   ticks left items off on the rows (`MemberPreview::keepTicks`). The ticks dress nobody on a
-  group (§7).
+  group (§7). The Situations page's Refresh reads the situations that apply to the actor in
+  view again the same way, with no write (docs/situation-management-ui.md).
 - Nothing the preview does reaches the target or the actor in view's rows.
 
 ## 7. Dress page on a far actor or a group

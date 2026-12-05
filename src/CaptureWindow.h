@@ -237,7 +237,8 @@ namespace CaptureWindow
 		// `rows`, that row's picks are made again and go on (Assignments::PickAnother).
 		std::optional<Situations::Situation> reroll;
 		// Refresh was pressed: after `rows`, the actor is dressed anew for the situations that
-		// apply now, even in what they wear and with no edit to save (Assignments::Refresh).
+		// apply now, even in what they wear and with no edit to save (Assignments::Refresh). On a
+		// group the handler reads it as any save: the preview follows the rows (FollowMemberPreview).
 		bool refresh = false;
 	};
 

@@ -2597,7 +2597,8 @@ namespace
 	// judged again once the window closes (GroupMembers::OnGroupsChanged); the window, still
 	// open, shows the rows as written, and the preview on the actor in view follows them
 	// (CurrentOutfitList). A die's click (`reroll`) draws that row's pick of the preview anew and
-	// writes nothing: no member's draw changes.
+	// writes nothing: no member's draw changes. Refresh (`refresh`) needs nothing of its own: the
+	// preview follows the situations that apply to the actor in view now, its picks kept.
 	// Contract: game thread; after AttachSituations, whose save it replaces.
 	void AttachGroupRows(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
 	{
