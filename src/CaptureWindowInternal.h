@@ -314,9 +314,12 @@ namespace CaptureWindow::Internal
 		// height as last drawn; whether a popup was open over it at the end of the last frame (its
 		// Escape closed that, not the editor); whether it is still centred on the screen
 		// (BeginModal), not yet dragged; its height under its columns' content (the button row and
-		// the padding), as last drawn, which its scroll areas leave room for (EditorAreaCap).
+		// the padding), as last drawn, which its scroll areas leave room for (EditorAreaCap);
+		// the width its Random Outfit (for #{Name}) line with its (?) took, as last drawn, which
+		// widens its settings' column past a column of the page for a long name.
 		float  paneWidth = 0.0f;
 		float  columnGap = 0.0f;
+		float  randomLineWidth = 0.0f;
 		int    editorFocus = -1;
 		double editorFocusFrom = 0.0;
 		int    editorScroll = 0;
