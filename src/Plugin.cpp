@@ -373,6 +373,11 @@ namespace
 	{
 		constexpr float kCentreSeconds = 0.5f;  // the glide to the middle
 
+		// Auto-move keeps feeding a forward move, which the free camera takes as its own and
+		// carries the view through the ground; the window ends it.
+		if (auto* controls = RE::PlayerControls::GetSingleton()) {
+			controls->data.autoMove = false;
+		}
 		if (!FreeCamera::Begin(actor)) {
 			return;
 		}
