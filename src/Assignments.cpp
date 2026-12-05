@@ -3018,6 +3018,12 @@ namespace Assignments
 		return armor;
 	}
 
+	std::optional<std::vector<RE::TESObjectARMO*>> OwnClothesOf(RE::Actor& a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		return assignment ? std::optional{ OwnClothes(a_actor, assignment) } : std::nullopt;
+	}
+
 	bool AnyWatched()
 	{
 		return g_anyWatched;

@@ -661,7 +661,10 @@ namespace
 	// The actor's own outfit copies (OwnOutfitCopies) are left out while unworn, as the trade
 	// menu leaves them out, so the list shows what the trade menu shows; a worn one is listed
 	// as worn, and a plain copy of the same armor beside them is listed.
-	std::vector<InventoryArmor> CollectArmor(RE::Actor& actor, std::size_t& skipped, std::size_t& substituted)
+	// `own` (a group's window, Assignments::OwnClothesOf): their own clothes, whose unworn items,
+	// those Livery took off, are listed all the same, an outfit copy or a non-playable outfit item
+	// included, so the preview can show them in their own clothes.
+	std::vector<InventoryArmor> CollectArmor(RE::Actor& actor, std::size_t& skipped, std::size_t& substituted, const std::vector<RE::TESObjectARMO*>* own = nullptr)
 	{
 		const auto  inventory = actor.GetInventory([](RE::TESBoundObject& item) { return item.IsArmor(); });
 		const auto* base = actor.GetActorBase();
@@ -678,11 +681,15 @@ namespace
 				continue;
 			}
 			auto* armor = object->As<RE::TESObjectARMO>();
-			if (!armor || ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) && !(entry && WornOutfitItem(*entry)))) {
+			if (!armor) {
 				continue;
 			}
 			const bool worn = entry && entry->IsWorn();
-			if (!worn && entry && count <= OwnOutfitCopies(*entry, outfit)) {
+			const bool takenOff = !worn && own && std::ranges::find(*own, armor) != own->end();
+			if ((armor->formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) && !(entry && WornOutfitItem(*entry)) && !takenOff) {
+				continue;
+			}
+			if (!worn && !takenOff && entry && count <= OwnOutfitCopies(*entry, outfit)) {
 				continue;
 			}
 			auto* plugin = PluginArmor(*armor);
@@ -3178,24 +3185,29 @@ namespace
 	}
 
 	// The actor in view's pieces as a group's window lists them (OpenGroupWindow): their armor
-	// under the Inventory heading, their worn items ticked, then the player's other armor
+	// under the Inventory heading, their own clothes ticked (their worn items, or for one Livery
+	// dresses those it did not put on and their own it took off, Assignments::OwnClothesOf: the
+	// group's member wears those when it gives them nothing), then the player's other armor
 	// (`offered`) under the player's.
-	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
+	// Contract: game thread; `armors` matches the window's Request::pieces index for index; read
+	// with no preview on them.
 	CaptureWindow::ActorPieces InViewPieces(RE::Actor& shown, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered)
 	{
 		using Group = CaptureWindow::PieceGroup;
 		std::size_t                skipped = 0;
 		std::size_t                substituted = 0;
-		const auto                 inventory = CollectArmor(shown, skipped, substituted);
+		const auto                 own = Assignments::OwnClothesOf(shown);
+		const auto                 inventory = CollectArmor(shown, skipped, substituted, own ? &*own : nullptr);
+		const auto                 isOwn = [&own](const RE::TESObjectARMO* listed) { return std::ranges::any_of(*own, [listed](RE::TESObjectARMO* armor) { return PluginArmor(*armor) == listed; }); };
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
 		for (std::size_t i = 0; i < armors.size(); ++i) {
-			const auto own = std::ranges::find(inventory, armors[i], &InventoryArmor::armor);
-			if (own == inventory.end()) {
+			const auto carried = std::ranges::find(inventory, armors[i], &InventoryArmor::armor);
+			if (carried == inventory.end()) {
 				pieces.groups[i] = std::ranges::find(offered, armors[i]) != offered.end() ? Group::kPlayer : Group::kNotCarried;
 				continue;
 			}
 			pieces.groups[i] = Group::kCarried;
-			if (own->worn) {
+			if (own ? isOwn(armors[i]) : carried->worn) {
 				pieces.ticked.push_back(i);
 			}
 		}
@@ -3446,7 +3458,10 @@ namespace
 		std::size_t                     skipped = 0;
 		std::size_t                     substituted = 0;
 		std::vector<RE::TESObjectARMO*> armors;
-		for (const auto& piece : CollectArmor(shown, skipped, substituted)) {
+		// With their own clothes Livery took off, which the preview shows them in when the group
+		// gives them nothing (InViewPieces).
+		const auto own = Assignments::OwnClothesOf(shown);
+		for (const auto& piece : CollectArmor(shown, skipped, substituted, own ? &*own : nullptr)) {
 			request.pieces.push_back(MakePiece(*piece.armor, CaptureWindow::PieceGroup::kCarried, piece.worn, piece.marks));
 			armors.push_back(piece.armor);
 		}
