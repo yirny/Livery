@@ -61,8 +61,9 @@ namespace Assignments
 
 	// Makes every change, then dresses them once, anew, for their situations now, so an
 	// outfit whose pieces changed goes on even for the situation they already wear; a random
-	// row in `assign` worn now wears `outfit` as its pick. Into another situation, its Unequip
-	// weapons as WearFor's. Shows one HUD message.
+	// row in `assign` worn now wears `outfit` as its pick. The Dress page's adjustment made for
+	// a row in `assign` goes. Into another situation, its Unequip weapons as WearFor's. Shows
+	// one HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
 
@@ -76,8 +77,8 @@ namespace Assignments
 	// Contract: game thread; their 3D is not loaded.
 	void AssignAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
 
-	// Change's rows without the dressing (`leaveOut` unused), with one HUD message that says when
-	// it comes.
+	// Change's rows without the dressing (`leaveOut` unused), its adjustment dropped as Change
+	// drops it, with one HUD message that says when it comes.
 	// Contract: game thread; their 3D is not loaded; no row is in both lists.
 	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes);
 
@@ -101,22 +102,23 @@ namespace Assignments
 	// The Dress page's ticks `a_ticked`, as the window leaves the Dress page or the actor
 	// (docs/realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
 	// them), then one dressing in what they make: their own clothes or the Default's items
-	// become the Default's items (with none ticked their own clothes stay, the Default's items
-	// are left off for now); otherwise the items of the outfit and the layer they wear left
-	// unticked are left off on the rows they are worn for (OutfitRows::ExcludedByTicks; the
-	// player's items they cannot carry count as ticked), and the rest is their adjustment
-	// (SetTicks against what the rows put on). A group's member keeps the rows as they are,
-	// every change in the adjustment, and stays a member; the player is dressed in theirs once
-	// and keeps none.
+	// become the Default's items, never while a base is on the Default's list; otherwise the
+	// items of the outfit and the layer they wear left unticked are left off on the rows they
+	// are worn for (OutfitRows::ExcludedByTicks; the player's items they cannot carry count as
+	// ticked), and the rest is their adjustment (SetTicks against what the rows put on). With
+	// none ticked nothing is written, and they are dressed again in what they wore. A group's
+	// member keeps the rows as they are, every change in the adjustment, and stays a member; the
+	// player is dressed in theirs once and keeps none.
 	// Contract: game thread; no preview is on; their 3D is loaded.
 	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut);
 
 	// WearTicks for an NPC whose 3D is not loaded, read against what a dressing for the Default
 	// alone would put on them (AtDefaultOf; docs/target-switching.md §7): their own clothes or the
-	// Default's items become the Default's items (AssignAway); otherwise the unticked items of the
-	// Default's outfit and layer are left off on the Default (OutfitRows::ExcludedByTicks), and the
-	// rest is their adjustment, made for that dressing (SetAdjustmentAway). A group's member keeps
-	// the rows as they are and every change in the adjustment. Nothing moves and nobody is
+	// Default's items become the Default's items (AssignAway), never while a base is on the
+	// Default's list; otherwise the unticked items of the Default's outfit and layer are left off
+	// on the Default (OutfitRows::ExcludedByTicks), and the rest is their adjustment, made for
+	// that dressing (SetAdjustmentAway). With none ticked nothing is written. A group's member
+	// keeps the rows as they are and every change in the adjustment. Nothing moves and nobody is
 	// dressed: their next dressing wears it when the Default is due with that outfit and layer.
 	// Contract: game thread; their 3D is not loaded.
 	void WearTicksAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_ticked);

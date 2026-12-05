@@ -231,7 +231,8 @@ The Dress page has no Apply; docs/realtime-dress.md has the rules.
 - A row keeps its outfit: unticked items of the outfit and the layer are left off on the row
   they are worn for (`EXCL`), every other change is the actor's adjustment (`ADJS`), and an
   NPC dressed for the Default with no outfit there gets the ticks as the Default's items. No
-  tick puts Nothing on a row or takes a layer off one: every item unticked is for now only.
+  tick puts Nothing on a row or takes a layer off one: every item unticked is for now only, and
+  with none ticked nothing is written.
 - `Update`, the worn outfit's icon after it: asks `Update {0}?` over `Removed` / `Added` lists
   (docs/realtime-dress.md), and on Update writes the ticks less the layer's to the worn
   library outfit (`Library::Update`, name kept; the Missing items popup first when it holds
