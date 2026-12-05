@@ -2003,6 +2003,7 @@ namespace CaptureWindow::Internal
 			Theme::SectionGap();  // a field of its own, with no label
 			bool              random = entry.row.random;
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
+			const float       left = ImGui::GetCursorScreenPos().x;
 			if (Theme::Checkbox(randomLabel.c_str(), &random)) {
 				QueueMenuSound(kFocusSound);
 				// Off keeps the last picks on; a base kept on drops the row's pieces, as a drop does.
@@ -2012,6 +2013,7 @@ namespace CaptureWindow::Internal
 			ImGui::SameLine();
 			ImGui::TextDisabled("(?)");
 			const bool helpHovered = ImGui::IsItemHovered();
+			form.randomLineWidth = ImGui::GetItemRectMax().x - left;  // the name is never cut short
 			if (FocusStandIn("##randomHelp") || helpHovered) {
 				DrawHelpTooltip(Strings::Format(Text::kRandomOutfitHelp, name));
 			}
@@ -2765,7 +2767,8 @@ namespace CaptureWindow::Internal
 		// The Edit situation popup (docs/situation-management-ui.md §5, docs/custom-situations.md
 		// §7), centred as its height changes until dragged: `Edit` and the situation's name as its
 		// heading (the name as last entered, not while it is typed); the situation's settings
-		// (DrawSituationSettings) as wide as a column of the page, and while the page offers the
+		// (DrawSituationSettings) as wide as a column of the page, or wider for the whole of a long
+		// name in its Random Outfit line, and while the page offers the
 		// editor (Request::customSituations), for every situation but the Default, the conditions
 		// (DrawConditionsColumn) in a column of their own beside them, as wide as the editor's
 		// widest row (EditorContentWidth); then Done, with Remove Situation at the row's
@@ -2779,9 +2782,12 @@ namespace CaptureWindow::Internal
 			if (!ImGui::IsPopupOpen(kEditSituationPopup)) {
 				return EditAction::kNone;
 			}
-			auto&       form = a_state.situationForm;
-			const bool  conditions = form.selected > 0 && a_state.request.customSituations;  // the editor's column
-			const float columns = conditions ? form.paneWidth + form.columnGap + EditorContentWidth(a_state.request) : form.paneWidth;
+			auto&      form = a_state.situationForm;
+			const bool conditions = form.selected > 0 && a_state.request.customSituations;  // the editor's column
+			// Contract: randomLineWidth is last frame's; the popup stays hidden its first frames
+			// (HiddenFramesCannotSkipItems below), so it is shown at the width this frame measures.
+			const float settings = (std::max)(form.paneWidth, form.randomLineWidth);
+			const float columns = conditions ? settings + form.columnGap + EditorContentWidth(a_state.request) : settings;
 			const float windowWidth = columns + ImGui::GetStyle().WindowPadding.x * 2.0f;
 			ImGui::SetNextWindowSizeConstraints(ImVec2(windowWidth, 0.0f), ImVec2(windowWidth, FLT_MAX));
 			if (!BeginModal(kEditSituationPopup, &form.editorCentred)) {
@@ -2801,7 +2807,8 @@ namespace CaptureWindow::Internal
 				form.editorCentred = true;
 				form.editorBelow = 0.0f;
 				form.chancesOpen = 0;
-				form.checkedRows.clear();  // asked again at once, nothing coloured until answered
+				form.randomLineWidth = 0.0f;  // measured again for this target's name
+				form.checkedRows.clear();     // asked again at once, nothing coloured until answered
 				form.conditionsHeld.clear();
 				// Contract: ImGui 1.92.7 centres the popup (BeginModal's pivot) at the first frame
 				// it is shown, at the size its content had the frame before. The scroll area learns
@@ -2825,7 +2832,7 @@ namespace CaptureWindow::Internal
 			if (!conditions) {
 				DrawSituationSettings(a_state, selected);  // no link to click: the Default's, or greyed
 				columnsBottom = LaidOutBottom();
-			} else if (BeginColumns("edit", 2, form.paneWidth)) {
+			} else if (BeginColumns("edit", 2, settings)) {
 				NextColumn();
 				if (const int clicked = DrawSituationSettings(a_state, selected); clicked >= 0) {
 					QueueMenuSound(kFocusSound);
