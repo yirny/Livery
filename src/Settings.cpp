@@ -88,6 +88,7 @@ namespace
 	constexpr auto kSituationsSection = L"Situations";
 	constexpr auto kSituationsEnableKey = L"Enable";
 	constexpr auto kNotifyChangesKey = L"NotifyChanges";
+	constexpr auto kDressIntervalKey = L"DressInterval";  // not in kIniKeys: added by hand (docs/DEVELOPMENT.md)
 	constexpr auto kUninstallSection = L"Uninstall";
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
@@ -102,6 +103,12 @@ namespace
 	constexpr float kDefaultSpeedPercent = 100.0f;  // keep in step with kIniKeys
 	constexpr float kMinSpeedPercent = 10.0f;
 	constexpr float kMaxSpeedPercent = 200.0f;
+
+	// [Situations] DressInterval, in seconds: the situation poll's interval while someone's turn was
+	// left to a later poll. Up to the poll's own interval (1 s), past which it would slow nothing.
+	constexpr float kDefaultDressInterval = 0.25f;
+	constexpr float kMinDressInterval = 0.05f;
+	constexpr float kMaxDressInterval = 1.0f;
 
 	using Key = RE::BSKeyboardDevice::Keys::Key;
 	constexpr std::uint32_t kDefaultHotkey = Key::kV;            // keep in step with kIniKeys
@@ -356,6 +363,7 @@ namespace
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
+	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
 	void (*g_groupsChanged)() = nullptr;      // the same
@@ -1703,6 +1711,19 @@ namespace Settings
 		g_notifySituationChanges = std::wstring_view{ value } == L"1";
 		logger::info("NotifyChanges = {}", g_notifySituationChanges.load());
 
+		// A missing or unreadable value keeps the default; one out of range is brought into it.
+		// Logged only when it differs from the default.
+		wchar_t interval[16]{};
+		::GetPrivateProfileStringW(kSituationsSection, kDressIntervalKey, L"", interval, static_cast<DWORD>(std::size(interval)),
+			g_iniPath.c_str());
+		const float readInterval = std::wcstof(interval, &end);
+		if (end != interval) {
+			g_dressInterval = std::clamp(readInterval, kMinDressInterval, kMaxDressInterval);
+		}
+		if (g_dressInterval != kDefaultDressInterval) {
+			logger::info("DressInterval = {:.2f}", g_dressInterval.load());
+		}
+
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kUninstallSection, kReleaseEveryoneKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_releaseEveryoneOnLoad = std::wstring_view{ value } == L"1";
@@ -1947,5 +1968,10 @@ namespace Settings
 	bool AllowConsole()
 	{
 		return g_allowConsole.load();
+	}
+
+	float DressInterval()
+	{
+		return g_dressInterval.load();
 	}
 }

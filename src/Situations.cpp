@@ -58,10 +58,10 @@ namespace
 {
 	// --- Constants ------------------------------------------------------------
 
+	// While someone's turn was left to a later poll (one redress per poll), the polls come
+	// Settings::DressInterval() apart instead, so a change for many at once (the weather) is not
+	// spread over as many seconds.
 	constexpr auto kPollInterval = std::chrono::seconds(1);
-	// The interval while someone's turn was left to a later poll (one redress per poll), so a
-	// change for many at once (the weather) is not spread over as many seconds.
-	constexpr auto kBacklogInterval = std::chrono::milliseconds(250);
 	// The poll redresses an actor at most once in this long, so a situation that flips back
 	// and forth (a shore, a combat edge) does not redress them every poll.
 	constexpr auto kRedressHold = std::chrono::seconds(2);
@@ -915,7 +915,7 @@ namespace
 	std::atomic<bool> g_running{ false };  // between Start and Stop
 	std::atomic<bool> g_queued{ false };   // a poll task waits to run
 	// The last poll left someone's turn to a later one, here or for the groups, so the next comes
-	// after kBacklogInterval. Contract: written by the poll task, read by the poll thread.
+	// after Settings::DressInterval(). Contract: written by the poll task, read by the poll thread.
 	std::atomic<bool> g_backlog{ false };
 	// The last poll that ran found nobody to watch and left nothing remembered of anyone, so
 	// the polls may stop until someone is watched again (RunPoller).
@@ -947,7 +947,7 @@ namespace
 	// capture window has an actor on the preview. At most one actor is dressed per poll, here
 	// or by the groups, so a change for everyone at once (the weather) is spread out: those whose
 	// situations changed are taken in DressPriority's order, and the others follow at the next
-	// polls, kBacklogInterval apart. An actor the
+	// polls, Settings::DressInterval() apart. An actor the
 	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
 	// so it is evaluated again at a later poll. The player in
 	// beast form is skipped: a redress then would put Livery's pieces in the transformation's
@@ -1022,7 +1022,11 @@ namespace
 	void RunPoller(std::stop_token a_stop)
 	{
 		while (!a_stop.stop_requested()) {
-			std::this_thread::sleep_for(g_backlog ? kBacklogInterval : kPollInterval);
+			if (g_backlog) {
+				std::this_thread::sleep_for(std::chrono::duration<float>(Settings::DressInterval()));
+			} else {
+				std::this_thread::sleep_for(kPollInterval);
+			}
 			if (a_stop.stop_requested() || !g_running) {
 				continue;
 			}
