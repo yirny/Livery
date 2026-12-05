@@ -3018,6 +3018,29 @@ namespace Assignments
 		return armor;
 	}
 
+	std::optional<std::vector<RE::TESObjectARMO*>> OwnClothesOf(RE::Actor& a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		if (!assignment) {
+			return std::nullopt;
+		}
+		// What a release leaves on them (ReleaseActor): the copies Livery added go, their own items
+		// it put on stay (unlike OwnClothes, which leaves out every piece), and what it took off
+		// goes back on after them, so a worn item keeps its slot (the preview puts on the first).
+		auto own = Dressing::WornArmor(a_actor);
+		std::erase_if(own, [assignment](const RE::TESObjectARMO* a_armor) {
+			const auto id = a_armor->GetFormID();
+			return std::ranges::any_of(assignment->pieces, [id](const Dressing::Piece& a_piece) { return a_piece.added && a_piece.key.armor == id; });
+		});
+		for (const auto& key : assignment->takenOff) {
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor);
+			if (armor && std::ranges::find(own, armor) == own.end()) {
+				own.push_back(armor);
+			}
+		}
+		return own;
+	}
+
 	bool AnyWatched()
 	{
 		return g_anyWatched;

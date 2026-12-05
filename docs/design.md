@@ -441,6 +441,8 @@ The capture window's `Inventory` heading follows the engine's rule: an NPC's own
 copies are left out while unworn (`Plugin.cpp`, `CollectArmor`), so the list shows what the
 trade menu shows; a worn piece Livery did not put on is listed there too unless its worn copy
 is an outfit item (`ExtraOutfitItem` of any outfit), which goes under `Outfit (Unmanaged)`.
+A group's window lists the own clothes Livery took off the actor in view all the same, so its
+preview can show them in their own clothes (docs/target-switching.md §7).
 
 With SPID 7.3.3 on 1.6.1170 the pickpocket menu of an NPC group's member with a distributed
 outfit listed none of Livery's copies (2026-12-03); which of the two plugins' hooks runs
