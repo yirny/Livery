@@ -425,9 +425,15 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   what they wear and with no edit to save; a random row keeps its pick; an outfit's details
   close and the outfit is deselected, as with a die's click. No row, file or library outfit
   changes for it. Its tooltip: `Checks the situations again and dresses Lydia for the one that
-  applies now.`, `A random outfit keeps its pick.` Greyed on a group (`Not available for a
-  group.`) and for an NPC whose 3D is not loaded (`Lydia is too far away.`): nobody there to
-  dress.
+  applies now.`, `A random outfit keeps its pick.` Greyed for an NPC whose 3D is not loaded
+  (`Lydia is too far away.`): nobody there to dress.
+- Refresh on a group dresses nobody: the save's handler reads `refresh` as any save, and the
+  preview on the actor in view follows the situations that apply to them now as the group's
+  member, its picks kept (`FollowMemberPreview`, docs/target-switching.md §6). The preview goes
+  back to the Dress page's ticks first (`DeselectOutfit`), as the preview moves nothing while
+  they would wear the same. Its tooltip: `Checks the situations again and previews what Lydia
+  would wear now.`, `A random outfit keeps its pick.` (the actor in view,
+  `Request::inventoryOwner`). Greyed while the preview is refused, its reason as the tooltip.
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
   and a renamed or edited one gets its name and conditions back. Unequip weapons is turned

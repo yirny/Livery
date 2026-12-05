@@ -400,7 +400,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   of the Dress page lists the groups not removed under its actors
   (docs/target-switching.md §3). On a group, the Situations page's rows shown and saved are
   the group's (§4), through a handler of its own; a random row's die draws the preview's pick
-  anew (docs/target-switching.md §7), there is no note on the Default's own items, and the texts that name the
+  anew (docs/target-switching.md §7), Refresh previews the actor in view anew for the situations
+  that apply to them now, there is no note on the Default's own items, and the texts that name the
   NPC name the group (the Apply popup's question for the Default says `this group`). The items
   an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
   details opened from a row, by the Wardrobe page's Apply with its ticks, and by the Dress

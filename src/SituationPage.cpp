@@ -2103,8 +2103,8 @@ namespace CaptureWindow::Internal
 		// New Situation... (while the page offers it, Request::customSituations) and Exit, centred
 		// as the other pages' buttons, then Restore Presets (?) at the row's right end, a link as
 		// the Edit situation popup's Remove Situation is, greyed while every preset is as installed,
-		// and Refresh after its icon at the row's left end, greyed for a group or an NPC whose 3D is
-		// not loaded: nobody there to dress.
+		// and Refresh after its icon at the row's left end, greyed for an NPC whose 3D is not loaded
+		// or a group whose preview was refused: nobody there to dress or preview.
 		// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
 		SituationAction DrawSituationButtons(const State& a_state, bool a_escapeTaken)
 		{
@@ -2138,7 +2138,9 @@ namespace CaptureWindow::Internal
 				DrawHelpTooltip(Strings::Get(Text::kRestorePresetsHelp));
 			}
 
-			const bool noOne = request.groupTarget || request.unloaded;
+			// On a group it previews the actor in view anew (Request::inventoryOwner), so a refused
+			// preview leaves nothing for it to do.
+			const bool noOne = request.groupTarget ? !request.previewNote.empty() : request.unloaded;
 			BeginItemDisabled(a_state, noOne || !request.onSituationsSave);
 			const bool refresh = Theme::LeftLineLink(Theme::HeadingIcon::kReload, Strings::Get(Text::kRefresh));
 			bool       refreshHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
@@ -2148,7 +2150,7 @@ namespace CaptureWindow::Internal
 			}
 			if (refreshHovered) {
 				if (request.groupTarget) {
-					DrawHelpTooltip(Strings::Get(Text::kRefreshNoGroup));
+					DrawHelpTooltip(noOne ? request.previewNote : Strings::Format(Text::kRefreshGroupHelp, request.inventoryOwner));
 				} else {
 					DrawHelpTooltip(Strings::Format(request.unloaded ? Text::kRefreshTooFar : Text::kRefreshHelp, request.actorName));
 				}
@@ -2597,11 +2599,15 @@ namespace CaptureWindow::Internal
 		// A die's click on entry `a_entry`'s heading (DiceOf): the page's edits are saved with it,
 		// then that row's picks are made again and go on. An outfit's details close and the outfit
 		// is deselected, without a preview of its own: the redress begins the preview again on
-		// what they wear.
+		// what they wear. On a group the draw may give the same outfit, which moves nothing, so the
+		// preview goes back to the Dress page's ticks first, as for Refresh.
 		void RequestReroll(State& a_state, std::size_t a_entry)
 		{
 			auto& form = a_state.situationForm;
 			EndNameEditing(a_state);
+			if (a_state.request.groupTarget) {
+				DeselectOutfit(a_state);
+			}
 			form.viewedOutfit = 0;
 			form.viewedRow = -1;
 			form.detailsOpen = false;
@@ -2610,11 +2616,16 @@ namespace CaptureWindow::Internal
 
 		// Refresh: the page's edits are saved with it, then the actor is dressed anew for the
 		// situations that apply now, a random row's pick kept. The details and the selection go as
-		// with a die's click.
+		// with a die's click. On a group nobody is dressed: the save's handler previews the actor
+		// in view anew as the group's member, and moves nothing while they would wear the same, so
+		// the preview goes back to the Dress page's ticks first, queued before the save.
 		void RequestRefresh(State& a_state)
 		{
 			auto& form = a_state.situationForm;
 			EndNameEditing(a_state);
+			if (a_state.request.groupTarget) {
+				DeselectOutfit(a_state);
+			}
 			form.viewedOutfit = 0;
 			form.viewedRow = -1;
 			form.detailsOpen = false;
