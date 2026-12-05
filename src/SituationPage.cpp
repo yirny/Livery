@@ -2599,11 +2599,15 @@ namespace CaptureWindow::Internal
 		// A die's click on entry `a_entry`'s heading (DiceOf): the page's edits are saved with it,
 		// then that row's picks are made again and go on. An outfit's details close and the outfit
 		// is deselected, without a preview of its own: the redress begins the preview again on
-		// what they wear.
+		// what they wear. On a group the draw may give the same outfit, which moves nothing, so the
+		// preview goes back to the Dress page's ticks first, as for Refresh.
 		void RequestReroll(State& a_state, std::size_t a_entry)
 		{
 			auto& form = a_state.situationForm;
 			EndNameEditing(a_state);
+			if (a_state.request.groupTarget) {
+				DeselectOutfit(a_state);
+			}
 			form.viewedOutfit = 0;
 			form.viewedRow = -1;
 			form.detailsOpen = false;
