@@ -380,9 +380,10 @@ namespace Assignments
 	void                               UnmarkAddedCopies(RE::Actor& a_actor, const std::vector<Dressing::InstanceKey>& a_keys);
 
 	// Notes that a trade, container or pickpocket menu lists this NPC's inventory. When that
-	// menu closes, the pieces of their outfit the player took go on them again, as Livery's
-	// copies when they carry none (Dressing::Replenish). Nothing for the player or an actor
-	// Livery does not dress.
+	// menu closes, the pieces of their outfit the player took go on them again, items of the
+	// Wardrobe outfits they wear as Livery's copies when they carry none (Dressing::Replenish);
+	// other items with no copy left stay off and leave their rows. Nothing for the player or an
+	// actor Livery does not dress.
 	// Contract: game thread (the trade-menu filter's list fills).
 	void NoteShownInMenu(RE::Actor& a_actor);
 

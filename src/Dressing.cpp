@@ -665,23 +665,33 @@ namespace Dressing
 		return count;
 	}
 
-	std::size_t Replenish(RE::Actor& actor, std::vector<Piece>& pieces)
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable)
 	{
-		auto* equipManager = RE::ActorEquipManager::GetSingleton();
+		Replenished replenished;
+		auto*       equipManager = RE::ActorEquipManager::GetSingleton();
 		if (!equipManager) {
-			return 0;
+			return replenished;
 		}
-		std::size_t count = 0;
-		for (auto& piece : pieces) {
-			if (piece.added || Find(actor, piece.key).extra) {
+		for (auto it = pieces.begin(); it != pieces.end();) {
+			auto&      piece = *it;
+			const bool mayAdd = std::ranges::find(copyable, piece.key.armor) != copyable.end();
+			if (Find(actor, piece.key).extra || (mayAdd && piece.added)) {
+				++it;
 				continue;
 			}
-			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(piece.key.armor);
-			if (armor && PutOn(actor, *armor, true, true, *equipManager, piece) == Outcome::kWorn) {
-				++count;
+			auto*      armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(piece.key.armor);
+			const auto outcome = armor ? PutOn(actor, *armor, true, mayAdd, *equipManager, piece) : Outcome::kRefused;
+			if (outcome == Outcome::kNotCarried) {
+				replenished.gone.push_back(piece.key.armor);
+				it = pieces.erase(it);
+				continue;
 			}
+			if (outcome == Outcome::kWorn) {
+				++replenished.count;
+			}
+			++it;
 		}
-		return count;
+		return replenished;
 	}
 
 	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces)
