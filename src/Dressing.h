@@ -68,8 +68,11 @@ namespace Dressing
 
 	// Puts on again, with PreventRemoval, the pieces they still carry but no longer wear
 	// (another mod took them off, which clears the lock), and locks again a worn piece
-	// whose lock is gone. A piece they no longer carry is left alone. Updates each
-	// piece's `locked`; returns how many it put on or locked.
+	// whose lock is gone. A piece off with this module's lock still on (`locked`), which no
+	// equip can put on so, has that lock taken off first. A piece they no longer carry, or
+	// one off with another mod's lock, is left alone. Updates each piece's `locked`; returns
+	// how many it put on or locked.
+	// Contract: not for the player, whose pieces are not locked.
 	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces);
 
 	// Takes off worn armor that is none of the pieces and is an outfit item (any ExtraOutfitItem:

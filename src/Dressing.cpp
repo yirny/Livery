@@ -527,8 +527,15 @@ namespace Dressing
 				}
 				continue;
 			}
+			// An unworn locked copy cannot be equipped: this module's lock comes off first (a give
+			// in the trade menu left the pieces off, 2026-12-08); another mod's stays.
 			if (IsLocked(*copy.extra)) {
-				continue;  // an unworn locked copy cannot be equipped
+				if (!piece.locked) {
+					continue;
+				}
+				copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
+				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+				piece.locked = false;
 			}
 			equipManager->EquipObject(&actor, copy.armor, copy.extra, 1, nullptr, false, true, false, true);
 			if (const auto now = Find(actor, piece.key); now.extra && now.extra->GetWorn()) {
