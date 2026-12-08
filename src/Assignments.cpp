@@ -124,8 +124,9 @@ namespace
 		bool pending = false;
 		// The Dress page's temporary change to what the rows put on (WearTicks, WearTicksAway); none while it
 		// names no item (HasAdjustment). A dressing of what it was made for puts it on again, any
-		// other erases it (Wear, WithAdjustment), and so does an Apply on its row (Change). It
-		// keeps no record alive (IsEmpty), and the player has none.
+		// other erases it (Wear, WithAdjustment), and so does an Apply on its row (Change). An
+		// added item taken from them in a menu leaves it (ForgetTaken). It keeps no record alive
+		// (IsEmpty), and the player has none.
 		OutfitRows::Adjustment adjustment;
 	};
 
@@ -1286,12 +1287,42 @@ namespace
 		LockNewOutfitCopies(*assignment, *actor);
 	}
 
-	// The pieces the player took from them in the menu that just closed go on again, as
-	// copies when they carry none, so the outfit does not change by itself; with none of the
-	// pieces left after that (only Livery's copies were taken, which are not replaced), their
-	// own clothes go back on. Then a better copy the player gave them goes on in place of a
-	// worn piece, and armor the engine put on them outside the pieces (a helmet given for a
-	// slot the outfit leaves empty) comes off.
+	// The armor of the Wardrobe outfits they wear, the base's and the layer's: the items taken in
+	// a menu that a replenish may add a copy of (Dressing::Replenish).
+	std::vector<RE::FormID> WardrobeArmorWorn(const Assignment& a_assignment)
+	{
+		std::vector<RE::FormID> armor;
+		for (const auto id : { a_assignment.wornOutfit, a_assignment.layer }) {
+			if (const auto* outfit = id != 0 ? Library::Find(id) : nullptr) {
+				for (const auto* piece : Library::LoadedPieces(*outfit)) {
+					armor.push_back(piece->GetFormID());
+				}
+			}
+		}
+		return armor;
+	}
+
+	// Takes `a_gone`, items not in the Wardrobe taken from them in a menu, out of what their rows
+	// put on, so no later dressing adds a copy of them: out of their adjustment's added items, and
+	// out of the Default's items while they wear those. A group's member keeps their rows, which
+	// change only by DressMember; their adjustment is theirs.
+	void ForgetTaken(Assignment& a_assignment, const std::vector<RE::FormID>& a_gone)
+	{
+		const auto gone = [&a_gone](std::uint32_t a_armor) { return std::ranges::find(a_gone, a_armor) != a_gone.end(); };
+		std::erase_if(a_assignment.adjustment.added, gone);
+		if (a_assignment.groups.empty() && a_assignment.worn == Situation::kDefault && a_assignment.wornOutfit == 0) {
+			std::erase_if(a_assignment.rows[RowOf(Situation::kDefault)].pieces, gone);
+		}
+	}
+
+	// The pieces the player took from them in the menu that just closed go on again, so the
+	// outfit does not change by itself: items of the Wardrobe outfits they wear as copies when
+	// they carry none; other items only from a copy they carry, else they stay off and leave
+	// their rows (ForgetTaken). With none of the pieces left after that (only Livery's copies
+	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
+	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
+	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
+	// leaves empty) comes off.
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1302,8 +1333,18 @@ namespace
 		if (!actor || actor->IsDead()) {
 			return;
 		}
-		if (const auto count = Dressing::Replenish(*actor, assignment->pieces); count > 0) {
-			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", count, a_actor);
+		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
+		if (replenished.count > 0) {
+			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
+		}
+		if (!replenished.gone.empty()) {
+			ForgetTaken(*assignment, replenished.gone);
+			logger::info("Left {} item(s) taken in a menu off {:08X}", replenished.gone.size(), a_actor);
+			// ReturnIfPiecesGone below sees no pieces as their own clothes already.
+			if (!IsDressed(*assignment)) {
+				ReturnToOwnClothes(*assignment, *actor);
+				return;
+			}
 		}
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
 			return;

@@ -114,12 +114,20 @@ namespace Dressing
 	// went on.
 	std::size_t PutOnOutfitItems(RE::Actor& actor);
 
-	// Puts on again, locked, each piece that was theirs or the player's (not `added`) and
-	// that they no longer carry (taken from them in a menu): a copy of that armor they carry,
-	// else a new plain copy. The piece then names the copy worn. A copy this module added
-	// that is gone stays gone, so taking it again and again makes no new copies. Returns how
-	// many it put on.
-	std::size_t Replenish(RE::Actor& actor, std::vector<Piece>& pieces);
+	// What Replenish did.
+	struct Replenished
+	{
+		std::size_t             count = 0;  // pieces put on again
+		std::vector<RE::FormID> gone;       // the armor of the pieces taken out of `pieces`
+	};
+
+	// Puts on again, locked, each piece they no longer carry (taken from them in a menu): a copy
+	// of that armor they carry, else, for armor of `copyable` (the Wardrobe outfits they wear)
+	// whose piece was theirs or the player's (not `added`), a new plain copy. The piece then names
+	// the copy worn. A copy this module added of `copyable` armor that is gone stays gone, so
+	// taking it again and again makes no new copies. A piece of other armor with no copy carried
+	// leaves `pieces`, its slot left empty, and its armor is listed in `gone`.
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable);
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
 	// more tempered), as Dress would pick it, and takes the replaced copy back when this module

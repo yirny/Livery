@@ -20,7 +20,9 @@ The Dress page has no Apply: a tick dresses the actor.
   a dressing with the same four puts it on again (a Situations page save, `Library::Update`), a
   dressing with another four drops it (a situation change, a reroll), and so does an Apply that
   gives one of its rows an outfit (the Wardrobe page's, Create and Apply; `Assignments::Change`),
-  so they wear the outfit as the Wardrobe page shows it.
+  so they wear the outfit as the Wardrobe page shows it. An added item the player takes from
+  them in a trade or pickpocket menu, with no other copy left, leaves it
+  (`Assignments::ForgetTaken`, design.md §2 Keeping the outfit on).
 - **Layer**: its unticked items persist by the same rule, the base's ticked items being outside
   it, and the base's by the layer's. A base item a layer item hid is left off once that layer
   item is unticked. Every item unticked is temporary, as for the base; a layer leaves a row only
@@ -40,7 +42,9 @@ The Dress page has no Apply: a tick dresses the actor.
   that wears something and nothing under it. Dropping a base (Nothing too) on that Default row
   asks first (`The Default has items that are not a saved outfit.` / `Replace them with {0}?`,
   Yes / Cancel; `DropOrAsk`, `src/SituationPage.cpp`); a layer goes over them, unasked. They
-  leave the Default only by that drop, the Wardrobe page's Apply or Restore Outfit.
+  leave the Default only by that drop, the Wardrobe page's Apply or Restore Outfit, or one by
+  one as the player takes them in a trade or pickpocket menu with no other copy left
+  (`Assignments::ForgetTaken`).
 - **Situation rows hold no items**: `Row::pieces` is on the Default only, and `PCES` is gone
   (never released, so no reader stays; a save that has the record loads without it).
 - **Add from Wardrobe... / Add from Chest...**: the items ticked from them are added items. An
