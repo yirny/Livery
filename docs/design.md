@@ -718,7 +718,11 @@ export and import: docs/export-import.md (not built).
   leave, adds, equips and removes a ring so that the worn-gear pass dresses them again), while
   Livery put pieces back on after a pass only in a trade or container menu: in the first runs
   the follower wore the pieces again after the bath; given Steel Armor in the trade menu before
-  it, they wore the Steel Armor after it.
+  it, they wore the Steel Armor after it. With the put-back after every pass (same day, build
+  v1.3.0-10-g3d323d1): carrying the Steel Armor, they wore nothing in the bath and their two
+  pieces again as they left, one put-back in the log for each time they left; Steel Gauntlets
+  given under an outfit with no item on the hands came off in the bath and went on again
+  after it.
 - An NPC in the own-outfit guard with no piece on (2026-12-01, a trial build for Nothing): with
   every worn item taken off and their outfit copies locked, a follower stayed undressed through
   3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the
