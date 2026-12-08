@@ -1342,10 +1342,10 @@ namespace
 	// they carry none; other items only from a copy they carry, else they stay off and leave
 	// their rows (ForgetTaken). With none of the pieces left after that (only Livery's copies
 	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
-	// back on. Then the pieces they carry that came off there go on again, a better copy the
-	// player gave them goes on in place of a worn piece, and armor the engine put on them
-	// outside the pieces (a helmet given for a slot the outfit leaves empty) comes off. First,
-	// a locked outfit copy the player took there is unlocked (UnlockTakenCopies).
+	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
+	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
+	// leaves empty) comes off. First, a locked outfit copy the player took there is unlocked
+	// (UnlockTakenCopies).
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1373,11 +1373,6 @@ namespace
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
 			return;
 		}
-		// Before Upgrade, which leaves a piece not worn alone. A give there took every piece off
-		// (2026-12-08); the take-offs while the menu listed them may not have put them back.
-		if (const auto count = Dressing::PutBackOn(*actor, assignment->pieces); count > 0) {
-			logger::info("Put {} piece(s) back on or locked again on {:08X} as a menu closed", count, a_actor);
-		}
 		if (const auto count = Dressing::Upgrade(*actor, assignment->pieces); count > 0) {
 			logger::info("Upgraded {} piece(s) on {:08X} to a better copy", count, a_actor);
 		}
@@ -1394,12 +1389,12 @@ namespace
 	// a hat after a dressing took them off). With none of the pieces left, their own clothes go
 	// back on instead (ReturnIfPiecesGone), except while a trade or container menu lists them:
 	// the pieces the player took there go on again as it closes (ReplenishTaken), and the pieces
-	// they carry that came off go on again first (a give there took every piece off,
-	// 2026-12-08); elsewhere those wait for their 3D load, so a mod that undresses them is left
-	// alone. `a_when` ends the log line. With `a_afterPass`, under a layer over their
-	// own clothes, their clothes go on again first (PutOwnClothesOn), in place of the pass's call
-	// OwnOutfitGuard left out; not from the equip sink, which each item put on would bring back
-	// here. Returns whether what they wear changed.
+	// they carry that came off go on again first (a give there after console killall took every
+	// piece off, 2026-12-08); elsewhere those wait for their 3D load, so a mod that undresses
+	// them is left alone. `a_when` ends the log line. With `a_afterPass`, under a layer over
+	// their own clothes, their clothes go on again first (PutOwnClothesOn), in place of the
+	// pass's call OwnOutfitGuard left out; not from the equip sink, which each item put on would
+	// bring back here. Returns whether what they wear changed.
 	bool TakeOffGiven(RE::FormID a_actor, std::string_view a_when, bool a_afterPass)
 	{
 		if (a_actor == g_suspended) {

@@ -528,7 +528,8 @@ namespace Dressing
 				continue;
 			}
 			// An unworn locked copy cannot be equipped: this module's lock comes off first (a give
-			// in the trade menu left the pieces off, 2026-12-08); another mod's stays.
+			// in the trade menu after console killall left the pieces off so, 2026-12-08); another
+			// mod's stays.
 			if (IsLocked(*copy.extra)) {
 				if (!piece.locked) {
 					continue;

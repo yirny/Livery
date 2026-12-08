@@ -237,13 +237,12 @@ says so), so a lock would be needed anyway.
   since the menu pauses the game and with it the actor update that would show the change.
   That task, and the take-off after the worn-gear pass while the menu lists them, first put
   on again, locked, the pieces they carry but no longer wear (`Dressing::PutBackOn`): a give
-  there took every piece off (§6). Outside such a menu those wait for their 3D load, so a
-  mod that undresses them is left alone.
+  there after console `killall` took every piece off (§6). Outside such a menu those wait
+  for their 3D load, so a mod that undresses them is left alone.
   A piece still missing (refused, a runtime where the
   filter found no call site, another mod's inventory access) leaves the slot to the
-  vanilla picker until the player assigns again. After that replacing, the same task puts
-  on again, locked, the pieces they carry but no longer wear (`Dressing::PutBackOn`, as in
-  the menu), then swaps each worn piece for a better copy the NPC now carries (`Dressing::Upgrade`, step 1's
+  vanilla picker until the player assigns again. After that replacing, the same task
+  swaps each worn piece for a better copy the NPC now carries (`Dressing::Upgrade`, step 1's
   ranks): the piece's lock comes off, the better copy goes on locked and the piece names
   it, and a replaced copy Livery added is taken back; a piece another mod locked stays.
   Then the armor the engine put on them outside the pieces comes off, as on a 3D load
@@ -701,13 +700,15 @@ export and import: docs/export-import.md (not built).
   stayed unclothed until then.
 - An NPC's own outfit copy taken off and equipped again, the same instance in a later
   frame, goes back on (live preview).
-- A give in the trade menu (2026-12-08, runtime 1.6.1170): a follower in three
-  locked pieces, most runs dressed through the window just before, was given a helmet,
-  looted from a corpse or added by console alike. Every piece came off at once and stayed in
-  her inventory (the window read nothing worn); Livery's log shows only the helmet taken
-  off. The take-offs in the menu, which then put back on only pieces off without a lock,
-  put none back on; after the window took Livery's locks off, all three went on again. With
-  a fast travel between the dressing and the give, nothing came off.
+- A give in the trade menu after console `killall` (2026-12-08, runtime 1.6.1170): a
+  follower in three locked pieces, who survived it and could not talk for a while, was given
+  a helmet, looted from a corpse or added by console alike. Every piece came off at once and
+  stayed in her inventory (the window read nothing worn); Livery's log showed only the
+  helmet taken off. The take-offs in the menu, which then put back on only pieces off
+  without a lock, put none back on; once `Dressing::PutBackOn` took Livery's lock off such a
+  piece first, all three went on again at the first take-off, so the lock had stayed on
+  them. Every give did this until a fast travel; with a fast travel after `killall`, or in a
+  new game without it, nothing came off.
 - An NPC in the own-outfit guard with no piece on (2026-12-01, a trial build for Nothing): with
   every worn item taken off and their outfit copies locked, a follower stayed undressed through
   3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the
