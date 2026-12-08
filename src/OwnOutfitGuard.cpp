@@ -8,7 +8,8 @@
 // call out (their outfit items then stayed off, §6); the rest of the pass, its best-armor step
 // included, runs as before. That step does not put on the outfit copies Livery locked
 // (Dressing::LockOutfitCopies); what it puts on them that Livery keeps off comes off after the
-// pass (AfterPass). The ID, offsets and signatures are SPID's
+// pass, and Livery's pieces that came off go on again, as the call left out would put their own
+// outfit on (AfterPass). The ID, offsets and signatures are SPID's
 // (SPID/src/Outfits/OutfitManager+Hooks.cpp, UpdateWornGear_AddWornOutfit).
 #include "PCH.h"
 
@@ -29,7 +30,8 @@ namespace
 	// After the pass on an NPC Livery has pieces on or the preview shows, the armor its
 	// best-armor step put on them that Livery keeps off comes off: while the window's Live
 	// Preview shows them, by the preview dressing them in its pieces again; else by
-	// Assignments, as Livery's rules say, and when it took any off g_takenOff hears of it.
+	// Assignments, as Livery's rules say, after the pieces that came off went on again, and
+	// when what they wear changed g_takenOff hears of it.
 	// Contract: game thread (the SKSE task the thunk queues).
 	void AfterPass(RE::FormID a_actor)
 	{

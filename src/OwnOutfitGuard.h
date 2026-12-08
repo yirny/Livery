@@ -7,8 +7,9 @@
 // VR and AE before 1.6.640 are not covered: Install() logs that and returns.
 namespace OwnOutfitGuard
 {
-	// Called with an NPC once the armor the pass put on them that Livery keeps off came off, so
-	// what they wear changed. Contract: game thread.
+	// Called with an NPC once what they wear changed after the pass: the armor it put on them
+	// that Livery keeps off came off, or Livery's pieces that had come off went on again.
+	// Contract: game thread.
 	using TakenOff = void (*)(RE::FormID a_actor);
 
 	// The call is checked against its byte signature first; one that does not match is left alone.
