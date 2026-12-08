@@ -418,6 +418,21 @@ namespace
 	{
 		return std::ranges::any_of(pieces, [&key](const Dressing::Piece& piece) { return piece.key == key; });
 	}
+
+	// Takes this module's lock off the worn copy of `armor` when it is one of `pieces`, so it can
+	// go on again once it is off: an unworn locked copy cannot.
+	void UnlockWornPiece(RE::Actor& actor, const RE::TESObjectARMO& armor, std::vector<Dressing::Piece>& pieces)
+	{
+		const auto worn = WornCopy(actor, armor);
+		const auto key = worn.extra ? KeyOf(worn) : std::nullopt;
+		const auto piece = key ? std::ranges::find(pieces, *key, &Dressing::Piece::key) : pieces.end();
+		if (piece == pieces.end() || !piece->locked || !IsLocked(*worn.extra)) {
+			return;
+		}
+		worn.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
+		actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+		piece->locked = false;
+	}
 }
 
 namespace Dressing
@@ -505,7 +520,7 @@ namespace Dressing
 		return result;
 	}
 
-	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces)
+	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces, bool shieldOff)
 	{
 		auto* equipManager = RE::ActorEquipManager::GetSingleton();
 		if (!equipManager) {
@@ -526,6 +541,9 @@ namespace Dressing
 					++count;
 				}
 				continue;
+			}
+			if (shieldOff && copy.armor->IsShield()) {
+				continue;  // the situation's Unequip weapons took it off
 			}
 			// An unworn locked copy cannot be equipped: this module's lock comes off first (a give
 			// in the trade menu after console killall left the pieces off so, 2026-12-08); another
@@ -869,7 +887,7 @@ namespace Dressing
 		return notMoved;
 	}
 
-	std::size_t UnequipHands(RE::Actor& actor)
+	std::size_t UnequipHands(RE::Actor& actor, std::vector<Piece>& pieces)
 	{
 		auto* equipManager = RE::ActorEquipManager::GetSingleton();
 		auto* defaults = RE::BGSDefaultObjectManager::GetSingleton();
@@ -882,6 +900,9 @@ namespace Dressing
 			auto* object = form ? form->As<RE::TESBoundObject>() : nullptr;
 			if (!object) {
 				continue;  // empty, or a spell: there is no unequip call for one
+			}
+			if (const auto* shield = object->As<RE::TESObjectARMO>()) {
+				UnlockWornPiece(actor, *shield, pieces);
 			}
 			// The right hand's slot is left to the engine (a two-handed weapon takes both).
 			const auto* slot = leftHand && !object->Is(RE::FormType::Armor) ? defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kLeftHandEquip) : nullptr;

@@ -212,7 +212,8 @@ says so), so a lock would be needed anyway.
   still in the inventory but not worn (another mod took it off; taking off clears the
   lock), equip it again with the lock. A piece off with Livery's lock still on, which no
   equip can put on so, has that lock taken off first; one off with another mod's lock stays
-  off. Pieces whose instance is gone are left alone. No
+  off, and so does a shield a situation's `Unequip weapons` took off (§7 Switching). Pieces
+  whose instance is gone are left alone. No
   copies are created here. Then worn armor that is none of the pieces and is an outfit item
   (in any slot), shares a body slot with a worn piece, or takes a slot no piece has, is taken
   off (`Dressing::TakeOffExtras`; non-playable armor that is no outfit item and another mod's locked pieces stay, and
@@ -902,7 +903,13 @@ combat; a fallback to the Default never does, and a dressing that keeps `worn` a
 not. Nothing as the base does the same on any row, the Default included, with no flag: once, when
 a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
 Nothing), the player included; not while they keep wearing it, at a 3D load or in the live
-preview. With `[Situations] Enable` off (in game `Enable situations`,
+preview. A shield among the pieces stays off while they wear such a situation, or Nothing, out
+of combat: the unequip takes Livery's lock off it first, since no equip gets past that lock on
+an unworn copy (a fight's, the next dressing's), and the put-back after the worn-gear pass, at
+a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`). During a fight
+the put-back puts it on again, as the engine may; once on, after the fight too, it stays until
+the next dressing. With
+`[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no
 row or file changes, and the Situations page stays editable with a line saying situations are

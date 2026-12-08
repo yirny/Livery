@@ -1052,9 +1052,31 @@ namespace
 		return rules && rules->unequipWeapons;
 	}
 
+	// Whether a put-back leaves a shield of theirs off (Dressing::PutBackOn): while they wear what
+	// UnequipsWeaponsAfter empties their hands for, Nothing as the base or a situation that says
+	// so, as long as they are out of combat, where they take it out again. Once they have it on,
+	// after a fight too, it stays on until the next dressing.
+	bool KeepsShieldOff(const Assignment& a_assignment, const RE::Actor& a_actor)
+	{
+		if (a_actor.IsInCombat()) {
+			return false;
+		}
+		if (WearsNothing(a_assignment)) {
+			return true;
+		}
+		if (a_assignment.worn == Situation::kDefault) {
+			return false;
+		}
+		const auto* rules = SituationStore::RulesOf(a_assignment.worn);
+		return rules && rules->unequipWeapons;
+	}
+
 	void UnequipWeapons(RE::Actor& a_actor, Situation a_row)
 	{
-		const auto taken = Dressing::UnequipHands(a_actor);
+		// Found again: the callers' DropIfEmpty may have ended the record, which then had no piece.
+		auto*                        assignment = FindAssignment(a_actor.GetFormID());
+		std::vector<Dressing::Piece> none;
+		const auto                   taken = Dressing::UnequipHands(a_actor, assignment ? assignment->pieces : none);
 		logger::info("Unequipped {} item(s) in {:08X}'s hands for {}", taken, a_actor.GetFormID(), Situations::Name(a_row));
 	}
 
@@ -1299,7 +1321,7 @@ namespace
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
 			return;
 		}
-		if (const auto count = Dressing::PutBackOn(*actor, assignment->pieces); count > 0) {
+		if (const auto count = Dressing::PutBackOn(*actor, assignment->pieces, KeepsShieldOff(*assignment, *actor)); count > 0) {
 			logger::info("Put {} piece(s) back on or locked again on {:08X}", count, a_actor);
 		}
 		// After PutBackOn, so their clothes fill only the slots the layer leaves free.
@@ -1442,7 +1464,7 @@ namespace
 			refreshIfHalted();
 			return true;
 		}
-		const auto putBack = (inMenu || a_afterPass) ? Dressing::PutBackOn(*actor, assignment->pieces) : 0;
+		const auto putBack = (inMenu || a_afterPass) ? Dressing::PutBackOn(*actor, assignment->pieces, KeepsShieldOff(*assignment, *actor)) : 0;
 		if (putBack > 0) {
 			logger::info("Put {} piece(s) back on or locked again on {:08X} {}", putBack, a_actor, a_when);
 		}
