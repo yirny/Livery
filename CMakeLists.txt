@@ -129,6 +129,7 @@ else()
         src/PieceFile.cpp
         src/PieceIcons.cpp
         src/Plugin.cpp
+        src/SceneMods.cpp
         src/Settings.cpp
         src/SituationPage.cpp
         src/SituationStore.cpp

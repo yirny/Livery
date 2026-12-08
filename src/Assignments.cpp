@@ -12,7 +12,8 @@
 //                 loads, or their own clothes back on when every piece is gone; outfit copies
 //                 that came since locked; locks released when one dies; armor put on one in a
 //                 menu, or by the engine's worn-gear pass, taken off at once; pieces taken from
-//                 one in a menu replaced as it closes
+//                 one in a menu replaced as it closes; none of it at a load or after the pass
+//                 while another mod has them in a scene or a bath (SceneMods)
 //   Co-save     - save, load (version 6; the rows of situations removed in situations.json
 //                 or unknown to this version dropped, but a user's situation's kept while
 //                 situations.json cannot be read),
@@ -37,6 +38,7 @@
 #include "CaptureWindow.h"
 #include "Dressing.h"
 #include "Library.h"
+#include "SceneMods.h"
 #include "Settings.h"
 #include "SituationStore.h"
 #include "SituationTable.h"
@@ -453,22 +455,27 @@ namespace
 		}
 	}
 
-	// Unlocks, in the player's inventory, the locked outfit copies the player took from them in
-	// a menu (an item of another NPC's outfit given to them, which the menu shows): a locked
-	// unworn copy cannot be equipped. Found by armor (Dressing::UnlockUnwornCopies). A log line
-	// when it unlocked any.
+	// Unlocks, in the player's inventory, the locked copies the player took from them in a menu:
+	// their outfit copies (an item of another NPC's outfit given to them, which the menu shows)
+	// and the pieces Livery locked (a shield their situation's Unequip weapons took off stays
+	// locked unworn): a locked unworn copy cannot be equipped. Found by armor
+	// (Dressing::UnlockUnwornCopies). A log line when it unlocked any.
 	// Contract: before what forgets the copies they no longer carry (LockNewOutfitCopies,
-	// ReturnToOwnClothes).
+	// ReturnToOwnClothes) and the pieces they no longer carry (Dressing::Replenish).
 	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
 	{
-		auto* player = a_assignment.lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
-		if (!player) {
-			return;
-		}
 		std::vector<RE::FormID> armor;
-		armor.reserve(a_assignment.lockedCopies.size());
 		for (const auto& key : a_assignment.lockedCopies) {
 			armor.push_back(key.armor);
+		}
+		for (const auto& piece : a_assignment.pieces) {
+			if (piece.locked) {
+				armor.push_back(piece.key.armor);
+			}
+		}
+		auto* player = armor.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return;
 		}
 		if (const auto count = Dressing::UnlockUnwornCopies(*player, armor); count > 0) {
 			logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
@@ -1050,9 +1057,32 @@ namespace
 		return rules && rules->unequipWeapons;
 	}
 
+	// Whether a put-back leaves a shield of theirs off (Dressing::PutBackOn): while they wear what
+	// UnequipsWeaponsAfter empties their hands for, Nothing as the base or a situation that says
+	// so, as long as they are out of combat: in a fight a put-back takes Livery's lock off it and
+	// puts it on (Dressing::UnequipHands leaves the lock on), and then it stays on until the next
+	// dressing.
+	bool KeepsShieldOff(const Assignment& a_assignment, const RE::Actor& a_actor)
+	{
+		if (a_actor.IsInCombat()) {
+			return false;
+		}
+		if (WearsNothing(a_assignment)) {
+			return true;
+		}
+		if (a_assignment.worn == Situation::kDefault) {
+			return false;
+		}
+		const auto* rules = SituationStore::RulesOf(a_assignment.worn);
+		return rules && rules->unequipWeapons;
+	}
+
 	void UnequipWeapons(RE::Actor& a_actor, Situation a_row)
 	{
-		const auto taken = Dressing::UnequipHands(a_actor);
+		// Found again: the callers' DropIfEmpty may have ended the record, which then had no piece.
+		auto*                        assignment = FindAssignment(a_actor.GetFormID());
+		std::vector<Dressing::Piece> none;
+		const auto                   taken = Dressing::UnequipHands(a_actor, assignment ? assignment->pieces : none);
 		logger::info("Unequipped {} item(s) in {:08X}'s hands for {}", taken, a_actor.GetFormID(), Situations::Name(a_row));
 	}
 
@@ -1297,7 +1327,7 @@ namespace
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
 			return;
 		}
-		if (const auto count = Dressing::PutBackOn(*actor, assignment->pieces); count > 0) {
+		if (const auto count = Dressing::PutBackOn(*actor, assignment->pieces, KeepsShieldOff(*assignment, *actor)); count > 0) {
 			logger::info("Put {} piece(s) back on or locked again on {:08X}", count, a_actor);
 		}
 		// After PutBackOn, so their clothes fill only the slots the layer leaves free.
@@ -1307,6 +1337,19 @@ namespace
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X}", count, a_actor);
 		}
 		LockNewOutfitCopies(*assignment, *actor);
+	}
+
+	// At their 3D load: PutPiecesBackOn, unless another mod has them in a scene or a bath
+	// (SceneMods), which dresses them again itself; the next 3D load or worn-gear pass after it
+	// puts on and locks again what it left off.
+	void PutPiecesBackOnLoaded(RE::FormID a_actor)
+	{
+		const auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_actor);
+		if (const auto mod = actor ? SceneMods::FindHoldingMod(*actor) : std::string_view{}; !mod.empty()) {
+			logger::info("Left {:08X} as they are at their 3D load: {} has them in a scene or a bath", a_actor, mod);
+			return;
+		}
+		PutPiecesBackOn(a_actor);
 	}
 
 	// The armor of the Wardrobe outfits they wear, the base's and the layer's: the items taken in
@@ -1396,7 +1439,9 @@ namespace
 	// undresses them is so left alone until the next pass, as the game leaves it. `a_when` ends
 	// the log line. With `a_afterPass`, under a layer over their own clothes, their clothes go on
 	// again too (PutOwnClothesOn), in place of that call; not from the equip sink, which each
-	// item put on would bring back here. Returns whether what they wear changed.
+	// item put on would bring back here. A pass while another mod has them in a scene or a bath
+	// (SceneMods) changes nothing here: that mod dresses them again itself. Returns whether what
+	// they wear changed.
 	bool TakeOffGiven(RE::FormID a_actor, std::string_view a_when, bool a_afterPass)
 	{
 		if (a_actor == g_suspended) {
@@ -1406,6 +1451,12 @@ namespace
 		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor || actor->IsDead()) {
 			return false;
+		}
+		if (a_afterPass) {
+			if (const auto mod = SceneMods::FindHoldingMod(*actor); !mod.empty()) {
+				logger::info("Left {:08X} as they are {}: {} has them in a scene or a bath", a_actor, a_when, mod);
+				return false;
+			}
 		}
 		// Only a halted game needs the rebuild: it costs, and its NiNodeUpdate event makes
 		// body-morph mods refit, for a change a running game's actor update shows anyway.
@@ -1419,7 +1470,7 @@ namespace
 			refreshIfHalted();
 			return true;
 		}
-		const auto putBack = (inMenu || a_afterPass) ? Dressing::PutBackOn(*actor, assignment->pieces) : 0;
+		const auto putBack = (inMenu || a_afterPass) ? Dressing::PutBackOn(*actor, assignment->pieces, KeepsShieldOff(*assignment, *actor)) : 0;
 		if (putBack > 0) {
 			logger::info("Put {} piece(s) back on or locked again on {:08X} {}", putBack, a_actor, a_when);
 		}
@@ -2479,7 +2530,7 @@ namespace
 		{
 			if (a_event && a_event->loaded && IsManaged(a_event->formID)) {
 				const auto id = a_event->formID;
-				SKSE::GetTaskInterface()->AddTask([id] { PutPiecesBackOn(id); });
+				SKSE::GetTaskInterface()->AddTask([id] { PutPiecesBackOnLoaded(id); });
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}

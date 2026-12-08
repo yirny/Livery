@@ -47,7 +47,8 @@
 //                    to a near actor; a group's window (OpenGroupWindow) edits its rows in
 //                    group-rows.json and lists the actor in view's items
 //   Event sinks    - crosshair target, the capture hotkey
-//   Messaging      - situation data, outfit library and piece icon rules, settings page, sink and menu registration,
+//   Messaging      - situation data, outfit library and piece icon rules, other mods' scene and bath
+//                    forms (SceneMods), settings page, sink and menu registration,
 //                    the own-outfit guard's hook, ready state, the situation poll (Situations) around loads
 //   Entry          - log, settings, co-save, trampoline, hooks (overlay, trade-menu filter)
 #include "PCH.h"
@@ -70,6 +71,7 @@
 #include "OwnOutfitGuard.h"
 #include "PieceFile.h"
 #include "PieceIcons.h"
+#include "SceneMods.h"
 #include "Settings.h"
 #include "SituationStore.h"
 #include "Situations.h"
@@ -3879,6 +3881,7 @@ namespace
 			GroupStore::Load();      // its factions and races resolve against the loaded plugins too
 			CorpseLootList::Load();  // the same; read only, never written
 			PieceIcons::Load();      // its rule files go by the loaded plugins' names
+			SceneMods::LoadForms();  // other mods' forms resolve only now; before the sinks that ask it
 			SKSE::GetCrosshairRefEventSource()->AddEventSink(&CrosshairSink::Get());
 			Assignments::RegisterSinks();
 			GroupMembers::RegisterSinks();

@@ -212,7 +212,8 @@ says so), so a lock would be needed anyway.
   still in the inventory but not worn (another mod took it off; taking off clears the
   lock), equip it again with the lock. A piece off with Livery's lock still on, which no
   equip can put on so, has that lock taken off first; one off with another mod's lock stays
-  off. Pieces whose instance is gone are left alone. No
+  off, and so does a shield a situation's `Unequip weapons` took off (§7 Switching). Pieces
+  whose instance is gone are left alone. No
   copies are created here. Then worn armor that is none of the pieces and is an outfit item
   (in any slot), shares a body slot with a worn piece, or takes a slot no piece has, is taken
   off (`Dressing::TakeOffExtras`; non-playable armor that is no outfit item and another mod's locked pieces stay, and
@@ -220,6 +221,23 @@ says so), so a lock would be needed anyway.
   items worn again beside the locked pieces (§6), and the best-gear pass fills a slot the
   outfit leaves empty. The sink only checks a mutex-guarded id list
   and queues an SKSE task, since the event's thread is not documented.
+- Other mods' scenes and baths (`src/SceneMods.cpp`): some mods undress an actor for a while
+  and dress them again themselves, none with prevent-equip. While one of them has the actor,
+  Livery leaves them as they are: the situation poll holds their change of situation (§7
+  Switching), and neither the take-off after the worn-gear pass nor the 3D-load check above
+  runs for them (a log line names the mod each time); the window's close still puts the pieces
+  back on (`ResumeLocks`). That mod's redress puts the pieces on again unlocked, and the next
+  pass or 3D load after it locks them again. Each mod is told by a form it puts on the actor
+  from before it undresses them until after it dresses them again, as read in its scripts
+  (2026-12-08): OStim NG's scene faction (OStim.esp `0xD93`, the player included; its scene
+  package goes to NPCs only), Bathing in Skyrim's bath spell (`mzinPlayBathingAnimation`,
+  Bathing in Skyrim.esp `0x03D`) and Dirt and Blood's list of bathers (`Dirty_BathingActors`,
+  Dirt and Blood - Dynamic Visuals.esp `0xDC4`); a mod not loaded is never found. A form left
+  on (a script broken off) keeps Livery away until it goes. With OStim's Papyrus or animated
+  redress the faction goes before that redress ends, so a pass then (its scene objects'
+  removal) puts the pieces on at once, as it would put a vanilla outfit on. Keep It Clean
+  undresses NPCs only in the Riften pool, with `UnequipAll` and a pass at the exit as the baths
+  in §6, and needs no form.
 - A piece the player takes from an assigned NPC in the trade, container or pickpocket
   menu goes on again as that menu closes (`Dressing::Replenish`): a copy of that armor
   they still carry, else, for an item of the Wardrobe outfits they wear (the library
@@ -731,7 +749,17 @@ export and import: docs/export-import.md (not built).
   Unequip weapons; a left-hand weapon or torch with the left-hand equip slot, the rest with
   none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight; left
   behind through a load door and met again, they were still unarmed after the 3D load
-  (2026-12-02).
+  (2026-12-02). Going through a load door with the player in a situation with Unequip weapons
+  (2026-12-08, build v1.3.0-17-g3140001, whose unequip took Livery's lock off the shield), a
+  follower went through a worn-gear pass that put her weapon and her shield on again. With the
+  shield kept locked (build v1.3.0-19-gf6fb271, dressed from the window with Live Preview on),
+  it stayed off through the door.
+- Other mods' baths with the scene and bath hold (2026-12-08, build v1.3.0-17-g3140001, the
+  user's check): a follower bathed by Dirt and Blood 2.38 or Bathing in Skyrim Renewed 2.7.11
+  stayed undressed through the bath and wore the outfit again after it. In Keep It Clean
+  3.15a's Riften pool (`UnequipAll`, a ring at the exit) the log showed nothing while she was
+  in it and one put-back of her four pieces as she left (`Put 4 piece(s) back on ... after the
+  game's worn-gear pass`).
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -869,7 +897,9 @@ when the weather turns for everyone, those due are taken in `Situations::DressPr
 counted, before the others; nearer the player first), and the others follow at the next
 polls. The poll redresses an
 actor at most once in 2 seconds; a change it holds back is not marked seen, so it is
-evaluated again at a later poll. A change is acted on
+evaluated again at a later poll. It holds back the same way, with a log line once per hold,
+the change of an actor another mod has in a scene or a bath (§2 Keeping the outfit on), until
+that mod lets them go. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
 again until the situations change. A situation with `Unequip weapons` on
 (`SituationRules::Rules::unequipWeapons`, not the Default's) takes off what both hands hold
@@ -883,7 +913,18 @@ combat; a fallback to the Default never does, and a dressing that keeps `worn` a
 not. Nothing as the base does the same on any row, the Default included, with no flag: once, when
 a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
 Nothing), the player included; not while they keep wearing it, at a 3D load or in the live
-preview. With `[Situations] Enable` off (in game `Enable situations`,
+preview. A shield among the pieces stays off while they wear such a situation, or Nothing, out
+of combat: the unequip leaves Livery's lock on it (sets it again if the unequip cleared it), so
+the worn-gear pass's best-armor step does not put it on again (§6), and the put-back after the
+pass, at a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`) and
+locks it again when the lock is gone: the live preview takes every piece's lock off while it
+runs (`SuspendLocks`), and a door's pass put a shield left unlocked so back on (2026-12-08). The
+next dressing takes the lock off (`Dressing::Release`), and a player who takes it in a menu
+gets it unlocked (`Assignments::UnlockTakenCopies`). During a fight a put-back takes the lock
+off and puts it on, which the engine's own equip cannot; once on, it stays until the next
+dressing. Weapons and a torch are the engine's: a worn-gear pass can put them on again (§6).
+With
+`[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no
 row or file changes, and the Situations page stays editable with a line saying situations are

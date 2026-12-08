@@ -70,10 +70,12 @@ namespace Dressing
 	// (another mod took them off, which clears the lock), and locks again a worn piece
 	// whose lock is gone. A piece off with this module's lock still on (`locked`), which no
 	// equip can put on so, has that lock taken off first. A piece they no longer carry, or
-	// one off with another mod's lock, is left alone. Updates each piece's `locked`; returns
-	// how many it put on or locked.
+	// one off with another mod's lock, is left alone, and so is a shield off with `shieldOff`
+	// (the situation's Unequip weapons took it), which only gets this module's lock again when
+	// it has none (the preview's suspension took it off). Updates each piece's `locked`; returns
+	// how many it put on or locked, those shields left out.
 	// Contract: not for the player, whose pieces are not locked.
-	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces);
+	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces, bool shieldOff);
 
 	// Takes off worn armor that is none of the pieces and is an outfit item (any ExtraOutfitItem:
 	// their own outfit, or another mod's distributed one, which the trade menu hides), wherever it
@@ -195,7 +197,9 @@ namespace Dressing
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn);
 
 	// Unequips what both hands hold: weapons, a torch, a shield. A spell stays: there is no
-	// unequip call for one. Out of combat an NPC stays unarmed until a fight (docs/design.md §6).
-	// Returns how many it unequipped.
-	std::size_t UnequipHands(RE::Actor& actor);
+	// unequip call for one. A shield that is one of `pieces`, locked by this module, keeps the
+	// lock once off, so the worn-gear pass does not put it on again; Release takes it off at the
+	// next dressing. Out of combat an NPC stays unarmed until a fight, or until a worn-gear pass
+	// puts the weapon on again (docs/design.md §6). Returns how many it unequipped.
+	std::size_t UnequipHands(RE::Actor& actor, std::vector<Piece>& pieces);
 }
