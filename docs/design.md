@@ -187,7 +187,8 @@ says so), so a lock would be needed anyway.
   (§7 Layers): their outfit items are those clothes. Livery takes those locks off
   (`Dressing::UnlockOutfitCopies`) before anything puts their own copies on, since a locked
   unworn copy cannot be equipped: at each dressing (before their own pieces go back on), at
-  Restore, at death, at Release everyone, and for the live preview (`SuspendLocks`; locked
+  Restore, at death, at Release everyone, at a menu's close those of the armor of a piece taken
+  there (`Dressing::Replenish`, below), and for the live preview (`SuspendLocks`; locked
   again at its end). A lock already on a copy is another mod's and stays. A locked copy the
   engine marks worn comes off: `Dressing::TakeOffExtras` takes the lock off first. A locked
   copy the player took in a trade, container or pickpocket menu (an item of another NPC's
@@ -226,7 +227,9 @@ says so), so a lock would be needed anyway.
   Livery leaves them as they are: the situation poll holds their change of situation (§7
   Switching), and neither the take-off after the worn-gear pass nor the 3D-load check above
   runs for them (a log line names the mod each time); the window's close still puts the pieces
-  back on (`ResumeLocks`). That mod's redress puts the pieces on again unlocked, and the next
+  back on (`ResumeLocks`), and a menu's close still puts on again what the player took there
+  (below): held off, a layer left alone would stay so after that mod dresses them. That mod's
+  redress puts the pieces on again unlocked, and the next
   pass or 3D load after it locks them again. Each mod is told by a form it puts on the actor
   from before it undresses them until after it dresses them again, as read in its scripts
   (2026-12-08): OStim NG's scene faction (OStim.esp `0xD93`, the player included; its scene
@@ -240,8 +243,8 @@ says so), so a lock would be needed anyway.
   in §6, and needs no form.
 - A piece the player takes from an assigned NPC in the trade, container or pickpocket
   menu goes on again as that menu closes (`Dressing::Replenish`): a copy of that armor
-  they still carry (their outfit copies Livery locked are unlocked first, and those left
-  unworn locked again after), else, for an item of the Wardrobe outfits they wear (the library
+  they still carry (their outfit copies of that armor Livery locked are unlocked first, and
+  those left unworn locked again after), else, for an item of the Wardrobe outfits they wear (the library
   pieces of the base and the layer), a new plain copy, recorded as added (hidden in trade,
   taken back at release). Only pieces that were the actor's or the player's get one: a
   copy Livery added of such an item that is taken (where §3's filter does not hide it)
@@ -251,7 +254,8 @@ says so), so a lock would be needed anyway.
   Default's items while they wear those; a group's member keeps their rows), so no later
   dressing adds a copy; with no piece left their own clothes go back on, and with only a
   layer's left after every one of the Default's items they are dressed again, the layer over
-  their own clothes (§7 Layers). The filter's list fill notes the NPC (`Assignments::NoteShownInMenu`, an
+  their own clothes (§7 Layers), less the copies Livery added that were taken there, which
+  stay gone. The filter's list fill notes the NPC (`Assignments::NoteShownInMenu`, an
   atomic id); a `MenuOpenCloseEvent` sink takes the note when `ContainerMenu` or
   `BarterMenu` closes and queues an SKSE task; other menus return after the name compares.
   The note is not cleared at opening, since whether the list fills before that event is

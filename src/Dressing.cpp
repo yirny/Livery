@@ -5,7 +5,7 @@
 //               outfit-item mark for the trade-menu filter
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
-//   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / CarriesAll / LockOutfitCopies /
+//   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
 //               PutBack /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
@@ -428,6 +428,22 @@ namespace
 		const auto piece = key ? std::ranges::find(pieces, *key, &Dressing::Piece::key) : pieces.end();
 		return piece != pieces.end() && piece->locked && IsLocked(*worn.extra) ? &*piece : nullptr;
 	}
+
+	// Takes this module's lock off their outfit copies of `armor` in `lockedCopies` and drops them
+	// from it, so PutOn can pick one: an unworn locked copy is never equipped.
+	void UnlockOutfitCopiesOf(RE::Actor& actor, RE::FormID armor, std::vector<Dressing::InstanceKey>& lockedCopies)
+	{
+		std::erase_if(lockedCopies, [&actor, armor](const Dressing::InstanceKey& key) {
+			if (key.armor != armor) {
+				return false;
+			}
+			if (const auto copy = Find(actor, key); copy.extra && IsLocked(*copy.extra)) {
+				copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
+				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+			}
+			return true;
+		});
+	}
 }
 
 namespace Dressing
@@ -630,11 +646,6 @@ namespace Dressing
 		});
 	}
 
-	bool CarriesAll(RE::Actor& actor, const std::vector<Piece>& pieces)
-	{
-		return std::ranges::all_of(pieces, [&actor](const Piece& piece) { return Find(actor, piece.key).extra != nullptr; });
-	}
-
 	std::size_t LockOutfitCopies(RE::Actor& actor, const std::vector<Piece>& pieces, std::vector<InstanceKey>& lockedCopies)
 	{
 		std::vector<InstanceKey> kept;  // the copies of `lockedCopies` still carried and locked, then those locked here
@@ -713,7 +724,7 @@ namespace Dressing
 		return count;
 	}
 
-	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable)
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies)
 	{
 		Replenished replenished;
 		auto*       equipManager = RE::ActorEquipManager::GetSingleton();
@@ -723,10 +734,15 @@ namespace Dressing
 		for (auto it = pieces.begin(); it != pieces.end();) {
 			auto&      piece = *it;
 			const bool mayAdd = std::ranges::find(copyable, piece.key.armor) != copyable.end();
-			if (Find(actor, piece.key).extra || (mayAdd && piece.added)) {
+			const bool carried = Find(actor, piece.key).extra != nullptr;
+			if (carried || (mayAdd && piece.added)) {
+				if (!carried) {
+					replenished.addedGone.push_back(piece.key.armor);
+				}
 				++it;
 				continue;
 			}
+			UnlockOutfitCopiesOf(actor, piece.key.armor, lockedCopies);
 			auto*      armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(piece.key.armor);
 			const auto outcome = armor ? PutOn(actor, *armor, true, mayAdd, *equipManager, piece) : Outcome::kRefused;
 			if (outcome == Outcome::kNotCarried) {
