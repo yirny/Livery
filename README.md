@@ -27,6 +27,7 @@ Building from source: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 - **Nether's Follower Framework**: fine, as long as you don't use its outfit features on the followers Livery dresses.
 - **Tailor**: fine for wigs; leave the outfits to one of the two.
 - **Helmet Toggle 2** / **Dynamic Lowered Hoods**: fine in a quick test. A hidden helmet can show for a split second right after an outfit change.
+- **OStim NG** / **Bathing in Skyrim** / **Dirt and Blood**: Livery doesn't redress characters on its own during their scenes and baths. Tested with Bathing in Skyrim and Dirt and Blood; OStim NG is untested.
 - Skyrim VR is not supported.
 
 <!-- nexus:end -->
