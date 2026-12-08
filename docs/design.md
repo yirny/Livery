@@ -751,7 +751,9 @@ export and import: docs/export-import.md (not built).
   behind through a load door and met again, they were still unarmed after the 3D load
   (2026-12-02). Going through a load door with the player in a situation with Unequip weapons
   (2026-12-08, build v1.3.0-17-g3140001, whose unequip took Livery's lock off the shield), a
-  follower went through a worn-gear pass that put her weapon and her shield on again.
+  follower went through a worn-gear pass that put her weapon and her shield on again. With the
+  shield kept locked (build v1.3.0-19-gf6fb271, dressed from the window with Live Preview on),
+  it stayed off through the door.
 - Other mods' baths with the scene and bath hold (2026-12-08, build v1.3.0-17-g3140001, the
   user's check): a follower bathed by Dirt and Blood 2.38 or Bathing in Skyrim Renewed 2.7.11
   stayed undressed through the bath and wore the outfit again after it. In Keep It Clean
