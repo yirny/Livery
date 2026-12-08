@@ -154,12 +154,17 @@ says so), so a lock would be needed anyway.
   runs as before. The pass is not always on the game thread (§6), so the hook only reads those
   two and queues an SKSE task that runs after the pass. While the window's Live Preview shows them, the preview dresses
   them in its pieces again (`OutfitPreview::Reapply`), which takes off what it does not show;
-  else `Assignments::TakeOffAfterPass` takes off what that step put on them that Livery keeps
+  else `Assignments::TakeOffAfterPass` first puts on again, locked, the pieces they carry but
+  no longer wear (`Dressing::PutBackOn`, below), in place of the call left out, which would
+  put their own outfit on again: a script that undresses them (`UnequipAll`) and later makes
+  the pass run to dress them again gets Livery's outfit back on, where the best-armor step
+  alone would choose among all they carry (§6). A mod's undressing so lasts until the next
+  pass, as it does in the game. Then it takes off what that step put on them that Livery keeps
   off (`Dressing::TakeOffExtras`, below) and, when it took something off, locks their outfit
   copies that came since (below), rebuilding their model only while the game is paused
   or frozen (a menu, the window with Live Preview off): a running game's actor update shows
-  the change, and a rebuild makes body-morph mods refit. When it took something off the NPC
-  the open window dresses (not a Save only one), the window reads what they wear again
+  the change, and a rebuild makes body-morph mods refit. When the task changed what the NPC
+  the open window dresses (not a Save only one) wears, the window reads what they wear again
   (`CaptureWindow::SetOutfitsWhileIdle`, skipped while a change of the window's own runs).
   After Create and Apply dressed a
   follower in body armor alone, the hat the dressing took off and their own outfit boots were
@@ -235,10 +240,9 @@ says so), so a lock would be needed anyway.
   best-gear pass at a give) queues an SKSE task that takes the armor outside the pieces off
   at once (`Dressing::TakeOffExtras`) and rebuilds their model (`Dressing::RefreshModel`),
   since the menu pauses the game and with it the actor update that would show the change.
-  That task, and the take-off after the worn-gear pass while the menu lists them, first put
-  on again, locked, the pieces they carry but no longer wear (`Dressing::PutBackOn`): a give
-  there after console `killall` took every piece off (§6). Outside such a menu those wait
-  for their 3D load, so a mod that undresses them is left alone.
+  That task first puts on again, locked, the pieces they carry but no longer wear
+  (`Dressing::PutBackOn`), as the take-off after the worn-gear pass does (above): a give
+  there after console `killall` took every piece off (§6).
   A piece still missing (refused, a runtime where the
   filter found no call site, another mod's inventory access) leaves the slot to the
   vanilla picker until the player assigns again. After that replacing, the same task
@@ -709,6 +713,16 @@ export and import: docs/export-import.md (not built).
   piece first, all three went on again at the first take-off, so the lock had stayed on
   them. Every give did this until a fast travel; with a fast travel after `killall`, or in a
   new game without it, nothing came off.
+- A script's `UnequipAll` on a follower in locked pieces (2026-12-08, runtime 1.6.1170;
+  Elysium Estate's baths, whose trigger casts a spell that calls it on entry and, as they
+  leave, adds, equips and removes a ring so that the worn-gear pass dresses them again), while
+  Livery put pieces back on after a pass only in a trade or container menu: in the first runs
+  the follower wore the pieces again after the bath; given Steel Armor in the trade menu before
+  it, they wore the Steel Armor after it. With the put-back after every pass (same day, build
+  v1.3.0-10-g3d323d1): carrying the Steel Armor, they wore nothing in the bath and their two
+  pieces again as they left, one put-back in the log for each time they left; Steel Gauntlets
+  given under an outfit with no item on the hands came off in the bath and went on again
+  after it.
 - An NPC in the own-outfit guard with no piece on (2026-12-01, a trial build for Nothing): with
   every worn item taken off and their outfit copies locked, a follower stayed undressed through
   3D loads, fast travel and the trade menu; a cuirass given there was not put on, and the

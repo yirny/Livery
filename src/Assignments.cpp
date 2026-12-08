@@ -1388,13 +1388,15 @@ namespace
 	// not as it closes, or put on by the worn-gear pass's best-armor step (their outfit items or
 	// a hat after a dressing took them off). With none of the pieces left, their own clothes go
 	// back on instead (ReturnIfPiecesGone), except while a trade or container menu lists them:
-	// the pieces the player took there go on again as it closes (ReplenishTaken), and the pieces
-	// they carry that came off go on again first (a give there after console killall took every
-	// piece off, 2026-12-08); elsewhere those wait for their 3D load, so a mod that undresses
-	// them is left alone. `a_when` ends the log line. With `a_afterPass`, under a layer over
-	// their own clothes, their clothes go on again first (PutOwnClothesOn), in place of the
-	// pass's call OwnOutfitGuard left out; not from the equip sink, which each item put on would
-	// bring back here. Returns whether what they wear changed.
+	// the pieces the player took there go on again as it closes (ReplenishTaken). The pieces they
+	// carry that came off go on again first, while such a menu lists them (a give there after
+	// console killall took every piece off, 2026-12-08) and with `a_afterPass`, in place of the
+	// pass's call OwnOutfitGuard left out, which would put their own outfit on again: after a
+	// script's UnequipAll the best-armor step alone chose what they wore (2026-12-08). A mod that
+	// undresses them is so left alone until the next pass, as the game leaves it. `a_when` ends
+	// the log line. With `a_afterPass`, under a layer over their own clothes, their clothes go on
+	// again too (PutOwnClothesOn), in place of that call; not from the equip sink, which each
+	// item put on would bring back here. Returns whether what they wear changed.
 	bool TakeOffGiven(RE::FormID a_actor, std::string_view a_when, bool a_afterPass)
 	{
 		if (a_actor == g_suspended) {
@@ -1417,7 +1419,7 @@ namespace
 			refreshIfHalted();
 			return true;
 		}
-		const auto putBack = inMenu ? Dressing::PutBackOn(*actor, assignment->pieces) : 0;
+		const auto putBack = (inMenu || a_afterPass) ? Dressing::PutBackOn(*actor, assignment->pieces) : 0;
 		if (putBack > 0) {
 			logger::info("Put {} piece(s) back on or locked again on {:08X} {}", putBack, a_actor, a_when);
 		}
