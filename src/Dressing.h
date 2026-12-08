@@ -138,12 +138,14 @@ namespace Dressing
 	// of that armor they carry, else, for armor of `copyable` (the Wardrobe outfits they wear)
 	// whose piece was theirs or the player's (not `added`), a new plain copy. Their outfit copies
 	// of that armor in `lockedCopies` lose LockOutfitCopies' lock and leave the list first, so one
-	// can go on; LockOutfitCopies locks again those left unworn. The piece then names the copy
-	// worn. A copy this module added of `copyable` armor that is gone stays gone, so taking it
-	// again and again makes no new copies; its armor is listed in `addedGone`. A piece of other
-	// armor with no copy carried leaves `pieces`, its slot left empty, and its armor is listed in
-	// `gone`.
-	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies);
+	// can go on; LockOutfitCopies locks again those left unworn. With `shieldOff` (the situation's
+	// Unequip weapons, as in PutBackOn) a shield goes off again at once, locked. The piece then
+	// names the copy. A copy this module added of `copyable` armor that is gone stays gone, so
+	// taking it again and again makes no new copies; its armor is listed in `addedGone`. A piece of
+	// other armor with no copy carried leaves `pieces`, its slot left empty, and its armor is
+	// listed in `gone`.
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
+		bool shieldOff);
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
 	// more tempered), as Dress would pick it, and takes the replaced copy back when this module

@@ -1420,15 +1420,16 @@ namespace
 	// The pieces the player took from them in the menu that just closed go on again, so the
 	// outfit does not change by itself: items of the Wardrobe outfits they wear as copies when
 	// they carry none; other items only from a copy they carry, else they stay off and leave
-	// their rows (ForgetTaken). With none of the pieces left after that (only Livery's copies
-	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
-	// back on; with only the layer's left after the Default's items, they are dressed again, the
-	// layer over their own clothes (RedressOverOwnClothes). Then a better copy the player gave
-	// them goes on in place of a worn piece, and armor the engine put on them outside the pieces
-	// (a helmet given for a slot the outfit leaves empty) comes off. First, a locked outfit copy
-	// the player took there is unlocked (UnlockTakenCopies). This runs while another mod has them
-	// in a scene or a bath too: held off, a layer left alone would stay so after that mod dresses
-	// them.
+	// their rows (ForgetTaken); a shield their situation's Unequip weapons keeps off goes off
+	// again at once, locked (KeepsShieldOff). With none of the pieces left after that (only
+	// Livery's copies were taken, which are not replaced, or items not in the Wardrobe), their
+	// own clothes go back on; with only the layer's left after the Default's items, they are
+	// dressed again, the layer over their own clothes (RedressOverOwnClothes). Then a better copy
+	// the player gave them goes on in place of a worn piece, and armor the engine put on them
+	// outside the pieces (a helmet given for a slot the outfit leaves empty) comes off. First, a
+	// locked outfit copy the player took there is unlocked (UnlockTakenCopies). This runs while
+	// another mod has them in a scene or a bath too: held off, a layer left alone would stay so
+	// after that mod dresses them.
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1440,7 +1441,8 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
-		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies);
+		const auto replenished =
+			Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies, KeepsShieldOff(*assignment, *actor));
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
 		}

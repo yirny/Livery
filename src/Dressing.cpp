@@ -444,6 +444,25 @@ namespace
 			return true;
 		});
 	}
+
+	// Takes a shield piece just put on off again, locked, as UnequipHands leaves one for the
+	// situation's Unequip weapons: the worn-gear pass never equips an unworn locked copy. Put on
+	// first because a new plain copy has no extra list to tag and lock until it is worn.
+	void KeepShieldOff(RE::Actor& actor, Dressing::Piece& piece, RE::ActorEquipManager& equipManager)
+	{
+		const auto worn = Find(actor, piece.key);
+		if (!worn.extra || !worn.extra->GetWorn()) {
+			return;
+		}
+		equipManager.UnequipObject(&actor, worn.armor, nullptr, 1, nullptr, false, false, false, true);
+		// Read again: the unequip can rebuild the extra lists and clear the lock.
+		if (const auto off = Find(actor, piece.key); off.extra) {
+			if (!IsLocked(*off.extra)) {
+				Lock(actor, *off.extra);
+			}
+			piece.locked = true;
+		}
+	}
 }
 
 namespace Dressing
@@ -724,7 +743,8 @@ namespace Dressing
 		return count;
 	}
 
-	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies)
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
+		bool shieldOff)
 	{
 		Replenished replenished;
 		auto*       equipManager = RE::ActorEquipManager::GetSingleton();
@@ -751,6 +771,9 @@ namespace Dressing
 				continue;
 			}
 			if (outcome == Outcome::kWorn) {
+				if (shieldOff && armor->IsShield()) {
+					KeepShieldOff(actor, piece, *equipManager);
+				}
 				++replenished.count;
 			}
 			++it;

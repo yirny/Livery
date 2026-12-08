@@ -248,7 +248,8 @@ says so), so a lock would be needed anyway.
   pieces of the base and the layer), a new plain copy, recorded as added (hidden in trade,
   taken back at release). Only pieces that were the actor's or the player's get one: a
   copy Livery added of such an item that is taken (where §3's filter does not hide it)
-  stays gone, so taking it again makes no new copy. Any other item taken (one the Dress
+  stays gone, so taking it again makes no new copy. A shield their situation's
+  `Unequip weapons` keeps off (§7 Switching) goes off again at once, locked. Any other item taken (one the Dress
   page added, the Default's items) that they carry no copy of stays off, its slot empty,
   and leaves their rows (`Assignments::ForgetTaken`: the adjustment's added items, and the
   Default's items while they wear those; a group's member keeps their rows), so no later
@@ -927,7 +928,8 @@ pass, at a 3D load or as the window closes leaves it off (`Assignments::KeepsShi
 locks it again when the lock is gone: the live preview takes every piece's lock off while it
 runs (`SuspendLocks`), and a door's pass put a shield left unlocked so back on (2026-12-08). The
 next dressing takes the lock off (`Dressing::Release`), and a player who takes it in a menu
-gets it unlocked (`Assignments::UnlockTakenCopies`). During a fight a put-back takes the lock
+gets it unlocked (`Assignments::UnlockTakenCopies`); its replacement as the menu closes goes
+off again at once, locked (`Dressing::Replenish`). During a fight a put-back takes the lock
 off and puts it on, which the engine's own equip cannot; once on, it stays until the next
 dressing. Weapons and a torch are the engine's: a worn-gear pass can put them on again (§6).
 With
