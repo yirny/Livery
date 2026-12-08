@@ -1322,7 +1322,9 @@ namespace
 	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
 	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
 	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
-	// leaves empty) comes off.
+	// leaves empty) comes off. First, a locked outfit copy the player took there (an item of
+	// another NPC's outfit given to them, which the menu shows) is unlocked in the player's
+	// inventory: a locked unworn copy cannot be equipped.
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1332,6 +1334,14 @@ namespace
 		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor || actor->IsDead()) {
 			return;
+		}
+		// Contract: before anything below forgets the copies they no longer carry
+		// (LockNewOutfitCopies, ReturnToOwnClothes). The copy is found in the player's inventory by
+		// its key: the tag goes with the copy.
+		if (auto* player = assignment->lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton()) {
+			if (const auto count = Dressing::UnlockOutfitCopies(*player, assignment->lockedCopies); count > 0) {
+				logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
+			}
 		}
 		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
 		if (replenished.count > 0) {

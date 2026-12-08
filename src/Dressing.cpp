@@ -628,14 +628,17 @@ namespace Dressing
 		return count;
 	}
 
-	void UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies)
+	std::size_t UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies)
 	{
+		std::size_t count = 0;
 		for (const auto& key : lockedCopies) {
 			if (const auto copy = Find(actor, key); copy.extra && IsLocked(*copy.extra)) {
 				copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
 				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+				++count;
 			}
 		}
+		return count;
 	}
 
 	std::size_t PutOnOutfitItems(RE::Actor& actor)
