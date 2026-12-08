@@ -453,6 +453,28 @@ namespace
 		}
 	}
 
+	// Unlocks, in the player's inventory, the locked outfit copies the player took from them in
+	// a menu (an item of another NPC's outfit given to them, which the menu shows): a locked
+	// unworn copy cannot be equipped. Found by armor (Dressing::UnlockUnwornCopies). A log line
+	// when it unlocked any.
+	// Contract: before what forgets the copies they no longer carry (LockNewOutfitCopies,
+	// ReturnToOwnClothes).
+	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
+	{
+		auto* player = a_assignment.lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return;
+		}
+		std::vector<RE::FormID> armor;
+		armor.reserve(a_assignment.lockedCopies.size());
+		for (const auto& key : a_assignment.lockedCopies) {
+			armor.push_back(key.armor);
+		}
+		if (const auto count = Dressing::UnlockUnwornCopies(*player, armor); count > 0) {
+			logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
+		}
+	}
+
 	// Under a layer over their own clothes (`overOwn`), puts their outfit items on again in the
 	// slots no worn armor takes, as the worn-gear pass's first call would, which OwnOutfitGuard
 	// leaves out for them: their 3D load takes those items off (seen in game, 2026-11-24). The
@@ -1322,7 +1344,8 @@ namespace
 	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
 	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
 	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
-	// leaves empty) comes off.
+	// leaves empty) comes off. First, a locked outfit copy the player took there is unlocked
+	// (UnlockTakenCopies).
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1333,6 +1356,7 @@ namespace
 		if (!actor || actor->IsDead()) {
 			return;
 		}
+		UnlockTakenCopies(*assignment, a_actor);
 		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
@@ -1364,11 +1388,13 @@ namespace
 	// not as it closes, or put on by the worn-gear pass's best-armor step (their outfit items or
 	// a hat after a dressing took them off). With none of the pieces left, their own clothes go
 	// back on instead (ReturnIfPiecesGone), except while a trade or container menu lists them:
-	// the pieces the player took there go on again as it closes (ReplenishTaken). `a_when` ends
-	// the log line. With `a_afterPass`, under a layer over their own clothes, their clothes go on
-	// again first (PutOwnClothesOn), in place of the pass's call OwnOutfitGuard left out; not from
-	// the equip sink, which each item put on would bring back here. Returns whether what they
-	// wear changed.
+	// the pieces the player took there go on again as it closes (ReplenishTaken), and the pieces
+	// they carry that came off go on again first (a give there after console killall took every
+	// piece off, 2026-12-08); elsewhere those wait for their 3D load, so a mod that undresses
+	// them is left alone. `a_when` ends the log line. With `a_afterPass`, under a layer over
+	// their own clothes, their clothes go on again first (PutOwnClothesOn), in place of the
+	// pass's call OwnOutfitGuard left out; not from the equip sink, which each item put on would
+	// bring back here. Returns whether what they wear changed.
 	bool TakeOffGiven(RE::FormID a_actor, std::string_view a_when, bool a_afterPass)
 	{
 		if (a_actor == g_suspended) {
@@ -1386,17 +1412,26 @@ namespace
 				Dressing::RefreshModel(*actor);
 			}
 		};
-		if (g_shownInMenu.load() != a_actor && ReturnIfPiecesGone(*assignment, *actor)) {
+		const bool inMenu = g_shownInMenu.load() == a_actor;
+		if (!inMenu && ReturnIfPiecesGone(*assignment, *actor)) {
 			refreshIfHalted();
 			return true;
 		}
+		const auto putBack = inMenu ? Dressing::PutBackOn(*actor, assignment->pieces) : 0;
+		if (putBack > 0) {
+			logger::info("Put {} piece(s) back on or locked again on {:08X} {}", putBack, a_actor, a_when);
+		}
+		// After PutBackOn, so their clothes fill only the slots the layer leaves free.
 		const auto putOn = a_afterPass ? PutOwnClothesOn(*assignment, *actor) : 0;
 		const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, OthersOf(*assignment));
 		if (count > 0) {
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X} {}", count, a_actor, a_when);
+			if (inMenu) {
+				UnlockTakenCopies(*assignment, a_actor);  // the lock pass forgets a copy the player took
+			}
 			LockNewOutfitCopies(*assignment, *actor);
 		}
-		if (putOn == 0 && count == 0) {
+		if (putBack == 0 && putOn == 0 && count == 0) {
 			return false;  // nothing changed: no lock pass either, this runs after every worn-gear pass
 		}
 		refreshIfHalted();

@@ -6,7 +6,8 @@
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
-//               UnlockOutfitCopies / PutOnOutfitItems / Replenish / Upgrade / Release / PutBack /
+//               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
+//               PutBack /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
 //               UnequipHands
 //
@@ -526,8 +527,16 @@ namespace Dressing
 				}
 				continue;
 			}
+			// An unworn locked copy cannot be equipped: this module's lock comes off first (a give
+			// in the trade menu after console killall left the pieces off so, 2026-12-08); another
+			// mod's stays.
 			if (IsLocked(*copy.extra)) {
-				continue;  // an unworn locked copy cannot be equipped
+				if (!piece.locked) {
+					continue;
+				}
+				copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
+				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+				piece.locked = false;
 			}
 			equipManager->EquipObject(&actor, copy.armor, copy.extra, 1, nullptr, false, true, false, true);
 			if (const auto now = Find(actor, piece.key); now.extra && now.extra->GetWorn()) {
@@ -636,6 +645,20 @@ namespace Dressing
 				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
 			}
 		}
+	}
+
+	std::size_t UnlockUnwornCopies(RE::Actor& actor, const std::vector<RE::FormID>& armor)
+	{
+		std::size_t count = 0;
+		for (const auto& copy : Copies(actor)) {
+			if (copy.extra->GetWorn() || !IsLocked(*copy.extra) || std::ranges::find(armor, copy.armor->GetFormID()) == armor.end()) {
+				continue;
+			}
+			copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);  // from the list only: `copy` stays valid
+			actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+			++count;
+		}
+		return count;
 	}
 
 	std::size_t PutOnOutfitItems(RE::Actor& actor)
