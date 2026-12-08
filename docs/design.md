@@ -186,9 +186,10 @@ says so), so a lock would be needed anyway.
   again at its end). A lock already on a copy is another mod's and stays. A locked copy the
   engine marks worn comes off: `Dressing::TakeOffExtras` takes the lock off first. A locked
   copy the player took in a trade, container or pickpocket menu (an item of another NPC's
-  outfit given to them, which the menu shows) is unlocked in the player's inventory as the
-  menu closes (`Assignments::ReplenishTaken`), found by its key. The player's own outfit
-  copies are never locked.
+  outfit given to them, which the menu shows) is unlocked in the player's inventory, found by
+  its key (`Assignments::UnlockTakenCopies`): as the menu closes, and before the lock pass of
+  a take-off while the menu lists them, which forgets the copies they no longer carry. The
+  player's own outfit copies are never locked.
 - An NPC who carries none of the pieces Livery put on them any more (an outfit change, an
   inventory reset, a script that took their items) gets their own clothes back, as Restore
   leaves them (`Assignments::ReturnIfPiecesGone`): the outfit copies are unlocked, their own

@@ -453,6 +453,23 @@ namespace
 		}
 	}
 
+	// Unlocks, in the player's inventory, the locked outfit copies the player took from them in
+	// a menu (an item of another NPC's outfit given to them, which the menu shows): a locked
+	// unworn copy cannot be equipped. A copy is found there by its key: the tag goes with the
+	// copy. A log line when it unlocked any.
+	// Contract: before what forgets the copies they no longer carry (LockNewOutfitCopies,
+	// ReturnToOwnClothes).
+	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
+	{
+		auto* player = a_assignment.lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return;
+		}
+		if (const auto count = Dressing::UnlockOutfitCopies(*player, a_assignment.lockedCopies); count > 0) {
+			logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
+		}
+	}
+
 	// Under a layer over their own clothes (`overOwn`), puts their outfit items on again in the
 	// slots no worn armor takes, as the worn-gear pass's first call would, which OwnOutfitGuard
 	// leaves out for them: their 3D load takes those items off (seen in game, 2026-11-24). The
@@ -1322,9 +1339,8 @@ namespace
 	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
 	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
 	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
-	// leaves empty) comes off. First, a locked outfit copy the player took there (an item of
-	// another NPC's outfit given to them, which the menu shows) is unlocked in the player's
-	// inventory: a locked unworn copy cannot be equipped.
+	// leaves empty) comes off. First, a locked outfit copy the player took there is unlocked
+	// (UnlockTakenCopies).
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1335,14 +1351,7 @@ namespace
 		if (!actor || actor->IsDead()) {
 			return;
 		}
-		// Contract: before anything below forgets the copies they no longer carry
-		// (LockNewOutfitCopies, ReturnToOwnClothes). The copy is found in the player's inventory by
-		// its key: the tag goes with the copy.
-		if (auto* player = assignment->lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton()) {
-			if (const auto count = Dressing::UnlockOutfitCopies(*player, assignment->lockedCopies); count > 0) {
-				logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
-			}
-		}
+		UnlockTakenCopies(*assignment, a_actor);
 		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
@@ -1404,6 +1413,9 @@ namespace
 		const auto count = Dressing::TakeOffExtras(*actor, assignment->pieces, assignment->lockedCopies, OthersOf(*assignment));
 		if (count > 0) {
 			logger::info("Took off {} item(s) worn outside Livery's pieces on {:08X} {}", count, a_actor, a_when);
+			if (g_shownInMenu.load() == a_actor) {
+				UnlockTakenCopies(*assignment, a_actor);  // the lock pass forgets a copy the player took
+			}
 			LockNewOutfitCopies(*assignment, *actor);
 		}
 		if (putOn == 0 && count == 0) {
