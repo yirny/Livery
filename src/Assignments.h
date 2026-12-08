@@ -402,7 +402,8 @@ namespace Assignments
 	// the pass's call OwnOutfitGuard leaves out would put their own outfit on.
 	// After any change, while the game is paused or frozen, rebuilds their model,
 	// which a running game's actor update does itself. Nothing while the preview has their
-	// locks off (OutfitPreview::Reapply's turn). Returns whether what they wear changed.
+	// locks off (OutfitPreview::Reapply's turn), or while another mod has them in a scene or a
+	// bath (SceneMods), which dresses them again itself. Returns whether what they wear changed.
 	// Contract: game thread, in the SKSE task OwnOutfitGuard queues as the pass begins.
 	bool TakeOffAfterPass(RE::FormID a_actor);
 }
