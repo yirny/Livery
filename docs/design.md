@@ -15,7 +15,9 @@ groups `src/GroupStore.cpp` and `src/GroupMembers.cpp` (docs/npc-groups.md).
    or every equip (no Skyrim Outfit Equipment System NG style re-application).
 3. Removing the mod can never break a save. No ESP, no Papyrus, no DOFT writes: the
    `.ess` only ever holds engine-native inventory state. The SKSE co-save record is
-   skipped when the plugin is absent.
+   skipped when the plugin is absent. The one thing Livery places in a save is the Wardrobe
+   storage's container (docs/wardrobe-storage.md §2): a disabled reference of a Skyrim.esm
+   container holding the player's real items, which Release everyone empties and deletes.
 
 ## 2. How an NPC is dressed
 
@@ -587,7 +589,7 @@ would have to be kept in step).
 
 ## 5. Co-save
 
-Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `ADJS` (version 1; `GRPM` in docs/npc-groups.md §6), read in the SKSE load
+Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `ADJS` (version 1; `GRPM` in docs/npc-groups.md §6, `STOR` in docs/wardrobe-storage.md §5), read in the SKSE load
 callback, cleared on revert; a record of another version is skipped with a log line. A
 situation is stored by its key (`Situations::Name`, the key `situations.json` uses): a
 length byte and its characters, so situations can be added or removed without a new

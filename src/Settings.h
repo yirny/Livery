@@ -193,6 +193,11 @@ namespace Settings
 	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
 	bool AllowConsole();
 
+	// Whether the Wardrobe page offers its storage of real items ([Debug] WardrobeStorage, not in
+	// the INI template while the feature is being built: docs/wardrobe-storage.md). Read once at
+	// Load. Safe from any thread.
+	bool WardrobeStorage();
+
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at
 	// Load. Safe from any thread.

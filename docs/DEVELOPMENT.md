@@ -55,6 +55,10 @@ ctest --preset test-windows
 
 `[Situations] DressInterval=0.25` sets the seconds between two redresses while a situation change has several people to dress (one per poll). Values outside 0.05 to 1 are brought into that range, and a missing or unreadable value keeps 0.25. The plugin never writes this key either; add it by hand. A lower value dresses a crowd faster at the cost of more redresses per second.
 
+`[Debug] WardrobeStorage=1` adds the `Manage Stored Items` link to the Wardrobe page (docs/wardrobe-storage.md), which stores the player's real items in a container Livery places in the save. The plugin never writes this key either; add it by hand. Test it on a save of its own: a save with stored items that a Livery without this feature saves again loses the container's record, so use Release everyone first before going back. The co-save record and Release everyone's return of the stored items work whatever the key says.
+
+If a co-save is lost, the stored items are still in the container. `Livery.log` names it at each load (`Storage: container FF...... holds N item(s)`) and at its creation; in the console, `prid FF......`, then `enable` and `moveto player` bring it to the player, where it opens like any wardrobe.
+
 ## Translations
 
 Every player-facing text is an entry of `LIVERY_STRINGS` in `src/Strings.h` (an id and its English, whole sentences with `{0}`, `{1}`... for the values); the code reads it through `Strings::Get` / `Format` and the window's `RunLine`. `Data/Interface/Translations/Livery_<LANGUAGE>.txt` translates it (docs/design.md §10). When a text is added or changed:

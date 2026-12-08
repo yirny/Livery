@@ -282,6 +282,28 @@
 	X(kChestItems, "Items")                                                                        \
 	X(kInChest, "In Collection")
 
+// The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, the
+// Manage Stored Items and Store Items popups, and their HUD messages. An error's {0} is the
+// names of the items that did not move.
+#define LIVERY_STRINGS_STORAGE(X)                                                                                                               \
+	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                          \
+	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.") \
+	X(kStoredItems, "Stored Items")                                                                                                             \
+	X(kNoStoredItems, "No items are stored.")                                                                                                   \
+	X(kStorageSelected, "{0} selected")                                                                                                         \
+	X(kTake, "Take")                                                                                                                            \
+	X(kTakeTip, "Move the selected items to your inventory.")                                                                                   \
+	X(kStoreItemsLink, "Store Items...")                                                                                                        \
+	X(kStoreItems, "Store Items")                                                                                                               \
+	X(kStoreItemsHelp, "Select the items to store in the Wardrobe.")                                                                            \
+	X(kNoStorableItems, "No items can be stored.\nOnly items in an outfit or a collection can be stored.")                                      \
+	X(kStore, "Store")                                                                                                                          \
+	X(kCouldNotStore, "Could not store {0}.")                                                                                                   \
+	X(kCouldNotTake, "Could not take {0}.")                                                                                                     \
+	X(kHudStored, "Livery: stored {0} items in the Wardrobe.")                                                                                  \
+	X(kHudTookStored, "Livery: took {0} items from the Wardrobe.")                                                                              \
+	X(kHudReturnedStored, "Livery: returned {0} stored items to you.")
+
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a
 // change to situations.json was refused. The words of a condition and of the Applies line are
@@ -959,6 +981,7 @@
 	LIVERY_STRINGS_OUTFITS(X)      \
 	LIVERY_STRINGS_WARDROBE(X)     \
 	LIVERY_STRINGS_CHESTS(X)       \
+	LIVERY_STRINGS_STORAGE(X)      \
 	LIVERY_STRINGS_SITUATIONS(X)   \
 	LIVERY_STRINGS_CONDITIONS(X)   \
 	LIVERY_STRINGS_GROUPS(X)       \

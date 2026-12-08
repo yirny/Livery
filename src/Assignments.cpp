@@ -20,7 +20,8 @@
 //                 the items the rows' outfits leave off, their selection chances, the layers,
 //                 the NPC groups' members, the dressings that wait for an actor's 3D and the
 //                 situations' items not in the Wardrobe and the Dress page's adjustments in
-//                 records of their own, revert
+//                 records of their own, revert; the Wardrobe's storage (Storage.cpp) writes and
+//                 reads its own record through the same callbacks
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
@@ -28,7 +29,7 @@
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
-//                 ForgetSituation / Unassign / ChoicesOf / AtDefaultOf /
+//                 ForgetSituation / Unassign / ChoicesOf / AddedArmorOf / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
@@ -42,6 +43,7 @@
 #include "Settings.h"
 #include "SituationStore.h"
 #include "SituationTable.h"
+#include "Storage.h"
 #include "Strings.h"
 
 #include <algorithm>
@@ -1887,6 +1889,7 @@ namespace
 
 	void OnSave(SKSE::SerializationInterface* a_intfc)
 	{
+		Storage::Save(*a_intfc);  // before the early return: stored items need no assignment
 		const auto stored = static_cast<std::uint32_t>(std::ranges::count_if(g_assignments, IsStored));
 		if (stored == 0) {
 			return;
@@ -2468,6 +2471,9 @@ namespace
 		std::vector<RE::FormID>       pending;
 		std::vector<StoredAdjustment> adjustments;
 		while (a_intfc->GetNextRecordInfo(type, version, length)) {
+			if (Storage::Load(*a_intfc, type, version)) {
+				continue;
+			}
 			if (type == kAdjustmentsRecord) {
 				if (version != kAdjustmentsVersion) {
 					logger::warn("Co-save record ADJS version {} is not {}; nobody has an adjustment from the Dress page", version, kAdjustmentsVersion);
@@ -2545,6 +2551,7 @@ namespace
 		g_assignments.clear();
 		g_suspended = 0;
 		SyncManaged();
+		Storage::Revert();
 	}
 
 	// --- Event sinks ----------------------------------------------------------
@@ -3384,6 +3391,19 @@ namespace Assignments
 			.overOwn = assignment->overOwn,
 			.pending = assignment->pending,
 		};
+	}
+
+	std::vector<RE::FormID> AddedArmorOf(RE::FormID a_actor)
+	{
+		std::vector<RE::FormID> armor;
+		if (const auto* assignment = FindAssignment(a_actor)) {
+			for (const auto& piece : assignment->pieces) {
+				if (piece.added) {
+					armor.push_back(piece.key.armor);
+				}
+			}
+		}
+		return armor;
 	}
 
 	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor)

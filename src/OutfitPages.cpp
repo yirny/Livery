@@ -2077,9 +2077,13 @@ namespace CaptureWindow::Internal
 			DrawError(a_state.error);
 		}
 		const auto action = DrawManageButtons(a_state, controls.escapeTaken);
+		const bool storage = DrawStorageLink(a_state);
 		EndButtonRow();
 		ImGui::EndDisabled();
 
+		if (storage) {
+			OpenStoredItems(a_state);
+		}
 		if (clicked >= 0) {
 			const int target = clicked == a_state.manage.outfit ? -1 : clicked;
 			if (HasManageEdits(a_state)) {
@@ -2124,6 +2128,7 @@ namespace CaptureWindow::Internal
 			RequestLeave(a_state, { .exit = true });
 		}
 		DrawManagePopups(a_state);
+		DrawStoragePopups(a_state);
 	}
 
 	// --- Edit page ------------------------------------------------------------

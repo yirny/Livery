@@ -93,6 +93,7 @@ namespace
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
 	constexpr auto kAllowConsoleKey = L"AllowConsole";
+	constexpr auto kWardrobeStorageKey = L"WardrobeStorage";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -363,6 +364,7 @@ namespace
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
+	std::atomic<bool>          g_wardrobeStorage{ false };
 	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
@@ -1735,6 +1737,11 @@ namespace Settings
 		if (g_allowConsole) {
 			logger::info("AllowConsole = true: the console opens over the window; never save there while it is open");
 		}
+		::GetPrivateProfileStringW(kDebugSection, kWardrobeStorageKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_wardrobeStorage = std::wstring_view{ value } == L"1";
+		if (g_wardrobeStorage) {
+			logger::info("WardrobeStorage = true: the Wardrobe page offers Manage Stored Items");
+		}
 	}
 
 	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
@@ -1968,6 +1975,11 @@ namespace Settings
 	bool AllowConsole()
 	{
 		return g_allowConsole.load();
+	}
+
+	bool WardrobeStorage()
+	{
+		return g_wardrobeStorage.load();
 	}
 
 	float DressInterval()

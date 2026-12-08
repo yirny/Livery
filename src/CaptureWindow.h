@@ -43,7 +43,8 @@ namespace RE
 // its Update to onUpdateWorn,
 // Restore to Request::onRestore, a group's Clear Group Outfits (the Dress page's or the Groups
 // page's) to onClearGroup, each piece tick to
-// Request::onPieceToggled, each outfit selected on the outfit pages to
+// Request::onPieceToggled, the Wardrobe page's storage popups to onStorageList, onStore and onTake,
+// each outfit selected on the outfit pages to
 // Request::onPreviewPieces and the Live Preview tick to Request::onPreviewOn /
 // onPreviewOff, in an SKSE task.
 namespace CaptureWindow
@@ -128,6 +129,22 @@ namespace CaptureWindow
 		std::size_t                unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
 		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
+	};
+
+	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one that may go into it,
+	// listed on the Manage Stored Items and Store Items popups.
+	struct StorageItem
+	{
+		Piece piece;               // its name, icon and marks; `selected`, `group` and `slots` are not read
+		bool  fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
+		bool  plain = false;       // not enchanted, tempered or renamed: one of each armor is stored
+	};
+
+	// The lists of those popups, as the game has them.
+	struct StorageLists
+	{
+		std::vector<StorageItem> stored;
+		std::vector<StorageItem> storable;  // the player's first, then the NPC's
 	};
 
 	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's
@@ -406,6 +423,12 @@ namespace CaptureWindow
 		// a chest is loaded). Off, `chests` is empty.
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
+		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
+		// page's Manage Stored Items (Settings::WardrobeStorage at Open; never with `saveOnly`, on
+		// a group or for an NPC whose 3D is not loaded). At Open `storage.stored` alone is filled,
+		// for the link's count; onStorageList fills both lists.
+		StorageLists storage;
+		bool         offersStorage = false;
 		// The NPC groups not removed (docs/npc-groups.md §9), in groups.json's order, and what
 		// Restore Presets would change on the Groups page, one line each (empty while every
 		// preset is as installed), with `offersGroups`: the Groups tab (Settings::NpcGroups at
@@ -555,6 +578,17 @@ namespace CaptureWindow
 		std::function<void(const ChestEdit& edit)>   onChestUpdate;
 		std::function<void(std::uint32_t chest)>     onChestRemove;
 
+		// Run on the game thread from the Wardrobe page's storage popups (docs/wardrobe-storage.md):
+		// onStorageList as Manage Stored Items opens, onStore with the Store Items popup's ticked
+		// rows (indices into `storage.storable` as last handed over, ascending) and onTake with
+		// Manage Stored Items' (into `storage.stored`). A move takes one real item at a time and
+		// creates, copies or deletes none; one that did not take is named in OutfitList::error.
+		// Each must end by calling SetOutfits() with `storage` as the game has it then, or
+		// SetError(). Empty greys the button.
+		std::function<void()>                                      onStorageList;
+		std::function<void(const std::vector<std::size_t>& items)> onStore;
+		std::function<void(const std::vector<std::size_t>& items)> onTake;
+
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
 		// onGroupDuplicate with the group Duplicate was pressed on and the copy's name (its
@@ -655,6 +689,9 @@ namespace CaptureWindow
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.
 		std::optional<ActorPieces> actorPieces;
+		// After onStorageList, onStore or onTake: the storage popups' lists, which start again
+		// with nothing ticked; nullopt leaves Request::storage as it is.
+		std::optional<StorageLists> storage;
 		// After the Save page's Create: the first "New Outfit NNN" the library does not have yet,
 		// which the Create tab's name starts again from; "" leaves the tab as it is.
 		std::string suggestedName;

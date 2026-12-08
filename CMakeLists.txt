@@ -24,8 +24,8 @@ if(PLUGIN_TESTS_ONLY)
 
     add_executable(${PROJECT_NAME}Tests test/CorpseLootListTests.cpp test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
                                         test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp test/PieceFileTests.cpp
-                                        test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StringsTests.cpp
-                                        test/TargetOrderTests.cpp src/OutfitBrowser.cpp)
+                                        test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StorageRulesTests.cpp
+                                        test/StringsTests.cpp test/TargetOrderTests.cpp src/OutfitBrowser.cpp)
 
     # CaptureWindow.h takes FreeCamera::ViewInput from sarrai-common (header only, no build of it here).
     target_include_directories(${PROJECT_NAME}Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
@@ -134,6 +134,8 @@ else()
         src/SituationPage.cpp
         src/SituationStore.cpp
         src/Situations.cpp
+        src/Storage.cpp
+        src/StoragePages.cpp
         src/Strings.cpp
         src/TradeFilter.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/src/version.rc"

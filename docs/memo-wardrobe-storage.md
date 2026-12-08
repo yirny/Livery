@@ -1,0 +1,36 @@
+# Memo: Wardrobe storage, open points
+
+Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
+
+## Storage itself
+
+- A lost co-save loses the container's reference. The log names it at each load and the console
+  can reach it (docs/DEVELOPMENT.md); no automatic search for a container of that base is made.
+- A save made by a Livery without `STOR` drops the record and strands the items. A version check
+  or a warning at load is not built.
+- A copy Livery added to the player that is no longer tracked looks like a real item and can be
+  stored; the plain limit (one of each armor) bounds it.
+- Favorites cannot be stored by hand either. Storing them by hand, and restoring the favorite at
+  Take, wait for the cost and the feel in play.
+- With the setting off: the stored items stay, Take and the return of items on loan still work,
+  nothing is returned in bulk. To confirm when the setting is built (stage 3).
+- Items with other mods' own instance data (durability, several rings) get no special handling.
+
+## Later stages
+
+- The designated item's place in an outfit's details, how it is chosen and cleared.
+- When Update's popup about a changed designation can be skipped.
+- Recently Saved: when a real item moves as an on-loan or missing one is picked; whether its
+  history survives a restart.
+- What is given when the real item would come from the player, or no copy may be given.
+- Group by Outfit in Manage Stored Items (plain sorts first).
+- Variation's name rules beyond the settled part (other languages, EditorIDs, the base-form
+  search).
+- A per-character Wardrobe together with this (the real items stay per save either way).
+- Which settings move from the SKSE Menu Framework page into the window.
+
+## Stage 1 limits
+
+- In an NPC's window the Dress page's Player's Inventory group does not follow a Store or Take
+  until the window opens again.
+- A move reloads the Dress page's listing of the actor's items, as a dressing does.

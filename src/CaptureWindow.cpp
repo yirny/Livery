@@ -3517,6 +3517,8 @@ namespace CaptureWindow
 			state.inventorySources.clear();
 			state.inventoryShown.clear();
 			state.chest = {};
+			state.storage = {};
+			state.storage.takeTicks.assign(state.request.storage.stored.size(), false);
 			const auto outfitSort = Settings::OutfitSort();
 			for (auto* browser : { &state.loadBrowser, &state.updateBrowser, &state.manageBrowser, &state.situationBrowser }) {
 				OutfitBrowser::Reset(*browser, state.request, static_cast<OutfitBrowser::SortKey>(outfitSort.column), outfitSort.descending);
@@ -3659,6 +3661,7 @@ namespace CaptureWindow
 			state.createKeepBeneath = false;
 			state.updateName = {};
 			state.manage = {};
+			state.storage = {};
 			state.situationForm = {};
 			state.groupForm = {};
 			state.pending.clear();
@@ -3811,7 +3814,12 @@ namespace CaptureWindow
 		if (redressed) {
 			state.appliedTicks = TickedPieces(state);
 		}
-		FillManageForm(state, IndexOfOutfit(state, managed));
+		// A storage request (docs/wardrobe-storage.md) changed no outfit: the Wardrobe page's
+		// edits stay as the user left them.
+		const bool storage = a_list.storage.has_value();
+		if (!storage) {
+			FillManageForm(state, IndexOfOutfit(state, managed));
+		}
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
 		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
 		// while one runs), so this ends its save: the window goes back to the Dress page, as
@@ -3839,6 +3847,15 @@ namespace CaptureWindow
 			if (auto pieces = PagePreview(state, state.page)) {
 				QueuePreview(state, std::move(*pieces));
 			}
+		}
+		// The storage lists as they are now, nothing ticked. The request ended the preview to
+		// read and move the real items and began it again on what the actor wears: the page's
+		// own goes over it.
+		if (storage) {
+			request.storage = std::move(*a_list.storage);
+			state.storage.takeTicks.assign(request.storage.stored.size(), false);
+			state.storage.storeTicks.assign(request.storage.storable.size(), false);
+			QueuePreview(state, PagePreview(state, state.page).value_or(TickedPieces(state)));
 		}
 		state.discardFor = -1;
 		state.status = Status::kEditing;

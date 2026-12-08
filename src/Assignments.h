@@ -337,6 +337,11 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
 
+	// The armor of the copies Livery added to them for what they wear now: such a copy is not the
+	// player's item, so the Wardrobe's storage never takes one (docs/wardrobe-storage.md §3).
+	// Contract: game thread.
+	std::vector<RE::FormID> AddedArmorOf(RE::FormID a_actor);
+
 	// What a dressing for the Default alone would leave on them, worked out without dressing
 	// them: how the window shows an NPC whose 3D is not loaded (docs/target-switching.md §7). A
 	// random row wears what they wear for it, else its last pick, else the first on its list;

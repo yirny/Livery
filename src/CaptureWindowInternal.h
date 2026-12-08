@@ -5,7 +5,8 @@
 // (the window and its tab column, the Dress and Save pages), OutfitPages.cpp (the
 // outfit browser and lists, the Load, the Wardrobe page and Edit pages),
 // SituationPage.cpp (the Situations page), ChestPages.cpp (the Chests page and the chest
-// editor), GroupPages.cpp (the Groups page) and GroupEditor.cpp (its group editor). The
+// editor), StoragePages.cpp (the Wardrobe page's storage popups), GroupPages.cpp (the Groups
+// page) and GroupEditor.cpp (its group editor). The
 // helpers are defined in CaptureWindow.cpp, the pages in their own files; each definition
 // carries its comment.
 //
@@ -67,6 +68,9 @@ namespace CaptureWindow::Internal
 	constexpr float        kLinkRowGap = 4.0f;                   // pixels at 1080p, between those two links, on top of a next line's own gap
 	constexpr Strings::Ref kNoOutfits{ Strings::Text::kNoOutfits };
 	constexpr Strings::Ref kNoLoadedPiece{ Strings::Text::kNoLoadedPiece };
+	// Manage Stored Items, and Store Items inside it (StoragePages.cpp, docs/wardrobe-storage.md).
+	constexpr const char* kStoredItemsPopup = "Stored items";
+	constexpr const char* kStoreItemsPopup = "Store items";
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
@@ -373,6 +377,14 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 	};
 
+	// The storage popups' ticks (docs/wardrobe-storage.md), one per row of request.storage's
+	// lists; a change a handler made (SetOutfits with the lists) unticks them all.
+	struct StorageForm
+	{
+		std::vector<bool> takeTicks;   // Manage Stored Items': one per request.storage.stored
+		std::vector<bool> storeTicks;  // Store Items': one per request.storage.storable
+	};
+
 	// One condition of the Groups page's editor as edited, with the label each of its forms shows
 	// (GroupFormChoice::label), found as the edits are filled or as a form is added.
 	struct GroupCondition
@@ -484,6 +496,7 @@ namespace CaptureWindow::Internal
 		OutfitBrowser::State     manageBrowser;  // the Wardrobe page's
 		ManageForm               manage;
 		ChestForm                chest;
+		StorageForm              storage;
 		GroupForm                groupForm;
 		IconPicker               iconPicker;
 		int                      discardFor = -1;  // the outfit to select once Discard changes is chosen: index, -1 for none
@@ -829,6 +842,22 @@ namespace CaptureWindow::Internal
 	// as tall as its rows, capped as FittedListHeight caps it with `a_reserved` pixels and the
 	// count line under it counted in.
 	float RowListHeight(std::size_t a_rows, float a_reserved);
+
+	// --- Storage popups (StoragePages.cpp, docs/wardrobe-storage.md) ----------
+
+	// The Wardrobe page's Manage Stored Items link, on its button row's line: true the frame it
+	// is clicked. Nothing without Request::offersStorage.
+	// Contract: after the row's buttons, before EndButtonRow.
+	bool DrawStorageLink(const State& a_state);
+
+	// Opens Manage Stored Items and asks for its lists (Request::onStorageList).
+	// Contract: in the Wardrobe page's ID scope, as DrawStoragePopups.
+	void OpenStoredItems(State& a_state);
+
+	// Manage Stored Items (kStoredItemsPopup) with Store Items (kStoreItemsPopup) inside it; Take
+	// and Store go to Request::onTake and onStore, and the popup stays open over the wait.
+	// Contract: drawn each frame by the Wardrobe page.
+	void DrawStoragePopups(State& a_state);
 
 	// --- Groups page (GroupPages.cpp, docs/npc-groups.md §9) ------------------
 

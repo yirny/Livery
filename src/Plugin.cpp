@@ -39,7 +39,10 @@
 //                    situations.json; the Groups page's New Group..., Duplicate, order, Remove and
 //                    Restore Presets write groups.json, Duplicate and Remove group-rows.json too
 //                    (GroupStore), and have the NPCs loaded judged again (GroupMembers); the
-//                    settings page's Release everyone goes to Assignments
+//                    Wardrobe page's storage popups list the player's real items and move the
+//                    ticked ones, one at a time, with no preview on (Storage, RunStorageRequest);
+//                    the settings page's Release everyone goes to Assignments, then gives the
+//                    stored items back (ReturnStoredItems)
 //   Switching      - the target dropdown (docs/target-switching.md): the actors it offers in
 //                    TargetOrder's order, near ones and far ones Livery dresses, then the NPC
 //                    groups, and the switch, which leaves the target as the close does
@@ -75,6 +78,7 @@
 #include "Settings.h"
 #include "SituationStore.h"
 #include "Situations.h"
+#include "Storage.h"
 #include "Strings.h"
 #include "TargetOrder.h"
 #include "TradeFilter.h"
@@ -92,6 +96,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -2785,6 +2790,233 @@ namespace
 		};
 	}
 
+	// A row of the window's storage popups (docs/wardrobe-storage.md) as last handed over: whose
+	// item it is and the values Storage finds it by.
+	struct StorageRow
+	{
+		RE::FormID        owner = 0;  // 0 for a stored item
+		Storage::Identity identity;
+		std::string       name;  // as its row shows it
+	};
+
+	// Contract: game thread. The rows of CaptureWindow::StorageLists as the window has them, index
+	// for index (ListStorageItems), so a row's Take or Store finds its item; cleared as the window
+	// leaves the target (LeaveTarget).
+	std::vector<StorageRow> g_storedRows;
+	std::vector<StorageRow> g_storableRows;
+
+	// Adds `items` (Storage::Stored or Candidates), by name, to a storage popup's list `shown` and
+	// to its rows `rows`, index for index. `owner`: whose they are, 0 for stored ones.
+	// Contract: game thread.
+	void ListStorageItems(std::vector<Storage::Item> items, RE::FormID owner, bool fromPlayer, std::vector<CaptureWindow::StorageItem>& shown,
+		std::vector<StorageRow>& rows)
+	{
+		std::erase_if(items, [](const Storage::Item& item) { return !item.armor; });
+		const auto nameOf = [](const Storage::Item& item) { return item.identity.name.empty() ? DisplayName(*item.armor) : item.identity.name; };
+		std::ranges::stable_sort(items, [&nameOf](const Storage::Item& left, const Storage::Item& right) { return nameOf(left) < nameOf(right); });
+		for (const auto& item : items) {
+			auto piece = MakePiece(*item.armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ item.enchantment, item.identity.health });
+			piece.name = nameOf(item);  // the name the player gave it, if any
+			rows.push_back({ owner, item.identity, piece.name });
+			shown.push_back({ .piece = std::move(piece), .fromPlayer = fromPlayer, .plain = StorageRules::IsPlain(item.identity) });
+		}
+	}
+
+	// The stored items, as Manage Stored Items lists them and its link counts them.
+	// Contract: game thread.
+	void ListStored(CaptureWindow::StorageLists& lists)
+	{
+		lists.stored.clear();
+		g_storedRows.clear();
+		ListStorageItems(Storage::Stored(), 0, false, lists.stored, g_storedRows);
+	}
+
+	// The armor the Wardrobe knows, which alone may be stored (docs/wardrobe-storage.md §3): the
+	// loaded pieces of every outfit and of every collection, offered in the window or not.
+	// Contract: game thread.
+	std::unordered_set<RE::FormID> WardrobeArmor()
+	{
+		std::unordered_set<RE::FormID> known;
+		const auto                     add = [&known](const std::vector<PieceFile::PieceRef>& pieces) {
+			for (const auto& piece : pieces) {
+				if (const auto* armor = PieceFile::ArmorOf(piece)) {
+					known.insert(armor->GetFormID());
+				}
+			}
+		};
+		for (const auto& outfit : Library::Outfits()) {
+			add(outfit.pieces);
+		}
+		for (const auto& chest : Chests::All()) {
+			add(chest.pieces);
+		}
+		return known;
+	}
+
+	// Storage's rule on the armor of an item `ownerID` carries: armor the Wardrobe knows
+	// (`known`, WardrobeArmor), and not one Livery added a copy of to them for what they wear.
+	// Contract: game thread; `known` outlives the rule.
+	Storage::Allowed StorableFor(RE::FormID ownerID, const std::unordered_set<RE::FormID>& known)
+	{
+		return [&known, added = Assignments::AddedArmorOf(ownerID)](RE::TESObjectARMO& armor) {
+			const auto id = armor.GetFormID();
+			return known.contains(id) && std::ranges::find(added, id) == added.end();
+		};
+	}
+
+	// The storage popups' lists as the game has them now: the stored items, then what may be
+	// stored, the player's first, then the NPC's when the window is on one.
+	// Contract: game thread, no preview on (Storage's contract: it dresses through the inventory).
+	CaptureWindow::StorageLists StorageListsNow(RE::Actor& actor)
+	{
+		CaptureWindow::StorageLists lists;
+		ListStored(lists);
+		g_storableRows.clear();
+		const auto known = WardrobeArmor();
+		const auto list = [&lists, &known](RE::Actor& owner, bool fromPlayer) {
+			const auto ownerID = owner.GetFormID();
+			ListStorageItems(Storage::Candidates(owner, StorableFor(ownerID, known)), ownerID, fromPlayer, lists.storable, g_storableRows);
+		};
+		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
+			list(*player, true);
+		}
+		if (!actor.IsPlayerRef()) {
+			list(actor, false);
+		}
+		return lists;
+	}
+
+	// What a Take or a Store did: how many items moved, and the names of those that did not.
+	struct StorageMoves
+	{
+		std::size_t moved = 0;
+		std::string failed;
+	};
+
+	void AddFailedMove(StorageMoves& moves, const std::string& name)
+	{
+		moves.failed += (moves.failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + name;
+	}
+
+	// Manage Stored Items' Take: each ticked row's item goes to the player, one at a time.
+	// Contract: as StorageListsNow's; `items` index g_storedRows.
+	StorageMoves TakeStoredRows(const std::vector<std::size_t>& items)
+	{
+		StorageMoves moves;
+		for (const auto index : items) {
+			if (index >= g_storedRows.size()) {
+				continue;
+			}
+			const auto& row = g_storedRows[index];
+			if (Storage::Take(row.identity)) {
+				++moves.moved;
+			} else {
+				AddFailedMove(moves, row.name);
+			}
+		}
+		return moves;
+	}
+
+	// Store Items' Store: each ticked row's item goes from its owner into the storage, one at a
+	// time, under the rules it was listed by (Storage::Store asks them again).
+	// Contract: as StorageListsNow's; `items` index g_storableRows.
+	StorageMoves StoreRows(const std::vector<std::size_t>& items)
+	{
+		StorageMoves moves;
+		const auto   known = WardrobeArmor();
+		for (const auto index : items) {
+			if (index >= g_storableRows.size()) {
+				continue;
+			}
+			const auto& row = g_storableRows[index];
+			auto*       owner = RE::TESForm::LookupByID<RE::Actor>(row.owner);
+			if (owner && Storage::Store(*owner, row.identity, StorableFor(row.owner, known))) {
+				++moves.moved;
+			} else {
+				AddFailedMove(moves, row.name);
+			}
+		}
+		return moves;
+	}
+
+	// A Take or a Store of the storage popups: what moves the items, the HUD message for those
+	// that moved ({0}: how many) and the window's error for those that did not ({0}: their names).
+	struct StorageMove
+	{
+		std::function<StorageMoves()> run;
+		Strings::Text                 hud;
+		Strings::Text                 failed;
+	};
+
+	// A request of the storage popups with the window open: `move` (none for the lists alone) runs
+	// with no preview on, as the preview dresses through the inventory and its copies are no real
+	// items; then the lists are read and the preview begins again on what the actor wears, on the
+	// actor in view, as after a dressing (DressCaptured). No model is rebuilt: nothing worn moves.
+	// The window gets the lists (SetOutfits), with what did not move as its error and, after a
+	// move, the actor's pieces as they are now.
+	// Contract: game thread; `armors` and `offered` as DressCaptured's.
+	void RunStorageRequest(RE::ActorHandle handle, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors,
+		const std::vector<RE::TESObjectARMO*>& offered, const StorageMove* move)
+	{
+		const auto actor = handle.get();
+		if (!actor) {
+			CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
+			return;
+		}
+		const bool previewing = OutfitPreview::IsActive();
+		if (previewing) {
+			OutfitPreview::End();
+		}
+		const auto moves = move ? move->run() : StorageMoves{};
+		if (moves.moved > 0) {
+			Notify(Strings::Format(move->hud, moves.moved));
+		}
+		auto        lists = StorageListsNow(*actor);
+		std::size_t skipped = 0;
+		std::size_t substituted = 0;
+		const auto  inventory = CollectArmor(*actor, skipped, substituted);
+		g_capturedGaps = GapsOf(Assignments::ChoicesOf(actor->GetFormID()), inventory);  // before the preview begins again
+		if (previewing) {
+			const auto inView = g_inView.get();
+			const auto reason = inView ? OutfitPreview::Begin(*inView, WornArmors(inventory)) : std::string{ Strings::Get(Strings::Text::kPreviewCharacterGone) };
+			if (!reason.empty()) {
+				CaptureWindow::RefusePreview(reason);
+			}
+		}
+		auto list = CurrentOutfitList(actor->GetFormID(), armors);
+		list.storage = std::move(lists);
+		if (!moves.failed.empty()) {
+			list.error = Strings::Format(move->failed, moves.failed);
+		}
+		if (moves.moved > 0) {
+			g_dressTicks.reset();  // the Dress page follows what they carry now
+			list.actorPieces = CurrentActorPieces(*actor, inventory, armors, offered);
+		}
+		CaptureWindow::SetOutfits(std::move(list));
+	}
+
+	// The Wardrobe page's storage popups (docs/wardrobe-storage.md): Manage Stored Items' lists,
+	// its Take and Store Items' Store, for the rows the user ticked. Each moves the player's real
+	// items one at a time and creates, copies or deletes none (Storage); a move that did not take
+	// changes nothing else and is named to the user. No outfit, row or dressing changes.
+	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
+	// player's armor among them. The window lists the player's armor as it opened (`offered`), so
+	// in an NPC's window the Dress page's Player's Inventory follows a move at the next opening.
+	void AttachStorage(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
+		const std::vector<RE::TESObjectARMO*>& offered)
+	{
+		ListStored(request.storage);  // for the link's count; the popup asks for both lists
+		request.onStorageList = [handle = actor.GetHandle(), name = request.actorName, armors, offered] { RunStorageRequest(handle, name, armors, offered, nullptr); };
+		request.onStore = [handle = actor.GetHandle(), name = request.actorName, armors, offered](const std::vector<std::size_t>& items) {
+			const StorageMove move{ [&items] { return StoreRows(items); }, Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
+			RunStorageRequest(handle, name, armors, offered, &move);
+		};
+		request.onTake = [handle = actor.GetHandle(), name = request.actorName, armors, offered](const std::vector<std::size_t>& items) {
+			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
+			RunStorageRequest(handle, name, armors, offered, &move);
+		};
+	}
+
 	std::optional<std::string> SwitchToOpenedOn();
 
 	// The Groups page (docs/npc-groups.md §9): each handler writes groups.json first (Duplicate and
@@ -2939,6 +3171,8 @@ namespace
 		g_groupTarget.clear();
 		g_memberSummary.reset();
 		g_memberPreview.reset();
+		g_storedRows.clear();
+		g_storableRows.clear();
 		OutfitPreview::End(gameHalts);
 		// The Dress page's ticks go on for real (Request::onDressTicks), for an NPC whose 3D is not
 		// loaded on their rows; for a game about to halt, an NPC's model is rebuilt, as End rebuilt it.
@@ -3125,6 +3359,12 @@ namespace
 			}
 			if (request.offersGroups) {
 				AttachGroups(request, actor, armors);
+			}
+			// The Wardrobe's storage moves real items, so never for an actor whose 3D is not
+			// loaded; a group's window never comes here.
+			request.offersStorage = Settings::WardrobeStorage() && !opening.unloaded;
+			if (request.offersStorage) {
+				AttachStorage(request, actor, armors, offered);
 			}
 		}
 		if (opening.away) {
@@ -3770,6 +4010,17 @@ namespace
 		OpenOn(*actor, *access, {});
 	}
 
+	// Release everyone's part for the Wardrobe's storage (docs/wardrobe-storage.md §7): every
+	// stored item goes back to the player and the emptied container is deleted (Storage::ReturnAll),
+	// so removing the mod strands no item; announced when any came back.
+	// Contract: game thread, the window closed.
+	void ReturnStoredItems()
+	{
+		if (const auto returned = Storage::ReturnAll(); returned > 0) {
+			NotifyAlways(Strings::Format(Strings::Text::kHudReturnedStored, returned));
+		}
+	}
+
 	// The settings page's Release everyone, refused while a release could break what the
 	// window is doing.
 	// Contract: SKSE Menu Framework's render thread; the release runs as an SKSE task.
@@ -3781,6 +4032,7 @@ namespace
 				return;
 			}
 			Assignments::ReleaseEveryone();
+			ReturnStoredItems();
 			GroupMembers::Hold();  // or the groups would dress their members again at once
 		});
 	}
@@ -3802,6 +4054,7 @@ namespace
 		SKSE::GetTaskInterface()->AddTask([] {
 			NotifyAlways(Strings::Get(Strings::Text::kHudUninstallMode));
 			Assignments::ReleaseEveryone();
+			ReturnStoredItems();
 		});
 	}
 
