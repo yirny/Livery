@@ -71,8 +71,9 @@ namespace Dressing
 	// whose lock is gone. A piece off with this module's lock still on (`locked`), which no
 	// equip can put on so, has that lock taken off first. A piece they no longer carry, or
 	// one off with another mod's lock, is left alone, and so is a shield off with `shieldOff`
-	// (the situation's Unequip weapons took it). Updates each piece's `locked`; returns how
-	// many it put on or locked.
+	// (the situation's Unequip weapons took it), which only gets this module's lock again when
+	// it has none (the preview's suspension took it off). Updates each piece's `locked`; returns
+	// how many it put on or locked, those shields left out.
 	// Contract: not for the player, whose pieces are not locked.
 	std::size_t PutBackOn(RE::Actor& actor, std::vector<Piece>& pieces, bool shieldOff);
 

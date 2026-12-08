@@ -538,7 +538,14 @@ namespace Dressing
 				continue;
 			}
 			if (shieldOff && copy.armor->IsShield()) {
-				continue;  // the situation's Unequip weapons took it off
+				// The situation's Unequip weapons took it off. It stays locked, so the worn-gear pass
+				// does not put it on again: the lock goes on again when the preview took it off
+				// (SuspendLocks); another mod's stays. Not counted: what they wear does not change.
+				if (!IsLocked(*copy.extra)) {
+					Lock(actor, *copy.extra);
+					piece.locked = true;
+				}
+				continue;
 			}
 			// An unworn locked copy cannot be equipped: this module's lock comes off first (a give
 			// in the trade menu after console killall left the pieces off so, 2026-12-08); another

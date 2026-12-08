@@ -914,7 +914,9 @@ Nothing), the player included; not while they keep wearing it, at a 3D load or i
 preview. A shield among the pieces stays off while they wear such a situation, or Nothing, out
 of combat: the unequip leaves Livery's lock on it (sets it again if the unequip cleared it), so
 the worn-gear pass's best-armor step does not put it on again (§6), and the put-back after the
-pass, at a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`). The
+pass, at a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`) and
+locks it again when the lock is gone: the live preview takes every piece's lock off while it
+runs (`SuspendLocks`), and a door's pass put a shield left unlocked so back on (2026-12-08). The
 next dressing takes the lock off (`Dressing::Release`), and a player who takes it in a menu
 gets it unlocked (`Assignments::UnlockTakenCopies`). During a fight a put-back takes the lock
 off and puts it on, which the engine's own equip cannot; once on, it stays until the next
