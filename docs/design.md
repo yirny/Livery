@@ -220,6 +220,23 @@ says so), so a lock would be needed anyway.
   items worn again beside the locked pieces (§6), and the best-gear pass fills a slot the
   outfit leaves empty. The sink only checks a mutex-guarded id list
   and queues an SKSE task, since the event's thread is not documented.
+- Other mods' scenes and baths (`src/SceneMods.cpp`): some mods undress an actor for a while
+  and dress them again themselves, none with prevent-equip. While one of them has the actor,
+  Livery leaves them as they are: the situation poll holds their change of situation (§7
+  Switching), and neither the take-off after the worn-gear pass nor the 3D-load check above
+  runs for them (a log line names the mod each time); the window's close still puts the pieces
+  back on (`ResumeLocks`). That mod's redress puts the pieces on again unlocked, and the next
+  pass or 3D load after it locks them again. Each mod is told by a form it puts on the actor
+  from before it undresses them until after it dresses them again, as read in its scripts
+  (2026-12-08): OStim NG's scene faction (OStim.esp `0xD93`, the player included; its scene
+  package goes to NPCs only), Bathing in Skyrim's bath spell (`mzinPlayBathingAnimation`,
+  Bathing in Skyrim.esp `0x03D`) and Dirt and Blood's list of bathers (`Dirty_BathingActors`,
+  Dirt and Blood - Dynamic Visuals.esp `0xDC4`); a mod not loaded is never found. A form left
+  on (a script broken off) keeps Livery away until it goes. With OStim's Papyrus or animated
+  redress the faction goes before that redress ends, so a pass then (its scene objects'
+  removal) puts the pieces on at once, as it would put a vanilla outfit on. Keep It Clean
+  undresses NPCs only in the Riften pool, with `UnequipAll` and a pass at the exit as the baths
+  in §6, and needs no form.
 - A piece the player takes from an assigned NPC in the trade, container or pickpocket
   menu goes on again as that menu closes (`Dressing::Replenish`): a copy of that armor
   they still carry, else, for an item of the Wardrobe outfits they wear (the library
@@ -869,7 +886,9 @@ when the weather turns for everyone, those due are taken in `Situations::DressPr
 counted, before the others; nearer the player first), and the others follow at the next
 polls. The poll redresses an
 actor at most once in 2 seconds; a change it holds back is not marked seen, so it is
-evaluated again at a later poll. A change is acted on
+evaluated again at a later poll. It holds back the same way, with a log line once per hold,
+the change of an actor another mod has in a scene or a bath (§2 Keeping the outfit on), until
+that mod lets them go. A change is acted on
 once: a situation outfit that puts nothing on falls back to the default and is not tried
 again until the situations change. A situation with `Unequip weapons` on
 (`SituationRules::Rules::unequipWeapons`, not the Default's) takes off what both hands hold

@@ -33,6 +33,7 @@
 #include "OutfitRows.h"
 #include "PieceIcons.h"
 #include "RegionClimate.h"
+#include "SceneMods.h"
 #include "Settings.h"
 #include "SituationRules.h"
 #include "SituationStore.h"
@@ -928,6 +929,9 @@ namespace
 	std::unordered_map<RE::FormID, Situations::Applicable> g_lastSeen;
 	// Contract: game thread only. When the poll last redressed each actor (kRedressHold).
 	std::unordered_map<RE::FormID, std::chrono::steady_clock::time_point> g_lastRedressed;
+	// Contract: game thread only. Those whose change the poll holds while another mod has them in
+	// a scene or a bath (SceneMods), so each hold is logged once.
+	std::vector<RE::FormID> g_heldByScene;
 
 	bool IsHeld(RE::FormID a_actor, std::chrono::steady_clock::time_point a_now)
 	{
@@ -935,11 +939,29 @@ namespace
 		return last != g_lastRedressed.end() && a_now - last->second < kRedressHold;
 	}
 
+	// Whether another mod has the actor in a scene or a bath now; logs the first poll that holds
+	// them for it.
+	bool IsHeldByScene(const RE::Actor& a_actor)
+	{
+		const auto id = a_actor.GetFormID();
+		const auto mod = SceneMods::FindHoldingMod(a_actor);
+		if (mod.empty()) {
+			std::erase(g_heldByScene, id);
+			return false;
+		}
+		if (std::ranges::find(g_heldByScene, id) == g_heldByScene.end()) {
+			g_heldByScene.push_back(id);
+			logger::info("Holding {:08X}'s change of situation while {} has them in a scene or a bath", id, mod);
+		}
+		return true;
+	}
+
 	void Forget(RE::FormID a_actor)
 	{
 		g_lastSeen.erase(a_actor);
 		g_lastRedressed.erase(a_actor);
 		std::erase(g_inWater, a_actor);
+		std::erase(g_heldByScene, a_actor);
 	}
 
 	// Nothing while the game is paused or loading, during a conversation (the dialogue menu does
@@ -949,7 +971,8 @@ namespace
 	// situations changed are taken in DressPriority's order, and the others follow at the next
 	// polls, Settings::DressInterval() apart. An actor the
 	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
-	// so it is evaluated again at a later poll. The player in
+	// so it is evaluated again at a later poll, and so does one another mod has in a scene or a
+	// bath (SceneMods), until it lets them go: it dresses them again itself. The player in
 	// beast form is skipped: a redress then would put Livery's pieces in the transformation's
 	// way. Turned back, they are seen anew and redressed only when the outfit due differs.
 	// Contract: game thread (SKSE task).
@@ -969,6 +992,7 @@ namespace
 		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
 		std::erase_if(g_lastSeen, gone);
 		std::erase_if(g_lastRedressed, gone);
+		std::erase_if(g_heldByScene, [&actors](RE::FormID a_actor) { return std::ranges::find(actors, a_actor) == actors.end(); });
 		// The player keeps their in-water record even with no situation outfit of their own: a
 		// row of someone else's situation may read them (SituationRules::Target::kPlayer).
 		const auto* player = RE::PlayerCharacter::GetSingleton();
@@ -995,7 +1019,7 @@ namespace
 			if (const auto seen = g_lastSeen.find(id); seen != g_lastSeen.end() && seen->second == now) {
 				continue;
 			}
-			if (IsHeld(id, time)) {
+			if (IsHeld(id, time) || IsHeldByScene(*actor)) {
 				continue;  // their turn comes at a later poll
 			}
 			due.push_back({ actor, now, Situations::DressPriority(*actor) });

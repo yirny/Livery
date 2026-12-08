@@ -12,7 +12,8 @@
 //                 loads, or their own clothes back on when every piece is gone; outfit copies
 //                 that came since locked; locks released when one dies; armor put on one in a
 //                 menu, or by the engine's worn-gear pass, taken off at once; pieces taken from
-//                 one in a menu replaced as it closes
+//                 one in a menu replaced as it closes; none of it at a load or after the pass
+//                 while another mod has them in a scene or a bath (SceneMods)
 //   Co-save     - save, load (version 6; the rows of situations removed in situations.json
 //                 or unknown to this version dropped, but a user's situation's kept while
 //                 situations.json cannot be read),
@@ -37,6 +38,7 @@
 #include "CaptureWindow.h"
 #include "Dressing.h"
 #include "Library.h"
+#include "SceneMods.h"
 #include "Settings.h"
 #include "SituationStore.h"
 #include "SituationTable.h"
@@ -1309,6 +1311,19 @@ namespace
 		LockNewOutfitCopies(*assignment, *actor);
 	}
 
+	// At their 3D load: PutPiecesBackOn, unless another mod has them in a scene or a bath
+	// (SceneMods), which dresses them again itself; the next 3D load or worn-gear pass after it
+	// puts on and locks again what it left off.
+	void PutPiecesBackOnLoaded(RE::FormID a_actor)
+	{
+		const auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_actor);
+		if (const auto mod = actor ? SceneMods::FindHoldingMod(*actor) : std::string_view{}; !mod.empty()) {
+			logger::info("Left {:08X} as they are at their 3D load: {} has them in a scene or a bath", a_actor, mod);
+			return;
+		}
+		PutPiecesBackOn(a_actor);
+	}
+
 	// The armor of the Wardrobe outfits they wear, the base's and the layer's: the items taken in
 	// a menu that a replenish may add a copy of (Dressing::Replenish).
 	std::vector<RE::FormID> WardrobeArmorWorn(const Assignment& a_assignment)
@@ -1396,7 +1411,9 @@ namespace
 	// undresses them is so left alone until the next pass, as the game leaves it. `a_when` ends
 	// the log line. With `a_afterPass`, under a layer over their own clothes, their clothes go on
 	// again too (PutOwnClothesOn), in place of that call; not from the equip sink, which each
-	// item put on would bring back here. Returns whether what they wear changed.
+	// item put on would bring back here. A pass while another mod has them in a scene or a bath
+	// (SceneMods) changes nothing here: that mod dresses them again itself. Returns whether what
+	// they wear changed.
 	bool TakeOffGiven(RE::FormID a_actor, std::string_view a_when, bool a_afterPass)
 	{
 		if (a_actor == g_suspended) {
@@ -1406,6 +1423,12 @@ namespace
 		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
 		if (!actor || actor->IsDead()) {
 			return false;
+		}
+		if (a_afterPass) {
+			if (const auto mod = SceneMods::FindHoldingMod(*actor); !mod.empty()) {
+				logger::info("Left {:08X} as they are {}: {} has them in a scene or a bath", a_actor, a_when, mod);
+				return false;
+			}
 		}
 		// Only a halted game needs the rebuild: it costs, and its NiNodeUpdate event makes
 		// body-morph mods refit, for a change a running game's actor update shows anyway.
@@ -2479,7 +2502,7 @@ namespace
 		{
 			if (a_event && a_event->loaded && IsManaged(a_event->formID)) {
 				const auto id = a_event->formID;
-				SKSE::GetTaskInterface()->AddTask([id] { PutPiecesBackOn(id); });
+				SKSE::GetTaskInterface()->AddTask([id] { PutPiecesBackOnLoaded(id); });
 			}
 			return RE::BSEventNotifyControl::kContinue;
 		}
