@@ -749,7 +749,15 @@ export and import: docs/export-import.md (not built).
   Unequip weapons; a left-hand weapon or torch with the left-hand equip slot, the rest with
   none): out of combat they stayed unarmed (34 s seen) and drew a weapon again for a fight; left
   behind through a load door and met again, they were still unarmed after the 3D load
-  (2026-12-02).
+  (2026-12-02). Going through a load door with the player in a situation with Unequip weapons
+  (2026-12-08, build v1.3.0-17-g3140001, whose unequip took Livery's lock off the shield), a
+  follower went through a worn-gear pass that put her weapon and her shield on again.
+- Other mods' baths with the scene and bath hold (2026-12-08, build v1.3.0-17-g3140001, the
+  user's check): a follower bathed by Dirt and Blood 2.38 or Bathing in Skyrim Renewed 2.7.11
+  stayed undressed through the bath and wore the outfit again after it. In Keep It Clean
+  3.15a's Riften pool (`UnequipAll`, a ring at the exit) the log showed nothing while she was
+  in it and one put-back of her four pieces as she left (`Put 4 piece(s) back on ... after the
+  game's worn-gear pass`).
 - Situation outfits on a follower (§7): Town in a town and the default outside it; Cold
   outdoors by weather (a region that is not snowy, while cloudy weather still counted); the default
   during a fight and the situation outfit after it; the choices and the switching survive
@@ -904,11 +912,14 @@ not. Nothing as the base does the same on any row, the Default included, with no
 a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
 Nothing), the player included; not while they keep wearing it, at a 3D load or in the live
 preview. A shield among the pieces stays off while they wear such a situation, or Nothing, out
-of combat: the unequip takes Livery's lock off it first, since no equip gets past that lock on
-an unworn copy (a fight's, the next dressing's), and the put-back after the worn-gear pass, at
-a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`). During a fight
-the put-back puts it on again, as the engine may; once on, after the fight too, it stays until
-the next dressing. With
+of combat: the unequip leaves Livery's lock on it (sets it again if the unequip cleared it), so
+the worn-gear pass's best-armor step does not put it on again (§6), and the put-back after the
+pass, at a 3D load or as the window closes leaves it off (`Assignments::KeepsShieldOff`). The
+next dressing takes the lock off (`Dressing::Release`), and a player who takes it in a menu
+gets it unlocked (`Assignments::UnlockTakenCopies`). During a fight a put-back takes the lock
+off and puts it on, which the engine's own equip cannot; once on, it stays until the next
+dressing. Weapons and a torch are the engine's: a worn-gear pass can put them on again (§6).
+With
 `[Situations] Enable` off (in game `Enable situations`,
 on by default), `Situations::Evaluate` finds no situation, so everyone resolves to the Default
 (the player, group members, the member preview and the Situations page's colours included); no

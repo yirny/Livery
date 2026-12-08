@@ -455,22 +455,27 @@ namespace
 		}
 	}
 
-	// Unlocks, in the player's inventory, the locked outfit copies the player took from them in
-	// a menu (an item of another NPC's outfit given to them, which the menu shows): a locked
-	// unworn copy cannot be equipped. Found by armor (Dressing::UnlockUnwornCopies). A log line
-	// when it unlocked any.
+	// Unlocks, in the player's inventory, the locked copies the player took from them in a menu:
+	// their outfit copies (an item of another NPC's outfit given to them, which the menu shows)
+	// and the pieces Livery locked (a shield their situation's Unequip weapons took off stays
+	// locked unworn): a locked unworn copy cannot be equipped. Found by armor
+	// (Dressing::UnlockUnwornCopies). A log line when it unlocked any.
 	// Contract: before what forgets the copies they no longer carry (LockNewOutfitCopies,
-	// ReturnToOwnClothes).
+	// ReturnToOwnClothes) and the pieces they no longer carry (Dressing::Replenish).
 	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
 	{
-		auto* player = a_assignment.lockedCopies.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
-		if (!player) {
-			return;
-		}
 		std::vector<RE::FormID> armor;
-		armor.reserve(a_assignment.lockedCopies.size());
 		for (const auto& key : a_assignment.lockedCopies) {
 			armor.push_back(key.armor);
+		}
+		for (const auto& piece : a_assignment.pieces) {
+			if (piece.locked) {
+				armor.push_back(piece.key.armor);
+			}
+		}
+		auto* player = armor.empty() ? nullptr : RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return;
 		}
 		if (const auto count = Dressing::UnlockUnwornCopies(*player, armor); count > 0) {
 			logger::info("Unlocked {} item(s) the player took from {:08X}", count, a_actor);
@@ -1054,8 +1059,9 @@ namespace
 
 	// Whether a put-back leaves a shield of theirs off (Dressing::PutBackOn): while they wear what
 	// UnequipsWeaponsAfter empties their hands for, Nothing as the base or a situation that says
-	// so, as long as they are out of combat, where they take it out again. Once they have it on,
-	// after a fight too, it stays on until the next dressing.
+	// so, as long as they are out of combat: in a fight a put-back takes Livery's lock off it and
+	// puts it on (Dressing::UnequipHands leaves the lock on), and then it stays on until the next
+	// dressing.
 	bool KeepsShieldOff(const Assignment& a_assignment, const RE::Actor& a_actor)
 	{
 		if (a_actor.IsInCombat()) {

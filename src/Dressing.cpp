@@ -419,19 +419,14 @@ namespace
 		return std::ranges::any_of(pieces, [&key](const Dressing::Piece& piece) { return piece.key == key; });
 	}
 
-	// Takes this module's lock off the worn copy of `armor` when it is one of `pieces`, so it can
-	// go on again once it is off: an unworn locked copy cannot.
-	void UnlockWornPiece(RE::Actor& actor, const RE::TESObjectARMO& armor, std::vector<Dressing::Piece>& pieces)
+	// The piece of `pieces` whose copy of `armor` they wear under this module's lock; none for
+	// the player, whose pieces are not locked.
+	Dressing::Piece* LockedWornPiece(RE::Actor& actor, const RE::TESObjectARMO& armor, std::vector<Dressing::Piece>& pieces)
 	{
 		const auto worn = WornCopy(actor, armor);
 		const auto key = worn.extra ? KeyOf(worn) : std::nullopt;
 		const auto piece = key ? std::ranges::find(pieces, *key, &Dressing::Piece::key) : pieces.end();
-		if (piece == pieces.end() || !piece->locked || !IsLocked(*worn.extra)) {
-			return;
-		}
-		worn.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
-		actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
-		piece->locked = false;
+		return piece != pieces.end() && piece->locked && IsLocked(*worn.extra) ? &*piece : nullptr;
 	}
 }
 
@@ -901,13 +896,18 @@ namespace Dressing
 			if (!object) {
 				continue;  // empty, or a spell: there is no unequip call for one
 			}
-			if (const auto* shield = object->As<RE::TESObjectARMO>()) {
-				UnlockWornPiece(actor, *shield, pieces);
-			}
+			const auto* shield = object->As<RE::TESObjectARMO>();
+			auto*       shieldPiece = shield ? LockedWornPiece(actor, *shield, pieces) : nullptr;
 			// The right hand's slot is left to the engine (a two-handed weapon takes both).
-			const auto* slot = leftHand && !object->Is(RE::FormType::Armor) ? defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kLeftHandEquip) : nullptr;
+			const auto* slot = leftHand && !shield ? defaults->GetObject<RE::BGSEquipSlot>(RE::DEFAULT_OBJECT::kLeftHandEquip) : nullptr;
 			equipManager->UnequipObject(&actor, object, nullptr, 1, slot, false, false, false, true);
 			++taken;
+			// The shield stays locked once off, put on again if the unequip cleared it, so the
+			// worn-gear pass does not put it back on (an unworn locked copy is never equipped,
+			// docs/design.md §6); the next dressing takes the lock off (Release).
+			if (const auto copy = shieldPiece ? Find(actor, shieldPiece->key) : Copy{}; copy.extra && !copy.extra->GetWorn() && !IsLocked(*copy.extra)) {
+				Lock(actor, *copy.extra);
+			}
 		}
 		return taken;
 	}

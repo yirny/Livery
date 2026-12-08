@@ -196,9 +196,9 @@ namespace Dressing
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn);
 
 	// Unequips what both hands hold: weapons, a torch, a shield. A spell stays: there is no
-	// unequip call for one. A shield that is one of `pieces` loses this module's lock first, so
-	// it is not left off with it, which no equip gets past (a fight's, the next dressing's).
-	// Out of combat an NPC stays unarmed until a fight (docs/design.md §6). Returns how many it
-	// unequipped.
+	// unequip call for one. A shield that is one of `pieces`, locked by this module, keeps the
+	// lock once off, so the worn-gear pass does not put it on again; Release takes it off at the
+	// next dressing. Out of combat an NPC stays unarmed until a fight, or until a worn-gear pass
+	// puts the weapon on again (docs/design.md §6). Returns how many it unequipped.
 	std::size_t UnequipHands(RE::Actor& actor, std::vector<Piece>& pieces);
 }
