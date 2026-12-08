@@ -19,8 +19,8 @@
 //                 the items the rows' outfits leave off, their selection chances and the layers
 //                 in records of their own, revert
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
-//                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
-//                 the window is open)
+//                 inventory), MenuOpenCloseEvent (also tells Situations of the trade menu,
+//                 and logs menus opening or closing while the window is open)
 //   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / SetRows / SetLayerExcluded / TakeOffLayer / Refresh / PickAnother /
 //                 WearFor /
 //                 ActorsWithSituations / UsesOf / HoldersOf / ForgetOutfit / ForgetSituation / Unassign / ChoicesOf /
@@ -1740,6 +1740,9 @@ namespace
 			}
 			if (!a_event || (a_event->menuName != RE::ContainerMenu::MENU_NAME && a_event->menuName != RE::BarterMenu::MENU_NAME)) {
 				return RE::BSEventNotifyControl::kContinue;
+			}
+			if (a_event->menuName == RE::BarterMenu::MENU_NAME) {
+				Situations::SetBartering(a_event->opening);  // the State value Bartering
 			}
 			// Contract: this event's thread is not documented. BSTEventSource's Add/RemoveEventSink
 			// take its lock, defer while it notifies, and never add a sink twice

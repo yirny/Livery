@@ -708,7 +708,8 @@ again until the situations change. With `[Situations] NotifyChanges` on (off by 
 each such redress shows a HUD message naming what they wear now; after a fallback to the
 default it says why instead (they carry none of the outfit's items, none could be put on, or
 none is loaded). The window's messages add the same reason, and the log always has it. Apply and the Save page
-dress for the current situations at once. The poll stops at `kPreLoadGame` and starts at `kPostLoadGame` and
+dress for the current situations at once. The trade menu's opening runs one pass of the
+poll while paused, for the State value Bartering (docs/custom-situations.md §5). The poll stops at `kPreLoadGame` and starts at `kPostLoadGame` and
 `kNewGame`, forgetting what it last saw; the close of a window that saved the situations'
 conditions or order, or restored the presets, forgets it too (`Situations::SeeAnew`), so
 everyone is dressed for the situations as edited. The Situations page's save of changed

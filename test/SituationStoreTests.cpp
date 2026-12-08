@@ -705,6 +705,25 @@ TEST_CASE("A Crafting row reads as State's does, is written by its values' keys 
 	CHECK_FALSE(SituationRules::CoveredBy({ .rows = { { .kind = Kind::kState, .values = SituationRules::kSwimming } } }, { .rows = { smithing } }, none));
 }
 
+TEST_CASE("Bartering is a State value, written by its key and read back", "[situations]")
+{
+	using SituationRules::Kind;
+	using SituationRules::Row;
+	using SituationRules::Target;
+	const Row sleepOrTrade{ .kind = Kind::kState, .values = SituationRules::kSleeping | SituationRules::kBartering };
+	const Row youTrade{ .kind = Kind::kState, .target = Target::kPlayer, .values = SituationRules::kBartering };
+	CHECK(SituationRules::Text({ .rows = { sleepOrTrade } }) == "Sleeping or bartering.");
+	CHECK(SituationRules::Text({ .rows = { youTrade } }) == "While you are bartering.");
+
+	const std::vector<Row> rows{ sleepOrTrade, youTrade };
+	const auto             json = SituationRules::ToJson(rows);
+	CHECK(json[0].dump() == R"({"kind":"state","not":false,"values":["sleeping","bartering"]})");
+	CHECK(json[1].dump() == R"({"kind":"state","not":false,"target":"player","values":["bartering"]})");
+	std::vector<Row> read;
+	CHECK_FALSE(SituationRules::ParseRows(nlohmann::json::parse(json.dump()), read));
+	CHECK(read == rows);
+}
+
 TEST_CASE("Every kind's tooltip formats with the actor's name", "[situations]")
 {
 	const std::string name = "Lydia";

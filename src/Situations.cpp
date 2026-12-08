@@ -15,9 +15,10 @@
 //               ingredient of the loaded plugins with a visible effect; a spell's visible effects
 //   Poll      - a thread queues one SKSE task per interval; the task evaluates every
 //               assigned actor with situation outfits, the player included, and
-//               redresses at most one
+//               redresses at most one; the trade menu's opening runs one pass that
+//               redresses everyone due
 //   API       - Evaluate / RowsHold / PlacesAround / PlaceFacts / SpellsAround / AllSpells /
-//               VisibleEffectsOf / Start / Stop
+//               VisibleEffectsOf / Start / Stop / SetBartering
 //
 // The rules the presets are installed with (SituationTable::PresetRules) follow Tailor 3.0's
 // src/events/SituationHandler.cpp and its policy headers (SwimmingPolicy, SleepStatePolicy,
@@ -270,6 +271,22 @@ namespace
 		return bed && bed->furnFlags.all(RE::TESFurniture::ActiveMarker::kCanSleep);
 	}
 
+	// Whether the trade menu is open (Situations::SetBartering). Contract: written from the
+	// menu event's thread, whose thread is not documented; read on the game thread.
+	std::atomic<bool> g_bartering{ false };
+
+	// The player while the trade menu is open; another actor while they are the merchant in it.
+	bool IsBartering(RE::Actor& a_actor)
+	{
+		if (!g_bartering) {
+			return false;
+		}
+		if (a_actor.IsPlayerRef()) {
+			return true;
+		}
+		return RE::TESObjectREFR::LookupByHandle(RE::BarterMenu::GetTargetRefHandle()).get() == &a_actor;
+	}
+
 	// Crafting's value (SituationRules) the furniture is for, 0 for none: by its workbench data,
 	// and by the keywords the game's own furniture has (Skyrim.esm and the three DLCs), which
 	// keep their editor IDs at runtime. A smelter, tanning rack, cooking pot and oven are
@@ -461,7 +478,10 @@ namespace
 		if ((a_values & SituationRules::kWading) && a_facts.InWater() && !swimming) {
 			return true;
 		}
-		return (a_values & SituationRules::kSleeping) && IsSleeping(actor);
+		if ((a_values & SituationRules::kSleeping) && IsSleeping(actor)) {
+			return true;
+		}
+		return (a_values & SituationRules::kBartering) && IsBartering(actor);
 	}
 
 	// Whether the actor's location has one of Location type's `a_values` by its keywords
@@ -922,23 +942,17 @@ namespace
 		std::erase(g_inWater, a_actor);
 	}
 
-	// Nothing while the game is paused or loading, or while the capture window has an actor
-	// on the preview. At most one actor is redressed per poll, so a change for everyone at
-	// once (the weather) is spread out; the others follow at the next polls. An actor the
-	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
-	// so it is evaluated again at a later poll. The player in
-	// beast form is skipped: a redress then would put Livery's pieces in the transformation's
-	// way. Turned back, they are seen anew and redressed only when the outfit due differs.
+	// One pass over every assigned actor with situation outfits, redressing those whose
+	// situations changed since the last pass. `a_spread`: at most one actor is redressed, so a
+	// change for everyone at once (the weather) is spread out and the others follow at the next
+	// polls, and an actor redressed less than kRedressHold ago waits too, their change not yet
+	// marked seen, so it is evaluated again at a later pass; off, everyone due is redressed now.
+	// The player in beast form is skipped: a redress then would put Livery's pieces in the
+	// transformation's way. Turned back, they are seen anew and redressed only when the outfit
+	// due differs.
 	// Contract: game thread (SKSE task).
-	void Poll()
+	void Pass(bool a_spread)
 	{
-		if (!g_running) {
-			return;
-		}
-		auto* ui = RE::UI::GetSingleton();
-		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
-			return;
-		}
 		const auto actors = Assignments::ActorsWithSituations();
 		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
 		std::erase_if(g_lastSeen, gone);
@@ -960,15 +974,45 @@ namespace
 			if (const auto seen = g_lastSeen.find(id); seen != g_lastSeen.end() && seen->second == now) {
 				continue;
 			}
-			if (redressed || IsHeld(id, time)) {
+			if (a_spread && (redressed || IsHeld(id, time))) {
 				continue;  // their turn comes at a later poll
 			}
 			g_lastSeen[id] = now;
-			redressed = Assignments::WearFor(*actor, now);
-			if (redressed) {
+			if (Assignments::WearFor(*actor, now)) {
+				redressed = true;
 				g_lastRedressed[id] = time;
 			}
 		}
+	}
+
+	// Nothing while the game is paused or loading, or while the capture window has an actor
+	// on the preview. Contract: game thread (SKSE task).
+	void Poll()
+	{
+		if (!g_running) {
+			return;
+		}
+		auto* ui = RE::UI::GetSingleton();
+		if (!ui || ui->GameIsPaused() || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
+			return;
+		}
+		Pass(true);
+	}
+
+	// The trade menu pauses the game, so the poll never sees Bartering hold: one pass as it
+	// opens dresses whoever it changes for (the player, the merchant) at once, held or not. Its
+	// close needs none: the poll sees them out of it at its next run.
+	// Contract: game thread (SKSE task).
+	void PassForTrade()
+	{
+		if (!g_running || !g_bartering) {
+			return;  // closed again before the task ran
+		}
+		auto* ui = RE::UI::GetSingleton();
+		if (!ui || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
+			return;
+		}
+		Pass(false);
 	}
 
 	// Contract: the poll thread. Only the two flags and the task queue are touched here.
@@ -1119,6 +1163,17 @@ namespace Situations
 		g_running = true;
 		if (!g_poller.joinable()) {
 			g_poller = std::jthread(RunPoller);
+		}
+	}
+
+	void SetBartering(bool a_open)
+	{
+		g_bartering = a_open;
+		if (!a_open) {
+			return;
+		}
+		if (auto* tasks = SKSE::GetTaskInterface()) {
+			tasks->AddTask(PassForTrade);
 		}
 	}
 

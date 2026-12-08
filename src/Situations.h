@@ -256,6 +256,12 @@ namespace Situations
 	void Start();
 	void Stop();
 
+	// The trade menu opened or closed (the menu event sink in Assignments): the State value
+	// Bartering holds while it is open, and its opening queues one SKSE task that dresses for
+	// it at once, as the menu pauses the game and with it the poll.
+	// Contract: any thread; only an atomic flag and the task queue are touched here.
+	void SetBartering(bool a_open);
+
 	// Forgets what the poll last saw of everyone, so its next passes dress each actor for their
 	// situations as they are now (one redress per poll, as ever). For the close of a window that
 	// saved the situations' conditions or order, or restored the presets: those pass the poll

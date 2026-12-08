@@ -92,7 +92,7 @@ Turn on **Enable custom situations** in the settings first. Situations you made 
 
 A condition reads the NPC, or you when you pick **Player** instead of their name. The kinds:
 
-- **State**: in combat, weapon drawn, wading, swimming or sleeping.
+- **State**: in combat, weapon drawn, wading, swimming, sleeping or bartering.
 - **Location type**: a town, castle, inn, player home or dungeon.
 - **Indoors / Outdoors**.
 - **Specific Location**: locations you choose, such as Whiterun or Bleak Falls Barrow. **This Cell**, **This Location** and **Parent Location** add where you stand.
