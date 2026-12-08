@@ -240,7 +240,8 @@ says so), so a lock would be needed anyway.
   in §6, and needs no form.
 - A piece the player takes from an assigned NPC in the trade, container or pickpocket
   menu goes on again as that menu closes (`Dressing::Replenish`): a copy of that armor
-  they still carry, else, for an item of the Wardrobe outfits they wear (the library
+  they still carry (their outfit copies Livery locked are unlocked first, and those left
+  unworn locked again after), else, for an item of the Wardrobe outfits they wear (the library
   pieces of the base and the layer), a new plain copy, recorded as added (hidden in trade,
   taken back at release). Only pieces that were the actor's or the player's get one: a
   copy Livery added of such an item that is taken (where §3's filter does not hide it)
@@ -248,7 +249,9 @@ says so), so a lock would be needed anyway.
   page added, the Default's items) that they carry no copy of stays off, its slot empty,
   and leaves their rows (`Assignments::ForgetTaken`: the adjustment's added items, and the
   Default's items while they wear those; a group's member keeps their rows), so no later
-  dressing adds a copy; with no piece left their own clothes go back on. The filter's list fill notes the NPC (`Assignments::NoteShownInMenu`, an
+  dressing adds a copy; with no piece left their own clothes go back on, and with only a
+  layer's left after every one of the Default's items they are dressed again, the layer over
+  their own clothes (§7 Layers). The filter's list fill notes the NPC (`Assignments::NoteShownInMenu`, an
   atomic id); a `MenuOpenCloseEvent` sink takes the note when `ContainerMenu` or
   `BarterMenu` closes and queues an SKSE task; other menus return after the name compares.
   The note is not cleared at opening, since whether the list fills before that event is

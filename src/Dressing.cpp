@@ -5,7 +5,7 @@
 //               outfit-item mark for the trade-menu filter
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
-//   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
+//   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / CarriesAll / LockOutfitCopies /
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
 //               PutBack /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
@@ -628,6 +628,11 @@ namespace Dressing
 			const auto key = KeyOf(copy);
 			return key && IsPiece(pieces, *key);
 		});
+	}
+
+	bool CarriesAll(RE::Actor& actor, const std::vector<Piece>& pieces)
+	{
+		return std::ranges::all_of(pieces, [&actor](const Piece& piece) { return Find(actor, piece.key).extra != nullptr; });
 	}
 
 	std::size_t LockOutfitCopies(RE::Actor& actor, const std::vector<Piece>& pieces, std::vector<InstanceKey>& lockedCopies)

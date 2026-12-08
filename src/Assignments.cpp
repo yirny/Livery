@@ -1380,15 +1380,25 @@ namespace
 		}
 	}
 
+	// Whether a menu took every one of the Default's items they wore (ForgetTaken left none on the
+	// row) while the layer stays on them: the layer now goes over their own clothes, a change
+	// IsWorn does not see, since their rows' outfits and layer are the same.
+	bool WearsLayerAlone(const Assignment& a_assignment)
+	{
+		return IsDressed(a_assignment) && !a_assignment.overOwn && a_assignment.layer != 0 && a_assignment.worn == Situation::kDefault &&
+		       a_assignment.wornOutfit == 0 && a_assignment.rows[RowOf(Situation::kDefault)].pieces.empty();
+	}
+
 	// The pieces the player took from them in the menu that just closed go on again, so the
 	// outfit does not change by itself: items of the Wardrobe outfits they wear as copies when
 	// they carry none; other items only from a copy they carry, else they stay off and leave
 	// their rows (ForgetTaken). With none of the pieces left after that (only Livery's copies
 	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
-	// back on. Then a better copy the player gave them goes on in place of a worn piece, and
-	// armor the engine put on them outside the pieces (a helmet given for a slot the outfit
-	// leaves empty) comes off. First, a locked outfit copy the player took there is unlocked
-	// (UnlockTakenCopies).
+	// back on; with only the layer's left after the Default's items, the layer goes over them
+	// (WearsLayerAlone). Then a better copy the player gave them goes on in place of a worn
+	// piece, and armor the engine put on them outside the pieces (a helmet given for a slot the
+	// outfit leaves empty) comes off. First, a locked outfit copy the player took there is
+	// unlocked (UnlockTakenCopies).
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1400,6 +1410,12 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
+		// A copy of their own outfit can stand in for a piece taken, but not while locked
+		// (Dressing::Replenish); LockNewOutfitCopies below locks again those that stay off.
+		if (!Dressing::CarriesAll(*actor, assignment->pieces)) {
+			Dressing::UnlockOutfitCopies(*actor, assignment->lockedCopies);
+			assignment->lockedCopies.clear();
+		}
 		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
@@ -1410,6 +1426,16 @@ namespace
 			// ReturnIfPiecesGone below sees no pieces as their own clothes already.
 			if (!IsDressed(*assignment)) {
 				ReturnToOwnClothes(*assignment, *actor);
+				return;
+			}
+			if (WearsLayerAlone(*assignment)) {
+				const auto redressed = Redress(*assignment, *actor, Situations::Evaluate(*actor, assignment->rows), { .force = true });
+				logger::info("Dressed {:08X} again for {}, the default's items taken in a menu: {} piece(s) on", a_actor, Situations::Name(assignment->worn),
+					assignment->pieces.size());
+				// WearsLayerAlone ruled Nothing out as the base they wore.
+				if (redressed && UnequipsWeaponsAfter(*assignment, *actor, Situation::kDefault, false)) {
+					UnequipWeapons(*actor, assignment->worn);
+				}
 				return;
 			}
 		}

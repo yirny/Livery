@@ -99,6 +99,9 @@ namespace Dressing
 	// Whether they carry a copy of any of the pieces, worn or not.
 	bool CarriesAny(RE::Actor& actor, const std::vector<Piece>& pieces);
 
+	// Whether they carry the very copy each piece names, worn or not (Replenish's test).
+	bool CarriesAll(RE::Actor& actor, const std::vector<Piece>& pieces);
+
 	// Locks each copy of an outfit item they carry (any ExtraOutfitItem) that is unworn,
 	// unlocked and none of the pieces, tagging it: the worn-gear pass's best-armor step does
 	// not put a locked unworn copy on (docs/design.md §6), so their outfit items stay off
@@ -139,6 +142,8 @@ namespace Dressing
 	// the copy worn. A copy this module added of `copyable` armor that is gone stays gone, so
 	// taking it again and again makes no new copies. A piece of other armor with no copy carried
 	// leaves `pieces`, its slot left empty, and its armor is listed in `gone`.
+	// Contract: their outfit copies LockOutfitCopies locked are unlocked first (UnlockOutfitCopies),
+	// or a copy of theirs left unworn is skipped as not carried.
 	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable);
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
