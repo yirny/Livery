@@ -99,9 +99,6 @@ namespace Dressing
 	// Whether they carry a copy of any of the pieces, worn or not.
 	bool CarriesAny(RE::Actor& actor, const std::vector<Piece>& pieces);
 
-	// Whether they carry the very copy each piece names, worn or not (Replenish's test).
-	bool CarriesAll(RE::Actor& actor, const std::vector<Piece>& pieces);
-
 	// Locks each copy of an outfit item they carry (any ExtraOutfitItem) that is unworn,
 	// unlocked and none of the pieces, tagging it: the worn-gear pass's best-armor step does
 	// not put a locked unworn copy on (docs/design.md §6), so their outfit items stay off
@@ -110,7 +107,7 @@ namespace Dressing
 	// locked.
 	// Contract: an NPC Livery has pieces on or keeps in Nothing; UnlockOutfitCopies runs before anything that puts
 	// their own copies on (PutBack, Dress, the preview), since a locked unworn copy cannot be
-	// equipped.
+	// equipped; Replenish unlocks those of the armor it puts on itself.
 	std::size_t LockOutfitCopies(RE::Actor& actor, const std::vector<Piece>& pieces, std::vector<InstanceKey>& lockedCopies);
 
 	// Takes the locks LockOutfitCopies set off the copies of `lockedCopies` they still carry.
@@ -134,17 +131,21 @@ namespace Dressing
 	{
 		std::size_t             count = 0;  // pieces put on again
 		std::vector<RE::FormID> gone;       // the armor of the pieces taken out of `pieces`
+		std::vector<RE::FormID> addedGone;  // the armor of the copies this module added that are gone and stay so
 	};
 
 	// Puts on again, locked, each piece they no longer carry (taken from them in a menu): a copy
 	// of that armor they carry, else, for armor of `copyable` (the Wardrobe outfits they wear)
-	// whose piece was theirs or the player's (not `added`), a new plain copy. The piece then names
-	// the copy worn. A copy this module added of `copyable` armor that is gone stays gone, so
-	// taking it again and again makes no new copies. A piece of other armor with no copy carried
-	// leaves `pieces`, its slot left empty, and its armor is listed in `gone`.
-	// Contract: their outfit copies LockOutfitCopies locked are unlocked first (UnlockOutfitCopies),
-	// or a copy of theirs left unworn is skipped as not carried.
-	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable);
+	// whose piece was theirs or the player's (not `added`), a new plain copy. Their outfit copies
+	// of that armor in `lockedCopies` lose LockOutfitCopies' lock and leave the list first, so one
+	// can go on; LockOutfitCopies locks again those left unworn. With `shieldOff` (the situation's
+	// Unequip weapons, as in PutBackOn) a shield goes off again at once, locked. The piece then
+	// names the copy. A copy this module added of `copyable` armor that is gone stays gone, so
+	// taking it again and again makes no new copies; its armor is listed in `addedGone`. A piece of
+	// other armor with no copy carried leaves `pieces`, its slot left empty, and its armor is
+	// listed in `gone`.
+	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
+		bool shieldOff);
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
 	// more tempered), as Dress would pick it, and takes the replaced copy back when this module

@@ -460,8 +460,8 @@ namespace
 	// and the pieces Livery locked (a shield their situation's Unequip weapons took off stays
 	// locked unworn): a locked unworn copy cannot be equipped. Found by armor
 	// (Dressing::UnlockUnwornCopies). A log line when it unlocked any.
-	// Contract: before what forgets the copies they no longer carry (LockNewOutfitCopies,
-	// ReturnToOwnClothes) and the pieces they no longer carry (Dressing::Replenish).
+	// Contract: before what forgets the copies and the pieces they no longer carry
+	// (LockNewOutfitCopies, ReturnToOwnClothes, Dressing::Replenish).
 	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
 	{
 		std::vector<RE::FormID> armor;
@@ -1380,25 +1380,56 @@ namespace
 		}
 	}
 
-	// Whether a menu took every one of the Default's items they wore (ForgetTaken left none on the
-	// row) while the layer stays on them: the layer now goes over their own clothes, a change
-	// IsWorn does not see, since their rows' outfits and layer are the same.
+	// Whether a menu left none of the Default's items on their row (ForgetTaken) while the layer
+	// stays on them: the layer now goes over their own clothes, a change IsWorn does not see,
+	// since their rows' outfits and layer are the same.
 	bool WearsLayerAlone(const Assignment& a_assignment)
 	{
 		return IsDressed(a_assignment) && !a_assignment.overOwn && a_assignment.layer != 0 && a_assignment.worn == Situation::kDefault &&
 		       a_assignment.wornOutfit == 0 && a_assignment.rows[RowOf(Situation::kDefault)].pieces.empty();
 	}
 
+	// Dresses them again after a menu left the layer alone on them (WearsLayerAlone): the layer
+	// over their own clothes, less `a_addedGone`, the copies Livery added that the player took
+	// there, which stay gone (Dressing::Replenish). Synced as after every dressing (SyncManaged):
+	// one that leaves nothing of Livery's on them (a layer that keeps the items beneath, dropped
+	// over their own helmet; the layer's situation over) leaves the own-outfit guard's list, or
+	// their outfit would stay off after their next 3D load.
+	void RedressOverOwnClothes(Assignment& a_assignment, RE::Actor& a_actor, const std::vector<RE::FormID>& a_addedGone)
+	{
+		const auto     id = a_actor.GetFormID();
+		RedressOptions options{ .force = true };
+		for (const auto armor : a_addedGone) {
+			if (auto* form = RE::TESForm::LookupByID<RE::TESObjectARMO>(armor)) {
+				options.leaveOut.push_back(form);
+			}
+		}
+		Redress(a_assignment, a_actor, Situations::Evaluate(a_actor, a_assignment.rows), options);
+		logger::info("Dressed {:08X} again for {}, the default's items taken in a menu: {} piece(s) on", id, Situations::Name(a_assignment.worn),
+			a_assignment.pieces.size());
+		// WearsLayerAlone ruled Nothing out as the base they wore, on the Default's row.
+		const bool unequip = UnequipsWeaponsAfter(a_assignment, a_actor, Situation::kDefault, false);
+		const auto worn = a_assignment.worn;  // read before DropIfEmpty, which may end the record
+		DropIfEmpty(id);
+		SyncManaged();
+		if (unequip) {
+			UnequipWeapons(a_actor, worn);
+		}
+	}
+
 	// The pieces the player took from them in the menu that just closed go on again, so the
 	// outfit does not change by itself: items of the Wardrobe outfits they wear as copies when
 	// they carry none; other items only from a copy they carry, else they stay off and leave
-	// their rows (ForgetTaken). With none of the pieces left after that (only Livery's copies
-	// were taken, which are not replaced, or items not in the Wardrobe), their own clothes go
-	// back on; with only the layer's left after the Default's items, the layer goes over them
-	// (WearsLayerAlone). Then a better copy the player gave them goes on in place of a worn
-	// piece, and armor the engine put on them outside the pieces (a helmet given for a slot the
-	// outfit leaves empty) comes off. First, a locked outfit copy the player took there is
-	// unlocked (UnlockTakenCopies).
+	// their rows (ForgetTaken); a shield their situation's Unequip weapons keeps off goes off
+	// again at once, locked (KeepsShieldOff). With none of the pieces left after that (only
+	// Livery's copies were taken, which are not replaced, or items not in the Wardrobe), their
+	// own clothes go back on; with only the layer's left after the Default's items, they are
+	// dressed again, the layer over their own clothes (RedressOverOwnClothes). Then a better copy
+	// the player gave them goes on in place of a worn piece, and armor the engine put on them
+	// outside the pieces (a helmet given for a slot the outfit leaves empty) comes off. First, a
+	// locked outfit copy the player took there is unlocked (UnlockTakenCopies). This runs while
+	// another mod has them in a scene or a bath too: held off, a layer left alone would stay so
+	// after that mod dresses them.
 	void ReplenishTaken(RE::FormID a_actor)
 	{
 		if (a_actor == g_suspended) {
@@ -1410,16 +1441,12 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
-		// A copy of their own outfit can stand in for a piece taken, but not while locked
-		// (Dressing::Replenish); LockNewOutfitCopies below locks again those that stay off.
-		if (!Dressing::CarriesAll(*actor, assignment->pieces)) {
-			Dressing::UnlockOutfitCopies(*actor, assignment->lockedCopies);
-			assignment->lockedCopies.clear();
-		}
-		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment));
+		const auto replenished =
+			Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies, KeepsShieldOff(*assignment, *actor));
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
 		}
+		bool layerAlone = false;
 		if (!replenished.gone.empty()) {
 			ForgetTaken(*assignment, replenished.gone);
 			logger::info("Left {} item(s) taken in a menu off {:08X}", replenished.gone.size(), a_actor);
@@ -1428,18 +1455,14 @@ namespace
 				ReturnToOwnClothes(*assignment, *actor);
 				return;
 			}
-			if (WearsLayerAlone(*assignment)) {
-				const auto redressed = Redress(*assignment, *actor, Situations::Evaluate(*actor, assignment->rows), { .force = true });
-				logger::info("Dressed {:08X} again for {}, the default's items taken in a menu: {} piece(s) on", a_actor, Situations::Name(assignment->worn),
-					assignment->pieces.size());
-				// WearsLayerAlone ruled Nothing out as the base they wore.
-				if (redressed && UnequipsWeaponsAfter(*assignment, *actor, Situation::kDefault, false)) {
-					UnequipWeapons(*actor, assignment->worn);
-				}
-				return;
-			}
+			layerAlone = WearsLayerAlone(*assignment);
 		}
+		// Before the layer's redress: with the layer's copies taken too, none is left to dress.
 		if (ReturnIfPiecesGone(*assignment, *actor)) {
+			return;
+		}
+		if (layerAlone) {
+			RedressOverOwnClothes(*assignment, *actor, replenished.addedGone);
 			return;
 		}
 		if (const auto count = Dressing::Upgrade(*actor, assignment->pieces); count > 0) {
