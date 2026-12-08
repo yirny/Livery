@@ -6,7 +6,8 @@
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
-//               UnlockOutfitCopies / PutOnOutfitItems / Replenish / Upgrade / Release / PutBack /
+//               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
+//               PutBack /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
 //               UnequipHands
 //
@@ -628,15 +629,26 @@ namespace Dressing
 		return count;
 	}
 
-	std::size_t UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies)
+	void UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies)
 	{
-		std::size_t count = 0;
 		for (const auto& key : lockedCopies) {
 			if (const auto copy = Find(actor, key); copy.extra && IsLocked(*copy.extra)) {
 				copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);
 				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
-				++count;
 			}
+		}
+	}
+
+	std::size_t UnlockUnwornCopies(RE::Actor& actor, const std::vector<RE::FormID>& armor)
+	{
+		std::size_t count = 0;
+		for (const auto& copy : Copies(actor)) {
+			if (copy.extra->GetWorn() || !IsLocked(*copy.extra) || std::ranges::find(armor, copy.armor->GetFormID()) == armor.end()) {
+				continue;
+			}
+			copy.extra->RemoveByType(RE::ExtraDataType::kCannotWear);  // from the list only: `copy` stays valid
+			actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+			++count;
 		}
 		return count;
 	}

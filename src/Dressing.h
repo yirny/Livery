@@ -105,10 +105,15 @@ namespace Dressing
 	// equipped.
 	std::size_t LockOutfitCopies(RE::Actor& actor, const std::vector<Piece>& pieces, std::vector<InstanceKey>& lockedCopies);
 
-	// Takes the locks LockOutfitCopies set off the copies of `lockedCopies` that `actor` carries:
-	// the NPC they were locked on, or the player, who took a locked copy from them in a menu.
-	// Returns how many it unlocked.
-	std::size_t UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies);
+	// Takes the locks LockOutfitCopies set off the copies of `lockedCopies` they still carry.
+	void UnlockOutfitCopies(RE::Actor& actor, const std::vector<InstanceKey>& lockedCopies);
+
+	// Takes the lock off each unworn copy of `armor` they carry: for the player, an outfit copy
+	// LockOutfitCopies locked on an NPC that the player took from them in a menu, found by its
+	// armor since its key did not find it there (in game, 2026-12-08). A lock another mod put on
+	// such a copy goes too. Returns how many it unlocked.
+	// Contract: not for an NPC Livery dresses, whose locked unworn copies are LockOutfitCopies'.
+	std::size_t UnlockUnwornCopies(RE::Actor& actor, const std::vector<RE::FormID>& armor);
 
 	// Puts on, unlocked, each outfit item they carry unworn and unlocked whose body slots no
 	// worn armor takes, as the worn-gear pass does for an NPC Livery does not dress: for one

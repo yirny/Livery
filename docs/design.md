@@ -186,10 +186,13 @@ says so), so a lock would be needed anyway.
   again at its end). A lock already on a copy is another mod's and stays. A locked copy the
   engine marks worn comes off: `Dressing::TakeOffExtras` takes the lock off first. A locked
   copy the player took in a trade, container or pickpocket menu (an item of another NPC's
-  outfit given to them, which the menu shows) is unlocked in the player's inventory, found by
-  its key (`Assignments::UnlockTakenCopies`): as the menu closes, and before the lock pass of
-  a take-off while the menu lists them, which forgets the copies they no longer carry. The
-  player's own outfit copies are never locked.
+  outfit given to them, which the menu shows) is unlocked in the player's inventory
+  (`Assignments::UnlockTakenCopies`): as the menu closes, and before the lock pass of a
+  take-off while the menu lists them, which forgets the copies they no longer carry. It is
+  found by its armor, every unworn locked copy of the armor Livery locked on that NPC
+  (`Dressing::UnlockUnwornCopies`), since its key did not find it there (in game,
+  2026-12-08); a lock another mod put on such a copy goes too. The player's own outfit
+  copies are never locked.
 - An NPC who carries none of the pieces Livery put on them any more (an outfit change, an
   inventory reset, a script that took their items) gets their own clothes back, as Restore
   leaves them (`Assignments::ReturnIfPiecesGone`): the outfit copies are unlocked, their own
@@ -230,6 +233,10 @@ says so), so a lock would be needed anyway.
   best-gear pass at a give) queues an SKSE task that takes the armor outside the pieces off
   at once (`Dressing::TakeOffExtras`) and rebuilds their model (`Dressing::RefreshModel`),
   since the menu pauses the game and with it the actor update that would show the change.
+  That task, and the take-off after the worn-gear pass while the menu lists them, first put
+  on again, locked, the pieces they carry but no longer wear (`Dressing::PutBackOn`): a give
+  of another NPC's outfit item took every piece off (2026-12-08). Outside such a menu those
+  wait for their 3D load, so a mod that undresses them is left alone.
   A piece still missing (refused, a runtime where the
   filter found no call site, another mod's inventory access) leaves the slot to the
   vanilla picker until the player assigns again. After that replacing, the same task
