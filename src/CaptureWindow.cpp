@@ -1574,9 +1574,17 @@ namespace CaptureWindow::Internal
 
 	// --- Capture page ---------------------------------------------------------
 
+	// A stored item the player may borrow (StorageItem::lendable) counts as carried: a dressing
+	// lends it (docs/wardrobe-storage.md §8.1). A stored player-enchanted one does not, as only
+	// an outfit that designates it borrows it.
 	bool FadesNotCarried(const State& a_state, std::size_t a_piece)
 	{
-		return a_state.request.carriedOnly && a_state.request.pieces[a_piece].group == CaptureWindow::PieceGroup::kNotCarried;
+		const auto& request = a_state.request;
+		if (!request.carriedOnly || request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
+			return false;
+		}
+		const auto armor = request.pieces[a_piece].armor;
+		return std::ranges::none_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; });
 	}
 
 	// A blue lightning bolt on an enchanted piece, as SkyUI marks one, then a pale orange hammer
@@ -1680,10 +1688,15 @@ namespace CaptureWindow::Internal
 	// Contract: `a_pieces.groups` has one group per request.pieces.
 	void FollowActorPieces(State& a_state, const CaptureWindow::ActorPieces& a_pieces)
 	{
-		auto& request = a_state.request;
+		auto&      request = a_state.request;
+		const bool marks = a_pieces.enchantments.size() == request.pieces.size() && a_pieces.tempers.size() == request.pieces.size();
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 			request.pieces[i].group = a_pieces.groups[i];
 			a_state.pieceTicked[i] = false;
+			if (marks) {
+				request.pieces[i].enchantment = a_pieces.enchantments[i];
+				request.pieces[i].temper = a_pieces.tempers[i];
+			}
 		}
 		for (const auto index : a_pieces.ticked) {
 			a_state.pieceTicked[index] = true;
@@ -3759,6 +3772,17 @@ namespace CaptureWindow
 		request.dressed = a_list.dressed;
 		request.piecesNotWorn = a_list.piecesNotWorn;
 		request.extraWorn = a_list.extraWorn;
+		// The storage lists as they are now, nothing ticked, before the Dress page follows the
+		// actor's pieces: a stored item counts as carried (FadesNotCarried).
+		const bool storage = a_list.storage.has_value();
+		if (storage) {
+			request.storage = std::move(*a_list.storage);
+			state.storage.takeTicks.assign(request.storage.stored.size(), false);
+			state.storage.storeTicks.assign(request.storage.storable.size(), false);
+		} else if (a_list.stored) {
+			request.storage.stored = std::move(*a_list.stored);
+			state.storage.takeTicks.assign(request.storage.stored.size(), false);
+		}
 		if (!a_list.suggestedName.empty()) {
 			request.suggestedName = std::move(a_list.suggestedName);
 			RestartCreateTab(state);
@@ -3815,7 +3839,6 @@ namespace CaptureWindow
 		}
 		// A storage request (docs/wardrobe-storage.md) changed no outfit: the Wardrobe page's
 		// edits stay as the user left them.
-		const bool storage = a_list.storage.has_value();
 		if (!storage) {
 			FillManageForm(state, IndexOfOutfit(state, managed));
 		}
@@ -3847,13 +3870,9 @@ namespace CaptureWindow
 				QueuePreview(state, std::move(*pieces));
 			}
 		}
-		// The storage lists as they are now, nothing ticked. The request ended the preview to
-		// read and move the real items and began it again on what the actor wears: the page's
-		// own goes over it.
+		// A storage request ended the preview to read and move the real items and began it again
+		// on what the actor wears: the page's own goes over it.
 		if (storage) {
-			request.storage = std::move(*a_list.storage);
-			state.storage.takeTicks.assign(request.storage.stored.size(), false);
-			state.storage.storeTicks.assign(request.storage.storable.size(), false);
 			QueuePreview(state, PagePreview(state, state.page).value_or(TickedPieces(state)));
 		}
 		state.discardFor = -1;

@@ -50,3 +50,19 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - An NPC's own player-enchanted item that a dressing takes off for a plain one is not put back on
   at their release (it counts as replaced by a copy of its armor).
 - Manage Stored Items and its count show no item on loan until stage 4.
+- With the player dressed from their inventory only, a stored player-enchanted item an outfit
+  designates does not count as carried (the window reads no designation). To look at again once
+  the stages are built; fix it in a stage that already reads designations.
+
+## Window ideas, with stage 3 where they fit
+
+- Manage Stored Items: Select All and Deselect All (wording not settled).
+- The Dress page: one row per item of an armor that differs in tempering or player enchantment.
+  A tick on such a row names that item, which for an outfit's piece is a designation, so it
+  comes with stage 3's designating (Save, Update); the Dress page's adjustment (co-save `ADJS`)
+  would then need the item's values, not the armor's. Only with the key on: with it off Dressing
+  picks the copy whatever the tick. It replaces the rows' marks of the worn copy.
+- With the player dressed from their inventory only: Apply to... greyed while nothing could go
+  on, and the Situations page's green and yellow carried mark on the Wardrobe page too.
+- The count line `... selected, N not loaded`: a warning icon before it, in the text's colour,
+  when an outfit holds items not loaded.

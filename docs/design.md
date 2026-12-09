@@ -1125,10 +1125,10 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
   alone, its quality as the game names the item: the text inside the name's last parentheses
   (`Fine` from `Iron Helmet (Fine)`), else the whole name, from an `ExtraTextDisplayData`
   built apart from the copy, so the inventory does not change. Both are read when the window
-  lists the pieces.
-- Both marks are those of the copy the row stands for, ranked as Dressing ranks copies
-  (enchanted, then most tempered): of a piece the actor carries, the best copy, the worn one
-  on a tie (`ExtraEnchantment`, `ExtraHealth`); under Player's Inventory, the copy the player
+  lists the pieces, and again after each change that redresses the actor (`ActorPieces`).
+- Both marks are those of the copy the row stands for: of a piece the actor carries, the worn
+  copy, else the best one as Dressing ranks copies (enchanted, then most tempered;
+  `ExtraEnchantment`, `ExtraHealth`); under Player's Inventory, the copy the player
   would hand over, the best unworn one, the worn one only when it is the only copy. A copy
   without an enchantment of its own, and a piece nobody carries, have the armor's own
   (`formEnchanting`); a piece nobody carries is never tempered.

@@ -565,16 +565,18 @@ namespace
 	}
 
 	// The marks of the copy of `armor` a row stands for, from its inventory entry (null for
-	// none) of `count` copies: the best ranked one (RankOf), which Dressing puts on, the worn
-	// one on a tie. `giving`: the copy the player hands over (Dressing::MoveFromPlayer), the best
-	// unworn one, the worn one only when it is the only copy. Without an enchantment of its
-	// own, the copy has the armor's (formEnchanting): a plugin's enchanted armor and armor
-	// created in game carry their own.
+	// none) of `count` copies: the worn one, else the best ranked one (RankOf), which Dressing
+	// puts on. The worn one may rank lower: the storage's order (docs/wardrobe-storage.md §8)
+	// leaves an enchanted copy off for a plain one. `giving`: the copy the player hands over
+	// (Dressing::MoveFromPlayer), the best unworn one, the worn one only when it is the only copy.
+	// Without an enchantment of its own, the copy has the armor's (formEnchanting): a plugin's
+	// enchanted armor and armor created in game carry their own.
 	CopyMarks CopyMarksOf(const RE::TESObjectARMO& armor, const RE::InventoryEntryData* entry, std::int32_t count, bool giving)
 	{
 		CopyMarks best;  // a plain copy's: one ranked no higher marks nothing
 		CopyMarks worn;
 		bool      found = false;
+		bool      wornFound = false;
 		if (entry && entry->extraLists) {
 			for (auto* extra : *entry->extraLists) {
 				if (!extra) {
@@ -584,18 +586,17 @@ namespace
 				const bool isWorn = extra->GetWorn();
 				if (isWorn) {
 					worn = marks;
-				}
-				if (isWorn && giving) {
+					wornFound = true;
 					continue;
 				}
-				if (const auto rank = RankOf(marks); rank > RankOf(best) || (found && isWorn && rank == RankOf(best))) {
+				if (RankOf(marks) > RankOf(best)) {
 					best = marks;
 					found = true;
 				}
 			}
 		}
 		// Giving: the worn copy goes only when it is the only one; else a plain one does.
-		if (giving && !found && count <= 1) {
+		if (giving ? !found && count <= 1 : wornFound) {
 			best = worn;
 		}
 		if (!best.enchantment) {
@@ -729,8 +730,8 @@ namespace
 			const bool outfitItem = worn && WornOutfitItem(*entry);
 			armor = plugin;
 			if (const auto found = std::ranges::find(armors, armor, &InventoryArmor::armor); found != armors.end()) {
-				// One row for the plugin armor and those created from it: the better marked copy, the worn one on a tie.
-				if (const auto rank = RankOf(marks); rank > RankOf(found->marks) || (worn && rank == RankOf(found->marks))) {
+				// One row for the plugin armor and those created from it: the worn copy, else the better marked one (CopyMarksOf).
+				if ((worn && !found->worn) || (worn == found->worn && RankOf(marks) > RankOf(found->marks))) {
 					found->marks = marks;
 				}
 				found->worn = found->worn || worn;
@@ -1790,12 +1791,34 @@ namespace
 		}
 	}
 
+	// The marks of each of `armors`' rows now, as Open gives them (MakePiece): the copy they carry
+	// (`inventory`), else the one the player would hand over (`offered`), else the armor's own
+	// enchantment. A dressing may have changed which copy they wear, or lent or returned one.
+	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
+	void PieceMarksNow(CaptureWindow::ActorPieces& pieces, const std::vector<InventoryArmor>& inventory, const std::vector<RE::TESObjectARMO*>& armors,
+		const std::vector<RE::TESObjectARMO*>& offered)
+	{
+		auto*      player = RE::PlayerCharacter::GetSingleton();
+		const auto playerArmor = player && !offered.empty() ? OfferedPlayerArmor(*player) : std::vector<InventoryArmor>{};
+		for (auto* armor : armors) {
+			CopyMarks marks{ armor->formEnchanting };
+			if (const auto own = std::ranges::find(inventory, armor, &InventoryArmor::armor); own != inventory.end()) {
+				marks = own->marks;
+			} else if (const auto given = std::ranges::find(playerArmor, armor, &InventoryArmor::armor);
+				given != playerArmor.end() && std::ranges::find(offered, armor) != offered.end()) {
+				marks = given->marks;
+			}
+			pieces.enchantments.push_back(EnchantmentText(marks.enchantment));
+			pieces.tempers.push_back(TemperText(*armor, marks.health));
+		}
+	}
+
 	// The pieces the open window lists (CaptureWindow::ActorPieces) for `choices`, what Livery has
 	// on them, and `inventory`, their armor: each piece of `armors` in the group Open would give it
 	// (`offered`: the player's armor the window lists; the worn outfit's and layer's unworn pieces
 	// under their headings, UnwornOutfitGroup, but those the player does not carry while
-	// `carriedOnly`), the worn ones ticked. Armor they carry that `armors` does not have stays
-	// unlisted, since the window's indices are fixed.
+	// `carriedOnly`), the worn ones ticked, each marked as Open marks it (PieceMarksNow). Armor
+	// they carry that `armors` does not have stays unlisted, since the window's indices are fixed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
 	CaptureWindow::ActorPieces ActorPiecesOf(const std::optional<Assignments::Choices>& choices, const std::vector<InventoryArmor>& inventory,
 		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool carriedOnly)
@@ -1804,6 +1827,7 @@ namespace
 		const auto*                livery = WornLibraryOutfit(choices);
 		const auto*                layer = WornLibraryLayer(choices);
 		CaptureWindow::ActorPieces pieces{ .groups = std::vector<Group>(armors.size(), Group::kNotCarried) };
+		PieceMarksNow(pieces, inventory, armors, offered);
 		if (auto base = WornBaseOf(choices); base || WearsRowPieces(choices)) {
 			if (base) {
 				pieces.outfitName = std::move(base->name);
@@ -2007,8 +2031,11 @@ namespace
 		return DressCaptured(actor, dress, armors, offered, Library::IsLayer(outfit) ? nullptr : &shown);
 	}
 
+	void ListStored(CaptureWindow::StorageLists& lists);
+
 	// What the open window shows of the library and of the actor's rows now (SetOutfits), the line
-	// under their name as ShownChoices reads it, or of the group's while it edits one
+	// under their name as ShownChoices reads it, and the stored items while it offers the storage
+	// (a dressing lends and returns them), or of the group's while it edits one
 	// (g_groupTarget): every write made with a group as the target ends here, so the preview on
 	// the actor in view follows what the group gives them now (FollowMemberPreview), and the
 	// Dress page with it.
@@ -2045,6 +2072,11 @@ namespace
 			list.dressed = choices->dressed;
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
+		}
+		if (Settings::WardrobeStorage() && actorID != g_awayActor) {  // as AttachStorage's Request::offersStorage
+			CaptureWindow::StorageLists lists;
+			ListStored(lists);
+			list.stored = std::move(lists.stored);
 		}
 		return list;
 	}
@@ -2828,7 +2860,10 @@ namespace
 			auto piece = MakePiece(*item.armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ item.enchantment, item.identity.health });
 			piece.name = nameOf(item);  // the name the player gave it, if any
 			rows.push_back({ owner, item.identity, piece.name });
-			shown.push_back({ .piece = std::move(piece), .fromPlayer = fromPlayer, .plain = StorageRules::IsPlain(item.identity) });
+			shown.push_back({ .piece = std::move(piece),
+				.fromPlayer = fromPlayer,
+				.plain = StorageRules::IsPlain(item.identity),
+				.lendable = item.identity.enchantment == 0 });
 		}
 	}
 

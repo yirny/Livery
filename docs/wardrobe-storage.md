@@ -183,6 +183,11 @@ of docs/design.md §2.
 - Only a dressing borrows: a 3D load, a worn-gear pass and a menu's replenish use what they carry.
   The player who takes a loaned item off by hand keeps it until their next dressing or release.
 - The plain limit (§3) counts the items on loan.
+- The window reads the stored items again after each change it asks for (`OutfitList::stored`),
+  so `Manage Stored Items (N)` follows a loan or a return. With the player dressed from their
+  inventory only, a stored item with no player enchantment (`StorageItem::lendable`) counts as
+  one they carry (`FadesNotCarried`): its row is not faded, and the outfit lists' carried mark
+  and the Wardrobe page's Apply count it. A stored player-enchanted item does not, even one an outfit designates.
 
 A loan is known by the item's values (§3): of two items alike, either answers it.
 
@@ -249,7 +254,7 @@ Stage 1 (checks 1-4 and 8 passed on 2026-12-09):
     no container is recorded.
 11. Store an unworn item from a follower's inventory.
 
-Stage 2:
+Stage 2 (checks 12-16 and 18-20 passed on 2026-12-09; 21-23 check the fixes they led to):
 
 12. First load with this build: the log has `Storage: the first designations of this save` with
     the player-enchanted items an outfit has on the player or a follower; they stay on.
@@ -262,9 +267,14 @@ Stage 2:
     loan.
 16. A player-enchanted item not designated, carried by the player, with an outfit of that armor
     applied: the plain copy goes on, not the enchanted one.
-17. Unassign the follower wearing a loaned item: it goes back to the storage.
+17. Restore Outfit on the follower wearing a loaned item: it goes back to the storage.
 18. Save, load: the loans and designations come back (no `LOAN` / `DSGN` warning; check 14 still
     returns the item).
 19. A group's member never borrows: no `lent` line for them.
 20. Release everyone with an item on loan to a follower: it reaches the player, and the container
     is deleted.
+21. Check 13 with the window left open: the row's hammer shows at once, and `Manage Stored Items
+    (N)` drops by one; check 14 likewise: it goes up by one.
+22. With the player dressed from their inventory only, an outfit whose items are only in the
+    storage (none player-enchanted): its rows are not faded, and Apply puts them on.
+23. Check 16's player, the plain copy worn: its row shows no lightning bolt.

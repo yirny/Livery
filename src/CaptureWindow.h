@@ -138,6 +138,7 @@ namespace CaptureWindow
 		Piece piece;               // its name, icon and marks; `selected`, `group` and `slots` are not read
 		bool  fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
 		bool  plain = false;       // not enchanted, tempered or renamed: one of each armor is stored
+		bool  lendable = false;    // no player enchantment: a dressing of the player may borrow it for any outfit
 	};
 
 	// The lists of those popups, as the game has them.
@@ -668,6 +669,10 @@ namespace CaptureWindow
 		std::uint32_t                        wornLayer = 0;
 		std::string                          layerName;
 		std::optional<Situations::Situation> wornLayerFor;
+		// One per Request::pieces: the hover texts of each row's marks (Piece::enchantment and
+		// temper) for the copy it stands for now; empty leaves the rows' marks as they are.
+		std::vector<std::string> enchantments;
+		std::vector<std::string> tempers;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.
@@ -692,6 +697,10 @@ namespace CaptureWindow
 		// After onStorageList, onStore or onTake: the storage popups' lists, which start again
 		// with nothing ticked; nullopt leaves Request::storage as it is.
 		std::optional<StorageLists> storage;
+		// Otherwise the stored items now, as StorageLists::stored, after any change, since a
+		// dressing lends and returns stored items (docs/wardrobe-storage.md §8.1); nullopt leaves
+		// them as they are.
+		std::optional<std::vector<StorageItem>> stored;
 		// After the Save page's Create: the first "New Outfit NNN" the library does not have yet,
 		// which the Create tab's name starts again from; "" leaves the tab as it is.
 		std::string suggestedName;
