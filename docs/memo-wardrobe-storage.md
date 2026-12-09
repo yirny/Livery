@@ -12,8 +12,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   stored; the plain limit (one of each armor) bounds it.
 - Favorites cannot be stored by hand either. Storing them by hand, and restoring the favorite at
   Take, wait for the cost and the feel in play.
-- With the setting off: the stored items stay, Take and the return of items on loan still work,
-  nothing is returned in bulk. To confirm when the setting is built (stage 3).
 - Items with other mods' own instance data (durability, several rings) get no special handling.
 
 ## Later stages
@@ -37,8 +35,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 2 limits
 
-- No item can be designated after a save's first designations until stage 3 (Save and Update):
-  a player-enchanted item made later is never worn for an outfit.
 - The Live Preview picks copies by the order of docs/design.md §2: it can show a player-enchanted
   item the dressing will not wear, and never shows a stored item a dressing would borrow.
 - A loaned item the player takes off by hand goes back only at their next dressing or release; no
@@ -53,6 +49,17 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - With the player dressed from their inventory only, a stored player-enchanted item an outfit
   designates does not count as carried (the window reads no designation). To look at again once
   the stages are built; fix it in a stage that already reads designations.
+
+## Stage 3A limits
+
+- The note counts an NPC's unworn plain item that Create and Apply then puts on: it stays theirs
+  until 3B stores it.
+- A piece designated already keeps its item when a save holds another one, with no word (3C's
+  popup).
+- The window's `designates` mark is any player-enchanted row, so a save that dresses nobody may end
+  and begin the Live Preview and refresh the Dress page for an item already designated.
+- An item kept on loan to someone Livery does not dress goes into the storage only at their first
+  dressing or release.
 
 ## Window ideas, with stage 3 where they fit
 

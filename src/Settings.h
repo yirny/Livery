@@ -193,10 +193,26 @@ namespace Settings
 	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
 	bool AllowConsole();
 
-	// Whether the Wardrobe page offers its storage of real items ([Debug] WardrobeStorage, not in
-	// the INI template while the feature is being built: docs/wardrobe-storage.md). Read once at
-	// Load. Safe from any thread.
-	bool WardrobeStorage();
+	// Whether a save of an outfit stores its actual items in the Wardrobe ([General]
+	// StoreActualItems, docs/wardrobe-storage.md §2). kAsk, as an INI from before the setting
+	// gets it, until the window's popup before the first save that would store sets it.
+	enum class StoreItems
+	{
+		kOff,
+		kOn,
+		kAsk,
+	};
+
+	// Safe from any thread.
+	StoreItems StoreActualItems();
+
+	// StoreActualItems() is kOn: saves store, dressings borrow from the storage and pick by its
+	// order (docs/wardrobe-storage.md §8), and Store Items is offered. Safe from any thread.
+	bool StoresActualItems();
+
+	// Sets it on or off and writes it to the INI, as the window's popup answers; `a_source` names
+	// the page in the log. Safe from any thread.
+	void SetStoreActualItems(bool a_on, const char* a_source);
 
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at

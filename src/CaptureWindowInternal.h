@@ -71,6 +71,8 @@ namespace CaptureWindow::Internal
 	// Manage Stored Items, and Store Items inside it (StoragePages.cpp, docs/wardrobe-storage.md).
 	constexpr const char* kStoredItemsPopup = "Stored items";
 	constexpr const char* kStoreItemsPopup = "Store items";
+	// Before the first save that would store (DrawStoreAskPopup).
+	constexpr const char* kStoreAskPopup = "Store actual items?";
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
@@ -451,6 +453,14 @@ namespace CaptureWindow::Internal
 		std::optional<Page>                        pageAfterSwitch;
 	};
 
+	// A save the Store actual items? popup holds until it is answered (AsksToStore): the Dress
+	// page's Update, or the Save page's save with the row Create and Apply gives it.
+	struct StoreAsk
+	{
+		bool                       updateWorn = false;
+		std::optional<std::size_t> applyRow;
+	};
+
 	struct State
 	{
 		std::mutex               mutex;
@@ -504,6 +514,7 @@ namespace CaptureWindow::Internal
 		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
 		bool                     removeMissing = false;
 		MissingThen              missingThen = MissingThen::kSave;
+		std::optional<StoreAsk>  storeAsk;                    // the save the Store actual items? popup holds
 		std::string              manageApplyLabel;            // "Apply to #{Name}"
 		std::string              manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
 		std::unique_ptr<bool[]>  editTicked;                  // the Edit page's ticks, one per request.pieces
@@ -858,6 +869,27 @@ namespace CaptureWindow::Internal
 	// and Store go to Request::onTake and onStore, and the popup stays open over the wait.
 	// Contract: drawn each frame by the Wardrobe page.
 	void DrawStoragePopups(State& a_state);
+
+	// A save's storing (docs/wardrobe-storage.md §4), on the Save page and the Dress page's Update,
+	// for `a_pieces`, the pieces it saves (indices into request.pieces).
+
+	// Whether the save changes the storage (SaveRequest::keepsItems).
+	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces);
+
+	// `{0} items will be stored in the Wardrobe.` with its tooltip, while Request::storesItems and
+	// a piece of them stores (Piece::storage); nothing otherwise.
+	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces);
+
+	// Whether the save waits for the Store actual items? popup: Request::asksToStore and a piece
+	// of them stores. Opens it then, holding `a_then` (State::storeAsk).
+	// Contract: in the page's ID scope, as DrawStoreAskPopup.
+	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, StoreAsk a_then);
+
+	// The popup: Yes and No set the setting (Settings::SetStoreActualItems) and
+	// Request::storesItems, and return the save it held, to hand over now; Back and Escape drop it
+	// (and the Missing items popup's answer) and return nullopt.
+	// Contract: drawn each frame by the Save page and the Dress page.
+	std::optional<StoreAsk> DrawStoreAskPopup(State& a_state);
 
 	// --- Groups page (GroupPages.cpp, docs/npc-groups.md §9) ------------------
 

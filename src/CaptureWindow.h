@@ -72,6 +72,15 @@ namespace CaptureWindow
 		kNotCarried     // only a library outfit has it; listed while that outfit is loaded
 	};
 
+	// What a save that holds a piece does with the Wardrobe's storage for the item its row stands
+	// for (docs/wardrobe-storage.md §4), as the game had it last; both false where a save stores
+	// nothing (StoreActualItems off, a group, an actor the storage does not reach).
+	struct PieceStorage
+	{
+		bool stores = false;      // it goes into the storage, or stays on its wearer on loan (Storage::KeepSaved)
+		bool designates = false;  // it has a player enchantment, which the outfit may designate (Storage::Designate)
+	};
+
 	struct Piece
 	{
 		std::string   name;              // the armor's display name
@@ -88,6 +97,7 @@ namespace CaptureWindow
 		std::string   enchantment;      // the hover text of the mark after an enchanted piece's name; "" for none (no mark)
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
+		PieceStorage  storage;
 	};
 
 	// One frame of mouse and key input over the game rather than the window,
@@ -314,6 +324,10 @@ namespace CaptureWindow
 		// An update only: the outfit's pieces whose form is not found (ExistingOutfit::unloaded)
 		// leave it, by the Missing items popup's Remove; false keeps them.
 		bool removeMissing = false;
+		// With Request::storesItems, an item of `pieces` goes into the storage or may be designated
+		// (Piece::storage), which the game asks again; false lets a save that dresses nobody leave
+		// the storage, the Live Preview and the Dress page alone.
+		bool keepsItems = false;
 	};
 
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
@@ -425,11 +439,17 @@ namespace CaptureWindow
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
 		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
-		// page's Manage Stored Items (Settings::WardrobeStorage at Open; never with `saveOnly`, on
-		// a group or for an NPC whose 3D is not loaded). At Open `storage.stored` alone is filled,
-		// for the link's count; onStorageList fills both lists.
+		// page's Manage Stored Items (Settings::StoresActualItems at Open, or items stored; never
+		// with `saveOnly`, on a group or for an NPC whose 3D is not loaded), its Store Items only
+		// with `onStore`. At Open `storage.stored` alone is filled, for the link's count;
+		// onStorageList fills both lists.
 		StorageLists storage;
 		bool         offersStorage = false;
+		// A save's storing (§4), as Settings::StoreActualItems was at Open: `storesItems` (on) shows
+		// the Save page's and the Dress page's Update's note of the items it stores; `asksToStore`
+		// (not chosen yet) asks first, before a save that would store, and the answer sets both.
+		bool storesItems = false;
+		bool asksToStore = false;
 		// The NPC groups not removed (docs/npc-groups.md §9), in groups.json's order, and what
 		// Restore Presets would change on the Groups page, one line each (empty while every
 		// preset is as installed), with `offersGroups`: the Groups tab (Settings::NpcGroups at
@@ -673,6 +693,8 @@ namespace CaptureWindow
 		// temper) for the copy it stands for now; empty leaves the rows' marks as they are.
 		std::vector<std::string> enchantments;
 		std::vector<std::string> tempers;
+		// One per Request::pieces: Piece::storage now; empty, or another size, for none.
+		std::vector<PieceStorage> storage;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.

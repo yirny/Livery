@@ -36,7 +36,7 @@ namespace Assignments
 	// Before the first dressing by the Wardrobe storage's order in this save, once: the
 	// player-enchanted items Livery has on actors in memory as pieces of a Wardrobe outfit become
 	// that outfit's designated items (Storage::AddFirstDesignations). Nothing once it ran for the
-	// save, or with [Debug] WardrobeStorage off. Every such dressing asks for it first; the load
+	// save, or with StoreActualItems not on. Every such dressing asks for it first; the load
 	// asks too.
 	// Contract: game thread.
 	void DesignateWornOnce();

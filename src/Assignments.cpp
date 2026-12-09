@@ -788,14 +788,14 @@ namespace
 	}
 
 	// How a dressing in library outfit `a_outfit` with layer `a_layer` picks each copy: with the
-	// storage on ([Debug] WardrobeStorage), every loaded piece of the two by the storage's order,
+	// storage on (Settings::StoresActualItems), every loaded piece of the two by the storage's order,
 	// with its designated item, the layer's for armor both hold; with it off, none, which keeps the
 	// order of docs/design.md §2. Other armor (the Default's items, an adjustment's added ones)
 	// keeps that order either way.
 	Dressing::Rules RulesFor(std::uint32_t a_outfit, std::uint32_t a_layer)
 	{
 		Dressing::Rules rules;
-		if (!Settings::WardrobeStorage()) {
+		if (!Settings::StoresActualItems()) {
 			return rules;
 		}
 		DesignateWornFirst();
@@ -2841,7 +2841,7 @@ namespace Assignments
 
 	void DesignateWornOnce()
 	{
-		if (Settings::WardrobeStorage()) {
+		if (Settings::StoresActualItems()) {
 			DesignateWornFirst();
 		}
 	}

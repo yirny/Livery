@@ -1690,6 +1690,7 @@ namespace CaptureWindow::Internal
 	{
 		auto&      request = a_state.request;
 		const bool marks = a_pieces.enchantments.size() == request.pieces.size() && a_pieces.tempers.size() == request.pieces.size();
+		const bool storage = a_pieces.storage.size() == request.pieces.size();
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 			request.pieces[i].group = a_pieces.groups[i];
 			a_state.pieceTicked[i] = false;
@@ -1697,6 +1698,7 @@ namespace CaptureWindow::Internal
 				request.pieces[i].enchantment = a_pieces.enchantments[i];
 				request.pieces[i].temper = a_pieces.tempers[i];
 			}
+			request.pieces[i].storage = storage ? a_pieces.storage[i] : CaptureWindow::PieceStorage{};
 		}
 		for (const auto index : a_pieces.ticked) {
 			a_state.pieceTicked[index] = true;
@@ -2426,6 +2428,9 @@ namespace CaptureWindow::Internal
 	// until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
+		if (AsksToStore(a_state, BaseTicks(a_state), { .updateWorn = true })) {
+			return;  // handed over once the popup is answered (DrawStoreAskPopup)
+		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		const bool                removeMissing = std::exchange(a_state.removeMissing, false);
@@ -2580,6 +2585,7 @@ namespace CaptureWindow::Internal
 		DrawOutfitLine(Text::kUpdateWornQuestion, outfit);
 		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
+		DrawStoreNote(a_state, ticks);
 		const char* updateLabel = Strings::Get(Text::kUpdate);
 		const char* cancelLabel = Strings::Get(Text::kCancel);
 		BeginButtonRow({ updateLabel, cancelLabel });
@@ -2670,6 +2676,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
 			RequestUpdateWorn(a_state);  // opened by the Update popup
+		}
+		if (DrawStoreAskPopup(a_state)) {
+			RequestUpdateWorn(a_state);  // opened by RequestUpdateWorn, which no longer asks
 		}
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
@@ -3260,12 +3269,16 @@ namespace CaptureWindow::Internal
 	// refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
 	{
+		if (AsksToStore(a_state, SavePieces(a_state), { .applyRow = a_applyRow })) {
+			return;  // handed over once the popup is answered (DrawStoreAskPopup)
+		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		CaptureWindow::SaveRequest save{ .outfit = TargetOutfit(a_state),
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
 			.applyRow = a_applyRow };
+		save.keepsItems = a_state.request.storesItems && KeepsItems(a_state, save.pieces);
 		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
 		if (!a_state.updateTab) {
 			save.icon = CreateIcon(a_state, save.pieces);
@@ -3317,6 +3330,7 @@ namespace CaptureWindow::Internal
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
+		DrawStoreNote(a_state, SavePieces(a_state));
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
 		ImGui::EndDisabled();
@@ -3329,6 +3343,9 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawConfirmPopup(a_state)) {
 			RequestSave(a_state, std::nullopt);
+		}
+		if (const auto ask = DrawStoreAskPopup(a_state)) {
+			RequestSave(a_state, ask->applyRow);  // opened by RequestSave, which no longer asks
 		}
 		if (const auto icon = DrawIconPopup(a_state, true)) {
 			a_state.createIcon = *icon;

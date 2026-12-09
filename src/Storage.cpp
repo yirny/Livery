@@ -3,13 +3,13 @@
 // FILE MAP
 //   Constants - the co-save records, the container's base
 //   State     - the container's reference, the loans, the designated items
-//   Items     - an inventory's armor one item at a time, each item's values
-//   Container - found by the recorded reference, placed at the first Store
+//   Items     - an inventory's armor one item at a time, each item's values, the one a row stands for
+//   Container - found by the recorded reference, placed at the first Store or KeepSaved
 //   Moves     - one item between two inventories, checked by the counts on both sides
 //   Co-save   - an item's values and the lists, written and read
 //   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / Settle / ReturnLoans /
 //               ForgetLoans / IsLent / Designated / KeepDesignations / AddFirstDesignations /
-//               Save / Load / Revert
+//               SavedItems / KeepSaved / Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
@@ -47,7 +47,8 @@ namespace
 	// found, so a save never forgets where the items are, and no second container is made.
 	RE::FormID g_containerID = 0;
 
-	// One item on loan: it left the container for `actor`'s inventory, and goes back.
+	// One item on loan: it left the container for `actor`'s inventory, or a save kept it on them
+	// (Storage::KeepSaved), and goes back.
 	struct Loan
 	{
 		RE::FormID actor = 0;
@@ -147,15 +148,17 @@ namespace
 	}
 
 	// The rules on the item itself (Storage::Candidates). Armor made in game (FF......) has no
-	// plugin to name it by, so no outfit holds it.
-	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed)
+	// plugin to name it by, so no outfit holds it. With `a_worn`, the rules on one worn, which a
+	// save keeps on loan (Storage::KeepSaved): a lock (ExtraCannotWear) is then no refusal, as a
+	// dressing by Livery locks what an NPC wears.
+	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed, bool a_worn = false)
 	{
-		if (a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor)) {
+		if (IsWorn(a_instance) != a_worn || a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor)) {
 			return false;
 		}
 		auto* extra = a_instance.extra;
-		return !extra || (!extra->GetWorn() && !extra->HasType<RE::ExtraHotkey>() && !extra->HasType<RE::ExtraOutfitItem>() &&
-							 !extra->HasType<RE::ExtraCannotWear>() && !extra->HasQuestObjectAlias());
+		return !extra || (!extra->HasType<RE::ExtraHotkey>() && !extra->HasType<RE::ExtraOutfitItem>() && (a_worn || !extra->HasType<RE::ExtraCannotWear>()) &&
+							 !extra->HasQuestObjectAlias());
 	}
 
 	std::vector<Identity> IdentitiesOf(const std::vector<Storage::Item>& a_items)
@@ -201,6 +204,41 @@ namespace
 			}
 		}
 		return best;
+	}
+
+	// Whether `a_left` is the better of two items a window's row may stand for (Plugin.cpp's
+	// CopyMarksOf): a player enchantment first, then the more tempered; of two alike, the one that
+	// may be stored, so the save finds one when the row's marks fit it.
+	bool BetterRowItem(const Instance& a_left, const Instance& a_right, const Storage::Allowed& a_allowed)
+	{
+		const auto left = IdentityOf(a_left);
+		const auto right = IdentityOf(a_right);
+		if ((left.enchantment != 0) != (right.enchantment != 0)) {
+			return left.enchantment != 0;
+		}
+		if (!StorageRules::SameHealth(left.health, right.health)) {
+			return left.health > right.health;
+		}
+		return IsStorable(a_left, a_allowed) && !IsStorable(a_right, a_allowed);
+	}
+
+	// The item of `a_armor` among `a_instances` a window's row stands for (Storage::SavedItems);
+	// nullptr for none.
+	const Instance* RowItem(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, bool a_giving, const Storage::Allowed& a_allowed)
+	{
+		const Instance* worn = nullptr;
+		const Instance* best = nullptr;  // not worn
+		for (const auto& instance : a_instances) {
+			if (instance.armor != &a_armor) {
+				continue;
+			}
+			if (IsWorn(instance)) {
+				worn = &instance;
+			} else if (!best || BetterRowItem(instance, *best, a_allowed)) {
+				best = &instance;
+			}
+		}
+		return worn && (!a_giving || !best) ? worn : best;
 	}
 
 	// --- Container ------------------------------------------------------------
@@ -699,6 +737,75 @@ namespace Storage
 		logger::info("Storage: the first designations of this save: {} of {} worn player-enchanted item(s)", added.size(), a_worn.size());
 	}
 
+	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed)
+	{
+		const auto                            instances = InstancesOf(a_owner);
+		const auto                            stored = StoredOrLent();
+		const auto                            owner = a_owner.GetFormID();
+		const bool                            player = a_owner.IsPlayerRef();
+		std::vector<std::optional<SavedItem>> items;
+		items.reserve(a_armor.size());
+		for (const auto* armor : a_armor) {
+			const auto* instance = armor ? RowItem(instances, *armor, a_giving, a_allowed) : nullptr;
+			if (!instance) {
+				items.emplace_back();
+				continue;
+			}
+			SavedItem  saved{ .item = IdentityOf(*instance) };
+			const bool worn = IsWorn(*instance);
+			if (IsStorable(*instance, a_allowed, worn)) {
+				saved.move = StorageRules::OnSave(saved.item, worn, player, IsLent(owner, saved.item), stored);
+			}
+			items.push_back(std::move(saved));
+		}
+		return items;
+	}
+
+	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed)
+	{
+		using StorageRules::SaveMove;
+		if (a_saved.move == SaveMove::kStore) {
+			return Store(a_owner, a_saved.item, a_allowed);
+		}
+		if (a_saved.move != SaveMove::kKeepOnLoan) {
+			return false;
+		}
+		if (g_containerID != 0 && !Container()) {
+			logger::error("Storage: container {:08X} was not found; nothing is kept on loan", g_containerID);
+			return false;
+		}
+		// Every refusal is ruled out before the container is placed, as in Store.
+		const auto owner = a_owner.GetFormID();
+		const auto instances = InstancesOf(a_owner);
+		const bool wears = std::ranges::any_of(instances, [&](const Instance& a_instance) {
+			return IsStorable(a_instance, a_allowed, true) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
+		});
+		if (!wears || StorageRules::OnSave(a_saved.item, true, a_owner.IsPlayerRef(), IsLent(owner, a_saved.item), StoredOrLent()) != SaveMove::kKeepOnLoan) {
+			return false;
+		}
+		const auto* container = Container();
+		if (!container) {
+			container = PlaceContainer();
+		}
+		if (!container) {
+			return false;
+		}
+		g_loans.push_back({ owner, a_saved.item });
+		LogMove("kept on loan", a_saved.item, a_owner);
+		return true;
+	}
+
+	std::size_t Designate(std::span<const StorageRules::Designation> a_saved)
+	{
+		const auto added = StorageRules::FirstDesignations(a_saved, g_designations);
+		for (const auto& designation : added) {
+			logger::info("Storage: outfit {} wears armor {:08X} with enchantment {:08X} (name \"{}\") as designated by a save", designation.outfit,
+				designation.item.item, designation.item.enchantment, designation.item.name);
+		}
+		g_designations.insert(g_designations.end(), added.begin(), added.end());
+		return added.size();
+	}
+
 	void Save(SKSE::SerializationInterface& a_intfc)
 	{
 		if (g_containerID != 0 && (!a_intfc.OpenRecord(kRecord, kVersion) || !a_intfc.WriteRecordData(g_containerID))) {
@@ -707,7 +814,8 @@ namespace Storage
 		if (!g_loans.empty()) {
 			SaveLoans(a_intfc);
 		}
-		if (g_designatedOnce) {
+		// A save may designate an item before the first designations ran (Designate).
+		if (g_designatedOnce || !g_designations.empty()) {
 			SaveDesignations(a_intfc);
 		}
 	}

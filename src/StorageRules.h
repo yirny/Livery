@@ -131,7 +131,8 @@ namespace StorageRules
 
 	// The designations the first dressing by this order in a save adds (§8): the player-enchanted
 	// items `a_worn` worn then, each for the outfit it is worn for. None for a piece `a_existing`
-	// already designates, and none for a piece two different items of `a_worn` would fit.
+	// already designates, and none for a piece two different items of `a_worn` would fit. A save of
+	// an outfit (§4) adds its saved items so too.
 	inline std::vector<Designation> FirstDesignations(std::span<const Designation> a_worn, std::span<const Designation> a_existing)
 	{
 		const auto samePiece = [](const Designation& a_left, const Designation& a_right) {
@@ -149,5 +150,27 @@ namespace StorageRules
 			}
 		}
 		return added;
+	}
+
+	// --- A save of a Wardrobe outfit (§4) ---
+
+	// What a save does with the item a saved piece stands for.
+	enum class SaveMove
+	{
+		kNone,        // nothing: it is the storage's already, or may not be stored
+		kStore,       // it moves into the storage
+		kKeepOnLoan,  // it stays on its wearer, on loan from the storage
+	};
+
+	// For item `a_item` of its owner (`a_player`: the player), worn or not, next to `a_stored` (the
+	// stored items and those on loan): one not worn is stored and one worn stays on, on loan, but an
+	// NPC's plain one worn stays theirs. Nothing for one already on loan to them (`a_lent`), and
+	// nothing for a plain one past the plain limit (MayStore).
+	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_player, bool a_lent, std::span<const Identity> a_stored)
+	{
+		if (a_lent || !MayStore(a_item, a_stored) || (a_worn && !a_player && IsPlain(a_item))) {
+			return SaveMove::kNone;
+		}
+		return a_worn ? SaveMove::kKeepOnLoan : SaveMove::kStore;
 	}
 }

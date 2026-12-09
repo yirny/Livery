@@ -18,12 +18,13 @@
 // Livery never deletes, copies or creates a stored item: an item goes in by Store and comes out
 // by Take or ReturnAll, one at a time, each move checked by the counts on both sides. A dressing
 // borrows items (Lend), which stay the storage's while they are worn and go back as they come off
-// (Settle) or at a release (ReturnLoans); the loans (record LOAN) and each outfit's designated
-// items (record DSGN) are kept in the co-save.
+// (Settle) or at a release (ReturnLoans); a save of an outfit stores its items or keeps those worn
+// on loan (KeepSaved). The loans (record LOAN) and each outfit's designated items (record DSGN)
+// are kept in the co-save.
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store, Take, Lend, Settle or ReturnLoans read an actor's items.
+// Store, Take, Lend, Settle, ReturnLoans, SavedItems or KeepSaved read an actor's items.
 namespace Storage
 {
 	using Identity = StorageRules::Identity;
@@ -106,10 +107,37 @@ namespace Storage
 	// `a_worn` and records that it ran, so it never runs again for this save.
 	void AddFirstDesignations(std::span<const StorageRules::Designation> a_worn);
 
+	// --- A save of a Wardrobe outfit (§4) ---
+
+	// The item of their own a saved piece stands for, as the window's row marks it, and what the
+	// save does with it now (StorageRules::OnSave): kNone also for one that may not be stored
+	// (Candidates' rules, a worn one's lock by Livery aside).
+	struct SavedItem
+	{
+		Identity               item;
+		StorageRules::SaveMove move = StorageRules::SaveMove::kNone;
+	};
+
+	// One per armor of `a_armor`, nullopt for armor they carry no item of: the one they wear,
+	// else the best they carry (a player enchantment first, then the most tempered); with
+	// `a_giving` (the player's in an NPC's window) the best one not worn, the worn one only when
+	// they carry no other.
+	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed);
+
+	// Does what `a_saved.move` says for one item of `a_owner` with its values, asked again (OnSave):
+	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan
+	// to them, the container placed first. False, with nothing changed, when that move is not
+	// due now or did not take.
+	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed);
+
+	// A save's designations: StorageRules::FirstDesignations of `a_saved`, the player-enchanted
+	// items saved, each for its outfit. Returns how many it added.
+	std::size_t Designate(std::span<const StorageRules::Designation> a_saved);
+
 	// The co-save records STOR, LOAN and DSGN, written and read with Assignments' records
 	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only
-	// while an item is on loan, DSGN once the first designations ran. Load returns whether the
-	// record was this module's.
+	// while an item is on loan, DSGN once the first designations ran or a save designated an
+	// item. Load returns whether the record was this module's.
 	void Save(SKSE::SerializationInterface& a_intfc);
 	bool Load(SKSE::SerializationInterface& a_intfc, std::uint32_t a_type, std::uint32_t a_version);
 	void Revert();

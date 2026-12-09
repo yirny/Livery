@@ -57,6 +57,8 @@ namespace
 	constexpr auto kCorpseLootKey = L"CorpseLoot";
 	constexpr auto kUnusedSlotsKey = L"UnusedSlots";
 	constexpr auto kShowNotificationsKey = L"ShowNotifications";
+	constexpr auto kStoreItemsKey = L"StoreActualItems";
+	constexpr auto kAskValue = L"Ask";  // StoreActualItems before the window's popup was answered (NewKeyValue)
 	constexpr auto kUiSection = L"UI";
 	constexpr auto kPaletteKey = L"Palette";
 	constexpr auto kMenuSoundsKey = L"MenuSounds";
@@ -93,7 +95,6 @@ namespace
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
 	constexpr auto kAllowConsoleKey = L"AllowConsole";
-	constexpr auto kWardrobeStorageKey = L"WardrobeStorage";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -141,7 +142,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 33> kIniKeys{ {
+	constexpr std::array<IniKey, 34> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -164,6 +165,9 @@ namespace
 		{ kIniSection, kShowNotificationsKey, L"1",
 			L"1 = Livery shows its messages on screen.\n"
 			L"0 = only a message when the hotkey cannot open Livery. NotifyChanges requires this to be enabled." },
+		{ kIniSection, kStoreItemsKey, L"1",  // an INI from before it gets Ask instead (NewKeyValue)
+			L"1 = Saving an outfit stores its actual items in the Wardrobe. Stored enchanted and tempered items are worn with the outfit.\n"
+			L"0 = Stored items stay in the Wardrobe until you take them." },
 		{ kUiSection, kPaletteKey, L"Modern",  // a new key gets DetectUiPalette's choice instead (NewKeyValue)
 			L"Window skin: a palette file in Data/SKSE/Plugins/Livery/palettes, named without .ini\n"
 			L"(Modern, Edge, Vanilla, Nordic, or your own copy of one).\n"
@@ -364,7 +368,6 @@ namespace
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
-	std::atomic<bool>          g_wardrobeStorage{ false };
 	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
@@ -372,6 +375,9 @@ namespace
 	void (*g_situationsChanged)() = nullptr;  // the same
 
 	std::string g_language;  // [UI] Language, empty for Auto; written once in Load, read-only after
+
+	// [General] StoreActualItems (Settings::StoreActualItems).
+	std::atomic<Settings::StoreItems> g_storeItems{ Settings::StoreItems::kAsk };
 
 	// The sorts the window's lists open with (Settings::OutfitSort, ItemSort).
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
@@ -651,12 +657,18 @@ namespace
 		return L"Vanilla";
 	}
 
-	// The value a key the INI lacks is written with: its kIniKeys default, or for [UI] Palette
-	// DetectUiPalette's choice.
-	std::wstring_view NewKeyValue(const IniKey& a_entry)
+	// The value a key the INI lacks is written with: its kIniKeys default, for [UI] Palette
+	// DetectUiPalette's choice, and for StoreActualItems added to an INI from before it
+	// (`a_existingFile`) Ask: the player chose nothing yet (docs/wardrobe-storage.md §2).
+	std::wstring_view NewKeyValue(const IniKey& a_entry, bool a_existingFile)
 	{
-		if (std::wstring_view{ a_entry.section } == kUiSection && std::wstring_view{ a_entry.key } == kPaletteKey) {
+		const std::wstring_view section = a_entry.section;
+		const std::wstring_view key = a_entry.key;
+		if (section == kUiSection && key == kPaletteKey) {
 			return DetectUiPalette();
+		}
+		if (a_existingFile && section == kIniSection && key == kStoreItemsKey) {
+			return kAskValue;
 		}
 		return a_entry.defaultValue;
 	}
@@ -683,7 +695,7 @@ namespace
 				file << L"; " << comment.substr(0, end) << L'\n';
 				comment = end == std::wstring_view::npos ? std::wstring_view{} : comment.substr(end + 1);
 			}
-			file << entry.key << L'=' << NewKeyValue(entry) << L'\n';
+			file << entry.key << L'=' << NewKeyValue(entry, false) << L'\n';
 		}
 		logger::info("Created Livery.ini with default settings");
 	}
@@ -699,7 +711,7 @@ namespace
 			::GetPrivateProfileStringW(entry.section, entry.key, kMissing, value, static_cast<DWORD>(std::size(value)),
 				g_iniPath.c_str());
 			if (std::wstring_view{ value } == kMissing) {
-				missing.push_back({ entry.section, entry.key, NewKeyValue(entry) });
+				missing.push_back({ entry.section, entry.key, NewKeyValue(entry, true) });
 			}
 		}
 		if (missing.empty() || !WriteIniValues(missing)) {
@@ -1012,6 +1024,8 @@ namespace
 		if (g_groupsChanged) {
 			g_groupsChanged();
 		}
+		g_storeItems = Settings::StoreItems::kOn;
+		SaveFlag(kIniSection, kStoreItemsKey, true);
 		g_menuSounds = true;
 		SaveMenuSounds(true);
 		logger::info("Settings restored to their defaults (SKSE Menu Framework)");
@@ -1367,8 +1381,8 @@ namespace
 
 		RenderUnusedSlots();
 
-		// Features that can be turned off or on: situations on by default, the others, which add
-		// to the window, off.
+		// Features that can be turned off or on: situations and the Wardrobe's actual items on by
+		// default, the others, which add to the window, off.
 		Heading(PageText(Text::kSetOptionalFeatures));
 
 		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
@@ -1433,6 +1447,15 @@ namespace
 		SettingTooltip(Text::kSetIncludeHostileTip, Text::kSetOff);
 		ImGuiMCP::EndDisabled();
 		ImGuiMCP::Unindent();
+
+		SettingGap();
+
+		// Read at each save and dressing, and when the window opens. Not yet chosen (Ask) shows off.
+		bool storeItems = g_storeItems.load() == Settings::StoreItems::kOn;
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetStoreItems), &storeItems)) {
+			Settings::SetStoreActualItems(storeItems, kMenuSource);
+		}
+		SettingTooltip(Text::kSetStoreItemsTip, Text::kSetOn);
 
 		// Every tick here is immersive when on; so are the dropdowns' defaults.
 		Heading(PageText(Text::kSetImmersion));
@@ -1708,6 +1731,12 @@ namespace Settings
 		g_showNotifications = std::wstring_view{ value } != L"0";
 		logger::info("ShowNotifications = {}", g_showNotifications.load());
 
+		// A missing key (an INI from before it that could not be written) asks, as Ask does.
+		::GetPrivateProfileStringW(kIniSection, kStoreItemsKey, kAskValue, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		const std::wstring_view storeItems = value;
+		g_storeItems = storeItems == L"1" ? Settings::StoreItems::kOn : (storeItems == L"0" ? Settings::StoreItems::kOff : Settings::StoreItems::kAsk);
+		logger::info("StoreActualItems = {}", ToUtf8(storeItems));
+
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kSituationsSection, kNotifyChangesKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_notifySituationChanges = std::wstring_view{ value } == L"1";
@@ -1736,11 +1765,6 @@ namespace Settings
 		g_allowConsole = std::wstring_view{ value } == L"1";
 		if (g_allowConsole) {
 			logger::info("AllowConsole = true: the console opens over the window; never save there while it is open");
-		}
-		::GetPrivateProfileStringW(kDebugSection, kWardrobeStorageKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
-		g_wardrobeStorage = std::wstring_view{ value } == L"1";
-		if (g_wardrobeStorage) {
-			logger::info("WardrobeStorage = true: the Wardrobe page offers Manage Stored Items");
 		}
 	}
 
@@ -1977,9 +2001,21 @@ namespace Settings
 		return g_allowConsole.load();
 	}
 
-	bool WardrobeStorage()
+	StoreItems StoreActualItems()
 	{
-		return g_wardrobeStorage.load();
+		return g_storeItems.load();
+	}
+
+	bool StoresActualItems()
+	{
+		return g_storeItems.load() == StoreItems::kOn;
+	}
+
+	void SetStoreActualItems(bool a_on, const char* a_source)
+	{
+		g_storeItems = a_on ? StoreItems::kOn : StoreItems::kOff;
+		SaveFlag(kIniSection, kStoreItemsKey, a_on);
+		logger::info("StoreActualItems = {} ({})", a_on, a_source);
 	}
 
 	float DressInterval()

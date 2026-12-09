@@ -117,3 +117,33 @@ TEST_CASE("StorageRules: the first designations take each worn enchanted item, n
 	CHECK(added[0].outfit == kOutfit);
 	CHECK(added[0].item.item == kCuirass);
 }
+
+TEST_CASE("StorageRules: a save stores what is not worn and keeps what is worn on loan, an NPC's plain one aside", "[storage-rules]")
+{
+	using StorageRules::SaveMove;
+	const Identity              plain{ .item = kCuirass };
+	const Identity              enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity              tempered{ .item = kCuirass, .health = 1.2f };
+	const std::vector<Identity> none;
+
+	CHECK(StorageRules::OnSave(plain, false, true, false, none) == SaveMove::kStore);
+	CHECK(StorageRules::OnSave(plain, false, false, false, none) == SaveMove::kStore);
+	CHECK(StorageRules::OnSave(enchanted, true, false, false, none) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(tempered, true, false, false, none) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(plain, true, true, false, none) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(plain, true, false, false, none) == SaveMove::kNone);
+}
+
+TEST_CASE("StorageRules: a save leaves an item on loan, and a plain one past the limit", "[storage-rules]")
+{
+	using StorageRules::SaveMove;
+	const Identity              plain{ .item = kCuirass };
+	const Identity              enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const std::vector<Identity> plainStored{ plain };
+
+	CHECK(StorageRules::OnSave(enchanted, true, true, true, {}) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(enchanted, false, true, true, {}) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(plain, false, true, false, plainStored) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(plain, true, true, false, plainStored) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(enchanted, false, true, false, plainStored) == SaveMove::kStore);
+}

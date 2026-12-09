@@ -24,8 +24,8 @@ groups `src/GroupStore.cpp` and `src/GroupMembers.cpp` (docs/npc-groups.md).
 An outfit is a list of armor base forms. Dressing an actor in it:
 
 1. For each piece, pick an instance already in the actor's inventory, in this order:
-   enchanted copy, highest-tempered copy, worn copy, plain copy (with `[Debug]
-   WardrobeStorage=1`, a library outfit's pieces follow docs/wardrobe-storage.md §8
+   enchanted copy, highest-tempered copy, worn copy, plain copy (with `[General]
+   StoreActualItems=1`, a library outfit's pieces follow docs/wardrobe-storage.md §8
    instead). Player enchantments
    (`ExtraEnchantment`) and tempering (`ExtraHealth`) live on the instance, so the
    player's own gear keeps them. Equal ranks keep the worn copy, so a swap happens once
