@@ -52,14 +52,18 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 3A limits
 
-- The note counts an NPC's unworn plain item that Create and Apply then puts on: it stays theirs
-  until 3B stores it.
 - A piece designated already keeps its item when a save holds another one, with no word (3C's
   popup).
 - The window's `designates` mark is any player-enchanted row, so a save that dresses nobody may end
   and begin the Live Preview and refresh the Dress page for an item already designated.
 - An item kept on loan to someone Livery does not dress goes into the storage only at their first
   dressing or release.
+
+## Stage 3B limits
+
+- A plain item kept on loan to an NPC (one Livery did not put on at the save) that a later
+  dressing puts on as a piece stays on as the real item: a copy replaces it only at the next save
+  of an outfit holding it.
 
 ## Window ideas, with stage 3 where they fit
 

@@ -29,7 +29,7 @@
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
-//                 ForgetSituation / Unassign / ChoicesOf / AddedArmorOf / AtDefaultOf /
+//                 ForgetSituation / Unassign / ChoicesOf / AddedArmorOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
@@ -3556,6 +3556,32 @@ namespace Assignments
 			}
 		}
 		return armor;
+	}
+
+	bool WearsOwnPiece(RE::Actor& a_actor, RE::FormID a_armor)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		return assignment && std::ranges::any_of(assignment->pieces, [&](const Dressing::Piece& a_piece) {
+			return a_piece.key.armor == a_armor && !a_piece.added && Dressing::Wears(a_actor, a_piece.key);
+		});
+	}
+
+	bool StoreWornPiece(RE::Actor& a_actor, RE::FormID a_armor, const std::function<bool()>& a_store)
+	{
+		const auto id = a_actor.GetFormID();
+		auto*      assignment = id != g_suspended && !a_actor.IsPlayerRef() ? FindAssignment(id) : nullptr;
+		if (!assignment) {
+			return false;
+		}
+		const auto piece = std::ranges::find_if(assignment->pieces, [a_armor](const Dressing::Piece& a_piece) { return a_piece.key.armor == a_armor && !a_piece.added; });
+		if (piece == assignment->pieces.end()) {
+			return false;
+		}
+		const bool stored = Dressing::StoreAndReplace(a_actor, *piece, a_store, RulesFor(assignment->wornOutfit, assignment->layer));
+		if (stored) {
+			logger::info("Replaced the item of armor {:08X} stored from {:08X} with a {} copy", a_armor, id, piece->added ? "new" : "carried");
+		}
+		return stored;
 	}
 
 	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor)

@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <vector>
 
@@ -167,12 +168,25 @@ namespace Dressing
 	// the NPC's locks off.
 	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces, const Rules& rules = {});
 
+	// Takes the worn copy `piece` names off, its lock first, and hands it to `store`, which moves
+	// it away (the Wardrobe's storage at a save, docs/wardrobe-storage.md §4.1). Once that took, a
+	// copy of its armor goes on in its place, locked, picked as Dress picks it by `rules` (one they
+	// carry, else a new plain copy, then `added`), and the piece names it; when it did not, the
+	// copy goes back on, locked. Their model is rebuilt while the game is halted. Returns whether
+	// `store` took. Nothing for a piece not worn or locked by another mod.
+	// Contract: an NPC Livery dresses, their locks not suspended (no preview on); `piece` was
+	// theirs (not `added`).
+	bool StoreAndReplace(RE::Actor& actor, Piece& piece, const std::function<bool()>& store, const Rules& rules = {});
+
 	// Takes off the locks this module set; with `removeCopies`, also takes back the
 	// copies it added. Instances that were the actor's own stay with them.
 	void Release(RE::Actor& actor, const std::vector<Piece>& pieces, bool removeCopies);
 
 	// The values of the copy `key` names (Storage::IdentityOf); nullopt when they do not carry it.
 	std::optional<StorageRules::Identity> IdentityOf(RE::Actor& actor, const InstanceKey& key);
+
+	// Whether they wear the copy `key` names.
+	bool Wears(RE::Actor& actor, const InstanceKey& key);
 
 	// Whether the game skips the actor update that shows an equip change: a menu pauses it
 	// (the trade menu), or the capture window froze it (Live Preview off).

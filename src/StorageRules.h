@@ -160,17 +160,22 @@ namespace StorageRules
 		kNone,        // nothing: it is the storage's already, or may not be stored
 		kStore,       // it moves into the storage
 		kKeepOnLoan,  // it stays on its wearer, on loan from the storage
+		kReplace,     // it moves into the storage, and a copy of its armor goes on in its place
 	};
 
-	// For item `a_item` of its owner (`a_player`: the player), worn or not, next to `a_stored` (the
-	// stored items and those on loan): one not worn is stored and one worn stays on, on loan, but an
-	// NPC's plain one worn stays theirs. Nothing for one already on loan to them (`a_lent`), and
-	// nothing for a plain one past the plain limit (MayStore).
-	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_player, bool a_lent, std::span<const Identity> a_stored)
+	// For item `a_item` of its owner, worn or not, next to `a_stored` (the stored items and those
+	// on loan): one not worn is stored and one worn stays on, on loan, but a plain one worn that a
+	// copy may replace (`a_replaceable`: an NPC's own item Livery put on them as a piece) is stored
+	// and replaced. Nothing for one already on loan to them (`a_lent`), and nothing for a plain one
+	// past the plain limit (MayStore).
+	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_replaceable, bool a_lent, std::span<const Identity> a_stored)
 	{
-		if (a_lent || !MayStore(a_item, a_stored) || (a_worn && !a_player && IsPlain(a_item))) {
+		if (a_lent || !MayStore(a_item, a_stored)) {
 			return SaveMove::kNone;
 		}
-		return a_worn ? SaveMove::kKeepOnLoan : SaveMove::kStore;
+		if (!a_worn) {
+			return SaveMove::kStore;
+		}
+		return a_replaceable && IsPlain(a_item) ? SaveMove::kReplace : SaveMove::kKeepOnLoan;
 	}
 }

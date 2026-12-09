@@ -737,12 +737,12 @@ namespace Storage
 		logger::info("Storage: the first designations of this save: {} of {} worn player-enchanted item(s)", added.size(), a_worn.size());
 	}
 
-	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed)
+	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
+		const Allowed& a_replaceable)
 	{
 		const auto                            instances = InstancesOf(a_owner);
 		const auto                            stored = StoredOrLent();
 		const auto                            owner = a_owner.GetFormID();
-		const bool                            player = a_owner.IsPlayerRef();
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
 		for (const auto* armor : a_armor) {
@@ -754,7 +754,8 @@ namespace Storage
 			SavedItem  saved{ .item = IdentityOf(*instance) };
 			const bool worn = IsWorn(*instance);
 			if (IsStorable(*instance, a_allowed, worn)) {
-				saved.move = StorageRules::OnSave(saved.item, worn, player, IsLent(owner, saved.item), stored);
+				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor);
+				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item), stored);
 			}
 			items.push_back(std::move(saved));
 		}
@@ -780,7 +781,8 @@ namespace Storage
 		const bool wears = std::ranges::any_of(instances, [&](const Instance& a_instance) {
 			return IsStorable(a_instance, a_allowed, true) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
 		});
-		if (!wears || StorageRules::OnSave(a_saved.item, true, a_owner.IsPlayerRef(), IsLent(owner, a_saved.item), StoredOrLent()) != SaveMove::kKeepOnLoan) {
+		// Not replaceable: the move asked for keeps it on, so no copy was to replace it.
+		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item), StoredOrLent()) != SaveMove::kKeepOnLoan) {
 			return false;
 		}
 		const auto* container = Container();

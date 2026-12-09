@@ -6,8 +6,8 @@
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
-//               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
-//               PutBack / IdentityOf /
+//               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade /
+//               StoreAndReplace / Release / PutBack / IdentityOf / Wears /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
 //               UnequipHands
 //
@@ -874,6 +874,37 @@ namespace Dressing
 		return count;
 	}
 
+	bool StoreAndReplace(RE::Actor& actor, Piece& piece, const std::function<bool()>& store, const Rules& rules)
+	{
+		auto*      equipManager = RE::ActorEquipManager::GetSingleton();
+		const auto worn = Find(actor, piece.key);
+		// A lock this module did not set is another mod's: that mod keeps the item on.
+		if (!equipManager || !worn.extra || !worn.extra->GetWorn() || (IsLocked(*worn.extra) && !piece.locked)) {
+			return false;
+		}
+		auto& armor = *worn.armor;
+		TakeOff(actor, armor, *equipManager);
+		// Stored only once it is off: no copy goes on for an item still theirs.
+		const bool stored = !WornCopy(actor, armor).extra && store();
+		if (stored) {
+			Piece copy;
+			if (PutOn(actor, armor, true, true, *equipManager, copy, RuleFor(rules, armor)) == Outcome::kWorn) {
+				piece = copy;
+			} else {
+				logger::warn("No copy of armor {:08X} went on {:08X} in place of the item stored", armor.GetFormID(), actor.GetFormID());
+			}
+		} else {
+			std::vector<Piece> back{ piece };
+			PutBackOn(actor, back, false);
+			piece = back.front();
+		}
+		// The window froze the game, which skips the actor update that would show the swap.
+		if (GameHalted()) {
+			RefreshModel(actor);
+		}
+		return stored;
+	}
+
 	void Release(RE::Actor& actor, const std::vector<Piece>& pieces, bool removeCopies)
 	{
 		auto* equipManager = RE::ActorEquipManager::GetSingleton();
@@ -920,6 +951,12 @@ namespace Dressing
 	{
 		const auto copy = Find(actor, key);
 		return copy.extra ? std::optional{ Storage::IdentityOf(*copy.armor, copy.extra) } : std::nullopt;
+	}
+
+	bool Wears(RE::Actor& actor, const InstanceKey& key)
+	{
+		const auto copy = Find(actor, key);
+		return copy.extra && copy.extra->GetWorn();
 	}
 
 	std::size_t RemoveOwnCopies(RE::Actor& actor, const std::vector<InstanceKey>& keys)

@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1, 2 and 3A (§9). The setting `Store actual items in the Wardrobe` (§6.1)
+Built so far: stages 1, 2, 3A and 3B (§9). The setting `Store actual items in the Wardrobe` (§6.1)
 turns a save's storing and the dressing order on. The feature ships with 1.4.0 and is developed on
 `feat/wardrobe-storage`.
 
@@ -98,9 +98,16 @@ target or a Save only window.
 - What the save does with it (`StorageRules::OnSave`, unit-tested), under §3's rules but for a
   worn item's lock by Livery: not worn, it moves into the storage (`Storage::Store`); worn, it
   stays on and is recorded as on loan to its wearer (`Storage::KeepSaved`, the container placed
-  first when there is none; log `Storage: kept on loan armor ...`). Nothing for an NPC's plain item
-  worn (stage 3B), one already on loan, or a plain one past the plain limit. Favorites, quest items
-  and an NPC's own outfit items are never stored.
+  first when there is none; log `Storage: kept on loan armor ...`). A plain item an NPC wears as a
+  piece Livery put on them that was theirs (`Assignments::WearsOwnPiece`; not a copy it added) is
+  replaced instead (`Assignments::StoreWornPiece`, `Dressing::StoreAndReplace`): it comes off, its
+  lock first, and moves into the storage; once that took, a copy of its armor goes on in its place,
+  locked, picked as a dressing picks it (one they carry, else a new plain copy, which a release
+  takes back), and the piece names it; when it did not, the item goes back on and no copy is made.
+  Log `Replaced the item of armor ........ stored from ........ with a new / carried copy`. A plain
+  item an NPC wears that Livery did not put on (an NPC Livery does not dress, or armor outside its
+  pieces) stays on, on loan, as the player's does. Nothing for one already on loan or a plain one
+  past the plain limit. Favorites, quest items and an NPC's own outfit items are never stored.
 - Order (`StoreAtSave`): the library write first, and a refused or failed one stores nothing; then,
   with no preview on, the player-enchanted items saved become the outfit's designated items for its
   pieces with none (`Storage::Designate`, by `StorageRules::FirstDesignations`; a piece designated
@@ -109,7 +116,7 @@ target or a Save only window.
   or kept on loan as it is now. A save that dresses nobody does this only when the window saw an
   item to keep or designate (`SaveRequest::keepsItems`); the Dress page then follows what they wear
   and carry, its ticks with it, as after Store Items.
-- HUD `Livery: stored {0} items in the Wardrobe.` for the items stored or kept on loan; those that
+- HUD `Livery: stored {0} items in the Wardrobe.` for the items stored, replaced or kept on loan; those that
   were not are named on the window's error line (`Could not store {0}.`). Neither undoes the library
   write or the row.
 - The window: `Piece::storage` (`stores`: a save would store or keep the row's item;
@@ -117,7 +124,7 @@ target or a Save only window.
   preview on (`PieceStorageNow`; `ActorPieces::storage`). While the setting is on, the Save page
   (above its buttons) and the Dress page's Update popup show `{0} items will be stored in the
   Wardrobe.` for the ticked rows that store (`DrawStoreNote`), with a tooltip of what moves now,
-  what stays on, and Manage Stored Items.
+  what stays on, what a copy replaces on an NPC Livery dresses, and Manage Stored Items.
 
 ## 5. Co-save
 
@@ -278,7 +285,8 @@ changes one yet.
    ones saved, in four parts, each with its own approval:
    - 3A (built): the setting with its first-time popup (§6.1), a save's storing, keeping on loan
      and designating, and the note (§4.1). Favorites are never stored automatically.
-   - 3B: an NPC's plain item worn at a save is stored and replaced by a copy of its armor.
+   - 3B (built): an NPC's plain item worn at a save as Livery's piece is stored and replaced by
+     a copy of its armor (§4.1).
    - 3C: Update's popup when a saved item differs from a piece's designated one.
    - 3D: the Dress page's one row per item differing in tempering or player enchantment, a tick on
      such a row a designation (the adjustment, co-save `ADJS`, then holds item values).
@@ -372,3 +380,17 @@ Stage 3A (not run yet; may wait to be run with 3B-3D):
 31. Live Preview on, Create (Apply Now off) storing an item: the preview stays on, and the Dress
     page lists what they wear and carry after it.
 32. Save, load after 26: the loan and the designation come back (no `LOAN` / `DSGN` warning).
+
+Stage 3B (not run yet; may wait to be run with 3C-3D):
+
+33. Give a follower (Full management) a plain armor and Create and Apply an outfit holding it: the
+    log has `Storage: stored armor ...` and `Replaced the item of armor ... with a new copy`; they
+    look the same; `Manage Stored Items (N)` goes up by one; the copy is not listed in their trade
+    menu.
+34. Restore Outfit on that follower: the copy is gone, the stored item stays in the list.
+35. As 33 with a plain item of that armor stored already: the follower keeps the item on, no
+    `Replaced` line, and the note does not count it.
+36. An NPC Livery does not dress, wearing a plain item the player gave them: Create (Apply Now off)
+    an outfit holding it: the item stays on (`Storage: kept on loan armor ...`); Apply that outfit
+    later and then another one: `Storage: returned armor ...`.
+37. Check 33 with Live Preview off: the model shows the copy at once (no empty torso).

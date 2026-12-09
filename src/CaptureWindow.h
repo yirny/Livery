@@ -77,7 +77,7 @@ namespace CaptureWindow
 	// nothing (StoreActualItems off, a group, an actor the storage does not reach).
 	struct PieceStorage
 	{
-		bool stores = false;      // it goes into the storage, or stays on its wearer on loan (Storage::KeepSaved)
+		bool stores = false;      // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
 		bool designates = false;  // it has a player enchantment, which the outfit may designate (Storage::Designate)
 	};
 

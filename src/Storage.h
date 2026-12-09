@@ -121,13 +121,16 @@ namespace Storage
 	// One per armor of `a_armor`, nullopt for armor they carry no item of: the one they wear,
 	// else the best they carry (a player enchantment first, then the most tempered); with
 	// `a_giving` (the player's in an NPC's window) the best one not worn, the worn one only when
-	// they carry no other.
-	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed);
+	// they carry no other. `a_replaceable` names the armor whose worn item a copy may replace
+	// (StorageRules::OnSave); empty for none.
+	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
+		const Allowed& a_replaceable);
 
 	// Does what `a_saved.move` says for one item of `a_owner` with its values, asked again (OnSave):
 	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan
 	// to them, the container placed first. False, with nothing changed, when that move is not
-	// due now or did not take.
+	// due now or did not take, and for kReplace, which the caller does (Store, once the item is
+	// off).
 	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed);
 
 	// A save's designations: StorageRules::FirstDesignations of `a_saved`, the player-enchanted

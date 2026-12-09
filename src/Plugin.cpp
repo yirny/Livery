@@ -42,7 +42,8 @@
 //                    Wardrobe page's storage popups list the player's real items and move the
 //                    ticked ones, one at a time, with no preview on (Storage, RunStorageRequest);
 //                    the Save page's saves and the Dress page's Update designate the saved
-//                    items and store them, or keep those worn on loan (StoreAtSave);
+//                    items and store them, or keep those worn on loan, or replace an NPC's
+//                    plain piece with a copy (StoreAtSave);
 //                    the settings page's Release everyone goes to Assignments, then gives the
 //                    stored items back (ReturnStoredItems)
 //   Switching      - the target dropdown (docs/target-switching.md): the actors it offers in
@@ -1834,9 +1835,14 @@ namespace
 	{
 		std::vector<std::optional<SaveItem>> items(armors.size());
 		const auto                           actorID = actor.GetFormID();
-		const auto                           own = Storage::SavedItems(actor, armors, false, SavableFor(actorID));
-		std::vector<RE::TESObjectARMO*>      given;  // the player's, for the rows the NPC carries none of
-		std::vector<std::size_t>             givenAt;
+		// An NPC's own item Livery put on them as a piece: a copy may take its place (3B).
+		Storage::Allowed replaceable;
+		if (!actor.IsPlayerRef()) {
+			replaceable = [&actor](RE::TESObjectARMO& armor) { return Assignments::WearsOwnPiece(actor, armor.GetFormID()); };
+		}
+		const auto                      own = Storage::SavedItems(actor, armors, false, SavableFor(actorID), replaceable);
+		std::vector<RE::TESObjectARMO*> given;  // the player's, for the rows the NPC carries none of
+		std::vector<std::size_t>        givenAt;
 		for (std::size_t i = 0; i < armors.size(); ++i) {
 			if (own[i]) {
 				items[i] = SaveItem{ actorID, *own[i] };
@@ -1850,7 +1856,7 @@ namespace
 			return items;
 		}
 		const auto playerID = player->GetFormID();
-		const auto theirs = Storage::SavedItems(*player, given, true, SavableFor(playerID));
+		const auto theirs = Storage::SavedItems(*player, given, true, SavableFor(playerID), {});
 		for (std::size_t i = 0; i < given.size(); ++i) {
 			if (theirs[i]) {
 				items[givenAt[i]] = SaveItem{ playerID, *theirs[i] };
@@ -1875,9 +1881,25 @@ namespace
 		return storage;
 	}
 
-	// Each item of `saved` goes into the storage, or the one worn stays on loan
-	// (Storage::KeepSaved), as asked again now. A HUD message tells how many did; returns the
-	// window's error for those that did not ("" for none).
+	// One saved item's move (KeepSavedItems): an NPC's plain piece Livery put on them goes into
+	// the storage and a copy takes its place (Assignments::StoreWornPiece); any other is
+	// Storage::KeepSaved's. Returns whether it took.
+	// Contract: as SaveItemsOf's.
+	bool KeepSavedItem(const SaveItem& item)
+	{
+		auto* owner = RE::TESForm::LookupByID<RE::Actor>(item.owner);
+		if (!owner) {
+			return false;
+		}
+		if (item.saved.move == StorageRules::SaveMove::kReplace) {
+			return Assignments::StoreWornPiece(*owner, item.saved.item.item, [&] { return Storage::Store(*owner, item.saved.item, SavableFor(item.owner)); });
+		}
+		return Storage::KeepSaved(*owner, item.saved, SavableFor(item.owner));
+	}
+
+	// Each item of `saved` goes into the storage, or the one worn stays on loan, or for an NPC's
+	// plain piece is replaced by a copy (KeepSavedItem), as asked again now. A HUD message tells
+	// how many did; returns the window's error for those that did not ("" for none).
 	// Contract: as SaveItemsOf's.
 	std::string KeepSavedItems(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered)
 	{
@@ -1888,8 +1910,7 @@ namespace
 			if (!items[i] || items[i]->saved.move == StorageRules::SaveMove::kNone) {
 				continue;
 			}
-			auto* owner = RE::TESForm::LookupByID<RE::Actor>(items[i]->owner);
-			if (owner && Storage::KeepSaved(*owner, items[i]->saved, SavableFor(items[i]->owner))) {
+			if (KeepSavedItem(*items[i])) {
 				++kept;
 			} else {
 				failed += (failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + DisplayName(*saved[i]);
