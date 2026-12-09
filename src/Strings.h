@@ -251,6 +251,8 @@
 	X(kAsDefaultLayerHelp, "Sets \"{0}\" as {1}'s default layer.\nIt is worn wherever no situation has a layer of its own.")                                                                    \
 	X(kAsDefaultLayerHelpReplacing, "Sets \"{0}\" as {1}'s default layer, replacing {2}.\nIt is worn wherever no situation has a layer of its own.")                                            \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
+	X(kEditItems, "Edit Items...")                                                                                                                                                              \
+	X(kEditItemsTip, "Add or remove items in this outfit.")                                                                                                                                     \
 	X(kDuplicateOutfit, "Duplicate")                                                                                                                                                            \
 	X(kDuplicateOutfitTip, "Create a copy of this outfit.")                                                                                                                                     \
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \

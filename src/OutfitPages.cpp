@@ -1159,7 +1159,10 @@ namespace CaptureWindow::Internal
 			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
 		}
 		DrawCountLine(count.c_str(), outfit.unloaded, false);
-		const bool  edit = Theme::LabelLink(Strings::Get(Text::kEdit));
+		const bool edit = Theme::LabelLink(Strings::Get(Text::kEditItems));
+		if (ImGui::IsItemHovered()) {
+			Theme::Tooltip(Strings::Get(Text::kEditItemsTip));
+		}
 		const char* saveLabel = Strings::Get(Text::kSave);
 		BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe } });
 		ImGui::BeginDisabled(!a_state.request.onManageUpdate);
@@ -2273,14 +2276,6 @@ namespace CaptureWindow::Internal
 		}
 		const auto links = DrawPieceCount(a_state, list, true);
 		DrawPreviewToggle(a_state, list, &EditPageShown);
-		// The Wardrobe page's Layer tick, on the Live Preview tick's line, and its Keep items
-		// beneath tick under them: the same edits, which Back does not take back.
-		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 2.0f);
-		float      layerLabelX = 0.0f;
-		const bool layerChanged = DrawLayerTick(a_state.manage.layer, layerLabelX);
-		if (DrawKeepBeneathTick(a_state.manage.keepBeneath, a_state.manage.layer, layerLabelX) || layerChanged) {
-			QueuePreview(a_state, EditPageShown(a_state));
-		}
 		DrawInViewToggle(a_state, list, &EditPageShown);
 		const char* useLabel = Strings::Get(Text::kUseSelectedItems);
 		BeginButtonRow({ useLabel, Strings::Get(Text::kBack) });
@@ -2305,12 +2300,10 @@ namespace CaptureWindow::Internal
 			if (!a_state.manage.excluded.empty() || a_state.manage.layer) {
 				QueuePreview(a_state, ManagedPreview(a_state));  // else the preview shows the ticks already
 			}
-			a_state.manageApplyTip = ApplyTooltip(a_state);  // the Layer tick may have changed
 			GoToPage(a_state, Page::kManage);
 		} else if (back) {
 			QueueMenuSound(kCancelSound);
 			QueuePreview(a_state, ManagedPreview(a_state));
-			a_state.manageApplyTip = ApplyTooltip(a_state);
 			GoToPage(a_state, Page::kManage);
 		}
 	}

@@ -290,9 +290,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     skip those in this outfit.` / `Off: Equip the items in this outfit, replacing those
     beneath.`): the outfit's `keepBeneath` as edited (design.md §7 Layers), an edit while
     `Layered outfit` is on (Save's popup lists it as `Keep items beneath: on` or `off`, unless
-    `Layered outfit` goes off). The Edit page shows both ticks too: `Layered outfit` on the
-    Live Preview line, `Keep items beneath` under it. With `Layered outfit` on, its preview
-    shows the ticks over what they wear (`EditShown`, as the Wardrobe page's
+    `Layered outfit` goes off). The Edit page has neither tick. With `Layered outfit` on,
+    its preview shows the ticks over what they wear (`EditShown`, as the Wardrobe page's
     `ManagedPreview`), shown whole again at each tick.
   - 4px of extra room, then its pieces under `Name` and `Type` column labels
     (`Theme::HeaderRow`), which sort them as the Dress page's do: a click sorts by the column,
@@ -300,7 +299,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     when that is Slot). This order is display only and
     shared with the Situations page's outfit details (`OutfitPieceOrder`), apart from the Dress
     page's; the outfit's own list keeps its order, so sorting is no edit. Under the list, the
-    count line ending in `Edit` (`Theme::LabelLink`), as on the Dress page: `x of y items
+    count line ending in `Edit Items...` (`Theme::LabelLink`; its tooltip `Add or remove items
+    in this outfit.`), as on the Dress page: `x of y items
     selected`, y the listed pieces, then `, N not loaded` for pieces from plugins that are not
     loaded, which stay in the outfit. Then `Save` (wardrobe
     icon before its label), centred in the column below the room above every button row
@@ -416,14 +416,13 @@ makes that sort the one every page's list starts in when the window opens, writt
 
 ### Edit page
 
-- Reached from `Edit`: the Dress page's piece list (headings, columns, sorting) with the
+- Reached from `Edit Items...`: the Dress page's piece list (headings, columns, sorting) with the
   outfit's edited pieces listed and ticked exactly, those nobody carries under their own
   heading, as after Load. Its ticks are its own; the Dress page's stay as they were.
 - Title `Edit <outfit icon> #{Outfit}` (`Theme::HeadingRunText`), the icon and the name in the
   palette's emphasis, the name and icon as edited on the Wardrobe page (the saved name while its
   field is empty), no summary line, no tab column. It has the window's Live Preview
-  tick; the preview shows this page's ticks. On that tick's line, the Wardrobe page's Layer
-  tick: the same edit, which Back does not take back.
+  tick; the preview shows this page's ticks.
 - The count line ends in `Add from Wardrobe...`, as on the Dress page (§2): the
   Load page opens, and Load adds the selected outfit's pieces to this page's ticks instead
   of replacing them: a ticked piece sharing a body slot with one of them is unticked, as a
