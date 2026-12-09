@@ -288,27 +288,28 @@
 // Manage Stored Items and Store Items popups, and their HUD messages; then a save's note of what
 // it stores ({0}: how many) and the popup that asks before the first save that would store. An
 // error's {0} is the names of the items that did not move.
-#define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                    \
-	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                               \
-	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                      \
-	X(kStoredItems, "Stored Items")                                                                                                                                                                                  \
-	X(kNoStoredItems, "No items are stored.")                                                                                                                                                                        \
-	X(kStorageSelected, "{0} selected")                                                                                                                                                                              \
-	X(kTake, "Take")                                                                                                                                                                                                 \
-	X(kTakeTip, "Move the selected items to your inventory.")                                                                                                                                                        \
-	X(kStoreItemsLink, "Store Items...")                                                                                                                                                                             \
-	X(kStoreItems, "Store Items")                                                                                                                                                                                    \
-	X(kStoreItemsHelp, "Select the items to store in the Wardrobe.")                                                                                                                                                 \
-	X(kNoStorableItems, "No items can be stored.\nOnly items in an outfit or a collection can be stored.")                                                                                                           \
-	X(kStore, "Store")                                                                                                                                                                                               \
-	X(kCouldNotStore, "Could not store {0}.")                                                                                                                                                                        \
-	X(kCouldNotTake, "Could not take {0}.")                                                                                                                                                                          \
-	X(kHudStored, "Livery: stored {0} items in the Wardrobe.")                                                                                                                                                       \
-	X(kHudTookStored, "Livery: took {0} items from the Wardrobe.")                                                                                                                                                   \
-	X(kHudReturnedStored, "Livery: returned {0} stored items to you.")                                                                                                                                               \
-	X(kItemsWillBeStored, "{0} items will be stored in the Wardrobe.")                                                                                                                                               \
-	X(kItemsWillBeStoredTip, "Items not equipped move to the Wardrobe now.\nEquipped items stay on, and move there when Livery changes the outfit.\nTake items back with Manage Stored Items on the Wardrobe page.") \
-	X(kStoreActualItemsTitle, "Store actual items?")                                                                                                                                                                 \
+#define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                          \
+	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                     \
+	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                            \
+	X(kManageStoredItemsOffTip, "Take back the actual items kept in the Wardrobe.\n\"Store actual items in the Wardrobe\" is off, but some items are still stored.\nActual items are stored per save, not per character.") \
+	X(kStoredItems, "Stored Items")                                                                                                                                                                                        \
+	X(kNoStoredItems, "No items are stored.")                                                                                                                                                                              \
+	X(kStorageSelected, "{0} selected")                                                                                                                                                                                    \
+	X(kTake, "Take")                                                                                                                                                                                                       \
+	X(kTakeTip, "Move the selected items to your inventory.")                                                                                                                                                              \
+	X(kStoreItemsLink, "Store Items...")                                                                                                                                                                                   \
+	X(kStoreItems, "Store Items")                                                                                                                                                                                          \
+	X(kStoreItemsHelp, "Select the items to store in the Wardrobe.")                                                                                                                                                       \
+	X(kNoStorableItems, "No items can be stored.\nOnly items in an outfit or a collection can be stored.")                                                                                                                 \
+	X(kStore, "Store")                                                                                                                                                                                                     \
+	X(kCouldNotStore, "Could not store {0}.")                                                                                                                                                                              \
+	X(kCouldNotTake, "Could not take {0}.")                                                                                                                                                                                \
+	X(kHudStored, "Livery: stored {0} items in the Wardrobe.")                                                                                                                                                             \
+	X(kHudTookStored, "Livery: took {0} items from the Wardrobe.")                                                                                                                                                         \
+	X(kHudReturnedStored, "Livery: returned {0} stored items to you.")                                                                                                                                                     \
+	X(kItemsWillBeStored, "{0} items will be stored in the Wardrobe.")                                                                                                                                                     \
+	X(kItemsWillBeStoredTip, "Items not equipped move to the Wardrobe now.\nEquipped items stay on, and move there when Livery changes the outfit.\nTake items back with Manage Stored Items on the Wardrobe page.")       \
+	X(kStoreActualItemsTitle, "Store actual items?")                                                                                                                                                                       \
 	X(kStoreActualItemsBody, "Livery can keep the actual items of your outfits in the Wardrobe.\nEnchanted and tempered items are then worn without carrying them.\nYou can change this later in Livery's settings.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,

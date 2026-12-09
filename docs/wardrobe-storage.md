@@ -182,7 +182,7 @@ defaults writes `1`. `Request::storesItems` and `asksToStore` carry it to the wi
   Store Items is offered.
 - Off, and `Ask`: no save stores or designates, Store Items is hidden, and dressings keep the order
   of docs/design.md §2 and borrow nothing. The stored items stay: `Manage Stored Items (N)` is
-  offered while one is stored, with Take. Items on loan come back at their wearer's next dressing
+  offered while one is stored, with Take, its tooltip saying why (`kManageStoredItemsOffTip`). Items on loan come back at their wearer's next dressing
   or release (`Settle` and `ReturnLoans` run whatever the setting says); nothing is returned in
   bulk.
 - `Ask`: a save whose ticked rows store (`AsksToStore`) waits for the popup `Store actual items?`
@@ -296,7 +296,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kManageStoredItemsTip`, `kStoredItems`, `kNoStoredItems`, `kStorageSelected`, `kTake`,
 `kTakeTip`, `kStoreItemsLink`, `kStoreItems`, `kStoreItemsHelp`, `kNoStorableItems`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudTookStored`, `kHudReturnedStored`,
-`kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kStoreActualItemsTitle`, `kStoreActualItemsBody`;
+`kManageStoredItemsOffTip`, `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kStoreActualItemsTitle`,
+`kStoreActualItemsBody`;
 and in `LIVERY_STRINGS_SETTINGS`, `kSetStoreItems` and `kSetStoreItemsTip`.
 
 ## 11. In-game checks
@@ -365,8 +366,9 @@ Stage 3A (not run yet; may wait to be run with 3B-3D):
     Inventory: the item moves to them, is worn, and is kept on loan to them; Restore Outfit returns
     it to the storage.
 29. A favorite in the outfit: it is neither stored nor counted in the note.
-30. Settings page off: no note, Store Items... is hidden in Manage Stored Items, Take still works;
-    with nothing stored the link is gone.
+30. Settings page off: no note, Store Items... is hidden in Manage Stored Items, Take still works,
+    and the link's tooltip says the setting is off but items are still stored; with nothing stored
+    the link is gone.
 31. Live Preview on, Create (Apply Now off) storing an item: the preview stays on, and the Dress
     page lists what they wear and carry after it.
 32. Save, load after 26: the loan and the designation come back (no `LOAN` / `DSGN` warning).

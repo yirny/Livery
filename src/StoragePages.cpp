@@ -313,8 +313,9 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(!request.onStorageList);
 		const bool clicked = Theme::LeftLineLink(Strings::Format(Text::kManageStoredItems, request.storage.stored.size()).c_str());
 		ImGui::EndDisabled();
+		// With the setting off the link is there only for the items still stored (Request::onStore).
 		if (ImGui::IsItemHovered()) {
-			Theme::Tooltip(Strings::Get(Text::kManageStoredItemsTip));
+			Theme::Tooltip(Strings::Get(request.onStore ? Text::kManageStoredItemsTip : Text::kManageStoredItemsOffTip));
 		}
 		return clicked;
 	}
