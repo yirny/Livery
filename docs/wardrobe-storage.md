@@ -5,8 +5,8 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stage 1 (§8), behind `[Debug] WardrobeStorage=1` (docs/DEVELOPMENT.md). The feature
-ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
+Built so far: stages 1 and 2 (§9), behind `[Debug] WardrobeStorage=1` (docs/DEVELOPMENT.md). The
+feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
 ## 1. Design
 
@@ -59,7 +59,7 @@ What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
   not an NPC's own outfit item (`ExtraOutfitItem`), not a copy Livery locked (`ExtraCannotWear`),
   not armor made in game (`FF......`, which no outfit can name).
 - Of the plain items, one of each armor: none while the storage holds a plain one of that armor
-  (`MayStore`), and the list shows one row for them. Enchanted, tempered or renamed items have no
+  or has one on loan (`MayStore`, §8.1), and the list shows one row for them. Enchanted, tempered or renamed items have no
   limit.
 
 A stored item stays stored when its last outfit or collection is removed.
@@ -88,6 +88,13 @@ co-save callbacks): the container's reference FormID. Written only while a conta
 no list of items is kept, the contents are read from the game each time. A record of another
 version is skipped with a log line (the items stay in the container, out of reach). Read and
 written whatever the `WardrobeStorage` key says.
+
+Record `LOAN`, version 1, written while an item is on loan (§8.1): the count, then per loan the
+actor's FormID, the armor's, the enchantment's (0 for none), the tempering and the name (16-bit
+length, then its bytes). Record `DSGN`, version 1, written once the first designations ran
+(§8.2): whether they ran, the count, then per designation the outfit's id, the armor's FormID, the
+enchantment's and the name. A loan or designation whose plugin is not loaded is dropped as it is
+read (a loan's item stays with that actor). A record of another version is skipped with a log line.
 
 A Livery that does not know `STOR` drops the record at its next save: the container stays in the
 `.ess` with its items, and no later version finds it by itself. Release everyone before going
@@ -127,23 +134,85 @@ ended and is read as the popup opens.
 ## 7. Release everyone
 
 Both release paths (the settings page's button and `[Uninstall] ReleaseEveryone=1`) call
-`Storage::ReturnAll` after `Assignments::ReleaseEveryone` (`ReturnStoredItems` in `Plugin.cpp`):
-every stored item goes to the player by `Take`, then the container, if it holds nothing at all,
-is deleted (`SetDelete`) and its record cleared; log `Storage: returned N item(s) to the player
-and deleted container FF......`, HUD `Livery: returned {0} stored items to you.` when any came
-back. A container that still holds something stays with its record. Runs whatever the
-`WardrobeStorage` key says.
+`Storage::ReturnAll` after `Assignments::ReleaseEveryone` (`ReturnStoredItems` in `Plugin.cpp`).
+`ReleaseEveryone` returns the items on loan (§8.1) of each actor it releases; `ReturnAll` returns
+those of any other actor in memory, then gives every stored item to the player by `Take`, then
+deletes the container (`SetDelete`) and clears its record if it holds nothing at all and no item
+is on loan; log `Storage: returned N item(s) to the player and deleted container FF......`, HUD
+`Livery: returned {0} stored items to you.` when any came back. A container that still holds
+something, or has an item on loan to an actor not in memory, stays with its record, so a later
+release can finish. Runs whatever the `WardrobeStorage` key says.
 
-## 8. Stages
+## 8. Dressing
 
-1. Storage core, manual Store and Take (built; this document).
-2. Dressing takes real items from the storage: the selection order, items registered as on loan
-   while worn (the player and NPCs alike) and returned when taken off or released, an outfit's
-   designated enchanted item (by its values), and once per save the designation of the
-   player-enchanted items worn then (worn items only; none where two would fit).
-3. Save to Wardrobe and Update Outfit store the saved items; the setting `Store actual items in
-   the Wardrobe` (on for new users; for existing users a one-time popup before the first save that
-   would store). Favorites are never stored automatically.
+With the key on, a dressing (`Assignments::Wear`) picks each loaded piece of the library outfits
+it puts on, the base and the layer, in this order (`StorageRules::RankFor`, `Dressing::Rules`
+from `RulesFor` in `Assignments.cpp`):
+
+1. The outfit's designated item (§8.2); the most tempered of those that fit.
+2. The most tempered item with no player enchantment.
+3. A plain item they carry; else, for an NPC, a plain copy Livery adds; for the player, one from
+   the storage (§8.1), else a plain copy when the settings let Livery add items, else nothing.
+
+An item with a player enchantment the outfit does not designate is never worn for it: a worn one
+comes off first, unless another mod locked it, and one the engine puts on in place of a plain copy
+comes off again (the piece counts as refused; a copy added for it stays, logged). Equal ranks keep
+the worn item. Armor of no library outfit (the Default's items, the Dress page's added items) keeps
+the order of docs/design.md §2. A menu's replenish and upgrade (`Dressing::Replenish`, `Upgrade`)
+pick by the same order, from what the actor carries. With the key off every piece keeps the order
+of docs/design.md §2.
+
+### 8.1 Loans
+
+- Who borrows (`MayBorrow`): the player, and an NPC assigned by hand on whom the hotkey gives Full
+  management at that dressing (`Assignments::SetMayBorrow`, `HasFullManagement` in `Plugin.cpp`).
+  Never a group's member, whose corpse would keep the item.
+- Before the dressing (`Storage::Lend`), for each piece it puts on: the best stored item for the
+  piece moves to them when it outranks the best item they carry (`StorageRules::ShouldLend`); a
+  stored item neither designated nor tempered only to the player (an NPC wears a copy). The move is
+  checked as in §4 and recorded as a loan: the actor and the item's values. Log `Storage: lent
+  armor ...`.
+- After every dressing (`Storage::Settle`): a loan they wear stays; one they carry unworn goes back
+  into the container (`Storage: returned armor ...`); one they no longer carry (sold, given, taken
+  in a menu) is no longer on loan. A return that did not take keeps the loan for the next dressing.
+  A dressing that ends in their own clothes because every piece is gone settles too.
+- A release (Unassign, a group member's release; `ReleaseActor`) returns every item on loan to
+  them that they carry, worn or not (`Storage::ReturnLoans`), after Livery's locks are off.
+- A death leaves the loans on the corpse and forgets them (`Storage::ForgetLoans`); Corpse loot
+  never removes an item on loan (`ReleaseDead` takes those out of the copies it may remove).
+- Only a dressing borrows: a 3D load, a worn-gear pass and a menu's replenish use what they carry.
+  The player who takes a loaned item off by hand keeps it until their next dressing or release.
+- The plain limit (§3) counts the items on loan.
+
+A loan is known by the item's values (§3): of two items alike, either answers it.
+
+### 8.2 Designated items
+
+A designation (`StorageRules::Designation`): a library outfit's piece, by the outfit's id and the
+armor, and the item's values without its tempering (`StorageRules::Designates`), so an item
+tempered since stays designated, and two items with the same armor, enchantment and name are one
+for it. Designations are the save's (§5). No window shows or changes one yet.
+
+- When an update takes the armor out of the outfit, the piece loses its designation; when the
+  outfit is removed, all of its designations go (`Storage::KeepDesignations`). Those another save
+  holds for a removed outfit stay unused: an outfit's id is never given again.
+- The first designations (`Assignments::DesignateWornOnce`): once per save, as it loads with the
+  key on, else before the first dressing by this order. Each player-enchanted item Livery has on an
+  actor in memory as a piece of the library outfit it wears that holds the armor (the layer
+  first) becomes that piece's designated item; none for a piece that has one, and none where two
+  different items would fit one piece (`StorageRules::FirstDesignations`). Log `Storage: the
+  first designations of this save: N of M worn player-enchanted item(s)`. An actor not in memory
+  then is not read: their enchanted pieces give way to others at their next dressing.
+
+## 9. Stages
+
+1. Storage core, manual Store and Take (built).
+2. Dressing takes real items from the storage (§8: the order, loans, designated items, the first
+   designations; built).
+3. Save to Wardrobe and Update Outfit store the saved items and designate the player-enchanted
+   ones saved; the setting `Store actual items in the Wardrobe` (on for new users; for existing
+   users a one-time popup before the first save that would store). Favorites are never stored
+   automatically.
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
    contents; the popup and its handlers stay.
 5. The Dress page's Recently Saved.
@@ -151,7 +220,7 @@ back. A container that still holds something stays with its record. Runs whateve
 
 Each stage is specified here as it is built.
 
-## 9. Texts awaiting translation
+## 10. Texts awaiting translation
 
 `LIVERY_STRINGS_STORAGE` (`src/Strings.h`) has no line in `Livery_JAPANESE.txt` yet; the
 translation test fails for these until the pass before the release: `kManageStoredItems`,
@@ -159,9 +228,11 @@ translation test fails for these until the pass before the release: `kManageStor
 `kTakeTip`, `kStoreItemsLink`, `kStoreItems`, `kStoreItemsHelp`, `kNoStorableItems`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudTookStored`, `kHudReturnedStored`.
 
-## 10. In-game checks (stage 1, not yet made)
+## 11. In-game checks
 
 Use a save of its own, with `[Debug] WardrobeStorage=1`.
+
+Stage 1 (checks 1-4 and 8 passed on 2026-12-09):
 
 1. The first Store logs `Storage: created container FF......`; nothing appears in the world.
 2. The item leaves the inventory and is listed in Manage Stored Items with its marks.
@@ -178,4 +249,22 @@ Use a save of its own, with `[Debug] WardrobeStorage=1`.
     no container is recorded.
 11. Store an unworn item from a follower's inventory.
 
-Checks 1, 3, 4 and 8 decide whether a container placed at run time holds; stage 2 waits for them.
+Stage 2:
+
+12. First load with this build: the log has `Storage: the first designations of this save` with
+    the player-enchanted items an outfit has on the player or a follower; they stay on.
+13. Store a tempered item of an outfit a follower wears (Full management), then Apply that outfit
+    again: `Storage: lent armor ...`, the follower wears it; the storage list no longer shows it.
+14. Apply another outfit to that follower: `Storage: returned armor ...`, the item is back in the
+    list.
+15. With the player dressed from their inventory only, store the plain item of an outfit's piece,
+    carry no other copy of it, and Apply the outfit to the player: the stored item goes on, on
+    loan.
+16. A player-enchanted item not designated, carried by the player, with an outfit of that armor
+    applied: the plain copy goes on, not the enchanted one.
+17. Unassign the follower wearing a loaned item: it goes back to the storage.
+18. Save, load: the loans and designations come back (no `LOAN` / `DSGN` warning; check 14 still
+    returns the item).
+19. A group's member never borrows: no `lent` line for them.
+20. Release everyone with an item on loan to a follower: it reaches the player, and the container
+    is deleted.

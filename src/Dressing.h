@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "StorageRules.h"
+
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // Dresses an actor in a set of armor by handing them the items and equipping them,
@@ -53,8 +56,16 @@ namespace Dressing
 		std::vector<RE::TESObjectARMO*> refused;     // the engine would not put it on (race, a slot another mod locked)
 	};
 
+	// How the copy of each armor is picked: the armor of `rules` by the Wardrobe storage's order
+	// (docs/wardrobe-storage.md §8: the outfit's designated item, else the most tempered with no
+	// player enchantment, else plain; a copy with another player enchantment never); any other
+	// armor, and all with no rules, by the order Dress names.
+	using Rules = std::vector<StorageRules::PieceRule>;
+
 	// Puts `outfit` on them, per piece the instance they carry (enchanted, else the most
-	// tempered, else the one they wear, else plain), else a new plain copy when `addMissing`.
+	// tempered, else the one they wear, else plain; for armor of `rules` by their order, a worn
+	// copy it never wears taken off first), else a new plain copy when `addMissing`. A copy the
+	// engine put on that `rules` never wears comes off again: the piece counts as refused.
 	// A piece sharing a body slot with one put on before it stays off. A worn copy another mod
 	// locked stays. With `lock`, every piece gets PreventRemoval. Once a piece is on, worn
 	// armor outside the outfit comes off, except non-playable armor that is
@@ -64,7 +75,7 @@ namespace Dressing
 	// worn before is tagged first, so those that are off at the end, taken off here or by the
 	// engine for a slot a piece filled, are listed in `takenOff`, unless a better copy of the
 	// same armor took their place.
-	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others);
+	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others, const Rules& rules = {});
 
 	// Puts on again, with PreventRemoval, the pieces they still carry but no longer wear
 	// (another mod took them off, which clears the lock), and locks again a worn piece
@@ -143,21 +154,25 @@ namespace Dressing
 	// names the copy. A copy this module added of `copyable` armor that is gone stays gone, so
 	// taking it again and again makes no new copies; its armor is listed in `addedGone`. A piece of
 	// other armor with no copy carried leaves `pieces`, its slot left empty, and its armor is
-	// listed in `gone`.
+	// listed in `gone`. The copy is picked as Dress picks it, by `rules` for their armor.
 	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
-		bool shieldOff);
+		bool shieldOff, const Rules& rules = {});
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
-	// more tempered), as Dress would pick it, and takes the replaced copy back when this module
-	// added it. The piece then names the copy worn; a piece another mod locked stays. A copy
-	// that does not go on leaves the piece as it was. Returns how many it swapped.
+	// more tempered; for armor of `rules` by their order), as Dress would pick it, and takes the
+	// replaced copy back when this module added it. The piece then names the copy worn; a piece
+	// another mod locked stays. A copy that does not go on leaves the piece as it was. Returns how
+	// many it swapped.
 	// Contract: not for the player, whose pieces are not locked, and not while the preview has
 	// the NPC's locks off.
-	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces);
+	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces, const Rules& rules = {});
 
 	// Takes off the locks this module set; with `removeCopies`, also takes back the
 	// copies it added. Instances that were the actor's own stay with them.
 	void Release(RE::Actor& actor, const std::vector<Piece>& pieces, bool removeCopies);
+
+	// The values of the copy `key` names (Storage::IdentityOf); nullopt when they do not carry it.
+	std::optional<StorageRules::Identity> IdentityOf(RE::Actor& actor, const InstanceKey& key);
 
 	// Whether the game skips the actor update that shows an equip change: a menu pauses it
 	// (the trade menu), or the capture window froze it (Live Preview off).

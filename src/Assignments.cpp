@@ -21,11 +21,11 @@
 //                 the NPC groups' members, the dressings that wait for an actor's 3D and the
 //                 situations' items not in the Wardrobe and the Dress page's adjustments in
 //                 records of their own, revert; the Wardrobe's storage (Storage.cpp) writes and
-//                 reads its own record through the same callbacks
+//                 reads its own records through the same callbacks
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
-//   API         - RegisterCoSave / RegisterSinks / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
+//   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
@@ -159,6 +159,10 @@ namespace
 
 	// Contract: game thread only. The NPC whose locks are off for the preview, or 0.
 	RE::FormID g_suspended = 0;
+
+	// Whether the hotkey gives Full management on an NPC (SetMayBorrow); nullptr lends nobody but
+	// the player. Contract: set once before the first dressing, read on the game thread.
+	bool (*g_mayBorrow)(RE::Actor&) = nullptr;
 
 	// The assigned NPC whose inventory the open trade, container or pickpocket menu lists, or
 	// 0. Contract: written on the game thread (NoteShownInMenu), taken by MenuSink, whose
@@ -738,6 +742,89 @@ namespace
 		return adjusted;
 	}
 
+	// The library outfit of the layer or the base they wear that holds `a_armor`, the layer's
+	// first (it covers the base); 0 for none.
+	std::uint32_t OutfitWornFor(const Assignment& a_assignment, RE::FormID a_armor)
+	{
+		for (const auto id : { a_assignment.layer, a_assignment.wornOutfit }) {
+			const auto* outfit = id != 0 ? Library::Find(id) : nullptr;  // Nothing is in no file
+			if (!outfit) {
+				continue;
+			}
+			const auto pieces = Library::LoadedPieces(*outfit);
+			if (std::ranges::any_of(pieces, [a_armor](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_armor; })) {
+				return id;
+			}
+		}
+		return 0;
+	}
+
+	// Once per save, before the first dressing by the Wardrobe storage's order
+	// (docs/wardrobe-storage.md §8): the player-enchanted items worn then as pieces of a Wardrobe
+	// outfit become that outfit's designated items (Storage::AddFirstDesignations), so the order
+	// keeps them on. The actors not in memory are not read.
+	void DesignateWornFirst()
+	{
+		if (Storage::DesignatedOnce()) {
+			return;
+		}
+		std::vector<StorageRules::Designation> worn;
+		for (const auto& assignment : g_assignments) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(assignment.actor);
+			if (!actor) {
+				continue;
+			}
+			for (const auto& piece : assignment.pieces) {
+				const auto item = Dressing::IdentityOf(*actor, piece.key);
+				if (!item || item->enchantment == 0) {
+					continue;
+				}
+				if (const auto outfit = OutfitWornFor(assignment, piece.key.armor); outfit != 0) {
+					worn.push_back({ outfit, *item });
+				}
+			}
+		}
+		Storage::AddFirstDesignations(worn);
+	}
+
+	// How a dressing in library outfit `a_outfit` with layer `a_layer` picks each copy: with the
+	// storage on ([Debug] WardrobeStorage), every loaded piece of the two by the storage's order,
+	// with its designated item, the layer's for armor both hold; with it off, none, which keeps the
+	// order of docs/design.md §2. Other armor (the Default's items, an adjustment's added ones)
+	// keeps that order either way.
+	Dressing::Rules RulesFor(std::uint32_t a_outfit, std::uint32_t a_layer)
+	{
+		Dressing::Rules rules;
+		if (!Settings::WardrobeStorage()) {
+			return rules;
+		}
+		DesignateWornFirst();
+		for (const auto id : { a_layer, a_outfit }) {
+			const auto* outfit = id != 0 ? Library::Find(id) : nullptr;
+			if (!outfit) {
+				continue;
+			}
+			for (const auto* piece : Library::LoadedPieces(*outfit)) {
+				const auto armor = piece->GetFormID();
+				if (std::ranges::find(rules, armor, &StorageRules::PieceRule::armor) == rules.end()) {
+					rules.push_back({ armor, Storage::Designated(id, armor) });
+				}
+			}
+		}
+		return rules;
+	}
+
+	// Whether a dressing may borrow items from the storage for them: the player, or an NPC
+	// assigned by hand on whom the hotkey gives Full management now; never a group's member,
+	// whose corpse would keep them.
+	bool MayBorrow(const Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		if (!a_assignment.groups.empty()) {
+			return false;
+		}
+		return a_actor.IsPlayerRef() || (g_mayBorrow && g_mayBorrow(a_actor));
+	}
+
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
 	// when a situation's base put nothing on.
 	struct Worn
@@ -759,6 +846,8 @@ namespace
 	// (LockNewOutfitCopies). A random row's picks are recorded as its `chosen` and
 	// `chosenLayer`, which turning random off keeps on (OutfitRows::SetRandom). Their adjustment
 	// changes what goes on when it was made for `a_due`, and is erased otherwise (WithAdjustment).
+	// The pieces of library outfits are picked by the Wardrobe storage's order (RulesFor), with
+	// the storage's items it lends them (MayBorrow, Storage::Lend); those off afterwards go back.
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut)
 	{
 		Dressing::Release(a_actor, a_assignment.pieces, true);
@@ -807,7 +896,18 @@ namespace
 		std::erase_if(uncovered, [&armor](const RE::TESObjectARMO* a_piece) { return std::ranges::find(armor, a_piece) == armor.end(); });
 		const bool isPlayer = a_actor.IsPlayerRef();
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
-		Worn       worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others) };
+		const auto rules = RulesFor(a_due.outfit, a_due.layerRow ? a_due.layer : 0);
+		// The storage's items go to them for the pieces this dressing puts on, and those that do
+		// not go on come back right after it (Storage::Settle), as do the loans of their last one.
+		if (!rules.empty() && MayBorrow(a_assignment, a_actor)) {
+			auto lent = rules;
+			std::erase_if(lent, [&armor](const StorageRules::PieceRule& a_rule) {
+				return std::ranges::none_of(armor, [&a_rule](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_rule.armor; });
+			});
+			Storage::Lend(a_actor, lent, isPlayer);
+		}
+		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
+		Storage::Settle(a_actor);
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };
 		const auto baseWorn = [&uncovered](const Dressing::Piece& a_piece) {
 			return std::ranges::any_of(uncovered, [&a_piece](const RE::TESObjectARMO* a_armor) { return a_armor->GetFormID() == a_piece.key.armor; });
@@ -1212,8 +1312,8 @@ namespace
 
 	// Takes off what Livery did to them and forgets them. `removeCopies` also takes back
 	// the copies it added; `putBack` puts their own pieces it took off on again. A corpse
-	// gets both only with [General] CorpseLoot = Original (ReleaseDead). Returns how many
-	// went back on.
+	// gets both only with [General] CorpseLoot = Original (ReleaseDead). The items the Wardrobe's
+	// storage lent them go back to it (Storage::ReturnLoans). Returns how many went back on.
 	// Contract: game thread.
 	std::size_t ReleaseActor(RE::Actor& actor, bool removeCopies, bool putBack)
 	{
@@ -1226,7 +1326,12 @@ namespace
 		SyncManaged();
 		Dressing::Release(actor, assignment.pieces, removeCopies);
 		Dressing::UnlockOutfitCopies(actor, assignment.lockedCopies);  // before PutBack, which skips a locked copy
-		return putBack ? Dressing::PutBack(actor, assignment.takenOff) : 0;
+		const auto putBackCount = putBack ? Dressing::PutBack(actor, assignment.takenOff) : 0;
+		// After Release, whose locks would keep a worn one on. ReleaseDead forgot a corpse's first.
+		if (const auto returned = Storage::ReturnLoans(actor); returned > 0) {
+			logger::info("Returned {} item(s) lent to {:08X} to the Wardrobe's storage", returned, actor.GetFormID());
+		}
+		return putBackCount;
 	}
 
 	// --- Load, death ----------------------------------------------------------
@@ -1246,6 +1351,7 @@ namespace
 		Dressing::UnlockOutfitCopies(a_actor, a_assignment.lockedCopies);  // before PutBack, which skips a locked copy
 		const auto putBack = Dressing::PutBack(a_actor, a_assignment.takenOff);
 		const auto outfitItems = Dressing::PutOnOutfitItems(a_actor);
+		Storage::Settle(a_actor);  // an item lent to them that they still carry is no piece of theirs
 		a_assignment.pieces.clear();
 		a_assignment.takenOff.clear();
 		a_assignment.lockedCopies.clear();
@@ -1296,13 +1402,21 @@ namespace
 			if (!a_dead) {
 				return;
 			}
+			Storage::ForgetLoans(a_actor);  // the items lent to them stay on the corpse
 			const auto putBack = ReleaseActor(*actor, true, true);
 			logger::info("Released {:08X}, who died; took Livery's copies back and put {} of their own piece(s) back on", a_actor, putBack);
 			return;
 		}
 		const auto* base = actor->GetActorBase();
 		const bool  removeOwn = mode == CorpseLoot::kLivery && base && !base->IsUnique();
-		const auto  takenOff = removeOwn ? assignment->takenOff : std::vector<Dressing::InstanceKey>{};
+		auto        takenOff = removeOwn ? assignment->takenOff : std::vector<Dressing::InstanceKey>{};
+		// An item the storage lent them is the player's, never their own: one whose return did not
+		// take can be among the copies taken off.
+		std::erase_if(takenOff, [&](const Dressing::InstanceKey& a_key) {
+			const auto item = Dressing::IdentityOf(*actor, a_key);
+			return item && Storage::IsLent(a_actor, *item);
+		});
+		Storage::ForgetLoans(a_actor);       // they stay on the corpse
 		ReleaseActor(*actor, false, false);  // `assignment` is stale from here
 		if (takenOff.empty()) {
 			logger::info("Released {:08X}, who died", a_actor);
@@ -1443,8 +1557,10 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
-		const auto replenished =
-			Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies, KeepsShieldOff(*assignment, *actor));
+		// By the storage's order, as their dressing picked them; nothing is lent here.
+		const auto rules = RulesFor(assignment->wornOutfit, assignment->layer);
+		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies,
+			KeepsShieldOff(*assignment, *actor), rules);
 		if (replenished.count > 0) {
 			logger::info("Replenished {} piece(s) on {:08X} taken in a menu", replenished.count, a_actor);
 		}
@@ -1467,7 +1583,7 @@ namespace
 			RedressOverOwnClothes(*assignment, *actor, replenished.addedGone);
 			return;
 		}
-		if (const auto count = Dressing::Upgrade(*actor, assignment->pieces); count > 0) {
+		if (const auto count = Dressing::Upgrade(*actor, assignment->pieces, rules); count > 0) {
 			logger::info("Upgraded {} piece(s) on {:08X} to a better copy", count, a_actor);
 		}
 		// After Upgrade, so a better copy it put on counts as a piece.
@@ -2718,6 +2834,18 @@ namespace Assignments
 		}
 	}
 
+	void SetMayBorrow(bool (*a_check)(RE::Actor&))
+	{
+		g_mayBorrow = a_check;
+	}
+
+	void DesignateWornOnce()
+	{
+		if (Settings::WardrobeStorage()) {
+			DesignateWornFirst();
+		}
+	}
+
 	// An actor not in memory (a non-persistent NPC whose cell is not loaded) cannot be
 	// reached: their locks and copies stay, which never breaks a save.
 	void ReleaseEveryone()
@@ -2732,6 +2860,7 @@ namespace Assignments
 				if (assignment.actor != kPlayerRef) {
 					Dressing::PutBack(*actor, assignment.takenOff);
 				}
+				Storage::ReturnLoans(*actor);  // Storage::ReturnAll gives them to the player
 				++released;
 			}
 		}

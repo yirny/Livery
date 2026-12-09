@@ -7,7 +7,7 @@
 //               player's copy to give away
 //   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
-//               PutBack /
+//               PutBack / IdentityOf /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
 //               UnequipHands
 //
@@ -20,6 +20,7 @@
 
 #include "CorpseLootList.h"
 #include "Settings.h"
+#include "Storage.h"
 
 #include <algorithm>
 #include <cstring>
@@ -205,7 +206,8 @@ namespace
 		RE::ExtraDataList* extra = nullptr;  // nullptr: a plain copy
 	};
 
-	// Enchanted first, then the most tempered; a higher rank is the better copy.
+	// Enchanted first, then the most tempered; a higher rank is the better copy. By a rule, the
+	// designated item first, then the most tempered (StorageRules::RankFor).
 	using Rank = std::pair<bool, float>;
 
 	Rank RankOf(const RE::ExtraDataList& extra)
@@ -214,28 +216,52 @@ namespace
 		return { extra.HasType<RE::ExtraEnchantment>(), health ? health->health : 1.0f };  // 1 = not tempered
 	}
 
+	// The copy's rank for `armor`, by `rule` when there is one (`extra` nullptr: a plain copy);
+	// nullopt for a copy the rule never wears.
+	std::optional<Rank> RankOf(const RE::TESObjectARMO& armor, const RE::ExtraDataList* extra, const StorageRules::PieceRule* rule)
+	{
+		if (!rule) {
+			return extra ? RankOf(*extra) : Rank{ false, 1.0f };
+		}
+		const auto rank = StorageRules::RankFor(Storage::IdentityOf(armor, extra), rule->designated ? &*rule->designated : nullptr);
+		return rank ? std::optional{ Rank{ rank->designated, rank->health } } : std::nullopt;
+	}
+
+	const StorageRules::PieceRule* RuleFor(const Dressing::Rules& rules, const RE::TESObjectARMO& armor)
+	{
+		const auto found = std::ranges::find(rules, armor.GetFormID(), &StorageRules::PieceRule::armor);
+		return found != rules.end() ? &*found : nullptr;
+	}
+
 	bool IsWellMade(const Rank& rank)
 	{
 		return rank.first || rank.second > 1.0f;
 	}
 
-	// Whether they carry an unworn copy that could go on and outranks `worn`. Equal ranks are
-	// no reason to swap, so a swap settles: the copy it puts on is then the best one.
-	bool HasBetterCopy(RE::Actor& actor, const RE::TESObjectARMO& armor, const RE::ExtraDataList& worn)
+	// Whether they carry an unworn copy that could go on and outranks `worn`, or, when `rule`
+	// never wears `worn`, any unworn copy it wears. Equal ranks are no reason to swap, so a swap
+	// settles: the copy it puts on is then the best one.
+	bool HasBetterCopy(RE::Actor& actor, const RE::TESObjectARMO& armor, const RE::ExtraDataList& worn, const StorageRules::PieceRule* rule)
 	{
-		const auto rank = RankOf(worn);
-		return std::ranges::any_of(Copies(actor, &armor), [&rank](const Copy& copy) {
-			return !copy.extra->GetWorn() && !IsLocked(*copy.extra) && RankOf(*copy.extra) > rank;
+		const auto rank = RankOf(armor, &worn, rule);
+		return std::ranges::any_of(Copies(actor, &armor), [&](const Copy& copy) {
+			if (copy.extra->GetWorn() || IsLocked(*copy.extra)) {
+				return false;
+			}
+			const auto other = RankOf(armor, copy.extra, rule);
+			return other && (!rank || *other > *rank);
 		});
 	}
 
 	// Ranked as docs/design.md §2 says: enchanted, most tempered, worn, plain; any other copy
-	// last. The worn copy stays when no unworn one outranks it, or when it is locked: Wear
-	// releases Livery's locks before it dresses, so a lock here is another mod's. nullopt when
-	// they carry none. An unworn locked copy cannot be equipped and is skipped.
-	std::optional<Instance> PickInstance(RE::Actor& actor, RE::TESObjectARMO& armor)
+	// last; by `rule` as it ranks them, a copy it never wears skipped. The worn copy stays when no
+	// unworn one outranks it, or when it is locked: Wear releases Livery's locks before it
+	// dresses, so a lock here is another mod's. nullopt when they carry none. An unworn locked
+	// copy cannot be equipped and is skipped.
+	std::optional<Instance> PickInstance(RE::Actor& actor, RE::TESObjectARMO& armor, const StorageRules::PieceRule* rule)
 	{
-		if (const auto worn = WornCopy(actor, armor); worn.extra && (IsLocked(*worn.extra) || !HasBetterCopy(actor, armor, *worn.extra))) {
+		if (const auto worn = WornCopy(actor, armor);
+			worn.extra && (IsLocked(*worn.extra) || (RankOf(armor, worn.extra, rule) && !HasBetterCopy(actor, armor, *worn.extra, rule)))) {
 			return Instance{ worn.extra };
 		}
 		RE::ExtraDataList* best = nullptr;
@@ -246,9 +272,9 @@ namespace
 			if (copy.extra->GetWorn() || IsLocked(*copy.extra)) {
 				continue;
 			}
-			if (const auto rank = RankOf(*copy.extra); !best || rank > bestRank) {
+			if (const auto rank = RankOf(armor, copy.extra, rule); rank && (!best || *rank > bestRank)) {
 				best = copy.extra;
-				bestRank = rank;
+				bestRank = *rank;
 			}
 		}
 		if (best && IsWellMade(bestRank)) {
@@ -313,14 +339,15 @@ namespace
 	// does with two copies of one armor; the pick is read again because the unequip can
 	// rebuild the extra lists. Returns whether the better copy is on: WornCopy then finds it.
 	// Contract: `worn` is unlocked, and HasBetterCopy said yes.
-	bool SwapForBetter(RE::Actor& actor, RE::TESObjectARMO& armor, const Copy& worn, bool lock, RE::ActorEquipManager& equipManager)
+	bool SwapForBetter(RE::Actor& actor, RE::TESObjectARMO& armor, const Copy& worn, bool lock, RE::ActorEquipManager& equipManager,
+		const StorageRules::PieceRule* rule)
 	{
 		const auto wornKey = Tag(actor, worn);
 		equipManager.UnequipObject(&actor, &armor, worn.extra, 1, nullptr, false, false, false, true);
 		if (WornCopy(actor, armor).extra) {
 			return false;  // it would not come off
 		}
-		if (const auto better = PickInstance(actor, armor)) {
+		if (const auto better = PickInstance(actor, armor, rule)) {
 			equipManager.EquipObject(&actor, &armor, better->extra, 1, nullptr, false, lock, false, true);
 			if (WornCopy(actor, armor).extra) {
 				return true;
@@ -332,12 +359,33 @@ namespace
 		return false;
 	}
 
-	// Puts one piece on and fills `piece` when it is worn. A copy added for a piece the
-	// engine refuses goes straight back.
-	Outcome PutOn(RE::Actor& actor, RE::TESObjectARMO& armor, bool lock, bool addMissing, RE::ActorEquipManager& equipManager,
-		Dressing::Piece& piece)
+	// Takes the worn copy of `armor` off, its lock first.
+	void TakeOff(RE::Actor& actor, RE::TESObjectARMO& armor, RE::ActorEquipManager& equipManager)
 	{
-		auto instance = PickInstance(actor, armor);
+		const auto worn = WornCopy(actor, armor);
+		if (!worn.extra) {
+			return;
+		}
+		if (IsLocked(*worn.extra)) {
+			worn.extra->RemoveByType(RE::ExtraDataType::kCannotWear);  // PreventRemoval would keep it on
+			actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+		}
+		equipManager.UnequipObject(&actor, &armor, worn.extra, 1, nullptr, false, false, false, true);
+	}
+
+	// Puts one piece on and fills `piece` when it is worn. A copy added for a piece the
+	// engine refuses goes straight back. By `rule`, a worn copy it never wears comes off first,
+	// unless another mod locked it, and so does one the engine put on in its place: an equip
+	// given no extra list (a plain copy) leaves the copy to the engine.
+	Outcome PutOn(RE::Actor& actor, RE::TESObjectARMO& armor, bool lock, bool addMissing, RE::ActorEquipManager& equipManager,
+		Dressing::Piece& piece, const StorageRules::PieceRule* rule)
+	{
+		if (rule) {
+			if (const auto worn = WornCopy(actor, armor); worn.extra && !IsLocked(*worn.extra) && !RankOf(armor, worn.extra, rule)) {
+				equipManager.UnequipObject(&actor, &armor, worn.extra, 1, nullptr, false, false, false, true);
+			}
+		}
+		auto instance = PickInstance(actor, armor, rule);
 		bool added = false;
 		if (!instance) {
 			if (!addMissing) {
@@ -357,10 +405,17 @@ namespace
 		}
 		// A worn copy here was not picked, so a better one was: PickInstance keeps a locked one.
 		if (const auto current = WornCopy(actor, armor); current.extra) {
-			SwapForBetter(actor, armor, current, lock, equipManager);
+			SwapForBetter(actor, armor, current, lock, equipManager, rule);
 		} else {
 			// forceEquip is PreventRemoval: the engine puts ExtraCannotWear on the copy it equips.
 			equipManager.EquipObject(&actor, &armor, instance->extra, 1, nullptr, false, lock, false, true);
+		}
+		if (const auto worn = WornCopy(actor, armor); rule && worn.extra && !RankOf(armor, worn.extra, rule)) {
+			logger::warn("A copy of armor {:08X} that its outfit never wears went on {:08X}; it comes off again", armor.GetFormID(), actor.GetFormID());
+			TakeOff(actor, armor, equipManager);
+			// A copy added here stays with them: given no extra list, a removal could take the
+			// copy just taken off instead.
+			added = false;
 		}
 		const auto worn = WornCopy(actor, armor);
 		if (!worn.extra) {
@@ -495,7 +550,7 @@ namespace Dressing
 		}
 	}
 
-	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others)
+	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others, const Rules& rules)
 	{
 		Result result;
 		auto*  equipManager = RE::ActorEquipManager::GetSingleton();
@@ -519,7 +574,7 @@ namespace Dressing
 				continue;
 			}
 			Piece piece;
-			switch (PutOn(actor, *armor, lock, addMissing, *equipManager, piece)) {
+			switch (PutOn(actor, *armor, lock, addMissing, *equipManager, piece, RuleFor(rules, *armor))) {
 			case Outcome::kWorn:
 				result.worn.push_back(piece);
 				taken |= slots;
@@ -744,7 +799,7 @@ namespace Dressing
 	}
 
 	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
-		bool shieldOff)
+		bool shieldOff, const Rules& rules)
 	{
 		Replenished replenished;
 		auto*       equipManager = RE::ActorEquipManager::GetSingleton();
@@ -764,7 +819,7 @@ namespace Dressing
 			}
 			UnlockOutfitCopiesOf(actor, piece.key.armor, lockedCopies);
 			auto*      armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(piece.key.armor);
-			const auto outcome = armor ? PutOn(actor, *armor, true, mayAdd, *equipManager, piece) : Outcome::kRefused;
+			const auto outcome = armor ? PutOn(actor, *armor, true, mayAdd, *equipManager, piece, RuleFor(rules, *armor)) : Outcome::kRefused;
 			if (outcome == Outcome::kNotCarried) {
 				replenished.gone.push_back(piece.key.armor);
 				it = pieces.erase(it);
@@ -781,7 +836,7 @@ namespace Dressing
 		return replenished;
 	}
 
-	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces)
+	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces, const Rules& rules)
 	{
 		auto* equipManager = RE::ActorEquipManager::GetSingleton();
 		if (!equipManager) {
@@ -791,7 +846,7 @@ namespace Dressing
 		for (auto& piece : pieces) {
 			const auto worn = Find(actor, piece.key);
 			// A piece not worn is PutBackOn's; a lock this module did not set is another mod's.
-			if (!worn.extra || !worn.extra->GetWorn() || (IsLocked(*worn.extra) && !piece.locked) || !HasBetterCopy(actor, *worn.armor, *worn.extra)) {
+			if (!worn.extra || !worn.extra->GetWorn() || (IsLocked(*worn.extra) && !piece.locked) || !HasBetterCopy(actor, *worn.armor, *worn.extra, RuleFor(rules, *worn.armor))) {
 				continue;
 			}
 			if (piece.locked) {
@@ -799,7 +854,7 @@ namespace Dressing
 				actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
 			}
 			const auto oldKey = piece.key;
-			if (!SwapForBetter(actor, *worn.armor, worn, true, *equipManager)) {
+			if (!SwapForBetter(actor, *worn.armor, worn, true, *equipManager, RuleFor(rules, *worn.armor))) {
 				const auto old = Find(actor, oldKey);
 				const bool oldWorn = old.extra && old.extra->GetWorn();
 				if (oldWorn && !IsLocked(*old.extra)) {
@@ -859,6 +914,12 @@ namespace Dressing
 		}
 		RefreshPlayerIfHalted(actor);
 		return count;
+	}
+
+	std::optional<StorageRules::Identity> IdentityOf(RE::Actor& actor, const InstanceKey& key)
+	{
+		const auto copy = Find(actor, key);
+		return copy.extra ? std::optional{ Storage::IdentityOf(*copy.armor, copy.extra) } : std::nullopt;
 	}
 
 	std::size_t RemoveOwnCopies(RE::Actor& actor, const std::vector<InstanceKey>& keys)

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 // What makes two stored items the same one, and which item may go into the Wardrobe's storage
 // (docs/wardrobe-storage.md §3). The rules need no game, so the unit tests reach them;
@@ -43,8 +46,9 @@ namespace StorageRules
 		return a_item.enchantment == 0 && SameHealth(a_item.health, 1.0f) && a_item.name.empty();
 	}
 
-	// Whether `a_item` may be stored next to `a_stored`: of the plain items only one of each armor
-	// is kept; an enchanted, tempered or renamed one always may.
+	// Whether `a_item` may be stored next to `a_stored` (the stored items and those on loan): of
+	// the plain items only one of each armor is kept; an enchanted, tempered or renamed one always
+	// may.
 	inline bool MayStore(const Identity& a_item, std::span<const Identity> a_stored)
 	{
 		if (!IsPlain(a_item)) {
@@ -56,5 +60,94 @@ namespace StorageRules
 			}
 		}
 		return true;
+	}
+
+	// --- The order a piece of a Wardrobe outfit is picked by (§8) ---
+
+	// Whether `a_item` is the item `a_designated` names: the same armor, player enchantment and
+	// name. Its tempering is not compared, so an item tempered since stays the designated one.
+	inline bool Designates(const Identity& a_designated, const Identity& a_item)
+	{
+		return a_designated.item == a_item.item && a_designated.enchantment == a_item.enchantment && a_designated.name == a_item.name;
+	}
+
+	// Where an item stands for a piece: the outfit's designated item first, then the more tempered.
+	struct Rank
+	{
+		bool  designated = false;
+		float health = 1.0f;
+	};
+
+	// Whether `a_left` comes before `a_right`. Equal ranks are no reason to change items.
+	inline bool Outranks(const Rank& a_left, const Rank& a_right)
+	{
+		if (a_left.designated != a_right.designated) {
+			return a_left.designated;
+		}
+		return a_left.health > a_right.health && !SameHealth(a_left.health, a_right.health);
+	}
+
+	// The item's rank for a piece whose designated item is `a_designated` (nullptr for none);
+	// nullopt for an item never worn for it: one with a player enchantment the outfit does not
+	// designate. An enchantment of the armor's own record is no player enchantment (Identity).
+	inline std::optional<Rank> RankFor(const Identity& a_item, const Identity* a_designated)
+	{
+		if (a_designated && Designates(*a_designated, a_item)) {
+			return Rank{ true, a_item.health };
+		}
+		if (a_item.enchantment != 0) {
+			return std::nullopt;
+		}
+		return Rank{ false, a_item.health };
+	}
+
+	// Whether a dressing borrows an item ranked `a_stored` from the storage for someone whose best
+	// item for the piece ranks `a_own` (nullopt: they carry none that may be worn): only one that
+	// outranks theirs, and one neither designated nor tempered only with `a_plainToo` (the player;
+	// an NPC wears a copy instead).
+	inline bool ShouldLend(const Rank& a_stored, const std::optional<Rank>& a_own, bool a_plainToo)
+	{
+		if (!a_plainToo && !a_stored.designated && !Outranks(a_stored, Rank{})) {
+			return false;
+		}
+		return !a_own || Outranks(a_stored, *a_own);
+	}
+
+	// How one armor of a dressing is picked: by the order above, with the outfit's designated item
+	// when it has one.
+	struct PieceRule
+	{
+		std::uint32_t           armor = 0;
+		std::optional<Identity> designated;
+	};
+
+	// A piece of library outfit `outfit` that wears the item `item` designates (Designates); the
+	// armor is `item.item`.
+	struct Designation
+	{
+		std::uint32_t outfit = 0;
+		Identity      item;
+	};
+
+	// The designations the first dressing by this order in a save adds (§8): the player-enchanted
+	// items `a_worn` worn then, each for the outfit it is worn for. None for a piece `a_existing`
+	// already designates, and none for a piece two different items of `a_worn` would fit.
+	inline std::vector<Designation> FirstDesignations(std::span<const Designation> a_worn, std::span<const Designation> a_existing)
+	{
+		const auto samePiece = [](const Designation& a_left, const Designation& a_right) {
+			return a_left.outfit == a_right.outfit && a_left.item.item == a_right.item.item;
+		};
+		std::vector<Designation> added;
+		for (const auto& worn : a_worn) {
+			if (worn.item.enchantment == 0 || std::ranges::any_of(a_existing, [&](const Designation& a_old) { return samePiece(a_old, worn); }) ||
+				std::ranges::any_of(added, [&](const Designation& a_new) { return samePiece(a_new, worn); })) {
+				continue;
+			}
+			const bool twoFit = std::ranges::any_of(a_worn, [&](const Designation& a_other) { return samePiece(a_other, worn) && !Designates(a_other.item, worn.item); });
+			if (!twoFit) {
+				added.push_back(worn);
+			}
+		}
+		return added;
 	}
 }

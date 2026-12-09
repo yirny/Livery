@@ -195,6 +195,7 @@ namespace
 		if (auto error = Library::Update(id, name, armors, icon.value_or(outfit->icon), layer.value_or(outfit->layer), keeps, removeMissing)) {
 			return error;
 		}
+		Storage::KeepDesignations(id, armors);  // a piece it no longer holds loses its designated item
 		if (layer && *layer != wasLayer) {
 			GroupMembers::OnOutfitsChanged();  // the groups' rows merge per kind, base or layer
 		}
@@ -473,6 +474,14 @@ namespace
 		}
 		const auto access = Settings::AccessOf(TierOf(actor, log));
 		return access == Settings::NpcAccess::kDisabled ? std::nullopt : std::optional{ access };
+	}
+
+	// Whether the hotkey gives Full management on `actor` now: a dressing of one assigned by hand
+	// borrows from the Wardrobe's storage only then (Assignments::SetMayBorrow).
+	bool HasFullManagement(RE::Actor& actor)
+	{
+		const auto access = AccessFor(actor, false);
+		return access && *access == Settings::NpcAccess::kFull;
 	}
 
 	std::string RefusalText(RE::Actor& actor)
@@ -2327,6 +2336,7 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
+			Storage::KeepDesignations(outfit, {});  // its designated items, of this save; other saves' stay unused
 			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
 			// The outfit is gone from the library already, so a failed write here undoes nothing:
 			// the id left on a group's row gives nothing (GroupMembers).
@@ -4137,6 +4147,7 @@ namespace
 			SceneMods::LoadForms();  // other mods' forms resolve only now; before the sinks that ask it
 			SKSE::GetCrosshairRefEventSource()->AddEventSink(&CrosshairSink::Get());
 			Assignments::RegisterSinks();
+			Assignments::SetMayBorrow(HasFullManagement);
 			GroupMembers::RegisterSinks();
 			Overlay::RegisterMenu();
 			OwnOutfitGuard::Install(RefreshAfterPass);  // not before this: it has to wrap the hook SPID makes at kPostLoad
@@ -4162,6 +4173,9 @@ namespace
 		case SKSE::MessagingInterface::kPostLoadGame:
 			g_ready = true;
 			g_target = {};
+			// Before the tasks this load queued run any dressing, so the worn items it reads are
+			// still those the save left on; a new game has nobody to read.
+			Assignments::DesignateWornOnce();
 			Situations::Start();
 			// A new game has no one to release. In the uninstall mode the groups dress nobody:
 			// their hold stays (GroupMembers starts held, and kPreLoadGame holds).

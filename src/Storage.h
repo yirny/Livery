@@ -6,6 +6,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <span>
 #include <vector>
 
 // The Wardrobe's storage (docs/wardrobe-storage.md): the player's real items, kept in a
@@ -14,14 +16,20 @@
 // (record STOR), so the storage is the save's, not the character's.
 //
 // Livery never deletes, copies or creates a stored item: an item goes in by Store and comes out
-// by Take or ReturnAll, one at a time, each move checked by the counts on both sides.
+// by Take or ReturnAll, one at a time, each move checked by the counts on both sides. A dressing
+// borrows items (Lend), which stay the storage's while they are worn and go back as they come off
+// (Settle) or at a release (ReturnLoans); the loans (record LOAN) and each outfit's designated
+// items (record DSGN) are kept in the co-save.
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store or Take read an actor's items.
+// Store, Take, Lend, Settle or ReturnLoans read an actor's items.
 namespace Storage
 {
 	using Identity = StorageRules::Identity;
+
+	// The values of one item of `a_armor`: `a_extra` its extra list, nullptr for an item with none.
+	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra);
 
 	// One stored item, or one that may be stored.
 	struct Item
@@ -53,12 +61,54 @@ namespace Storage
 	// none is stored or the move did not take.
 	bool Take(const Identity& a_item);
 
-	// Release everyone's part: every stored item goes to the player, and the container, once
-	// empty, is deleted and forgotten. Returns how many items moved.
+	// Release everyone's part, after Assignments::ReleaseEveryone: the items on loan to an actor in
+	// memory come back, then every stored item goes to the player, and the container, once empty
+	// with no item on loan, is deleted and forgotten. Returns how many items reached the player.
 	std::size_t ReturnAll();
 
-	// The co-save record, written and read with Assignments' records (Assignments.cpp's
-	// callbacks). Save writes nothing while there is no container. Load returns whether the
+	// --- Loans (docs/wardrobe-storage.md §8) ---
+
+	// Before a dressing: for each piece of `a_pieces` whose best item in the storage should go to
+	// them (StorageRules::ShouldLend; a plain one only with `a_plainToo`), one such item moves to
+	// them and is recorded as on loan. Nothing while there is no container.
+	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo);
+
+	// After a dressing: each item on loan to them that they carry unworn goes back into the
+	// storage; one they no longer carry (sold, given away) is no longer on loan. A loan whose
+	// return did not take stays, and is tried again at the next dressing.
+	void Settle(RE::Actor& a_actor);
+
+	// At a release: every item on loan to them that they carry, worn or not, goes back into the
+	// storage, and those they no longer carry are no longer on loan. Returns how many went back.
+	// Contract: Livery's locks on them are off (Dressing::Release), or a worn one would stay.
+	std::size_t ReturnLoans(RE::Actor& a_actor);
+
+	// At a death: the items on loan to them stay on the corpse and are no longer on loan.
+	void ForgetLoans(RE::FormID a_actor);
+
+	// Whether one item with these values is on loan to them.
+	bool IsLent(RE::FormID a_actor, const Identity& a_item);
+
+	// --- Designated items (§8) ---
+
+	// The item outfit `a_outfit`'s piece of armor `a_armor` is to wear; nullopt for none.
+	std::optional<Identity> Designated(std::uint32_t a_outfit, RE::FormID a_armor);
+
+	// The library outfit `a_outfit` changed: its designations for armor not in `a_pieces` (its
+	// loaded pieces now) go; with none (the outfit removed), all of them.
+	void KeepDesignations(std::uint32_t a_outfit, std::span<RE::TESObjectARMO* const> a_pieces);
+
+	// Whether this save had its first designations (AddFirstDesignations); a save written before
+	// the order came had not.
+	bool DesignatedOnce();
+
+	// The first dressing by the order in this save: adds StorageRules::FirstDesignations of
+	// `a_worn` and records that it ran, so it never runs again for this save.
+	void AddFirstDesignations(std::span<const StorageRules::Designation> a_worn);
+
+	// The co-save records STOR, LOAN and DSGN, written and read with Assignments' records
+	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only
+	// while an item is on loan, DSGN once the first designations ran. Load returns whether the
 	// record was this module's.
 	void Save(SKSE::SerializationInterface& a_intfc);
 	bool Load(SKSE::SerializationInterface& a_intfc, std::uint32_t a_type, std::uint32_t a_version);

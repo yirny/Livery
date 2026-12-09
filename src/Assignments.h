@@ -27,8 +27,23 @@ namespace Assignments
 	// Contract: call once at kDataLoaded.
 	void RegisterSinks();
 
+	// Whether the hotkey gives Full management on an NPC, asked at each dressing of one assigned
+	// by hand: only then does it borrow items from the Wardrobe's storage
+	// (docs/wardrobe-storage.md §8), as the player always may.
+	// Contract: call once at kDataLoaded, before any dressing; `a_check` runs on the game thread.
+	void SetMayBorrow(bool (*a_check)(RE::Actor&));
+
+	// Before the first dressing by the Wardrobe storage's order in this save, once: the
+	// player-enchanted items Livery has on actors in memory as pieces of a Wardrobe outfit become
+	// that outfit's designated items (Storage::AddFirstDesignations). Nothing once it ran for the
+	// save, or with [Debug] WardrobeStorage off. Every such dressing asks for it first; the load
+	// asks too.
+	// Contract: game thread.
+	void DesignateWornOnce();
+
 	// The uninstall step: ends every assignment, as Unassign does for one actor, Livery's
-	// copies deleted. Actors not in memory keep their locks and copies. Shows a HUD message.
+	// copies deleted, the items the Wardrobe's storage lent them returned to it. Actors not in
+	// memory keep their locks and copies. Shows a HUD message.
 	// Contract: game thread; a save is loaded and no preview is on (the capture window is closed).
 	void ReleaseEveryone();
 

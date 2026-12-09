@@ -51,3 +51,69 @@ TEST_CASE("StorageRules: one plain item of each armor is stored, the others with
 	CHECK(StorageRules::MayStore({ .item = kCuirass, .enchantment = kEnchantment }, stored));
 	CHECK(StorageRules::MayStore({ .item = kCuirass }, {}));
 }
+
+TEST_CASE("StorageRules: the designated item is known by its armor, enchantment and name, tempered or not", "[storage-rules]")
+{
+	const Identity designated{ .item = kCuirass, .enchantment = kEnchantment, .name = "Dawn" };
+	CHECK(StorageRules::Designates(designated, { .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f, .name = "Dawn" }));
+	CHECK_FALSE(StorageRules::Designates(designated, { .item = kCuirass, .enchantment = kEnchantment }));
+	CHECK_FALSE(StorageRules::Designates(designated, { .item = kCuirass, .enchantment = kEnchantment + 1, .name = "Dawn" }));
+	CHECK_FALSE(StorageRules::Designates(designated, { .item = kBoots, .enchantment = kEnchantment, .name = "Dawn" }));
+}
+
+TEST_CASE("StorageRules: a piece wears its designated item, then the most tempered, never another enchanted one", "[storage-rules]")
+{
+	const Identity designated{ .item = kCuirass, .enchantment = kEnchantment };
+	const auto     ranked = StorageRules::RankFor({ .item = kCuirass, .enchantment = kEnchantment, .health = 1.0f }, &designated);
+	const auto     tempered = StorageRules::RankFor({ .item = kCuirass, .health = 1.5f }, &designated);
+	const auto     plain = StorageRules::RankFor({ .item = kCuirass }, &designated);
+	REQUIRE(ranked);
+	REQUIRE(tempered);
+	REQUIRE(plain);
+	CHECK(StorageRules::Outranks(*ranked, *tempered));
+	CHECK(StorageRules::Outranks(*tempered, *plain));
+	CHECK_FALSE(StorageRules::Outranks(*plain, *plain));
+	CHECK_FALSE(StorageRules::RankFor({ .item = kCuirass, .enchantment = kEnchantment + 1, .health = 2.0f }, &designated));
+	CHECK_FALSE(StorageRules::RankFor({ .item = kCuirass, .enchantment = kEnchantment }, nullptr));
+	CHECK(StorageRules::RankFor({ .item = kCuirass, .name = "Renamed" }, nullptr));
+}
+
+TEST_CASE("StorageRules: equal tempering is no reason to change items", "[storage-rules]")
+{
+	CHECK_FALSE(StorageRules::Outranks({ false, 1.2f }, { false, 1.1f + 0.1f }));
+	CHECK(StorageRules::Outranks({ false, 1.3f }, { false, 1.2f }));
+	CHECK(StorageRules::Outranks({ true, 1.0f }, { false, 2.0f }));
+}
+
+TEST_CASE("StorageRules: the storage lends an item only when it outranks theirs, a plain one only to the player", "[storage-rules]")
+{
+	using StorageRules::Rank;
+	CHECK(StorageRules::ShouldLend(Rank{ true, 1.0f }, std::nullopt, false));
+	CHECK(StorageRules::ShouldLend(Rank{ true, 1.0f }, Rank{ false, 1.5f }, false));
+	CHECK_FALSE(StorageRules::ShouldLend(Rank{ true, 1.0f }, Rank{ true, 1.0f }, true));
+	CHECK(StorageRules::ShouldLend(Rank{ false, 1.2f }, Rank{ false, 1.0f }, false));
+	CHECK_FALSE(StorageRules::ShouldLend(Rank{ false, 1.2f }, Rank{ false, 1.2f }, false));
+	CHECK_FALSE(StorageRules::ShouldLend(Rank{ false, 1.0f }, std::nullopt, false));
+	CHECK(StorageRules::ShouldLend(Rank{ false, 1.0f }, std::nullopt, true));
+	CHECK_FALSE(StorageRules::ShouldLend(Rank{ false, 1.0f }, Rank{ false, 1.0f }, true));
+}
+
+TEST_CASE("StorageRules: the first designations take each worn enchanted item, none where two fit one piece", "[storage-rules]")
+{
+	using StorageRules::Designation;
+	constexpr std::uint32_t        kOutfit = 7;
+	constexpr std::uint32_t        kOther = 8;
+	const std::vector<Designation> worn{
+		{ kOutfit, { .item = kCuirass, .enchantment = kEnchantment, .health = 1.2f } },
+		{ kOutfit, { .item = kCuirass, .enchantment = kEnchantment, .health = 1.4f } },  // the same item, tempered otherwise
+		{ kOutfit, { .item = kBoots, .enchantment = kEnchantment } },
+		{ kOutfit, { .item = kBoots, .enchantment = kEnchantment + 1 } },  // two items fit the boots
+		{ kOther, { .item = kBoots, .enchantment = kEnchantment } },
+		{ kOther, { .item = kCuirass, .health = 1.5f } },  // no player enchantment
+	};
+	const std::vector<Designation> existing{ { kOther, { .item = kBoots, .enchantment = kEnchantment + 2 } } };
+	const auto                     added = StorageRules::FirstDesignations(worn, existing);
+	REQUIRE(added.size() == 1);
+	CHECK(added[0].outfit == kOutfit);
+	CHECK(added[0].item.item == kCuirass);
+}

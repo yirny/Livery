@@ -34,3 +34,19 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - In an NPC's window the Dress page's Player's Inventory group does not follow a Store or Take
   until the window opens again.
 - A move reloads the Dress page's listing of the actor's items, as a dressing does.
+
+## Stage 2 limits
+
+- No item can be designated after a save's first designations until stage 3 (Save and Update):
+  a player-enchanted item made later is never worn for an outfit.
+- The Live Preview picks copies by the order of docs/design.md §2: it can show a player-enchanted
+  item the dressing will not wear, and never shows a stored item a dressing would borrow.
+- A loaned item the player takes off by hand goes back only at their next dressing or release; no
+  equip event is watched.
+- A loaned item tempered or renamed while on loan no longer answers its loan: the loan ends at the
+  next dressing and the item stays with them.
+- The Dress page's move of the player's items to an NPC can move a loaned one: the loan ends at
+  the player's next dressing and the item is the NPC's own.
+- An NPC's own player-enchanted item that a dressing takes off for a plain one is not put back on
+  at their release (it counts as replaced by a copy of its armor).
+- Manage Stored Items and its count show no item on loan until stage 4.
