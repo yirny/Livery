@@ -55,6 +55,9 @@ makes that sort the one every page's list starts in when the window opens, writt
 - One category group, Situation: the captured actor's rows (`SITUATIONS (#{Name})`) that
   hold the outfit (Default and the situations), from `Request::assigned`. Never stored in
   the library.
+- With one or more categories of the Wardrobe (`Request::folders`), the rows go under a heading
+  per category, `Uncategorized` last; each list keeps its own closed headings
+  (docs/outfit-categories.md §2, `OutfitBrowser::State::sections`, `collapsed`).
 - Each row: the outfit's icon and name, one line high. A layer's icon (design.md §7 Layers)
   carries a badge, two stacked diamonds (light blue over dark blue, outlined near black) 0.6
   of the icon's side wide on its lower right corner (`Theme::RowIcon::badge`, `RowIconOf`,

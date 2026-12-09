@@ -190,17 +190,52 @@ namespace CaptureWindow::Internal
 	// --- Outfit lists ---------------------------------------------------------
 
 	// Height of the outfit list with every library outfit in view, and `a_extraRows` rows more,
-	// capped as ListHeight caps it with the count line below it kept in view too, so narrowing
-	// the list does not move the buttons.
+	// with every category's heading and Uncategorized's while there is any category, capped as
+	// ListHeight caps it with the count line below it kept in view too, so narrowing the list or
+	// closing a heading does not move the buttons.
 	// Contract: called with the list's row spacing pushed.
 	float OutfitListHeight(const State& a_state, std::size_t a_extraRows)
 	{
 		Theme::PushSmallFont();
 		const float countLine = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
+		const auto& folders = a_state.request.folders;
 		const float rowHeight = Theme::OutfitRowHeight();
-		const float rows = static_cast<float>(a_state.request.existingOutfits.size() + a_extraRows) * rowHeight;
+		const float headings = folders.empty() ? 0.0f : static_cast<float>(folders.size() + 1) * Theme::SituationHeadingHeight();
+		const float rows = static_cast<float>(a_state.request.existingOutfits.size() + a_extraRows) * rowHeight + headings;
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
+	}
+
+	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
+	// Uncategorized's name alone; Edit at its right end with `a_editFolder`, but on Uncategorized.
+	// A click elsewhere on it opens or closes it, but while the search narrows the list (Toggle).
+	// Returns whether it is open.
+	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, std::uint32_t* a_editFolder)
+	{
+		const auto& folders = a_state.request.folders;
+		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
+		const bool  uncategorized = found == folders.end();
+		const auto  icon = uncategorized ? Theme::RowIcon{} : RowIconOf(found->icon, false);
+		const bool  open = OutfitBrowser::IsOpen(a_browser, a_folder);
+		ImGui::PushID(static_cast<int>(a_folder));
+		const auto click = Theme::SituationHeading(uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str(),
+			{ .open = open, .icon = Theme::HeadingIcon::kNone, .rowIcon = uncategorized ? nullptr : &icon, .edit = a_editFolder && !uncategorized });
+		ImGui::PopID();
+		if (click == Theme::HeadingClick::kEdit && a_editFolder) {
+			*a_editFolder = a_folder;
+		} else if ((click == Theme::HeadingClick::kSelect || click == Theme::HeadingClick::kFold) && OutfitBrowser::Toggle(a_browser, a_folder)) {
+			QueueMenuSound(kFocusSound);
+			RememberCollapsed(a_state);
+		}
+		return open;
+	}
+
+	void RememberCollapsed(const State& a_state)
+	{
+		Settings::SetCollapsedCategories(Settings::OutfitList::kWardrobe, a_state.manageBrowser.collapsed);
+		Settings::SetCollapsedCategories(Settings::OutfitList::kSituations, a_state.situationBrowser.collapsed);
+		Settings::SetCollapsedCategories(Settings::OutfitList::kLoad, a_state.loadBrowser.collapsed);
+		Settings::SetCollapsedCategories(Settings::OutfitList::kUpdate, a_state.updateBrowser.collapsed);
 	}
 
 	// How many of an outfit's items the player has while dressing from their inventory only.
@@ -316,9 +351,11 @@ namespace CaptureWindow::Internal
 	// and drags a copy of its outfit, and a chevron (OutfitChevron) that `a_chevronClicked`
 	// reports, and Nothing comes first, whatever the search and the sort, a row that drags as an
 	// outfit does but has no details to show, its chevron's room empty. The count line counts the
-	// library's outfits alone.
+	// library's outfits alone. With request.folders, the rows go under their category's heading
+	// (DrawFolderHeading), Uncategorized last, a closed one's hidden, the stripes starting again
+	// under each heading.
 	// Names are shown as they are (Theme::SelectRow).
-	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, int* a_chevronClicked)
+	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, int* a_chevronClicked, std::uint32_t* a_editFolder)
 	{
 		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order
 
@@ -346,6 +383,27 @@ namespace CaptureWindow::Internal
 		if (a_chevronClicked) {
 			*a_chevronClicked = -1;
 		}
+		if (a_editFolder) {
+			*a_editFolder = 0;
+		}
+		// Row `a_index` of request.existingOutfits, striped with `a_striped`.
+		const auto drawRow = [&](int a_index, bool a_striped) {
+			ImGui::PushID(a_index);
+			const bool selected = a_selected == a_index;
+			const auto chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
+			bool       chevronClicked = false;
+			if (DrawOutfitRow(a_state, a_browser, a_index, selected, a_striped, grip, true, nullptr, chevron, &chevronClicked)) {
+				clicked = a_index;
+			}
+			if (chevronClicked && a_chevronClicked) {
+				*a_chevronClicked = a_index;
+			}
+			if (a_draggable) {
+				const auto& outfit = OutfitAt(a_state, a_index);
+				OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), grip, &outfit.icon, outfit.layer);
+			}
+			ImGui::PopID();
+		};
 		if (Theme::BeginList("outfits", listHeight)) {
 			if (a_draggable) {
 				const auto& nothing = NothingOutfit();
@@ -354,26 +412,22 @@ namespace CaptureWindow::Internal
 				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, nullptr);
 				ImGui::PopID();
 			}
-			if (visible.empty()) {
+			if (visible.empty() && a_browser.sections.empty()) {
 				Theme::HintRow(Strings::Get(Text::kNoOutfitMatches));
 			}
-			for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
-				const int index = visible[drawn];
-				ImGui::PushID(index);
-				const bool selected = a_selected == index;
-				const auto chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
-				bool       chevronClicked = false;
-				if (DrawOutfitRow(a_state, a_browser, index, selected, (first + drawn) % 2 == 1, grip, true, nullptr, chevron, &chevronClicked)) {
-					clicked = index;
+			if (a_browser.sections.empty()) {
+				for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
+					drawRow(visible[drawn], (first + drawn) % 2 == 1);
 				}
-				if (chevronClicked && a_chevronClicked) {
-					*a_chevronClicked = index;
-				}
-				if (a_draggable) {
-					const auto& outfit = OutfitAt(a_state, index);
-					OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), grip, &outfit.icon, outfit.layer);
-				}
+			}
+			// The headings in an ID scope of their own: their ids would meet the rows' indices.
+			for (const auto& section : a_browser.sections) {
+				ImGui::PushID("folders");
+				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, a_editFolder);
 				ImGui::PopID();
+				for (std::size_t drawn = 0; open && drawn < section.count; ++drawn) {
+					drawRow(visible[section.begin + drawn], drawn % 2 == 1);
+				}
 			}
 		}
 		ImGui::PopStyleVar();
@@ -1104,6 +1158,324 @@ namespace CaptureWindow::Internal
 		return ReasonIf(Trimmed(a_state.manage.name.data()).empty(), kNeedName);
 	}
 
+	// --- Wardrobe categories (docs/outfit-categories.md §6) ----------------------
+
+	constexpr const char* kNewFolderPopup = "New category";
+	constexpr const char* kRemoveFolderPopup = "Remove category?";
+
+	// Category `a_folder` as the request has it; nullptr for none (0) or one gone.
+	const CaptureWindow::FolderInfo* FolderOf(const State& a_state, std::uint32_t a_folder)
+	{
+		const auto& folders = a_state.request.folders;
+		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
+		return a_folder != 0 && found != folders.end() ? &*found : nullptr;
+	}
+
+	// Why the trimmed name `a_name` cannot be category `a_self`'s (0 for a new one), or empty:
+	// another category has it (ASCII case ignored), or it is None or Uncategorized as shown, as
+	// Library refuses it. Empty for an empty name, which the field's hint asks for.
+	std::string FolderNameProblem(const State& a_state, std::string_view a_name, std::uint32_t a_self)
+	{
+		if (a_name.empty()) {
+			return {};
+		}
+		for (const auto& folder : a_state.request.folders) {
+			if (folder.id != a_self && ExampleMod::CaseInsensitiveEqual(folder.name, a_name)) {
+				return Strings::Format(Text::kCategoryNameTaken, a_name);
+			}
+		}
+		for (const auto reserved : { Text::kCategoryNone, Text::kUncategorized }) {
+			if (ExampleMod::CaseInsensitiveEqual(Strings::Get(reserved), a_name)) {
+				return Strings::Format(Text::kCategoryNameReserved, a_name);
+			}
+		}
+		return {};
+	}
+
+	// Whether the category editor's name can be kept: not empty, and no FolderNameProblem.
+	bool FolderNameKeeps(const State& a_state)
+	{
+		const auto name = Trimmed(a_state.folderForm.name.data());
+		return !name.empty() && FolderNameProblem(a_state, name, a_state.folderForm.folder).empty();
+	}
+
+	void SetFolderName(State& a_state, const std::string& a_name)
+	{
+		auto& name = a_state.folderForm.name;
+		name.fill('\0');
+		std::strncpy(name.data(), a_name.c_str(), kNameCapacity - 1);
+	}
+
+	void FillFolderForm(State& a_state, std::uint32_t a_folder)
+	{
+		auto&       form = a_state.folderForm;
+		const auto* folder = FolderOf(a_state, a_folder);
+		form.folder = folder ? a_folder : 0;
+		SetFolderName(a_state, folder ? folder->name : std::string{});
+		form.icon = folder ? folder->icon : OutfitIcons::Icon{};
+	}
+
+	void RefreshFolderForm(State& a_state, const std::vector<CaptureWindow::FolderInfo>& a_before)
+	{
+		const auto  folder = a_state.folderForm.folder;
+		const auto* now = FolderOf(a_state, folder);
+		const auto  before = std::ranges::find(a_before, folder, &CaptureWindow::FolderInfo::id);
+		if (!now || before == a_before.end() || before->name != now->name || before->icon != now->icon) {
+			FillFolderForm(a_state, folder);
+		}
+	}
+
+	// A name typed that cannot be kept (empty, another category's, None or Uncategorized) gives
+	// way to the category's own, with no message: as the editor is left.
+	void SettleFolderName(State& a_state)
+	{
+		if (const auto* folder = FolderOf(a_state, a_state.folderForm.folder); folder && !FolderNameKeeps(a_state)) {
+			SetFolderName(a_state, folder->name);
+		}
+	}
+
+	// What the editor has to save: the name as typed, or the category's own while that cannot be
+	// kept, and the icon; nullopt when neither changed or no category is edited.
+	std::optional<CaptureWindow::FolderEdit> FolderEditOf(const State& a_state)
+	{
+		const auto& form = a_state.folderForm;
+		const auto* folder = FolderOf(a_state, form.folder);
+		if (!folder) {
+			return std::nullopt;
+		}
+		auto name = FolderNameKeeps(a_state) ? Trimmed(form.name.data()) : folder->name;
+		if (name == folder->name && form.icon == folder->icon) {
+			return std::nullopt;
+		}
+		return CaptureWindow::FolderEdit{ .folder = form.folder, .name = std::move(name), .icon = form.icon };
+	}
+
+	// Contract: the handler writes outfits.json first and changes nothing on a refused or failed
+	// write (CLAUDE.md §2.1).
+	bool SaveFolderEdits(State& a_state)
+	{
+		if (!a_state.request.onFolderUpdate) {
+			return false;
+		}
+		SettleFolderName(a_state);
+		auto edit = FolderEditOf(a_state);
+		if (!edit) {
+			return false;
+		}
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.autosaveAt = 0.0;
+		a_state.quietSave = true;
+		auto onUpdate = a_state.request.onFolderUpdate;
+		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(*edit)] { onUpdate(edit); });
+		return true;
+	}
+
+	// Leaves the category editor, its edits saved first; the right column shows an outfit's form
+	// again.
+	void CloseFolderEditor(State& a_state)
+	{
+		if (a_state.folderForm.folder == 0) {
+			return;
+		}
+		SaveFolderEdits(a_state);
+		a_state.autosaveAt = 0.0;
+		FillFolderForm(a_state, 0);
+	}
+
+	// Opens the category editor on `a_folder`, the one open before saved and left first.
+	// Contract: no outfit is selected: its edits were saved or given up first.
+	void OpenFolderEditor(State& a_state, std::uint32_t a_folder)
+	{
+		if (a_state.folderForm.folder == a_folder) {
+			return;
+		}
+		CloseFolderEditor(a_state);
+		FillFolderForm(a_state, a_folder);
+	}
+
+	// Each hands its write to the Request's handler; until the handler ends with SetOutfits or
+	// SetError the page is greyed.
+	// Contract: the handlers write outfits.json first and change nothing on a refused or failed
+	// write (CLAUDE.md §2.1).
+	void RequestOutfitFolder(State& a_state, std::uint32_t a_folder)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		auto onFolder = a_state.request.onOutfitFolder;
+		SKSE::GetTaskInterface()->AddTask([onFolder, outfit = ManagedOutfitId(a_state), a_folder] { onFolder(outfit, a_folder); });
+	}
+
+	void RequestFolderCreate(State& a_state)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		auto onCreate = a_state.request.onFolderCreate;
+		SKSE::GetTaskInterface()->AddTask(
+			[onCreate, name = Trimmed(a_state.folderForm.newName.data()), outfit = ManagedOutfitId(a_state)] { onCreate(name, outfit); });
+	}
+
+	void RequestFolderRemove(State& a_state)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.autosaveAt = 0.0;  // its edits go with it
+		auto onRemove = a_state.request.onFolderRemove;
+		SKSE::GetTaskInterface()->AddTask([onRemove, folder = a_state.folderForm.folder] { onRemove(folder); });
+	}
+
+	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder)
+	{
+		auto kept = a_state.manage;
+		FillManageForm(a_state, a_index);
+		if (a_keepEdits && a_index >= 0 && kept.outfit >= 0) {
+			kept.outfit = a_index;
+			a_state.manage = std::move(kept);
+			a_state.manageApplyTip = ApplyTooltip(a_state);
+		}
+		if (a_showFolder && a_index >= 0 && OutfitBrowser::OpenFolder(a_state.manageBrowser, OutfitAt(a_state, a_index).folder)) {
+			RememberCollapsed(a_state);
+		}
+	}
+
+	// The Category field under the selected outfit's name: a dropdown of None, the categories in
+	// their order, then New Category...; a choice writes at once (RequestOutfitFolder), which is
+	// no unsaved edit. Returns true when New Category... was chosen.
+	bool DrawCategoryField(State& a_state)
+	{
+		const auto& request = a_state.request;
+		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
+		const auto* current = FolderOf(a_state, outfit.folder);
+		const auto  currentId = current ? current->id : 0;
+		Theme::LabelText(Strings::Get(Text::kCategoryLabel));
+		const Theme::FieldStyle style{};
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		ImGui::BeginDisabled(!request.onOutfitFolder);
+		const bool open = Theme::BeginCombo("##category", ImGuiComboFlags_HeightLarge, style);
+		bool       newFolder = false;
+		if (open) {
+			const auto offer = [&](const char* a_label, std::uint32_t a_folder, int a_id) {
+				bool chosen = a_folder == currentId;
+				ImGui::PushID(a_id);
+				if (Theme::DropdownRow(a_label, &chosen, false)) {
+					QueueMenuSound(kFocusSound);
+					ImGui::CloseCurrentPopup();
+					if (a_folder != currentId) {
+						RequestOutfitFolder(a_state, a_folder);
+					}
+				}
+				ImGui::PopID();
+			};
+			offer(Strings::Get(Text::kCategoryNone), 0, -1);
+			for (std::size_t i = 0; i < request.folders.size(); ++i) {
+				offer(request.folders[i].name.c_str(), request.folders[i].id, static_cast<int>(i));
+			}
+			bool chosen = false;
+			ImGui::PushID(-2);
+			ImGui::BeginDisabled(!request.onFolderCreate);
+			if (Theme::DropdownRow(Strings::Get(Text::kNewCategory), &chosen, false)) {
+				ImGui::CloseCurrentPopup();
+				newFolder = true;
+			}
+			ImGui::EndDisabled();
+			ImGui::PopID();
+		}
+		Theme::EndCombo(open, current ? current->name.c_str() : Strings::Get(Text::kCategoryNone), style);
+		ImGui::EndDisabled();
+		return newFolder;
+	}
+
+	// New category: the name, then Create (Enter with a name no category has) / Cancel (Escape).
+	// Returns true on Create; the name is FolderForm::newName. Closes with no outfit selected,
+	// which the new category is for.
+	bool DrawNewFolderPopup(State& a_state)
+	{
+		if (!BeginModal(kNewFolderPopup)) {
+			return false;
+		}
+		if (a_state.manage.outfit < 0) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return false;
+		}
+		auto& name = a_state.folderForm.newName;
+		ImGui::TextUnformatted(Strings::Get(Text::kNameNewCategory));
+		const auto problem = FolderNameProblem(a_state, Trimmed(name.data()), 0);
+		const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kCategoryNameHint), false, problem);
+		BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
+		const bool  typed = !Trimmed(name.data()).empty();
+		const char* reason = problem.empty() ? nullptr : problem.c_str();
+		const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (create || cancel) {
+			QueueMenuSound(create ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return create;
+	}
+
+	// `Remove Guards?` (the name after its icon), `Its outfits become uncategorized.`; Remove /
+	// Cancel (Escape). Returns true on Remove.
+	bool DrawRemoveFolderPopup(const State& a_state)
+	{
+		if (!BeginModal(kRemoveFolderPopup)) {
+			return false;
+		}
+		const auto* folder = FolderOf(a_state, a_state.folderForm.folder);
+		if (!folder) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return false;
+		}
+		RunLine(Text::kRemoveCategoryQuestion, { OutfitRun(folder->name, folder->icon, false) });
+		ImGui::TextUnformatted(Strings::Get(Text::kCategoryOutfitsUncategorized));
+		BeginButtonRow({ Strings::Get(Text::kRemove), Strings::Get(Text::kCancel) });
+		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (remove || cancel) {
+			QueueMenuSound(remove ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return remove;
+	}
+
+	// What the category editor's frame left for the page.
+	struct FolderEditorResult
+	{
+		bool changed = false;    // its name or icon was edited: a save is due (ScheduleAutosave)
+		bool holdsSave = false;  // the name is being typed, or cannot be kept: no save now
+		bool icon = false;       // the icon field was clicked (Choose icon)
+		bool remove = false;     // Remove was clicked
+	};
+
+	// The page's right column while a category is edited: its icon (Choose icon) and name, red with
+	// the reason under it while the name cannot be kept, then its count line with Remove at its
+	// right end.
+	FolderEditorResult DrawFolderEditor(State& a_state)
+	{
+		FolderEditorResult result;
+		auto&              form = a_state.folderForm;
+		const auto         before = form.name;
+		const auto         problem = FolderNameProblem(a_state, Trimmed(form.name.data()), form.folder);
+		DrawNameField(a_state, form.name, &form.icon, &result.icon, Strings::Get(Text::kCategoryNameHint), false, problem, nullptr);
+		// With no problem shown, the field is the last item.
+		result.holdsSave = !FolderNameKeeps(a_state) || (problem.empty() && ImGui::IsItemActive());
+		result.changed = form.name != before;
+		Theme::AfterFieldGap();
+		const auto count = std::ranges::count(a_state.request.existingOutfits, form.folder, &CaptureWindow::ExistingOutfit::folder);
+		Theme::CountText(Strings::Format(Text::kCategoryOutfitsCount, count).c_str(), false);
+		ImGui::BeginDisabled(!a_state.request.onFolderRemove);
+		result.remove = Theme::LabelLink(Strings::Get(Text::kRemove));
+		ImGui::EndDisabled();
+		return result;
+	}
+
 	enum class ManageFormClick
 	{
 		kNone,
@@ -1111,10 +1483,12 @@ namespace CaptureWindow::Internal
 		kEdit,
 		kSave,
 		kDuplicate,
-		kRemove
+		kRemove,
+		kNewFolder  // the Category field's New Category...
 	};
 
-	// Right column: the selected outfit's icon and name as edited, then its pieces as
+	// Right column: the selected outfit's icon and name as edited, its Category field
+	// (DrawCategoryField), then its pieces as
 	// edited over a count line ending in Edit, ticked as Apply would dress the actor in them
 	// (a tick puts the preview right), then Save centred, which needs Request::onManageUpdate
 	// (SaveReason), Duplicate at its line's left end and Remove at its right end, links as
@@ -1130,6 +1504,8 @@ namespace CaptureWindow::Internal
 		}
 		bool icon = false;
 		DrawNameField(a_state, form.name, &form.icon, &icon, Strings::Get(Text::kOutfitName), form.layer, form.nameProblem);
+		Theme::AfterFieldGap();
+		const bool newFolder = DrawCategoryField(a_state);
 		Theme::AfterFieldGap();
 		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
 		// it is ticked, so its tooltip follows.
@@ -1188,6 +1564,9 @@ namespace CaptureWindow::Internal
 		}
 		if (remove) {
 			return ManageFormClick::kRemove;
+		}
+		if (newFolder) {
+			return ManageFormClick::kNewFolder;
 		}
 		return edit ? ManageFormClick::kEdit : ManageFormClick::kNone;
 	}
@@ -1994,8 +2373,21 @@ namespace CaptureWindow::Internal
 	// about them first (Missing items), whose Back calls off the alert's leave too.
 	void DrawManagePopups(State& a_state)
 	{
-		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0)) {
-			a_state.manage.icon = *icon;
+		// Choose icon is the category editor's while it shows, an edit it saves as any other.
+		const bool editingFolder = a_state.folderForm.folder != 0;
+		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0 || editingFolder)) {
+			if (editingFolder) {
+				a_state.folderForm.icon = *icon;
+				ScheduleAutosave(a_state);
+			} else {
+				a_state.manage.icon = *icon;
+			}
+		}
+		if (DrawNewFolderPopup(a_state)) {
+			RequestFolderCreate(a_state);
+		}
+		if (DrawRemoveFolderPopup(a_state)) {
+			RequestFolderRemove(a_state);
 		}
 		switch (DrawMissingItemsPopup(a_state, a_state.manage.outfit)) {
 		case MissingChoice::kGoOn:
@@ -2027,8 +2419,19 @@ namespace CaptureWindow::Internal
 		if (DrawRemovePopup(a_state)) {
 			RequestManageRemove(a_state);
 		}
-		if (DrawUnsavedPopup(a_state, kDiscardPopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing)) == UnsavedChoice::kFirst) {
+		// A heading's Edit waits for it too: the edits given up, the category editor opens.
+		switch (DrawUnsavedPopup(a_state, kDiscardPopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing))) {
+		case UnsavedChoice::kFirst:
 			SelectManaged(a_state, a_state.discardFor);
+			if (const auto folder = std::exchange(a_state.folderForm.editAfterDiscard, 0)) {
+				OpenFolderEditor(a_state, folder);
+			}
+			break;
+		case UnsavedChoice::kSecond:
+			a_state.folderForm.editAfterDiscard = 0;
+			break;
+		case UnsavedChoice::kNone:
+			break;
 		}
 		if (DrawUnsavedPopup(a_state, kDiscardDuplicatePopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing)) == UnsavedChoice::kFirst) {
 			SelectManaged(a_state, a_state.manage.outfit);  // the edits given up: the outfit as saved
@@ -2051,10 +2454,51 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// A heading's Edit opens the category editor in the right column, the selected outfit let go
+	// first (asking first while it has unsaved edits); its edits are saved shortly after the last
+	// one (never while the name is typed or cannot be kept) and as it is left: an outfit selected,
+	// another Edit, the page left.
+	void TakeFolderClicks(State& a_state, std::uint32_t a_editFolder, const FolderEditorResult& a_editor, ManageFormClick a_formClick)
+	{
+		if (a_editFolder != 0) {
+			QueueMenuSound(kOkSound);
+			if (HasManageEdits(a_state)) {
+				a_state.discardFor = -1;
+				a_state.folderForm.editAfterDiscard = a_editFolder;
+				ImGui::OpenPopup(kDiscardPopup);
+			} else {
+				if (a_state.manage.outfit >= 0) {
+					SelectManaged(a_state, -1);
+				}
+				OpenFolderEditor(a_state, a_editFolder);
+			}
+		}
+		if (a_editor.changed) {
+			ScheduleAutosave(a_state);
+		}
+		if (a_editor.icon) {
+			QueueMenuSound(kOkSound);
+			a_state.iconPicker = { .pick = a_state.folderForm.icon };
+			ImGui::OpenPopup(kIconPopup);
+		}
+		if (a_editor.remove) {
+			QueueMenuSound(kOkSound);
+			ImGui::OpenPopup(kRemoveFolderPopup);
+		}
+		if (a_formClick == ManageFormClick::kNewFolder) {
+			QueueMenuSound(kOkSound);
+			a_state.folderForm.newName.fill('\0');
+			a_state.error.clear();
+			a_state.focusNameField = true;
+			ImGui::OpenPopup(kNewFolderPopup);
+		}
+	}
+
 	// Selecting an outfit starts its edits and shows it on the preview; a second click on
 	// it deselects it. Either asks first while the selected one has unsaved edits. Apply first
 	// lists the ticked items the player does not carry (DrawNotCarriedPopup), then asks when it
-	// has anything to say (ApplyNeedsConfirm), else dresses at once.
+	// has anything to say (ApplyNeedsConfirm), else dresses at once. A category's Edit shows its
+	// editor in place of the outfit's form (TakeFolderClicks).
 	void DrawManagePage(State& a_state)
 	{
 		if (std::exchange(a_state.openLeave, false)) {
@@ -2063,17 +2507,23 @@ namespace CaptureWindow::Internal
 		auto& form = a_state.manage;
 		form.nameProblem = form.outfit >= 0 ? OutfitNameProblem(a_state, form.name, form.outfit) : std::string{};
 		form.itemProblem = NpcOnlyProblem(a_state, form.pieces);
-		ImGui::BeginDisabled(a_state.status != Status::kEditing);
-		BrowserControls controls;
-		int             clicked = -1;
-		auto            formClick = ManageFormClick::kNone;
+		BeginPageDisabled(a_state);
+		BrowserControls    controls;
+		int                clicked = -1;
+		std::uint32_t      editFolder = 0;
+		auto               formClick = ManageFormClick::kNone;
+		FolderEditorResult folderEditor;
 		if (BeginColumns("manage")) {
 			NextColumn();
 			controls = DrawBrowserControls(a_state, a_state.manageBrowser);
-			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit);
+			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, nullptr, &editFolder);
 			NextColumn();
 			ResetCellBaseline();
-			formClick = DrawManageForm(a_state);
+			if (a_state.folderForm.folder != 0) {
+				folderEditor = DrawFolderEditor(a_state);
+			} else {
+				formClick = DrawManageForm(a_state);
+			}
 			EndColumns();
 		}
 		if (!a_state.error.empty()) {
@@ -2081,17 +2531,20 @@ namespace CaptureWindow::Internal
 		}
 		const auto action = DrawManageButtons(a_state, controls.escapeTaken);
 		EndButtonRow();
-		ImGui::EndDisabled();
+		EndPageDisabled();
 
 		if (clicked >= 0) {
 			const int target = clicked == a_state.manage.outfit ? -1 : clicked;
 			if (HasManageEdits(a_state)) {
 				a_state.discardFor = target;
+				a_state.folderForm.editAfterDiscard = 0;
 				ImGui::OpenPopup(kDiscardPopup);
 			} else {
+				CloseFolderEditor(a_state);
 				SelectManaged(a_state, target);
 			}
 		}
+		TakeFolderClicks(a_state, editFolder, folderEditor, formClick);
 		if (formClick == ManageFormClick::kEdit) {
 			QueueMenuSound(kOkSound);
 			OpenEditPage(a_state);
@@ -2127,6 +2580,9 @@ namespace CaptureWindow::Internal
 			RequestLeave(a_state, { .exit = true });
 		}
 		DrawManagePopups(a_state);
+		if (a_state.page == Page::kManage && a_state.folderForm.folder != 0 && !folderEditor.holdsSave && TakeAutosaveDue(a_state)) {
+			SaveFolderEdits(a_state);
+		}
 	}
 
 	// --- Edit page ------------------------------------------------------------

@@ -1,10 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "OutfitBrowser.h"
@@ -295,6 +297,115 @@ TEST_CASE("Rebuild keeps the search and sort for changed outfits and rows", "[br
 	CHECK(state.categories[4].empty());  // Scout
 	// "s" matches Steel Set, Scout and Town Dress, by name descending.
 	CHECK(VisibleNames(state, request) == std::vector<std::string>{ "Town Dress", "Steel Set", "Scout" });
+}
+
+namespace
+{
+	// MakeRequest with two categories, Guards over Travel: Guard Uniform and Scout in Guards, Town
+	// Dress in Travel, iron set and Bare in none.
+	CaptureWindow::Request MakeFolderRequest()
+	{
+		auto request = MakeRequest();
+		request.folders = { { .id = 7, .name = "Guards" }, { .id = 3, .name = "Travel" } };
+		request.existingOutfits[1].folder = 7;
+		request.existingOutfits[4].folder = 7;
+		request.existingOutfits[2].folder = 3;
+		return request;
+	}
+
+	// Each section's category id and its outfits' names, in order.
+	std::vector<std::pair<std::uint32_t, std::vector<std::string>>> Sections(const OutfitBrowser::State& state, const CaptureWindow::Request& request)
+	{
+		std::vector<std::pair<std::uint32_t, std::vector<std::string>>> sections;
+		const auto                                                      names = VisibleNames(state, request);
+		for (const auto& section : state.sections) {
+			sections.push_back({ section.folder, std::vector<std::string>(names.begin() + static_cast<std::ptrdiff_t>(section.begin),
+													 names.begin() + static_cast<std::ptrdiff_t>(section.begin + section.count)) });
+		}
+		return sections;
+	}
+}
+
+TEST_CASE("With no category the list has no headings", "[browser][categories]")
+{
+	const auto           request = MakeRequest();
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	CHECK(state.sections.empty());
+	CHECK(VisibleNames(state, request) == std::vector<std::string>{ "Bare", "Guard Uniform", "iron set", "Scout", "Town Dress" });
+}
+
+TEST_CASE("Categories list in their order, Uncategorized last, each sorted within", "[browser][categories]")
+{
+	auto request = MakeFolderRequest();
+	request.folders.push_back({ .id = 9, .name = "Empty" });
+	request.existingOutfits[3].folder = 42;  // Bare, in a category the request does not list: Uncategorized
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	using Run = std::pair<std::uint32_t, std::vector<std::string>>;
+	CHECK(Sections(state, request) == std::vector<Run>{ { 7, { "Guard Uniform", "Scout" } }, { 3, { "Town Dress" } }, { 9, {} }, { 0, { "Bare", "iron set" } } });
+
+	Sort(state, request, OutfitBrowser::SortKey::kName, true);
+	CHECK(Sections(state, request) == std::vector<Run>{ { 7, { "Scout", "Guard Uniform" } }, { 3, { "Town Dress" } }, { 9, {} }, { 0, { "iron set", "Bare" } } });
+}
+
+TEST_CASE("Uncategorized shows with no outfit in it", "[browser][categories]")
+{
+	auto request = MakeFolderRequest();
+	for (auto& outfit : request.existingOutfits) {
+		outfit.folder = 3;
+	}
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	REQUIRE(state.sections.size() == 3);
+	CHECK(state.sections[0].count == 0);
+	CHECK(state.sections[1].count == 5);
+	CHECK(state.sections[2].folder == 0);
+	CHECK(state.sections[2].count == 0);
+}
+
+TEST_CASE("The search hides categories with no match and shows those left open", "[browser][categories]")
+{
+	const auto           request = MakeFolderRequest();
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	CHECK(OutfitBrowser::Toggle(state, 7));
+	CHECK_FALSE(OutfitBrowser::IsOpen(state, 7));
+	CHECK(OutfitBrowser::IsOpen(state, 3));
+
+	Search(state, "sc");
+	OutfitBrowser::Refresh(state, request);
+	using Run = std::pair<std::uint32_t, std::vector<std::string>>;
+	CHECK(Sections(state, request) == std::vector<Run>{ { 7, { "Scout" } } });
+	CHECK(OutfitBrowser::IsOpen(state, 7));
+	CHECK_FALSE(OutfitBrowser::Toggle(state, 7));  // a click does nothing while the search narrows the list
+
+	Search(state, "nothing like it");
+	OutfitBrowser::Refresh(state, request);
+	CHECK(state.sections.empty());
+
+	OutfitBrowser::ClearSearch(state);
+	OutfitBrowser::Refresh(state, request);
+	CHECK(state.sections.size() == 3);
+	CHECK_FALSE(OutfitBrowser::IsOpen(state, 7));  // closed again, as it was
+}
+
+TEST_CASE("Closed headings stay closed, but those of categories gone", "[browser][categories]")
+{
+	auto                 request = MakeFolderRequest();
+	OutfitBrowser::State state;
+	state.collapsed = { 3, 0, 5 };  // 5: a category removed since the INI was written
+	OutfitBrowser::Reset(state, request);
+	CHECK(state.collapsed == std::vector<std::uint32_t>{ 3, 0 });
+	CHECK(OutfitBrowser::Toggle(state, 3));
+	CHECK(OutfitBrowser::IsOpen(state, 3));
+
+	request.folders.erase(request.folders.begin());  // Guards removed
+	OutfitBrowser::Toggle(state, 7);
+	OutfitBrowser::Rebuild(state, request);
+	CHECK(state.collapsed == std::vector<std::uint32_t>{ 0 });
+	CHECK(OutfitBrowser::OpenFolder(state, 0));
+	CHECK_FALSE(OutfitBrowser::OpenFolder(state, 0));
 }
 
 TEST_CASE("Outfit colours are named by key; an unknown key draws the default", "[icons]")

@@ -974,6 +974,7 @@ namespace
 				.id = stored->id,
 				.layer = stored->layer,
 				.keepBeneath = stored->keepBeneath,
+				.folder = stored->folder,
 				.users = UserLines(stored->id)
 			};
 			outfit.unloaded = UnloadedPieces(stored->pieces);
@@ -987,6 +988,16 @@ namespace
 			outfits.push_back(std::move(outfit));
 		}
 		return outfits;
+	}
+
+	// The library's categories in the lists' order (Request::folders). Contract: game thread.
+	std::vector<CaptureWindow::FolderInfo> FolderInfos()
+	{
+		std::vector<CaptureWindow::FolderInfo> folders;
+		for (const auto& folder : Library::Folders()) {
+			folders.push_back({ .id = folder.id, .name = folder.name, .icon = folder.icon });
+		}
+		return folders;
 	}
 
 	// The outfits as the window opens with them: `armors` gains the pieces the actor does
@@ -2005,6 +2016,7 @@ namespace
 			// The group's rows and line; `actorID` is not read. Before the line is read: it follows too.
 			auto followed = FollowMemberPreview(armors);
 			return { .existingOutfits = RebuiltOutfits(armors),
+				.folders = FolderInfos(),
 				.categories = CategoryOptions(),
 				.assigned = GroupAssignedRows(g_groupTarget),
 				.situations = SituationInfos(),
@@ -2018,6 +2030,7 @@ namespace
 		}
 		const auto                choices = ShownChoices(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
+			.folders = FolderInfos(),
 			.categories = CategoryOptions(),
 			.assigned = AssignedRows(choices),
 			.situations = SituationInfos(),
@@ -2226,6 +2239,28 @@ namespace
 		}
 	}
 
+	// The Wardrobe page's categories (docs/outfit-categories.md §6): each handler writes the library
+	// and ends with the lists as written, the Wardrobe page keeping its edits (folderChange). A
+	// category orders the lists and nothing else, so no row changes and nobody is redressed, and
+	// no HUD message is shown.
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachFolders(CaptureWindow::Request& request, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		const auto show = [actorID, armors](const std::optional<std::string>& a_error) {
+			if (a_error) {
+				CaptureWindow::SetError(*a_error);
+				return;
+			}
+			auto list = CurrentOutfitList(actorID, armors);
+			list.folderChange = true;
+			CaptureWindow::SetOutfits(std::move(list));
+		};
+		request.onOutfitFolder = [show](std::uint32_t outfit, std::uint32_t folder) { show(Library::SetOutfitFolder(outfit, folder)); };
+		request.onFolderCreate = [show](const std::string& name, std::uint32_t outfit) { show(Library::CreateFolder(name, outfit)); };
+		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon)); };
+		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder)); };
+	}
+
 	// the Wardrobe page's Save, Duplicate, Remove and Apply. Save, Duplicate and Remove write the library first; a
 	// refused or failed write changes nothing, assigns nothing and redresses no one (CLAUDE.md
 	// §2.1). Then the actors are redressed (RedressCaptured, QueueRedress, ApplyOutfit), and
@@ -2361,6 +2396,7 @@ namespace
 			list.duplicatedOutfit = copy ? copy->id : 0;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
+		AttachFolders(request, actorID, armors);
 		if (!actor) {
 			return;  // a group's Apply to #{Name}: AttachGroupApply
 		}
@@ -2964,7 +3000,7 @@ namespace
 
 	// Every close, whatever closed the window, ends the camera, leaves the target (LeaveTarget),
 	// lets the NPC the camera shows walk again, lets saving back on and writes the lists' sorts
-	// the player changed.
+	// and closed category headings the player changed.
 	// Contract: game thread (Request::onClose).
 	void OnWindowClosed()
 	{
@@ -2976,6 +3012,7 @@ namespace
 		g_inView = {};
 		AllowSaving();
 		Settings::SaveSorts();
+		Settings::SaveCollapsedCategories();
 	}
 
 	// Contract: game thread. A close for a fight or a death is queued (WatchForCombat), so the
@@ -3091,6 +3128,7 @@ namespace
 		}
 		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces);
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);  // every loaded piece of the worn outfit and layer in `armors` now
+		request.folders = FolderInfos();
 		// As ActorPiecesOf lists them; a Save only window lists what they wear alone.
 		const bool carriedOnly = DressesFromCarried(actor);
 		for (std::size_t i = 0; i < request.pieces.size() && !saveOnly; ++i) {
@@ -3475,6 +3513,7 @@ namespace
 		}
 		const auto offered = AddPlayerPieces(shown, armors, request.pieces);
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);
+		request.folders = FolderInfos();
 		g_chestsOffered = Settings::ItemChests();
 		if (g_chestsOffered) {
 			request.offersChests = true;

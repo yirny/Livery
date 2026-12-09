@@ -23,12 +23,22 @@ namespace Library
 {
 	using PieceRef = PieceFile::PieceRef;
 
+	// A category of the Wardrobe (docs/outfit-categories.md): the window says category, the code
+	// folder. It orders the outfit lists and nothing else.
+	struct Folder
+	{
+		std::uint32_t     id = 0;  // unique and never reused
+		std::string       name;    // unique among the folders, ASCII case ignored; never `None` or `Uncategorized` as shown
+		OutfitIcons::Icon icon;    // the default one for a file that names none
+	};
+
 	struct Outfit
 	{
-		std::uint32_t         id = 0;  // unique and never reused
-		std::string           name;    // unique, ASCII case ignored
-		std::vector<PieceRef> pieces;  // never empty
-		OutfitIcons::Icon     icon;    // the default one for a file that names none
+		std::uint32_t         id = 0;      // unique and never reused
+		std::string           name;        // unique, ASCII case ignored
+		std::vector<PieceRef> pieces;      // never empty
+		OutfitIcons::Icon     icon;        // the default one for a file that names none
+		std::uint32_t         folder = 0;  // its Folder's id; 0 for none (Uncategorized), and so is an id no folder has
 		// Worn over the outfit beneath instead of in its place (docs/design.md §7); off for a
 		// file that names none.
 		bool layer = false;
@@ -43,10 +53,12 @@ namespace Library
 	void Load();
 
 	// Contract: pointers and references into the library go stale at the next Create, Update,
-	// Duplicate or Remove.
+	// Duplicate, Remove or folder change. Outfits() is in the file's order, which is each folder's
+	// custom order (docs/outfit-categories.md §1); Folders() in the order the lists show them.
 	const std::vector<Outfit>& Outfits();
 	const Outfit*              Find(std::uint32_t a_id);
 	const Outfit*              FindByName(std::string_view a_name);  // ASCII case ignored
+	const std::vector<Folder>& Folders();
 
 	// The outfit's armor that is loaded, each form once. `a_unloaded`, when given, gets the
 	// number of pieces whose plugin or form is not loaded.
@@ -78,12 +90,32 @@ namespace Library
 		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
 
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
-	// form is not loaded included), its icon and its layer flags, under a new id; then writes the
-	// file. Returns why it refused, having changed nothing: the outfit is gone, an empty or taken
-	// name, or a file it cannot write.
+	// form is not loaded included), its icon, its layer flags and its folder, under a new id; then
+	// writes the file. Returns why it refused, having changed nothing: the outfit is gone, an empty
+	// or taken name, or a file it cannot write.
 	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name);
 
 	// Takes the outfit out and writes the file; its id is never given again. Returns why it
 	// refused, having changed nothing: the outfit is gone already, or a file it cannot write.
 	std::optional<std::string> Remove(std::uint32_t a_id);
+
+	// The folder writes (docs/outfit-categories.md §8). None changes an outfit's name, pieces, icon
+	// or layer flags, and each is one write of the file; each returns why it refused, having
+	// changed nothing: a name that is empty, another folder's (ASCII case ignored) or `None` or
+	// `Uncategorized` as shown, a folder or an outfit that is gone, or a file it cannot write.
+
+	// Adds a folder named `a_name` with the default icon, first in the order, and moves outfit
+	// `a_outfit` into it, last in its order.
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::uint32_t a_outfit);
+
+	// Renames folder `a_id` and gives it icon `a_icon`; its place and its outfits stay.
+	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, const OutfitIcons::Icon& a_icon);
+
+	// Takes folder `a_id` out; its outfits go to none, after those there already, in their order.
+	// Its id is never given again.
+	std::optional<std::string> RemoveFolder(std::uint32_t a_id);
+
+	// Moves outfit `a_outfit` into folder `a_folder` (0 for none), last in its order; nothing,
+	// with no write, when it is there already.
+	std::optional<std::string> SetOutfitFolder(std::uint32_t a_outfit, std::uint32_t a_folder);
 }

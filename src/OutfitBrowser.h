@@ -5,12 +5,14 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
-// Search, filter and sort of the library outfits listed on the outfit pages, and each outfit's
-// categories (see OutfitBrowser.cpp).
+// Search, filter and sort of the library outfits listed on the outfit pages, each outfit's
+// categories (the Situation marks), and the Wardrobe's categories as headings, open or closed
+// (see OutfitBrowser.cpp).
 // Pure logic with no ImGui or SKSE, so the unit tests build it.
 //
 // Contract: a State belongs to one Request: call Reset with it before anything
@@ -35,6 +37,14 @@ namespace OutfitBrowser
 		int         category;  // index into Request::categories; -1 for the "No <group>" row
 	};
 
+	// A run of `visible` under one Wardrobe category's heading (docs/outfit-categories.md §2).
+	struct Section
+	{
+		std::uint32_t folder = 0;  // Request::folders' id; 0 for Uncategorized
+		std::size_t   begin = 0;   // into `visible`
+		std::size_t   count = 0;
+	};
+
 	struct State
 	{
 		std::array<char, kSearchCapacity> search{};      // matched anywhere in the name, ASCII case ignored
@@ -42,11 +52,20 @@ namespace OutfitBrowser
 		std::unique_ptr<bool[]>           filterTicked;  // one per filter; bool[] for the rows' bool&
 		SortKey                           sort = SortKey::kName;
 		bool                              descending = false;  // the whole order reversed, ties included
-		std::vector<int>                  visible;             // indices into Request::existingOutfits that pass, in display order
-		std::vector<std::vector<int>>     categories;          // per outfit: indices into Request::categories it is in, ascending
+		// Indices into Request::existingOutfits that pass, in display order: with Request::folders,
+		// category by category (`sections`), sorted within each.
+		std::vector<int>              visible;
+		std::vector<std::vector<int>> categories;  // per outfit: indices into Request::categories it is in, ascending
 		// Per outfit: the tooltip of its row's situation mark, "For Town, Cold" from the situations
 		// (never Default) the actor wears it for; "" for none.
 		std::vector<std::string> situations;
+		// With Request::folders, one per category in their order, then Uncategorized, each its
+		// outfits' run of `visible`; while the search or the filter narrows the list, only those
+		// with a match. Empty with no category: the list has no headings.
+		std::vector<Section> sections;
+		// The headings closed on this list: Request::folders' ids, 0 for Uncategorized. An id no
+		// category has is dropped at Rebuild.
+		std::vector<std::uint32_t> collapsed;
 	};
 
 	// Everything listed, sorted by `sort` (reversed while `descending`), nothing typed or ticked.
@@ -56,7 +75,8 @@ namespace OutfitBrowser
 	void Refresh(State& state, const CaptureWindow::Request& request);
 
 	// For a request whose outfits or categories changed (CaptureWindow::SetOutfits): keeps
-	// the search and the sort, clears the filter's ticks, then refreshes.
+	// the search, the sort and the closed headings of the categories it still has, clears the
+	// filter's ticks, then refreshes.
 	void Rebuild(State& state, const CaptureWindow::Request& request);
 
 	// Sorts by `key`, reversed while `descending`, then refreshes.
@@ -66,6 +86,18 @@ namespace OutfitBrowser
 	bool IsFiltering(const State& state);
 	void ClearSearch(State& state);
 	void ClearFilter(State& state);
+
+	// Whether the heading of category `folder` (0 for Uncategorized) shows its outfits: it is
+	// not closed, or the search or the filter narrows the list, which shows every heading left
+	// open.
+	bool IsOpen(const State& state, std::uint32_t folder);
+
+	// Opens or closes the heading; nothing while the search or the filter narrows the list.
+	// Returns whether it changed.
+	bool Toggle(State& state, std::uint32_t folder);
+
+	// Opens the heading, as for an outfit selected from elsewhere. Returns whether it changed.
+	bool OpenFolder(State& state, std::uint32_t folder);
 
 	// The ticked rows' labels joined for the dropdown's closed frame; "Any category" for none.
 	std::string FilterPreview(const State& state);

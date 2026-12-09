@@ -1,6 +1,6 @@
 # Outfit categories
 
-Planned spec, not built. A category is a user-made group of Wardrobe outfits: each outfit is
+Stage 1 (§9) built; stage 2 planned. A category is a user-made group of Wardrobe outfits: each outfit is
 in one category or in none, the outfit lists show the categories as headings, and the user
 orders categories and outfits by drag. The window says *category*; the code says *folder*
 (`Library::Folder`), because `Request::categories` already names the Situation marks of the
@@ -148,7 +148,6 @@ Both ship in one release; each needs its own approval.
 
 ## 10. Open points
 
-- Whether anything relies on the order of `Library::Outfits()` (it becomes the custom order).
 - The wording of every new text (`New Category...`, `New category`, `Uncategorized`, `None`,
   the Remove popup, the grip label's tooltip).
 - When the Wardrobe becomes per character, the collapsed state moves from the INI to it.

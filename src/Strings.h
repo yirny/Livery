@@ -267,6 +267,22 @@
 	X(kRemoveMissingTip, "Remove them from {0}.")                                                                                                                                               \
 	X(kKeepMissingTip, "Keep them in {0}.")
 
+// The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the Wardrobe
+// page's Category field, the New category popup, the category editor and its Remove popup.
+#define LIVERY_STRINGS_CATEGORIES(X)                                      \
+	X(kCategoryLabel, "Category")                                         \
+	X(kCategoryNone, "None")                                              \
+	X(kNewCategory, "New Category...")                                    \
+	X(kNameNewCategory, "Name the new category.")                         \
+	X(kCategoryNameHint, "Category Name")                                 \
+	X(kUncategorized, "Uncategorized")                                    \
+	X(kCategoryOutfitsCount, "{0} outfits")                               \
+	X(kRemoveCategoryQuestion, "Remove {0}?")                             \
+	X(kCategoryOutfitsUncategorized, "Its outfits become uncategorized.") \
+	X(kCategoryNameTaken, "A category named \"{0}\" already exists.")     \
+	X(kCategoryNameReserved, "\"{0}\" can't be used as a category name.") \
+	X(kCategoryNoLongerExists, "The category no longer exists.")
+
 // The Chests page, its New chest and Remove popups, and the chest editor.
 #define LIVERY_STRINGS_CHESTS(X)                                                                   \
 	X(kNoOtherChests, "No other collections.")                                                     \
@@ -960,6 +976,7 @@
 	LIVERY_STRINGS_APPEARANCE(X)   \
 	LIVERY_STRINGS_OUTFITS(X)      \
 	LIVERY_STRINGS_WARDROBE(X)     \
+	LIVERY_STRINGS_CATEGORIES(X)   \
 	LIVERY_STRINGS_CHESTS(X)       \
 	LIVERY_STRINGS_SITUATIONS(X)   \
 	LIVERY_STRINGS_CONDITIONS(X)   \

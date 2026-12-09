@@ -2,24 +2,30 @@
 //
 // FILE MAP
 //   Constants - file location and version
-//   State     - the outfits as read, the next id, whether the file may be written
+//   State     - the outfits and the folders as read, the next ids, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
-//   API       - Load / Outfits / Find / FindByName / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown / Create / Update /
-//               Duplicate / Remove
+//   API       - Load / Outfits / Find / FindByName / Folders / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown /
+//               Create / Update / Duplicate / Remove
+//   Folders   - CreateFolder / UpdateFolder / RemoveFolder / SetOutfitFolder (docs/outfit-categories.md)
 //
-// outfits.json, version 1, or 2 while any outfit is a layer:
-//   { "version": 2, "nextId": 3, "outfits": [ { "id": 1, "name": "Guard",
+// outfits.json, version 1, 2 while any outfit is a layer, or 3 while there is any folder:
+//   { "version": 3, "nextId": 3, "nextCategoryId": 2,
+//     "categories": [ { "id": 1, "name": "Guards", "icon": "...", "color": "..." } ],
+//     "outfits": [ { "id": 1, "name": "Guard", "category": 1,
 //     "icon": "skyui/icons_item_psychosteve/armor_body", "color": "bone-white", "layer": true,
 //     "keepBeneath": true, "pieces": [ { "plugin": "Skyrim.esm", "formId": "0x013921",
 //     "name": "Imperial Light Armor" } ] } ] }
 // "layer" is written only for a layer, "keepBeneath" only for a layer with it on and read only
 // beside "layer". A library with no layer is written as version 1, which a
 // Livery without layers reads and writes as before; one with a layer as version 2, which such
-// a Livery refuses to read or write, so it never drops the flag.
-// An outfit with no "icon" or "color", or one that is not a string, gets the default
+// a Livery refuses to read or write, so it never drops the flag; one with a folder as version 3
+// likewise. "categories" is written in the lists' order, and only while there is any;
+// "nextCategoryId" once a folder was ever made, so no folder id is given twice; an outfit's
+// "category" only while it is in a folder. The outfits' order is each folder's custom order.
+// An outfit or folder with no "icon" or "color", or one that is not a string, gets the default
 // (OutfitIcons), and so does a "color" that is not a key of OutfitIcons::kColors, so a file
-// edited by hand still reads; "layer" or "keepBeneath" that is not true is off. Other fields are ignored
-// and gone at the next write.
+// edited by hand still reads; "layer" or "keepBeneath" that is not true is off, and a
+// "category" that is no folder's id is none. Other fields are ignored and gone at the next write.
 #include "PCH.h"
 
 #include "Library.h"
@@ -48,6 +54,7 @@ namespace
 	constexpr auto kLibraryName = "outfits.json";  // in the log and the messages
 	constexpr int  kLibraryVersion = 1;            // the "version" field of a library with no layer
 	constexpr int  kLayerLibraryVersion = 2;       // the "version" field of one with a layer; both are read
+	constexpr int  kFolderLibraryVersion = 3;      // the "version" field of one with a folder; all three are read
 
 	// Why every write is refused once outfits.json could not be read.
 	std::string UnreadableMessage()
@@ -61,6 +68,8 @@ namespace
 	// the file exists but could not be used.
 	std::vector<Library::Outfit> g_outfits;
 	std::uint32_t                g_nextId = PieceFile::kFirstId;
+	std::vector<Library::Folder> g_folders;  // in the lists' order
+	std::uint32_t                g_nextFolderId = PieceFile::kFirstId;
 	bool                         g_writable = false;
 
 	std::filesystem::path LibraryPath()
@@ -108,6 +117,9 @@ namespace
 			return "no name";
 		}
 		ReadIcon(a_json, a_outfit.icon);
+		if (std::uint32_t folder = 0; ReadId(Field(a_json, "category"), folder)) {
+			a_outfit.folder = folder;  // one no folder has is none (Parse)
+		}
 		const auto isTrue = [&a_json](const char* a_name) {
 			const auto* field = Field(a_json, a_name);
 			return field && field->is_boolean() && field->get<bool>();
@@ -126,21 +138,67 @@ namespace
 		return std::nullopt;
 	}
 
-	// All or nothing: one bad outfit makes the whole file unusable, so a rewrite never
+	std::optional<std::string> ParseFolder(const nlohmann::json& a_json, Library::Folder& a_folder)
+	{
+		if (!a_json.is_object()) {
+			return "not an object";
+		}
+		if (!ReadId(Field(a_json, "id"), a_folder.id)) {
+			return "no id from 1 up";
+		}
+		if (!ReadString(Field(a_json, "name"), a_folder.name)) {
+			return "no name";
+		}
+		ReadIcon(a_json, a_folder.icon);
+		return std::nullopt;
+	}
+
+	// The folders, which a file before version 3 has none of, and the next folder id past theirs.
+	std::optional<std::string> ParseFolders(const nlohmann::json& a_json, std::vector<Library::Folder>& a_folders, std::uint32_t& a_nextFolderId)
+	{
+		if (const auto* next = Field(a_json, "nextCategoryId"); next && !ReadId(next, a_nextFolderId)) {
+			return "its nextCategoryId is not an id from 1 up";
+		}
+		const auto* folders = Field(a_json, "categories");
+		if (!folders) {
+			return std::nullopt;
+		}
+		if (!folders->is_array()) {
+			return "its category list is not a list";
+		}
+		for (std::size_t i = 0; i < folders->size(); ++i) {
+			Library::Folder folder;
+			if (const auto problem = ParseFolder((*folders)[i], folder)) {
+				return std::format("category {} has {}", i + 1, *problem);
+			}
+			if (std::ranges::find(a_folders, folder.id, &Library::Folder::id) != a_folders.end()) {
+				return std::format("category {} has the id of an earlier one", i + 1);
+			}
+			a_nextFolderId = (std::max)(a_nextFolderId, folder.id + 1);  // as nextId, for an edited file
+			a_folders.push_back(std::move(folder));
+		}
+		return std::nullopt;
+	}
+
+	// All or nothing: one bad outfit or folder makes the whole file unusable, so a rewrite never
 	// drops what this version could not read. Returns why, or nullopt.
-	std::optional<std::string> Parse(const nlohmann::json& a_json, std::vector<Library::Outfit>& a_outfits, std::uint32_t& a_nextId)
+	std::optional<std::string> Parse(const nlohmann::json& a_json, std::vector<Library::Outfit>& a_outfits, std::uint32_t& a_nextId,
+		std::vector<Library::Folder>& a_folders, std::uint32_t& a_nextFolderId)
 	{
 		if (!a_json.is_object()) {
 			return "it is not a JSON object";
 		}
 		const auto* version = Field(a_json, "version");
 		const auto  number = version && version->is_number_integer() ? version->get<std::int64_t>() : 0;
-		if (number != kLibraryVersion && number != kLayerLibraryVersion) {
-			return std::format("its version is not {} or {}", kLibraryVersion, kLayerLibraryVersion);
+		if (number != kLibraryVersion && number != kLayerLibraryVersion && number != kFolderLibraryVersion) {
+			return std::format("its version is not {}, {} or {}", kLibraryVersion, kLayerLibraryVersion, kFolderLibraryVersion);
 		}
 		const auto* outfits = Field(a_json, "outfits");
 		if (!ReadId(Field(a_json, "nextId"), a_nextId) || !outfits || !outfits->is_array()) {
 			return "it has no nextId or no outfit list";
+		}
+		if (auto problem = ParseFolders(a_json, a_folders, a_nextFolderId)) {
+			return problem;
 		}
 		for (std::size_t i = 0; i < outfits->size(); ++i) {
 			Library::Outfit outfit;
@@ -152,6 +210,9 @@ namespace
 			}
 			// An id at or past nextId (an edited file) moves nextId on, so no id is given twice.
 			a_nextId = (std::max)(a_nextId, outfit.id + 1);
+			if (std::ranges::find(a_folders, outfit.folder, &Library::Folder::id) == a_folders.end()) {
+				outfit.folder = 0;
+			}
 			a_outfits.push_back(std::move(outfit));
 		}
 		if (a_nextId == OutfitRows::kNothing) {
@@ -160,7 +221,8 @@ namespace
 		return std::nullopt;
 	}
 
-	nlohmann::ordered_json ToJson(const std::vector<Library::Outfit>& a_outfits, std::uint32_t a_nextId)
+	nlohmann::ordered_json ToJson(const std::vector<Library::Outfit>& a_outfits, std::uint32_t a_nextId, const std::vector<Library::Folder>& a_folders,
+		std::uint32_t a_nextFolderId)
 	{
 		auto list = nlohmann::ordered_json::array();
 		for (const auto& outfit : a_outfits) {
@@ -168,7 +230,12 @@ namespace
 			for (const auto& piece : outfit.pieces) {
 				pieces.push_back(PieceFile::ToJson(piece));
 			}
-			nlohmann::ordered_json entry{ { "id", outfit.id }, { "name", outfit.name }, { "icon", outfit.icon.key }, { "color", outfit.icon.color } };
+			nlohmann::ordered_json entry{ { "id", outfit.id }, { "name", outfit.name } };
+			if (outfit.folder != 0) {
+				entry["category"] = outfit.folder;
+			}
+			entry["icon"] = outfit.icon.key;
+			entry["color"] = outfit.icon.color;
 			if (outfit.layer) {
 				entry["layer"] = true;
 			}
@@ -178,13 +245,34 @@ namespace
 			entry["pieces"] = std::move(pieces);
 			list.push_back(std::move(entry));
 		}
-		const bool layers = std::ranges::any_of(a_outfits, &Library::Outfit::layer);
-		return { { "version", layers ? kLayerLibraryVersion : kLibraryVersion }, { "nextId", a_nextId }, { "outfits", std::move(list) } };
+		const bool             layers = std::ranges::any_of(a_outfits, &Library::Outfit::layer);
+		const int              version = !a_folders.empty() ? kFolderLibraryVersion : (layers ? kLayerLibraryVersion : kLibraryVersion);
+		nlohmann::ordered_json json{ { "version", version }, { "nextId", a_nextId } };
+		if (a_nextFolderId != PieceFile::kFirstId) {
+			json["nextCategoryId"] = a_nextFolderId;  // kept once a folder was made, so its id is never given again
+		}
+		if (!a_folders.empty()) {
+			auto folders = nlohmann::ordered_json::array();
+			for (const auto& folder : a_folders) {
+				folders.push_back({ { "id", folder.id }, { "name", folder.name }, { "icon", folder.icon.key }, { "color", folder.icon.color } });
+			}
+			json["categories"] = std::move(folders);
+		}
+		json["outfits"] = std::move(list);
+		return json;
 	}
 
+	// Writes `a_outfits` with the library's folders, or with `a_folders` and the library's next
+	// outfit id (the folder writes).
 	std::optional<std::string> WriteLibrary(const std::vector<Library::Outfit>& a_outfits, std::uint32_t a_nextId)
 	{
-		return PieceFile::WriteJson(LibraryPath(), ToJson(a_outfits, a_nextId), kLibraryName);
+		return PieceFile::WriteJson(LibraryPath(), ToJson(a_outfits, a_nextId, g_folders, g_nextFolderId), kLibraryName);
+	}
+
+	std::optional<std::string> WriteLibrary(const std::vector<Library::Outfit>& a_outfits, const std::vector<Library::Folder>& a_folders,
+		std::uint32_t a_nextFolderId)
+	{
+		return PieceFile::WriteJson(LibraryPath(), ToJson(a_outfits, g_nextId, a_folders, a_nextFolderId), kLibraryName);
 	}
 
 	// The pieces an outfit may take: ToPieces' refusals, then at least one.
@@ -198,6 +286,44 @@ namespace
 		}
 		return std::nullopt;
 	}
+
+	// Why `a_name` cannot be folder `a_self`'s (0 for a new one), or nullopt: it is empty, another
+	// folder's (ASCII case ignored), or a name the lists show in a folder's place as shown (the
+	// Category field's None, the Uncategorized heading).
+	std::optional<std::string> FolderNameProblem(std::string_view a_name, std::uint32_t a_self)
+	{
+		if (a_name.empty()) {
+			return Strings::Get(Strings::Text::kNeedName);
+		}
+		for (const auto& folder : g_folders) {
+			if (folder.id != a_self && ExampleMod::CaseInsensitiveEqual(folder.name, a_name)) {
+				return Strings::Format(Strings::Text::kCategoryNameTaken, a_name);
+			}
+		}
+		for (const auto reserved : { Strings::Text::kCategoryNone, Strings::Text::kUncategorized }) {
+			if (ExampleMod::CaseInsensitiveEqual(Strings::Get(reserved), a_name)) {
+				return Strings::Format(Strings::Text::kCategoryNameReserved, a_name);
+			}
+		}
+		return std::nullopt;
+	}
+
+	// Outfit `a_index` of `a_outfits` into folder `a_folder` (0 for none), last in its order: the
+	// end of the list, whose order is each folder's.
+	void MoveToFolder(std::vector<Library::Outfit>& a_outfits, std::size_t a_index, std::uint32_t a_folder)
+	{
+		auto outfit = std::move(a_outfits[a_index]);
+		outfit.folder = a_folder;
+		a_outfits.erase(a_outfits.begin() + static_cast<std::ptrdiff_t>(a_index));
+		a_outfits.push_back(std::move(outfit));
+	}
+
+	// Index into g_outfits of outfit `a_id`; nullopt for none.
+	std::optional<std::size_t> OutfitIndex(std::uint32_t a_id)
+	{
+		const auto found = std::ranges::find(g_outfits, a_id, &Library::Outfit::id);
+		return found != g_outfits.end() ? std::optional{ static_cast<std::size_t>(found - g_outfits.begin()) } : std::nullopt;
+	}
 }
 
 namespace Library
@@ -206,6 +332,8 @@ namespace Library
 	{
 		g_outfits.clear();
 		g_nextId = PieceFile::kFirstId;
+		g_folders.clear();
+		g_nextFolderId = PieceFile::kFirstId;
 		g_writable = false;
 
 		std::string text;
@@ -229,15 +357,22 @@ namespace Library
 		const auto          json = nlohmann::json::parse(text, nullptr, false);
 		std::vector<Outfit> outfits;
 		std::uint32_t       nextId = PieceFile::kFirstId;
-		const auto          problem = json.is_discarded() ? std::make_optional<std::string>("it is not valid JSON") : Parse(json, outfits, nextId);
+		std::vector<Folder> folders;
+		std::uint32_t       nextFolderId = PieceFile::kFirstId;
+		const auto          problem = json.is_discarded() ? std::make_optional<std::string>("it is not valid JSON") : Parse(json, outfits, nextId, folders, nextFolderId);
 		if (problem) {
 			logger::error("outfits.json cannot be used ({}); the outfit library stays empty and is not written", *problem);
 			return;
 		}
 		g_outfits = std::move(outfits);
 		g_nextId = nextId;
+		g_folders = std::move(folders);
+		g_nextFolderId = nextFolderId;
 		g_writable = true;
 		logger::info("Loaded {} outfit(s) from outfits.json", g_outfits.size());
+		if (!g_folders.empty()) {
+			logger::info("Loaded {} categories from outfits.json", g_folders.size());
+		}
 	}
 
 	const std::vector<Outfit>& Outfits()
@@ -255,6 +390,11 @@ namespace Library
 	{
 		const auto found = std::ranges::find_if(g_outfits, [a_name](const Outfit& outfit) { return ExampleMod::CaseInsensitiveEqual(outfit.name, a_name); });
 		return found != g_outfits.end() ? &*found : nullptr;
+	}
+
+	const std::vector<Folder>& Folders()
+	{
+		return g_folders;
 	}
 
 	std::vector<RE::TESObjectARMO*> LoadedPieces(const Outfit& a_outfit, std::size_t* a_unloaded)
@@ -390,6 +530,109 @@ namespace Library
 		if (std::erase_if(outfits, [a_id](const Outfit& a_outfit) { return a_outfit.id == a_id; }) == 0) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
+		if (auto problem = WriteLibrary(outfits, g_nextId)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// --- Folders ----------------------------------------------------------------
+
+	// Contract: as Create; every refusal is checked before anything changes.
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::uint32_t a_outfit)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		if (auto problem = FolderNameProblem(a_name, 0)) {
+			return problem;
+		}
+		const auto index = OutfitIndex(a_outfit);
+		if (!index) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		auto folders = g_folders;
+		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name } });  // a new one goes first
+		auto outfits = g_outfits;
+		MoveToFolder(outfits, *index, g_nextFolderId);
+		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId + 1)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		g_folders = std::move(folders);
+		++g_nextFolderId;
+		return std::nullopt;
+	}
+
+	// Contract: as Create.
+	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, const OutfitIcons::Icon& a_icon)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto found = std::ranges::find(g_folders, a_id, &Folder::id);
+		if (found == g_folders.end()) {
+			return Strings::Get(Strings::Text::kCategoryNoLongerExists);
+		}
+		if (auto problem = FolderNameProblem(a_name, a_id)) {
+			return problem;
+		}
+		auto  folders = g_folders;
+		auto& folder = folders[static_cast<std::size_t>(found - g_folders.begin())];
+		folder.name = std::string{ a_name };
+		folder.icon = a_icon;
+		if (auto problem = WriteLibrary(g_outfits, folders, g_nextFolderId)) {
+			return problem;
+		}
+		g_folders = std::move(folders);
+		return std::nullopt;
+	}
+
+	// Contract: as Create; nextCategoryId stays, so the id is never reused.
+	std::optional<std::string> RemoveFolder(std::uint32_t a_id)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		auto folders = g_folders;
+		if (std::erase_if(folders, [a_id](const Folder& a_folder) { return a_folder.id == a_id; }) == 0) {
+			return Strings::Get(Strings::Text::kCategoryNoLongerExists);
+		}
+		// Its outfits go to the end, after those in none already, in their order.
+		auto outfits = g_outfits;
+		std::ranges::stable_partition(outfits, [a_id](const Outfit& a_outfit) { return a_outfit.folder != a_id; });
+		for (auto& outfit : outfits) {
+			if (outfit.folder == a_id) {
+				outfit.folder = 0;
+			}
+		}
+		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		g_folders = std::move(folders);
+		return std::nullopt;
+	}
+
+	// Contract: as Create.
+	std::optional<std::string> SetOutfitFolder(std::uint32_t a_outfit, std::uint32_t a_folder)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto index = OutfitIndex(a_outfit);
+		if (!index) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_folder != 0 && std::ranges::find(g_folders, a_folder, &Folder::id) == g_folders.end()) {
+			return Strings::Get(Strings::Text::kCategoryNoLongerExists);
+		}
+		if (g_outfits[*index].folder == a_folder) {
+			return std::nullopt;
+		}
+		auto outfits = g_outfits;
+		MoveToFolder(outfits, *index, a_folder);
 		if (auto problem = WriteLibrary(outfits, g_nextId)) {
 			return problem;
 		}

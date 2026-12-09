@@ -30,7 +30,8 @@ namespace RE
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
 // the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
 // outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
-// and a row to onManageApply,
+// and a row to onManageApply, its Category field, New category popup, category editor and that
+// editor's Remove to onOutfitFolder, onFolderCreate, onFolderUpdate and onFolderRemove,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -114,9 +115,27 @@ namespace CaptureWindow
 		std::uint32_t              id = 0;               // the library's id, handed back in SaveRequest::outfit
 		bool                       layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
 		bool                       keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
+		std::uint32_t              folder = 0;           // its category's id (Request::folders); 0 for none (Library::Outfit::folder)
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
+	};
+
+	// A category of the Wardrobe (docs/outfit-categories.md; Library::Folder), a heading over its
+	// outfits in the outfit lists.
+	struct FolderInfo
+	{
+		std::uint32_t     id = 0;  // the library's id, handed back to the handlers
+		std::string       name;
+		OutfitIcons::Icon icon;
+	};
+
+	// What the category editor saves.
+	struct FolderEdit
+	{
+		std::uint32_t     folder = 0;
+		std::string       name;  // trimmed, non-empty
+		OutfitIcons::Icon icon;
 	};
 
 	// A chest (docs/chest-ui.md), listed on the Chests page and offered by Add from
@@ -377,6 +396,7 @@ namespace CaptureWindow
 		// and sort by them.
 		std::vector<CategoryOption>  categories;
 		std::vector<ExistingOutfit>  existingOutfits;  // listed on the outfit pages and the Update tab, in display order
+		std::vector<FolderInfo>      folders;          // the Wardrobe's categories, in the lists' order; none shows the lists with no headings
 		std::vector<SituationInfo>   situations;       // one per row of `assigned`: the Default, then the situations not removed
 		std::vector<RowAssignment>   assigned;         // one per row, in `situations`' order
 		std::vector<std::string>     restoreChanges;   // what Restore Presets would change, one line each; empty while every preset is as installed
@@ -515,6 +535,20 @@ namespace CaptureWindow
 		// Empty greys the button.
 		std::function<void(std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded)> onManageApply;
 
+		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
+		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
+		// field chose, onFolderCreate with the New category popup's name and the selected outfit,
+		// which goes into it, onFolderUpdate with the category editor's edits, shortly after the
+		// last one or as the editor is left, onFolderRemove with the category its Remove popup
+		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
+		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
+		// Each must end by calling SetOutfits(), with OutfitList::folderChange set, or SetError().
+		// Empty greys the field, the link or the button.
+		std::function<void(std::uint32_t outfit, std::uint32_t folder)>    onOutfitFolder;
+		std::function<void(const std::string& name, std::uint32_t outfit)> onFolderCreate;
+		std::function<void(const FolderEdit& edit)>                        onFolderUpdate;
+		std::function<void(std::uint32_t folder)>                          onFolderRemove;
+
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after
 		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
@@ -640,6 +674,7 @@ namespace CaptureWindow
 	struct OutfitList
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
+		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;
 		std::vector<SituationInfo>  situations;
@@ -663,6 +698,9 @@ namespace CaptureWindow
 		std::uint32_t created = 0;
 		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
 		std::uint32_t duplicatedOutfit = 0;
+		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
+		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits.
+		bool folderChange = false;
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;
