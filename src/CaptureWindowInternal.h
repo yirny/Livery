@@ -73,6 +73,8 @@ namespace CaptureWindow::Internal
 	constexpr const char* kStoreItemsPopup = "Store items";
 	// Before the first save that would store (DrawStoreAskPopup).
 	constexpr const char* kStoreAskPopup = "Store actual items?";
+	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
+	constexpr const char* kDesignationPopup = "Designated items";
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
@@ -453,12 +455,22 @@ namespace CaptureWindow::Internal
 		std::optional<Page>                        pageAfterSwitch;
 	};
 
-	// A save the Store actual items? popup holds until it is answered (AsksToStore): the Dress
-	// page's Update, or the Save page's save with the row Create and Apply gives it.
-	struct StoreAsk
+	// A save a popup holds until it is answered (AsksToStore, AsksDesignations): the Dress page's
+	// Update, or the Save page's save with the row Create and Apply gives it.
+	struct HeldSave
 	{
 		bool                       updateWorn = false;
 		std::optional<std::size_t> applyRow;
+	};
+
+	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
+	// item differs from the outfit's designated one; `current` once the user chose the saved item
+	// over it.
+	struct DesignationRow
+	{
+		std::size_t piece = 0;       // index into request.pieces
+		std::size_t designated = 0;  // index into the outfit's ExistingOutfit::designated
+		bool        current = false;
 	};
 
 	struct State
@@ -512,23 +524,27 @@ namespace CaptureWindow::Internal
 		int                      discardFor = -1;  // the outfit to select once Discard changes is chosen: index, -1 for none
 		// The Missing items popup's Remove (true) or Keep (false), which the save it goes on to
 		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
-		bool                     removeMissing = false;
-		MissingThen              missingThen = MissingThen::kSave;
-		std::optional<StoreAsk>  storeAsk;                    // the save the Store actual items? popup holds
-		std::string              manageApplyLabel;            // "Apply to #{Name}"
-		std::string              manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
-		std::unique_ptr<bool[]>  editTicked;                  // the Edit page's ticks, one per request.pieces
-		std::vector<std::size_t> editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
-		std::string              editTitle;                   // the name in its title (OpenEditPage)
-		std::vector<std::string> editOutfitNames;             // the outfits those come from: the edited one, then those loaded that brought one
-		bool                     editShownFromChest = false;  // a chest brought one last, so that heading has the chest icon
-		std::unique_ptr<bool[]>  saveTicked;                  // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
-		std::vector<std::size_t> saveShown;                   // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
-		std::string              editShownHeading;            // over those nobody carries: "\"#{Outfit}\", \"#{Loaded}\""
-		OutfitBrowser::State     situationBrowser;            // the Situations page's outfit list
-		SituationForm            situationForm;
-		std::string              situationsTitle;  // "Situational Outfits for #{Name}"
-		std::string              dressTitle;       // "Dress for #{Name}"
+		bool                    removeMissing = false;
+		MissingThen             missingThen = MissingThen::kSave;
+		std::optional<HeldSave> heldSave;  // the save the Store actual items? or Designated items popup holds
+		// The Designated items popup's rows, and its answer (SaveRequest::redesignate), which the save
+		// it goes on to takes and clears; nullopt while it was not asked.
+		std::vector<DesignationRow>               designationRows;
+		std::optional<std::vector<std::uint32_t>> redesignate;
+		std::string                               manageApplyLabel;            // "Apply to #{Name}"
+		std::string                               manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
+		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces
+		std::vector<std::size_t>                  editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
+		std::string                               editTitle;                   // the name in its title (OpenEditPage)
+		std::vector<std::string>                  editOutfitNames;             // the outfits those come from: the edited one, then those loaded that brought one
+		bool                                      editShownFromChest = false;  // a chest brought one last, so that heading has the chest icon
+		std::unique_ptr<bool[]>                   saveTicked;                  // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
+		std::vector<std::size_t>                  saveShown;                   // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
+		std::string                               editShownHeading;            // over those nobody carries: "\"#{Outfit}\", \"#{Loaded}\""
+		OutfitBrowser::State                      situationBrowser;            // the Situations page's outfit list
+		SituationForm                             situationForm;
+		std::string                               situationsTitle;  // "Situational Outfits for #{Name}"
+		std::string                               dressTitle;       // "Dress for #{Name}"
 		// Set while the Wardrobe page's unsaved-changes alert or the Dress page's alert is open, and
 		// while a save a leave waits for runs.
 		std::optional<PendingLeave> leave;
@@ -654,6 +670,7 @@ namespace CaptureWindow::Internal
 	std::vector<std::size_t>             TickedPieces(const State& a_state);
 	const CaptureWindow::ExistingOutfit& OutfitAt(const State& a_state, int a_index);
 	int                                  IndexOfOutfit(const State& a_state, std::uint32_t a_id);
+	int                                  WornOutfitIndex(const State& a_state);                    // the library outfit Livery has on the actor (request.wornOutfit); -1 for none
 	bool                                 IsLayerOutfit(const State& a_state, std::uint32_t a_id);  // OutfitRows' `a_isLayer`
 	// Nothing (OutfitRows::kNothing) as the window names and draws it: no library outfit, so on no
 	// list of request.existingOutfits. KnownOutfit: library outfit `a_id` as that list has it, or
@@ -881,15 +898,28 @@ namespace CaptureWindow::Internal
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces);
 
 	// Whether the save waits for the Store actual items? popup: Request::asksToStore and a piece
-	// of them stores. Opens it then, holding `a_then` (State::storeAsk).
+	// of them stores. Opens it then, holding `a_then` (State::heldSave).
 	// Contract: in the page's ID scope, as DrawStoreAskPopup.
-	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, StoreAsk a_then);
+	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
 
 	// The popup: Yes and No set the setting (Settings::SetStoreActualItems) and
 	// Request::storesItems, and return the save it held, to hand over now; Back and Escape drop it
 	// (and the Missing items popup's answer) and return nullopt.
 	// Contract: drawn each frame by the Save page and the Dress page.
-	std::optional<StoreAsk> DrawStoreAskPopup(State& a_state);
+	std::optional<HeldSave> DrawStoreAskPopup(State& a_state);
+
+	// Whether an update of outfit `a_outfit` (index into request.existingOutfits, -1 for none) waits
+	// for the Designated items popup: Request::storesItems, no answer yet (State::redesignate), and
+	// a piece of `a_pieces` whose item (Piece::storage) is not the outfit's designated one for its
+	// armor (docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then`.
+	// Contract: after AsksToStore, in the page's ID scope, as DrawDesignationPopup.
+	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
+
+	// The popup: Update sets State::redesignate to the armor of the rows the user chose Current on
+	// and returns the save it held, to hand over now; Back and Escape drop it (and the Missing items
+	// popup's answer) and return nullopt.
+	// Contract: drawn each frame by the Save page and the Dress page.
+	std::optional<HeldSave> DrawDesignationPopup(State& a_state);
 
 	// --- Groups page (GroupPages.cpp, docs/npc-groups.md §9) ------------------
 

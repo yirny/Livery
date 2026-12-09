@@ -286,8 +286,9 @@
 
 // The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, the
 // Manage Stored Items and Store Items popups, and their HUD messages; then a save's note of what
-// it stores ({0}: how many) and the popup that asks before the first save that would store. An
-// error's {0} is the names of the items that did not move.
+// it stores ({0}: how many), the popup that asks before the first save that would store, and the
+// popup before an update whose saved item differs from a piece's designated one. An error's {0} is
+// the names of the items that did not move.
 #define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
 	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
 	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
@@ -310,7 +311,11 @@
 	X(kItemsWillBeStored, "{0} items will be stored in the Wardrobe.")                                                                                                                                                                                                                                                          \
 	X(kItemsWillBeStoredTip, "Items not equipped move to the Wardrobe now.\nEquipped items stay on, and move there when Livery changes the outfit.\nOn an NPC Livery dresses, equipped items you have not enchanted or tempered move now, replaced by a copy.\nTake items back with Manage Stored Items on the Wardrobe page.") \
 	X(kStoreActualItemsTitle, "Store actual items?")                                                                                                                                                                                                                                                                            \
-	X(kStoreActualItemsBody, "Livery can keep the actual items of your outfits in the Wardrobe.\nEnchanted and tempered items are then worn without carrying them.\nYou can change this later in Livery's settings.")
+	X(kStoreActualItemsBody, "Livery can keep the actual items of your outfits in the Wardrobe.\nEnchanted and tempered items are then worn without carrying them.\nYou can change this later in Livery's settings.")                                                                                                           \
+	X(kDesignationTitle, "Update Outfit")                                                                                                                                                                                                                                                                                       \
+	X(kDesignationBody, "Some enchanted items of this outfit differ from the items being saved.\nChoose for each whether to keep the original or save the current one.")                                                                                                                                                        \
+	X(kOriginalItem, "Original")                                                                                                                                                                                                                                                                                                \
+	X(kCurrentItem, "Current")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

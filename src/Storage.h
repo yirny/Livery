@@ -95,9 +95,17 @@ namespace Storage
 	// The item outfit `a_outfit`'s piece of armor `a_armor` is to wear; nullopt for none.
 	std::optional<Identity> Designated(std::uint32_t a_outfit, RE::FormID a_armor);
 
+	// Outfit `a_outfit`'s designated items, one per armor; empty for none.
+	std::vector<Identity> Designations(std::uint32_t a_outfit);
+
 	// The library outfit `a_outfit` changed: its designations for armor not in `a_pieces` (its
 	// loaded pieces now) go; with none (the outfit removed), all of them.
 	void KeepDesignations(std::uint32_t a_outfit, std::span<RE::TESObjectARMO* const> a_pieces);
+
+	// The user's choice at an update (§4.1): outfit `a_outfit`'s designations for the armor of
+	// `a_armors` go, so Designate gives those pieces the items saved now, or none for a plain one.
+	// Returns how many went.
+	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors);
 
 	// Whether this save had its first designations (AddFirstDesignations); a save written before
 	// the order came had not.

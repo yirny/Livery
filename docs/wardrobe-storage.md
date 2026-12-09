@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1, 2, 3A and 3B (§9). The setting `Store actual items in the Wardrobe` (§6.1)
+Built so far: stages 1, 2, 3A, 3B and 3C (§9). The setting `Store actual items in the Wardrobe` (§6.1)
 turns a save's storing and the dressing order on. The feature ships with 1.4.0 and is developed on
 `feat/wardrobe-storage`.
 
@@ -109,19 +109,36 @@ target or a Save only window.
   pieces) stays on, on loan, as the player's does. Nothing for one already on loan or a plain one
   past the plain limit. Favorites, quest items and an NPC's own outfit items are never stored.
 - Order (`StoreAtSave`): the library write first, and a refused or failed one stores nothing; then,
-  with no preview on, the player-enchanted items saved become the outfit's designated items for its
-  pieces with none (`Storage::Designate`, by `StorageRules::FirstDesignations`; a piece designated
-  already keeps its item, stage 3C); then the dressing the save makes (Create and Apply, an Update
-  of the outfit they wear, the Dress page's Update), which so wears them; then each item is stored
-  or kept on loan as it is now. A save that dresses nobody does this only when the window saw an
+  with no preview on, the designations the user gave up on the Update Outfit popup (below) go
+  (`Storage::Undesignate`), and the player-enchanted items saved become the outfit's designated
+  items for its pieces with none (`Storage::Designate`, by `StorageRules::FirstDesignations`; a
+  piece designated already keeps its item); then the dressing the save makes (Create and Apply, an
+  Update of the outfit they wear, the Dress page's Update), which so wears them; then each item is
+  stored or kept on loan as it is now.
+- The Update Outfit popup (`kDesignationPopup`, `DrawDesignationPopup` in `src/StoragePages.cpp`):
+  with the setting on, an update (the Save page's Update tab after its Confirm, the Dress page's
+  Update after its popup, each past the Missing items popup and Store actual items?) whose saved
+  pieces hold one whose item (`Piece::storage.item`, the row's marks) is not the item the outfit
+  designates for that armor (`ExistingOutfit::designated`, `StorageRules::Designates`: a plain or
+  tempered item, or another player enchantment) asks first (`AsksDesignations`); a piece nobody
+  carries asks nothing, and its designation stays. Per such piece, under its name: `Original`, the
+  designated item, and `Current`, the item saved now, each with its icon and marks, one of them
+  chosen, Original at first, the chosen one in the green of a met condition. `Update` goes on with
+  the save, the armor of the Current rows in `SaveRequest::redesignate` (the Dress page's Update
+  hands it to `onUpdateWorn`): their designations go, and Designate then gives the piece the saved
+  item when it has a player enchantment, else none. `Back` and Escape keep the window's edits and
+  save nothing (the Missing items popup's answer goes too). The popup moves nothing; the dressing
+  the update makes picks by §8 as always, so an Original kept that they carry or the storage holds
+  goes back on. A save that dresses nobody does this only when the window saw an
   item to keep or designate (`SaveRequest::keepsItems`); the Dress page then follows what they wear
   and carry, its ticks with it, as after Store Items.
 - HUD `Livery: stored {0} items in the Wardrobe.` for the items stored, replaced or kept on loan; those that
   were not are named on the window's error line (`Could not store {0}.`). Neither undoes the library
   write or the row.
-- The window: `Piece::storage` (`stores`: a save would store or keep the row's item;
-  `designates`: it has a player enchantment), read at Open and after each dressing or move, with no
-  preview on (`PieceStorageNow`; `ActorPieces::storage`). While the setting is on, the Save page
+- The window: `Piece::storage` (`stores`: a save would store or keep the row's item; `item`: its
+  values, nullopt while nobody carries one), read at Open and after each dressing or move, with no
+  preview on (`PieceStorageNow`; `ActorPieces::storage`); each outfit's designated items
+  (`ExistingOutfit::designated`, from `Storage::Designations`) come with the outfit lists. While the setting is on, the Save page
   (above its buttons) and the Dress page's Update popup show `{0} items will be stored in the
   Wardrobe.` for the ticked rows that store (`DrawStoreNote`), with a tooltip of what moves now,
   what stays on, what a copy replaces on an NPC Livery dresses, and Manage Stored Items.
@@ -262,8 +279,8 @@ A loan is known by the item's values (§3): of two items alike, either answers i
 A designation (`StorageRules::Designation`): a library outfit's piece, by the outfit's id and the
 armor, and the item's values without its tempering (`StorageRules::Designates`), so an item
 tempered since stays designated, and two items with the same armor, enchantment and name are one
-for it. Designations are the save's (§5). A save of an outfit adds them (§4.1); no window shows or
-changes one yet.
+for it. Designations are the save's (§5). A save of an outfit adds them, and an update changes one
+only by the user's choice on the Update Outfit popup (§4.1); no window shows them otherwise yet.
 
 - When an update takes the armor out of the outfit, the piece loses its designation; when the
   outfit is removed, all of its designations go (`Storage::KeepDesignations`). Those another save
@@ -287,7 +304,8 @@ changes one yet.
      and designating, and the note (§4.1). Favorites are never stored automatically.
    - 3B (built): an NPC's plain item worn at a save as Livery's piece is stored and replaced by
      a copy of its armor (§4.1).
-   - 3C: Update's popup when a saved item differs from a piece's designated one.
+   - 3C (built): the Update Outfit popup when a saved item differs from a piece's designated one
+     (§4.1).
    - 3D: the Dress page's one row per item differing in tempering or player enchantment, a tick on
      such a row a designation (the adjustment, co-save `ADJS`, then holds item values).
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
@@ -305,7 +323,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kTakeTip`, `kStoreItemsLink`, `kStoreItems`, `kStoreItemsHelp`, `kNoStorableItems`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudTookStored`, `kHudReturnedStored`,
 `kManageStoredItemsOffTip`, `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kStoreActualItemsTitle`,
-`kStoreActualItemsBody`;
+`kStoreActualItemsBody`, `kDesignationTitle`, `kDesignationBody`, `kOriginalItem`, `kCurrentItem`;
 and in `LIVERY_STRINGS_SETTINGS`, `kSetStoreItems` and `kSetStoreItemsTip`.
 
 ## 11. In-game checks
@@ -394,3 +412,20 @@ Stage 3B (not run yet; may wait to be run with 3C-3D):
     an outfit holding it: the item stays on (`Storage: kept on loan armor ...`); Apply that outfit
     later and then another one: `Storage: returned armor ...`.
 37. Check 33 with Live Preview off: the model shows the copy at once (no empty torso).
+
+Stage 3C (not run yet; may wait to be run with 3D):
+
+38. The player wears an outfit with a designated player-enchanted item (check 26's). Put a plain
+    copy of that armor on by hand in the inventory, open the window, press Update on the Dress
+    page and Update on its popup: the `Update Outfit` popup lists the piece with `Original` (the
+    enchanted item, its bolt mark) and `Current` (the plain one), Original green. Back: nothing is
+    saved, the ticks stay, Update is still offered.
+39. As 38 with Original kept and Update: no `no longer wears ... as designated` line in the log,
+    and the dressing puts the enchanted item back on (§8's order).
+40. As 38 with Current chosen: the log has `Storage: outfit N no longer wears armor ... as
+    designated, by the user's choice at an update`; the plain copy stays on; save and load, then
+    Apply the outfit again: the plain copy is worn, not the enchanted item.
+41. The Save page's Update tab on that outfit, a second player-enchanted item of that armor worn:
+    Confirm, then the popup with Current chosen: `... as designated by a save` names the new item,
+    and the next Apply wears it. With the setting off, or No on Store actual items?, no popup
+    opens and the designation stays.

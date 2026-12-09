@@ -5,6 +5,7 @@
 #include "OutfitIcons.h"
 #include "OutfitRows.h"
 #include "SituationRules.h"
+#include "StorageRules.h"
 #include "Strings.h"
 #include "sarrai/FreeCamera.h"
 
@@ -77,8 +78,11 @@ namespace CaptureWindow
 	// nothing (StoreActualItems off, a group, an actor the storage does not reach).
 	struct PieceStorage
 	{
-		bool stores = false;      // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
-		bool designates = false;  // it has a player enchantment, which the outfit may designate (Storage::Designate)
+		bool stores = false;  // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
+		// The item's values (Storage::SavedItems); nullopt while nobody carries one. One with a
+		// player enchantment may be designated (Storage::Designate), and one that is not the
+		// outfit's designated item (DesignatedItem) is asked about before an update.
+		std::optional<StorageRules::Identity> item;
 	};
 
 	struct Piece
@@ -112,6 +116,14 @@ namespace CaptureWindow
 		std::string name;  // as saved; its FormID within the plugin when the file has no name
 	};
 
+	// An item a library outfit designates for one of its pieces (docs/wardrobe-storage.md §8.2),
+	// as the game had it last.
+	struct DesignatedItem
+	{
+		StorageRules::Identity item;   // its values; the tempering is no part of a designation
+		Piece                  piece;  // its name, icon and marks; `selected`, `group` and `slots` are not read
+	};
+
 	// An outfit already in the library, listed on the outfit pages.
 	struct ExistingOutfit
 	{
@@ -128,6 +140,8 @@ namespace CaptureWindow
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
+		// Its designated items in this save (Storage::Designations), one per armor; empty for none.
+		std::vector<DesignatedItem> designated;
 	};
 
 	// A chest (docs/chest-ui.md), listed on the Chests page and offered by Add from
@@ -328,6 +342,9 @@ namespace CaptureWindow
 		// (Piece::storage), which the game asks again; false lets a save that dresses nobody leave
 		// the storage, the Live Preview and the Dress page alone.
 		bool keepsItems = false;
+		// An update only: the armor (FormIDs) whose designated item the user gave up for the item
+		// saved now, on the popup that asked (Storage::Undesignate); the others keep theirs.
+		std::vector<std::uint32_t> redesignate;
 	};
 
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
@@ -512,10 +529,13 @@ namespace CaptureWindow
 		// library outfit `outfit` (`wornOutfit`) takes `outfitPieces`, the ticks less the layer's
 		// pieces, first, its pieces whose form is not found leaving it too with `removeMissing`
 		// (SaveRequest::removeMissing); a refused or failed write changes nothing. Then the actor
-		// is dressed in `ticks` as onDressCommit dresses them. On a group (`groupTarget`) it runs
+		// is dressed in `ticks` as onDressCommit dresses them. `redesignate` is as
+		// SaveRequest::redesignate. On a group (`groupTarget`) it runs
 		// with no onDressTicks: the outfit the preview shows is updated and nobody is dressed. It
 		// must end by calling SetOutfits(), with their pieces as dressed, or SetError().
-		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
+		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing,
+			const std::vector<std::uint32_t>& redesignate)>
+			onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`. Empty hides it. It must end by calling Close() or SetError().

@@ -17,7 +17,9 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 ## Later stages
 
 - The designated item's place in an outfit's details, how it is chosen and cleared.
-- When Update's popup about a changed designation can be skipped.
+- When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
+  from the designated one, the designated item available or not; the Dress page's per-item rows
+  (stage 3D) may make an explicit choice that needs no asking.
 - Recently Saved: when a real item moves as an on-loan or missing one is picked; whether its
   history survives a restart.
 - What is given when the real item would come from the player, or no copy may be given.
@@ -52,10 +54,11 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 3A limits
 
-- A piece designated already keeps its item when a save holds another one, with no word (3C's
-  popup).
-- The window's `designates` mark is any player-enchanted row, so a save that dresses nobody may end
-  and begin the Live Preview and refresh the Dress page for an item already designated.
+- A Create's or Create and Apply's player-enchanted items are designated with no word; only an
+  update asks (the Update Outfit popup).
+- The window counts any player-enchanted row as one a save may designate, so a save that dresses
+  nobody may end and begin the Live Preview and refresh the Dress page for an item already
+  designated.
 - An item kept on loan to someone Livery does not dress goes into the storage only at their first
   dressing or release.
 

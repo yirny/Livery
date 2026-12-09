@@ -8,8 +8,8 @@
 //   Moves     - one item between two inventories, checked by the counts on both sides
 //   Co-save   - an item's values and the lists, written and read
 //   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / Settle / ReturnLoans /
-//               ForgetLoans / IsLent / Designated / KeepDesignations / AddFirstDesignations /
-//               SavedItems / KeepSaved / Designate / Save / Load / Revert
+//               ForgetLoans / IsLent / Designated / Designations / KeepDesignations / Undesignate /
+//               AddFirstDesignations / SavedItems / KeepSaved / Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
@@ -712,11 +712,34 @@ namespace Storage
 		return found != g_designations.end() ? std::optional{ found->item } : std::nullopt;
 	}
 
+	std::vector<Identity> Designations(std::uint32_t a_outfit)
+	{
+		std::vector<Identity> items;
+		for (const auto& designation : g_designations) {
+			if (designation.outfit == a_outfit) {
+				items.push_back(designation.item);
+			}
+		}
+		return items;
+	}
+
 	void KeepDesignations(std::uint32_t a_outfit, std::span<RE::TESObjectARMO* const> a_pieces)
 	{
 		std::erase_if(g_designations, [&](const StorageRules::Designation& a_designation) {
 			return a_designation.outfit == a_outfit &&
 			       std::ranges::none_of(a_pieces, [&](const RE::TESObjectARMO* a_piece) { return a_piece && a_piece->GetFormID() == a_designation.item.item; });
+		});
+	}
+
+	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors)
+	{
+		return std::erase_if(g_designations, [&](const StorageRules::Designation& a_designation) {
+			if (a_designation.outfit != a_outfit || std::ranges::find(a_armors, a_designation.item.item) == a_armors.end()) {
+				return false;
+			}
+			logger::info("Storage: outfit {} no longer wears armor {:08X} with enchantment {:08X} (name \"{}\") as designated, by the user's choice at an update",
+				a_designation.outfit, a_designation.item.item, a_designation.item.enchantment, a_designation.item.name);
+			return true;
 		});
 	}
 

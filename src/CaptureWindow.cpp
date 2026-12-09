@@ -2428,15 +2428,16 @@ namespace CaptureWindow::Internal
 	// until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
-		if (AsksToStore(a_state, BaseTicks(a_state), { .updateWorn = true })) {
-			return;  // handed over once the popup is answered (DrawStoreAskPopup)
+		if (AsksToStore(a_state, BaseTicks(a_state), { .updateWorn = true }) || AsksDesignations(a_state, WornOutfitIndex(a_state), BaseTicks(a_state), { .updateWorn = true })) {
+			return;  // handed over once the popup is answered (DrawStoreAskPopup, DrawDesignationPopup)
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		const bool                removeMissing = std::exchange(a_state.removeMissing, false);
+		auto                      redesignate = std::exchange(a_state.redesignate, std::nullopt).value_or(std::vector<std::uint32_t>{});
 		CaptureWindow::DressTicks ticks{ .pieces = TickedPieces(a_state), .fromPlayer = TickedFromPlayer(a_state) };
 		SKSE::GetTaskInterface()->AddTask([onUpdate = a_state.request.onUpdateWorn, outfit = a_state.request.wornOutfit, outfitPieces = BaseTicks(a_state), ticks = std::move(ticks),
-											  removeMissing] { onUpdate(outfit, outfitPieces, ticks, removeMissing); });
+											  removeMissing, redesignate = std::move(redesignate)] { onUpdate(outfit, outfitPieces, ticks, removeMissing, redesignate); });
 	}
 
 	void RequestRestore(State& a_state)
@@ -2677,7 +2678,7 @@ namespace CaptureWindow::Internal
 		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
 			RequestUpdateWorn(a_state);  // opened by the Update popup
 		}
-		if (DrawStoreAskPopup(a_state)) {
+		if (DrawStoreAskPopup(a_state) || DrawDesignationPopup(a_state)) {
 			RequestUpdateWorn(a_state);  // opened by RequestUpdateWorn, which no longer asks
 		}
 		if (DrawRestorePopup(a_state)) {
@@ -3269,8 +3270,9 @@ namespace CaptureWindow::Internal
 	// refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
 	{
-		if (AsksToStore(a_state, SavePieces(a_state), { .applyRow = a_applyRow })) {
-			return;  // handed over once the popup is answered (DrawStoreAskPopup)
+		const int updated = a_state.updateTab ? a_state.chosenOutfit : -1;  // the Update tab's outfit; a Create has no designations
+		if (AsksToStore(a_state, SavePieces(a_state), { .applyRow = a_applyRow }) || AsksDesignations(a_state, updated, SavePieces(a_state), { .applyRow = a_applyRow })) {
+			return;  // handed over once the popup is answered (DrawStoreAskPopup, DrawDesignationPopup)
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
@@ -3280,6 +3282,7 @@ namespace CaptureWindow::Internal
 			.applyRow = a_applyRow };
 		save.keepsItems = a_state.request.storesItems && KeepsItems(a_state, save.pieces);
 		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
+		save.redesignate = std::exchange(a_state.redesignate, std::nullopt).value_or(std::vector<std::uint32_t>{});
 		if (!a_state.updateTab) {
 			save.icon = CreateIcon(a_state, save.pieces);
 			save.layer = a_state.createLayer;
@@ -3344,8 +3347,11 @@ namespace CaptureWindow::Internal
 		if (DrawConfirmPopup(a_state)) {
 			RequestSave(a_state, std::nullopt);
 		}
-		if (const auto ask = DrawStoreAskPopup(a_state)) {
-			RequestSave(a_state, ask->applyRow);  // opened by RequestSave, which no longer asks
+		if (const auto held = DrawStoreAskPopup(a_state)) {
+			RequestSave(a_state, held->applyRow);  // opened by RequestSave, which no longer asks
+		}
+		if (const auto held = DrawDesignationPopup(a_state)) {
+			RequestSave(a_state, held->applyRow);  // likewise
 		}
 		if (const auto icon = DrawIconPopup(a_state, true)) {
 			a_state.createIcon = *icon;
@@ -3548,6 +3554,9 @@ namespace CaptureWindow
 			state.chest = {};
 			state.storage = {};
 			state.storage.takeTicks.assign(state.request.storage.stored.size(), false);
+			state.heldSave.reset();
+			state.designationRows.clear();
+			state.redesignate.reset();
 			const auto outfitSort = Settings::OutfitSort();
 			for (auto* browser : { &state.loadBrowser, &state.updateBrowser, &state.manageBrowser, &state.situationBrowser }) {
 				OutfitBrowser::Reset(*browser, state.request, static_cast<OutfitBrowser::SortKey>(outfitSort.column), outfitSort.descending);
@@ -3691,6 +3700,9 @@ namespace CaptureWindow
 			state.updateName = {};
 			state.manage = {};
 			state.storage = {};
+			state.heldSave.reset();
+			state.designationRows.clear();
+			state.redesignate.reset();
 			state.situationForm = {};
 			state.groupForm = {};
 			state.pending.clear();

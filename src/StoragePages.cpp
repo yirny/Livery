@@ -16,6 +16,8 @@
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
 //   A save's storing    - the note of the items a save stores, and the Store actual items? popup
 //                         that holds a save until the setting is chosen (Yes / No / Back)
+//   Designated items    - the popup that holds an update while a saved item differs from a piece's
+//                         designated one: Original or Current per piece, then Update / Back
 //
 // Nothing here moves an item: the handlers do (Plugin.cpp), on the game thread.
 #include "PCH.h"
@@ -345,7 +347,7 @@ namespace CaptureWindow::Internal
 	{
 		return std::ranges::any_of(a_pieces, [&a_state](std::size_t a_piece) {
 			const auto& storage = a_state.request.pieces[a_piece].storage;
-			return storage.stores || storage.designates;
+			return storage.stores || (storage.item && storage.item->enchantment != 0);
 		});
 	}
 
@@ -370,17 +372,17 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, StoreAsk a_then)
+	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, HeldSave a_then)
 	{
 		if (!a_state.request.asksToStore || StoredCount(a_state, a_pieces) == 0) {
 			return false;
 		}
-		a_state.storeAsk = a_then;
+		a_state.heldSave = a_then;
 		ImGui::OpenPopup(kStoreAskPopup);
 		return true;
 	}
 
-	std::optional<StoreAsk> DrawStoreAskPopup(State& a_state)
+	std::optional<HeldSave> DrawStoreAskPopup(State& a_state)
 	{
 		if (!BeginModal(kStoreAskPopup)) {
 			return std::nullopt;
@@ -397,17 +399,170 @@ namespace CaptureWindow::Internal
 		ImGui::SameLine();
 		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
-		std::optional<StoreAsk> then;
+		std::optional<HeldSave> then;
 		if (yes || no) {
 			QueueMenuSound(kOkSound);
 			Settings::SetStoreActualItems(yes, "window");
 			a_state.request.storesItems = yes;
 			a_state.request.asksToStore = false;
-			then = std::exchange(a_state.storeAsk, std::nullopt);
+			then = std::exchange(a_state.heldSave, std::nullopt);
 			ImGui::CloseCurrentPopup();
 		} else if (back) {
 			QueueMenuSound(kCancelSound);
-			a_state.storeAsk.reset();
+			a_state.heldSave.reset();
+			a_state.removeMissing = false;
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return then;
+	}
+
+	// --- Designated items -----------------------------------------------------
+
+	namespace
+	{
+		// The rows of the popup: of `a_pieces`, those whose armor outfit `a_outfit` designates an
+		// item for while the item its row stands for is another (StorageRules::Designates); none for
+		// a piece nobody carries, whose designation stays.
+		std::vector<DesignationRow> DesignationConflicts(const State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces)
+		{
+			std::vector<DesignationRow> rows;
+			const auto&                 designated = OutfitAt(a_state, a_outfit).designated;
+			for (const auto index : a_pieces) {
+				const auto& piece = a_state.request.pieces[index];
+				if (!piece.storage.item) {
+					continue;
+				}
+				for (std::size_t i = 0; i < designated.size(); ++i) {
+					if (designated[i].item.item == piece.armor && !StorageRules::Designates(designated[i].item, *piece.storage.item)) {
+						rows.push_back({ .piece = index, .designated = i });
+					}
+				}
+			}
+			return rows;
+		}
+
+		// A row's Original or Current line: a tick row with the item's icon, the choice's label
+		// with the item's marks after it, then its name; the chosen one in the green of what is
+		// met. Returns true when it was chosen now.
+		bool DrawDesignationChoice(const CaptureWindow::Piece& a_piece, Text a_label, bool a_chosen, std::span<const float> a_columnX)
+		{
+			const char* cells[] = { Strings::Get(a_label), a_piece.name.c_str() };
+			const auto  marks = PieceMarksOf(a_piece);
+			bool        on = a_chosen;
+			if (a_chosen) {
+				ImGui::PushStyleColor(ImGuiCol_Text, Theme::PositiveColor());
+			}
+			const bool toggled = Theme::TickRow(cells, a_columnX, &on, { a_piece.icon, a_piece.iconColor }, marks.Shown());
+			if (a_chosen) {
+				ImGui::PopStyleColor();
+			}
+			if (const auto* hint = HoveredMarkText(marks)) {
+				Theme::Tooltip(hint->c_str());
+			} else {
+				ShowClippedTip();
+			}
+			return toggled && on;  // the chosen line stays chosen
+		}
+
+		// The rows, three lines each: the piece's name as a heading, then Original (the outfit's
+		// designated item) and Current (the item saved now), one of them chosen.
+		void DrawDesignationRows(State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
+		{
+			const auto& request = a_state.request;
+			const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
+			const float rowsHeight = static_cast<float>(a_state.designationRows.size()) * (Theme::ListHeadingHeight() + ImGui::GetStyle().ItemSpacing.y + 2.0f * rowHeight);
+			PushListRowSpacing();
+			if (Theme::BeginList("designations", FittedListHeight((std::min)(rowsHeight, rowHeight * kRowsTall), rowHeight))) {
+				// The label column holds the longer label, then room for both marks (0.8 of the font
+				// square and 6px each, as TickRow lays them out) and a gap.
+				const float labelWidth = (std::max)(ImGui::CalcTextSize(Strings::Get(Text::kOriginalItem)).x, ImGui::CalcTextSize(Strings::Get(Text::kCurrentItem)).x);
+				const float marksRoom = 2.0f * (ImGui::GetFontSize() * 0.8f + 6.0f * Theme::Scale());
+				const float columnX[] = { Theme::RowIconRoom(), Theme::RowIconRoom() + labelWidth + marksRoom + ImGui::GetStyle().ItemSpacing.x };
+				for (std::size_t i = 0; i < a_state.designationRows.size(); ++i) {
+					auto& row = a_state.designationRows[i];
+					if (row.piece >= request.pieces.size() || row.designated >= a_outfit.designated.size()) {
+						continue;  // the lists changed under the popup
+					}
+					const auto& current = request.pieces[row.piece];
+					ImGui::PushID(static_cast<int>(i));
+					Theme::ListHeading(current.name.c_str(), Theme::HeadingIcon::kNone);
+					if (DrawDesignationChoice(a_outfit.designated[row.designated].piece, Text::kOriginalItem, !row.current, columnX)) {
+						row.current = false;
+						QueueMenuSound(kFocusSound);
+					}
+					if (DrawDesignationChoice(current, Text::kCurrentItem, row.current, columnX)) {
+						row.current = true;
+						QueueMenuSound(kFocusSound);
+					}
+					ImGui::PopID();
+				}
+			}
+			ImGui::PopStyleVar();
+			Theme::EndList();
+		}
+	}
+
+	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then)
+	{
+		if (!a_state.request.storesItems || a_state.redesignate || a_outfit < 0) {
+			return false;
+		}
+		auto rows = DesignationConflicts(a_state, a_outfit, a_pieces);
+		if (rows.empty()) {
+			return false;
+		}
+		a_state.designationRows = std::move(rows);
+		a_state.heldSave = a_then;
+		ImGui::OpenPopup(kDesignationPopup);
+		return true;
+	}
+
+	std::optional<HeldSave> DrawDesignationPopup(State& a_state)
+	{
+		SetPopupWidth();
+		if (!BeginModal(kDesignationPopup)) {
+			return std::nullopt;
+		}
+		// The outfit the held save updates: the Dress page's worn one, or the Update tab's.
+		const int outfit = a_state.heldSave && a_state.heldSave->updateWorn ? WornOutfitIndex(a_state) : a_state.chosenOutfit;
+		if (!a_state.heldSave || outfit < 0) {
+			a_state.heldSave.reset();
+			a_state.designationRows.clear();
+			ImGui::CloseCurrentPopup();  // the outfit left the library under the popup
+			ImGui::EndPopup();
+			return std::nullopt;
+		}
+		Theme::PopupTitle(Strings::Get(Text::kDesignationTitle));
+		ImGui::PushTextWrapPos(0.0f);
+		ImGui::TextUnformatted(Strings::Get(Text::kDesignationBody));
+		ImGui::PopTextWrapPos();
+		DrawDesignationRows(a_state, OutfitAt(a_state, outfit));
+
+		const char* updateLabel = Strings::Get(Text::kUpdate);
+		const char* backLabel = Strings::Get(Text::kBack);
+		BeginButtonRow({ updateLabel, backLabel });
+		const bool update = Theme::Button(updateLabel);
+		ImGui::SameLine();
+		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		std::optional<HeldSave> then;
+		if (update) {
+			QueueMenuSound(kOkSound);
+			std::vector<std::uint32_t> redesignate;
+			for (const auto& row : a_state.designationRows) {
+				if (row.current && row.piece < a_state.request.pieces.size()) {
+					redesignate.push_back(a_state.request.pieces[row.piece].armor);
+				}
+			}
+			a_state.redesignate = std::move(redesignate);
+			a_state.designationRows.clear();
+			then = std::exchange(a_state.heldSave, std::nullopt);
+			ImGui::CloseCurrentPopup();
+		} else if (back) {
+			QueueMenuSound(kCancelSound);
+			a_state.heldSave.reset();
+			a_state.designationRows.clear();
 			a_state.removeMissing = false;
 			ImGui::CloseCurrentPopup();
 		}
