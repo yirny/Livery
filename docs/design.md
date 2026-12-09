@@ -1011,8 +1011,8 @@ layer comes off when its situation ends, and a layer never goes over a layer.
 - Remove of a layer: the actors wearing it are redressed as for a situation outfit; a Default
   that held it does not get its pieces. Update redresses the actor when they wear it as the
   layer too.
-- The window: the flags are ticked on the Save page's Create tab, the Wardrobe page and its
-  Edit page (`Layered outfit`, then `Keep items beneath` under its label, shown only while
+- The window: the flags are ticked on the Save page's Create tab and the Wardrobe page
+  (`Layered outfit`, then `Keep items beneath` under its label, shown only while
   the first is on; docs/ui-redesign.md §4, docs/outfit-management-ui.md §4) and written by Create and the
   Wardrobe page's Save; a flag changed on an outfit the captured actor has redresses them at
   once when another outfit is due, the others at their next dressing. The `Keep items beneath`
@@ -1070,7 +1070,7 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
    own clothes after its situation changed while they were away, the Icon sort's layers after
    the other outfits, `outfits.json` staying `"version": 1` until an outfit is a layer and
    returning to it when none is, the `Layered outfit` and `Keep items beneath` ticks on the
-   Create tab, the Wardrobe page and the Edit page (their place on each, and the badge's
+   Create tab and the Wardrobe page (their place on each, and the badge's
    size), Apply to <name> and Create and Apply of a layer, with and without a situation's
    outfit worn, the other previews. Tableau's `lib/sarrai-common` is not bumped to the icon
    badge.

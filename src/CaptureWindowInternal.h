@@ -224,7 +224,7 @@ namespace CaptureWindow::Internal
 		OutfitIcons::Icon               icon;
 		std::array<char, kNameCapacity> name{};
 		std::vector<std::size_t>        pieces;               // its loaded pieces as edited: indices into request.pieces, ascending
-		bool                            layer = false;        // its layer flag as edited (the Layer tick, on this page or the Edit page)
+		bool                            layer = false;        // its layer flag as edited (the Layer tick)
 		bool                            keepBeneath = false;  // its Keep items beneath tick as edited, which counts only with `layer`
 		// The armor (FormIDs, ascending) of `pieces` unticked in its piece list, which Apply has
 		// the outfit leave off on the row it gives it; never every one of `pieces`. Not an

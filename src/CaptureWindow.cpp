@@ -1910,13 +1910,12 @@ namespace CaptureWindow::Internal
 
 	// Height of the piece list with every listed piece and heading in view, capped as
 	// ListHeight caps it with what the Dress and Edit pages have under it: the count line, the
-	// Add from Chest... line and the Live Preview line, and on the Edit page the Keep items
-	// beneath line, a frame's height each at most.
+	// Add from Chest... line and the Live Preview line, a frame's height each at most.
 	// Contract: called with the list's row spacing pushed.
 	float PieceListHeight(const State& a_state, const PieceList& a_list)
 	{
 		// And on a far target the Preview on #{Name} line (DrawInViewToggle).
-		const float linesUnder = (a_state.page == Page::kEdit ? 4.0f : 3.0f) + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
+		const float linesUnder = 3.0f + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
 
 		const float spacing = ImGui::GetStyle().ItemSpacing.y;
 		const float rowsHeight = static_cast<float>(CountListedPieces(a_state, a_list)) * (ImGui::GetFrameHeight() + spacing) +
