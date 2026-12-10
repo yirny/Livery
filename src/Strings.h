@@ -275,6 +275,7 @@
 	X(kNewCategory, "New Category...")                                    \
 	X(kNameNewCategory, "Name the new category.")                         \
 	X(kCategoryNameHint, "Category Name")                                 \
+	X(kCategoryIcon, "Category Icon")                                     \
 	X(kUncategorized, "Uncategorized")                                    \
 	X(kCategoryOutfitsCount, "{0} outfits")                               \
 	X(kRemoveCategoryQuestion, "Remove {0}?")                             \

@@ -50,8 +50,9 @@ Update tab) behave alike, but for `Edit`.
   right end (as a Situation heading's). A click anywhere else on the row opens or closes it.
 - An empty category shows its heading.
 - Open or closed is kept per page (§1). A new category starts open on every page.
-- The selected outfit's category is opened when the selection is made from elsewhere (a
-  Create, a Duplicate, Open in Wardrobe), and stays open.
+- The selected outfit's category is opened when the selection is made from elsewhere (the
+  `New category` popup's Create, the Category field, a Duplicate, Open in Wardrobe), and
+  stays open.
 - Search: a category with no match is hidden, `Uncategorized` included; a closed category
   with a match shows open while the search narrows the list, and a click on a heading does
   nothing then. Clearing the search shows each as it was. The Filter (hidden today) hides and

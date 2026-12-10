@@ -1463,7 +1463,7 @@ namespace CaptureWindow::Internal
 		auto&              form = a_state.folderForm;
 		const auto         before = form.name;
 		const auto         problem = FolderNameProblem(a_state, Trimmed(form.name.data()), form.folder);
-		DrawNameField(a_state, form.name, &form.icon, &result.icon, Strings::Get(Text::kCategoryNameHint), false, problem, nullptr);
+		DrawNameField(a_state, form.name, &form.icon, &result.icon, Strings::Get(Text::kCategoryNameHint), false, problem, Strings::Get(Text::kCategoryIcon));
 		// With no problem shown, the field is the last item.
 		result.holdsSave = !FolderNameKeeps(a_state) || (problem.empty() && ImGui::IsItemActive());
 		result.changed = form.name != before;
