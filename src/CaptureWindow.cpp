@@ -2936,11 +2936,11 @@ namespace CaptureWindow::Internal
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
 	// keeps the outfit's icon) it only shows the icon.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem, const char* a_iconTip)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon)
 	{
 		Theme::SectionGap();  // a field with no label
 		if (a_icon) {
-			auto icon = RowIconOf(*a_icon, a_layer);
+			auto icon = a_plainIcon ? FolderRowIcon(a_icon->key) : RowIconOf(*a_icon, a_layer);
 			if (a_iconClicked) {
 				icon.tooltip = nullptr;  // a field that opens Choose icon keeps its own tooltip
 			}

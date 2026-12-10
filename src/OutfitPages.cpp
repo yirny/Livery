@@ -207,19 +207,23 @@ namespace CaptureWindow::Internal
 	}
 
 	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
-	// Uncategorized's name alone; Edit at its right end with `a_editFolder`, but on Uncategorized.
-	// A click elsewhere on it opens or closes it, but while the search narrows the list (Toggle).
-	// Returns whether it is open.
-	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, std::uint32_t* a_editFolder)
+	// Uncategorized's name alone, in the name's colour as a situation's heading is, greyed with
+	// no outfit in it (`a_empty`); Edit at its right end with `a_editFolder`, but on
+	// Uncategorized. A click elsewhere on it opens or closes it, but while the search narrows the
+	// list (Toggle). Returns whether it is open.
+	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, bool a_empty, std::uint32_t* a_editFolder)
 	{
 		const auto& folders = a_state.request.folders;
 		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
 		const bool  uncategorized = found == folders.end();
-		const auto  icon = uncategorized ? Theme::RowIcon{} : RowIconOf(found->icon, false);
 		const bool  open = OutfitBrowser::IsOpen(a_browser, a_folder);
 		ImGui::PushID(static_cast<int>(a_folder));
 		const auto click = Theme::SituationHeading(uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str(),
-			{ .open = open, .icon = Theme::HeadingIcon::kNone, .rowIcon = uncategorized ? nullptr : &icon, .edit = a_editFolder && !uncategorized });
+			{ .open = open,
+				.dim = a_empty,
+				.icon = Theme::HeadingIcon::kNone,
+				.iconKey = uncategorized ? std::string_view{} : std::string_view{ found->icon },
+				.edit = a_editFolder && !uncategorized });
 		ImGui::PopID();
 		if (click == Theme::HeadingClick::kEdit && a_editFolder) {
 			*a_editFolder = a_folder;
@@ -423,7 +427,7 @@ namespace CaptureWindow::Internal
 			// The headings in an ID scope of their own: their ids would meet the rows' indices.
 			for (const auto& section : a_browser.sections) {
 				ImGui::PushID("folders");
-				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, a_editFolder);
+				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, section.count == 0, a_editFolder);
 				ImGui::PopID();
 				for (std::size_t drawn = 0; open && drawn < section.count; ++drawn) {
 					drawRow(visible[section.begin + drawn], drawn % 2 == 1);
@@ -1212,7 +1216,7 @@ namespace CaptureWindow::Internal
 		const auto* folder = FolderOf(a_state, a_folder);
 		form.folder = folder ? a_folder : 0;
 		SetFolderName(a_state, folder ? folder->name : std::string{});
-		form.icon = folder ? folder->icon : OutfitIcons::Icon{};
+		form.icon = folder ? folder->icon : std::string{ OutfitIcons::kDefaultKey };
 	}
 
 	void RefreshFolderForm(State& a_state, const std::vector<CaptureWindow::FolderInfo>& a_before)
@@ -1311,8 +1315,9 @@ namespace CaptureWindow::Internal
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onCreate = a_state.request.onFolderCreate;
-		SKSE::GetTaskInterface()->AddTask(
-			[onCreate, name = Trimmed(a_state.folderForm.newName.data()), outfit = ManagedOutfitId(a_state)] { onCreate(name, outfit); });
+		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.folderForm.newName.data()), icon = a_state.folderForm.newIcon, outfit = ManagedOutfitId(a_state)] {
+			onCreate(name, icon, outfit);
+		});
 	}
 
 	void RequestFolderRemove(State& a_state)
@@ -1385,9 +1390,10 @@ namespace CaptureWindow::Internal
 		return newFolder;
 	}
 
-	// New category: the name, then Create (Enter with a name no category has) / Cancel (Escape).
-	// Returns true on Create; the name is FolderForm::newName. Closes with no outfit selected,
-	// which the new category is for.
+	// New category: the icon (Choose icon, with no colour, over the popup) and the name, then
+	// Create (Enter with a name no category has) / Cancel (Escape). Returns true on Create; the
+	// name and the icon are FolderForm::newName and newIcon. Closes with no outfit selected, which
+	// the new category is for.
 	bool DrawNewFolderPopup(State& a_state)
 	{
 		if (!BeginModal(kNewFolderPopup)) {
@@ -1398,20 +1404,33 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return false;
 		}
-		auto& name = a_state.folderForm.newName;
+		auto& form = a_state.folderForm;
+		auto& name = form.newName;
 		ImGui::TextUnformatted(Strings::Get(Text::kNameNewCategory));
-		const auto problem = FolderNameProblem(a_state, Trimmed(name.data()), 0);
-		const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kCategoryNameHint), false, problem);
+		const auto              problem = FolderNameProblem(a_state, Trimmed(name.data()), 0);
+		const OutfitIcons::Icon icon{ .key = form.newIcon };
+		bool                    iconClicked = false;
+		const bool              enter = DrawNameField(a_state, name, &icon, &iconClicked, Strings::Get(Text::kCategoryNameHint), false, problem, Strings::Get(Text::kCategoryIcon), true);
+		// Escape over Choose icon closes that alone (DrawIconPopup), not this popup too.
+		const bool picking = ImGui::IsPopupOpen(kIconPopup);
 		BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
 		const bool  typed = !Trimmed(name.data()).empty();
 		const char* reason = problem.empty() ? nullptr : problem.c_str();
 		const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 		ImGui::SameLine();
-		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || (!picking && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
 		EndButtonRow();
 		if (create || cancel) {
 			QueueMenuSound(create ? kOkSound : kCancelSound);
 			ImGui::CloseCurrentPopup();
+		}
+		if (iconClicked) {
+			QueueMenuSound(kOkSound);
+			a_state.iconPicker = { .pick = icon };
+			ImGui::OpenPopup(kIconPopup);
+		}
+		if (const auto picked = DrawIconPopup(a_state, true, false)) {
+			form.newIcon = picked->key;
 		}
 		ImGui::EndPopup();
 		return create;
@@ -1430,7 +1449,7 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return false;
 		}
-		RunLine(Text::kRemoveCategoryQuestion, { OutfitRun(folder->name, folder->icon, false) });
+		RunLine(Text::kRemoveCategoryQuestion, { { .text = folder->name.c_str(), .rowIconKey = folder->icon, .isName = true } });
 		ImGui::TextUnformatted(Strings::Get(Text::kCategoryOutfitsUncategorized));
 		BeginButtonRow({ Strings::Get(Text::kRemove), Strings::Get(Text::kCancel) });
 		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
@@ -1454,16 +1473,17 @@ namespace CaptureWindow::Internal
 		bool remove = false;     // Remove was clicked
 	};
 
-	// The page's right column while a category is edited: its icon (Choose icon) and name, red with
-	// the reason under it while the name cannot be kept, then its count line with Remove at its
-	// right end.
+	// The page's right column while a category is edited: its icon (Choose icon, in the text
+	// colour) and name, red with the reason under it while the name cannot be kept, then its count
+	// line with Remove at its right end.
 	FolderEditorResult DrawFolderEditor(State& a_state)
 	{
-		FolderEditorResult result;
-		auto&              form = a_state.folderForm;
-		const auto         before = form.name;
-		const auto         problem = FolderNameProblem(a_state, Trimmed(form.name.data()), form.folder);
-		DrawNameField(a_state, form.name, &form.icon, &result.icon, Strings::Get(Text::kCategoryNameHint), false, problem, Strings::Get(Text::kCategoryIcon));
+		FolderEditorResult      result;
+		auto&                   form = a_state.folderForm;
+		const auto              before = form.name;
+		const auto              problem = FolderNameProblem(a_state, Trimmed(form.name.data()), form.folder);
+		const OutfitIcons::Icon icon{ .key = form.icon };
+		DrawNameField(a_state, form.name, &icon, &result.icon, Strings::Get(Text::kCategoryNameHint), false, problem, Strings::Get(Text::kCategoryIcon), true);
 		// With no problem shown, the field is the last item.
 		result.holdsSave = !FolderNameKeeps(a_state) || (problem.empty() && ImGui::IsItemActive());
 		result.changed = form.name != before;
@@ -1471,7 +1491,7 @@ namespace CaptureWindow::Internal
 		const auto count = std::ranges::count(a_state.request.existingOutfits, form.folder, &CaptureWindow::ExistingOutfit::folder);
 		Theme::CountText(Strings::Format(Text::kCategoryOutfitsCount, count).c_str(), false);
 		ImGui::BeginDisabled(!a_state.request.onFolderRemove);
-		result.remove = Theme::LabelLink(Strings::Get(Text::kRemove));
+		result.remove = Theme::LineLink(Strings::Get(Text::kRemove));
 		ImGui::EndDisabled();
 		return result;
 	}
@@ -2243,11 +2263,11 @@ namespace CaptureWindow::Internal
 	}
 
 	// Choose icon: the icons whose PNG is loaded, in OutfitIcons' order, the chosen one marked;
-	// under them the colours, the chosen one marked, each naming itself on hover; then OK /
+	// under them, with `a_colors`, the colours, the chosen one marked, each naming itself on hover; then OK /
 	// Cancel. A click on an icon or a colour chooses it; while the mouse is over a colour every
 	// icon shows in it. OK hands the choice back, Cancel (or Escape) nothing. Nothing is
 	// written here.
-	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen)
+	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen, bool a_colors)
 	{
 		constexpr int   kColumns = 10;               // icons per row: SkyUI's armor icons fill the first two
 		constexpr float kTileGap = 2.0f;             // pixels at 1080p, between the icons and between the colours
@@ -2265,7 +2285,7 @@ namespace CaptureWindow::Internal
 		}
 		auto&       pick = a_state.iconPicker.pick;
 		const float gap = kTileGap * Theme::Scale();
-		const auto  shown = a_state.iconPicker.hoverColor.value_or(OutfitIcons::ColorOf(pick.color).rgb);
+		const auto  shown = a_colors ? a_state.iconPicker.hoverColor.value_or(OutfitIcons::ColorOf(pick.color).rgb) : TextRgb();
 		int         drawn = 0;
 		for (const auto key : OutfitIcons::kKeys) {
 			if (!Theme::HasOutfitIcon(key)) {
@@ -2287,15 +2307,16 @@ namespace CaptureWindow::Internal
 		// The swatches touch, each padded by half the gap inside its button, so the mouse moving
 		// across them is always over one and the icons never flick back to the chosen colour.
 		// The row reaches out by the padding on either side, so the colours line up with the icons.
-		const auto  colors = OutfitIcons::kColors.size();
-		const float padding = gap * 0.5f;
-		const float width = static_cast<float>(kColumns) * Theme::IconTileSide() + static_cast<float>(kColumns - 1) * gap;
-		const float swatch = (width + gap) / static_cast<float>(kColorColumns);
-		const float swatchHeight = ImGui::GetFrameHeight() * kSwatchHeightRatio + gap;
-		Theme::SectionGap();
-		const float rowX = ImGui::GetCursorPosX() - padding;
-
 		std::optional<std::uint32_t> hovered;
+		const auto                   colors = a_colors ? OutfitIcons::kColors.size() : 0;
+		const float                  padding = gap * 0.5f;
+		const float                  width = static_cast<float>(kColumns) * Theme::IconTileSide() + static_cast<float>(kColumns - 1) * gap;
+		const float                  swatch = (width + gap) / static_cast<float>(kColorColumns);
+		const float                  swatchHeight = ImGui::GetFrameHeight() * kSwatchHeightRatio + gap;
+		if (a_colors) {
+			Theme::SectionGap();
+		}
+		const float rowX = ImGui::GetCursorPosX() - padding;
 		for (std::size_t i = 0; i < colors; ++i) {
 			if (i % kColorColumns != 0) {
 				ImGui::SameLine(0.0f, 0.0f);
@@ -2375,9 +2396,9 @@ namespace CaptureWindow::Internal
 	{
 		// Choose icon is the category editor's while it shows, an edit it saves as any other.
 		const bool editingFolder = a_state.folderForm.folder != 0;
-		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0 || editingFolder)) {
+		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0 || editingFolder, !editingFolder)) {
 			if (editingFolder) {
-				a_state.folderForm.icon = *icon;
+				a_state.folderForm.icon = icon->key;
 				ScheduleAutosave(a_state);
 			} else {
 				a_state.manage.icon = *icon;
@@ -2478,7 +2499,7 @@ namespace CaptureWindow::Internal
 		}
 		if (a_editor.icon) {
 			QueueMenuSound(kOkSound);
-			a_state.iconPicker = { .pick = a_state.folderForm.icon };
+			a_state.iconPicker = { .pick = { .key = a_state.folderForm.icon } };
 			ImGui::OpenPopup(kIconPopup);
 		}
 		if (a_editor.remove) {
@@ -2488,6 +2509,7 @@ namespace CaptureWindow::Internal
 		if (a_formClick == ManageFormClick::kNewFolder) {
 			QueueMenuSound(kOkSound);
 			a_state.folderForm.newName.fill('\0');
+			a_state.folderForm.newIcon = OutfitAt(a_state, a_state.manage.outfit).icon.key;  // the outfit's icon, without its colour
 			a_state.error.clear();
 			a_state.focusNameField = true;
 			ImGui::OpenPopup(kNewFolderPopup);

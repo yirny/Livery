@@ -273,7 +273,7 @@
 	X(kCategoryLabel, "Category")                                         \
 	X(kCategoryNone, "None")                                              \
 	X(kNewCategory, "New Category...")                                    \
-	X(kNameNewCategory, "Name the new category.")                         \
+	X(kNameNewCategory, "Name the new category and choose its icon.")     \
 	X(kCategoryNameHint, "Category Name")                                 \
 	X(kCategoryIcon, "Category Icon")                                     \
 	X(kUncategorized, "Uncategorized")                                    \

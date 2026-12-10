@@ -19,7 +19,9 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -240,8 +242,9 @@ namespace CaptureWindow::Internal
 	{
 		std::uint32_t                   folder = 0;  // the category the editor edits: Request::folders' id; 0 for none
 		std::array<char, kNameCapacity> name{};      // its name as edited
-		OutfitIcons::Icon               icon;        // its icon as edited
-		std::array<char, kNameCapacity> newName{};   // the New category popup's field
+		std::string                     icon;        // its icon as edited (FolderInfo::icon)
+		std::array<char, kNameCapacity> newName{};   // the New category popup's name field
+		std::string                     newIcon;     // and its icon: as it opens, the selected outfit's
 		// The category whose Edit waits for the Discard changes popup about the selected outfit's
 		// unsaved edits; 0 for none.
 		std::uint32_t editAfterDiscard = 0;
@@ -623,10 +626,11 @@ namespace CaptureWindow::Internal
 	std::string Trimmed(const char* a_text);
 	void        DrawError(std::string_view a_message);
 	void        RequestCancel();
-	// `a_iconTip` is the icon field's tooltip while it opens Choose icon; nullptr for none.
+	// `a_iconTip` is the icon field's tooltip while it opens Choose icon; nullptr for none. With
+	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
 		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
-		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon });
+		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
@@ -639,8 +643,10 @@ namespace CaptureWindow::Internal
 	void        SetGroupHeadings(State& a_state);
 
 	// Choose icon (OutfitPages.cpp), opened as kIconPopup with State::iconPicker set: returns
-	// the choice on OK, else nullopt. `a_keepOpen` false closes it (its outfit is gone).
-	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen);
+	// the choice on OK, else nullopt. `a_keepOpen` false closes it (its outfit is gone). With
+	// `a_colors` off (a category's icon) it offers no colour and shows the icons in the text
+	// colour; the choice keeps the colour it opened with.
+	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen, bool a_colors = true);
 
 	void                                 QueueMenuSound(RE::FormID a_sound);
 	void                                 GoToPage(State& a_state, Page a_page);
@@ -1286,6 +1292,21 @@ namespace CaptureWindow::Internal
 	inline Theme::RowIcon RowIconOf(const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		return RowIconOf(a_outfit.icon, a_outfit.layer);
+	}
+
+	// The text colour, 0xRRGGBB: a category's icon has no colour of its own and is drawn in it, as
+	// a situation's star is.
+	inline std::uint32_t TextRgb()
+	{
+		const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		const auto   channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
+		return channel(text.x) << 16 | channel(text.y) << 8 | channel(text.z);
+	}
+
+	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
+	inline Theme::RowIcon FolderRowIcon(std::string_view a_key)
+	{
+		return { a_key, TextRgb() };
 	}
 
 	// --- names in popup lines -------------------------------------------------

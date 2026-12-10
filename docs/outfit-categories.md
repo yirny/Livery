@@ -17,14 +17,15 @@ Later, apart from this: selecting several outfits at once (docs/memo-outfit-mult
 
 ```json
 { "version": 3, "nextId": 9, "nextCategoryId": 3,
-  "categories": [ { "id": 2, "name": "Guards", "icon": "...", "color": "..." },
-                  { "id": 1, "name": "Travel", "icon": "...", "color": "..." } ],
+  "categories": [ { "id": 2, "name": "Guards", "icon": "..." },
+                  { "id": 1, "name": "Travel", "icon": "..." } ],
   "outfits": [ { "id": 4, "name": "Guard", "category": 2, "...": "..." } ] }
 ```
 
 - `categories`: in the order the lists show them. `id` is unique and never reused
-  (`nextCategoryId`), `name` unique among categories (ASCII case ignored), icon and colour as an
-  outfit's (`OutfitIcons`).
+  (`nextCategoryId`), `name` unique among categories (ASCII case ignored), `icon` an outfit
+  icon's key (`OutfitIcons`) with no colour: the window draws it in the text colour, or in its
+  heading's name colour, as a situation's star.
 - An outfit's `category` is a category's id; none, or an id no category has, is None. None is
   no entry of `categories`.
 - The custom order (§4) is the order of `outfits` in the file: within a category, its outfits
@@ -48,7 +49,8 @@ Update tab) behave alike, but for `Edit`.
   empty (it is a drop target) and is never dragged, edited or removed.
 - A heading: chevron, the category's icon and name, and on the Wardrobe page `Edit` at its
   right end (as a Situation heading's). A click anywhere else on the row opens or closes it.
-- An empty category shows its heading.
+  The icon is drawn in the name's colour, as a Situation heading's star.
+- An empty category shows its heading, its name and icon greyed (`Uncategorized` too).
 - Open or closed is kept per page (§1). A new category starts open on every page.
 - The selected outfit's category is opened when the selection is made from elsewhere (the
   `New category` popup's Create, the Category field, a Duplicate, Open in Wardrobe), and
@@ -106,12 +108,16 @@ list:
   the categories in their order, then `New Category...`. Choosing one writes at once (§8); it
   is no unsaved edit, and Save, the unsaved-changes alert and the Save popup never list it.
 - **`New Category...`** (the dropdown's last row, the only place a category is made): the
-  `New category` popup, as `New group`: a name field, `Create`, `Cancel`. Create is refused
+  `New category` popup, as `New group`: `Name the new category and choose its icon.`, the
+  icon field and the name field, `Create`, `Cancel`. The icon starts as the selected outfit's,
+  without its colour; the icon field opens `Choose icon` over the popup. Create is refused
   while the name is empty, taken or reserved (§7). The new category becomes the selected
   outfit's and the outfit stays selected.
 - **Category editor**: the right column after `Edit` on a heading, in place of an outfit's
   form; the selected outfit is deselected first (unsaved edits ask as for any other
-  selection). The icon field (`Choose icon`), the name, `N outfits`, and `Remove`. Edits are
+  selection). The icon field (`Choose icon`), the name, `N outfits` with `Remove` at its line's
+  right end. A category's `Choose icon` offers no colour and shows the icons in the text
+  colour, as its icon fields do. Edits are
   saved shortly after the last one and as the editor is left; never while the name is empty,
   taken or reserved, which gives way to the category's own name as the editor is left.
 - **Remove**: a popup, `Remove #{Category}?` / `Its outfits become uncategorized.`, `Remove`,

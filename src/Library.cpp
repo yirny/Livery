@@ -10,7 +10,7 @@
 //
 // outfits.json, version 1, 2 while any outfit is a layer, or 3 while there is any folder:
 //   { "version": 3, "nextId": 3, "nextCategoryId": 2,
-//     "categories": [ { "id": 1, "name": "Guards", "icon": "...", "color": "..." } ],
+//     "categories": [ { "id": 1, "name": "Guards", "icon": "..." } ],
 //     "outfits": [ { "id": 1, "name": "Guard", "category": 1,
 //     "icon": "skyui/icons_item_psychosteve/armor_body", "color": "bone-white", "layer": true,
 //     "keepBeneath": true, "pieces": [ { "plugin": "Skyrim.esm", "formId": "0x013921",
@@ -22,7 +22,8 @@
 // likewise. "categories" is written in the lists' order, and only while there is any;
 // "nextCategoryId" once a folder was ever made, so no folder id is given twice; an outfit's
 // "category" only while it is in a folder. The outfits' order is each folder's custom order.
-// An outfit or folder with no "icon" or "color", or one that is not a string, gets the default
+// A folder's icon has no colour. An outfit or folder with no "icon", an outfit with no "color",
+// or one that is not a string, gets the default
 // (OutfitIcons), and so does a "color" that is not a key of OutfitIcons::kColors, so a file
 // edited by hand still reads; "layer" or "keepBeneath" that is not true is off, and a
 // "category" that is no folder's id is none. Other fields are ignored and gone at the next write.
@@ -149,7 +150,9 @@ namespace
 		if (!ReadString(Field(a_json, "name"), a_folder.name)) {
 			return "no name";
 		}
-		ReadIcon(a_json, a_folder.icon);
+		if (std::string key; ReadKey(Field(a_json, "icon"), key)) {
+			a_folder.icon = std::move(key);
+		}
 		return std::nullopt;
 	}
 
@@ -254,7 +257,7 @@ namespace
 		if (!a_folders.empty()) {
 			auto folders = nlohmann::ordered_json::array();
 			for (const auto& folder : a_folders) {
-				folders.push_back({ { "id", folder.id }, { "name", folder.name }, { "icon", folder.icon.key }, { "color", folder.icon.color } });
+				folders.push_back({ { "id", folder.id }, { "name", folder.name }, { "icon", folder.icon } });
 			}
 			json["categories"] = std::move(folders);
 		}
@@ -540,7 +543,7 @@ namespace Library
 	// --- Folders ----------------------------------------------------------------
 
 	// Contract: as Create; every refusal is checked before anything changes.
-	std::optional<std::string> CreateFolder(std::string_view a_name, std::uint32_t a_outfit)
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon, std::uint32_t a_outfit)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -553,7 +556,7 @@ namespace Library
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
 		auto folders = g_folders;
-		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name } });  // a new one goes first
+		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name }, .icon = std::string{ a_icon } });  // a new one goes first
 		auto outfits = g_outfits;
 		MoveToFolder(outfits, *index, g_nextFolderId);
 		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId + 1)) {
@@ -566,7 +569,7 @@ namespace Library
 	}
 
 	// Contract: as Create.
-	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, const OutfitIcons::Icon& a_icon)
+	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, std::string_view a_icon)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -581,7 +584,7 @@ namespace Library
 		auto  folders = g_folders;
 		auto& folder = folders[static_cast<std::size_t>(found - g_folders.begin())];
 		folder.name = std::string{ a_name };
-		folder.icon = a_icon;
+		folder.icon = std::string{ a_icon };
 		if (auto problem = WriteLibrary(g_outfits, folders, g_nextFolderId)) {
 			return problem;
 		}

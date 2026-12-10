@@ -2256,7 +2256,7 @@ namespace
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		request.onOutfitFolder = [show](std::uint32_t outfit, std::uint32_t folder) { show(Library::SetOutfitFolder(outfit, folder)); };
-		request.onFolderCreate = [show](const std::string& name, std::uint32_t outfit) { show(Library::CreateFolder(name, outfit)); };
+		request.onFolderCreate = [show](const std::string& name, const std::string& icon, std::uint32_t outfit) { show(Library::CreateFolder(name, icon, outfit)); };
 		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon)); };
 		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder)); };
 	}

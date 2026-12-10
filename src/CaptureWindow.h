@@ -125,17 +125,17 @@ namespace CaptureWindow
 	// outfits in the outfit lists.
 	struct FolderInfo
 	{
-		std::uint32_t     id = 0;  // the library's id, handed back to the handlers
-		std::string       name;
-		OutfitIcons::Icon icon;
+		std::uint32_t id = 0;  // the library's id, handed back to the handlers
+		std::string   name;
+		std::string   icon;  // PieceIcons' key, with no colour of its own (Library::Folder::icon)
 	};
 
 	// What the category editor saves.
 	struct FolderEdit
 	{
-		std::uint32_t     folder = 0;
-		std::string       name;  // trimmed, non-empty
-		OutfitIcons::Icon icon;
+		std::uint32_t folder = 0;
+		std::string   name;  // trimmed, non-empty
+		std::string   icon;  // as FolderInfo::icon
 	};
 
 	// A chest (docs/chest-ui.md), listed on the Chests page and offered by Add from
@@ -537,17 +537,17 @@ namespace CaptureWindow
 
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
 		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
-		// field chose, onFolderCreate with the New category popup's name and the selected outfit,
-		// which goes into it, onFolderUpdate with the category editor's edits, shortly after the
+		// field chose, onFolderCreate with the New category popup's name and icon and the selected
+		// outfit, which goes into it, onFolderUpdate with the category editor's edits, shortly after the
 		// last one or as the editor is left, onFolderRemove with the category its Remove popup
 		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
 		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
 		// Each must end by calling SetOutfits(), with OutfitList::folderChange set, or SetError().
 		// Empty greys the field, the link or the button.
-		std::function<void(std::uint32_t outfit, std::uint32_t folder)>    onOutfitFolder;
-		std::function<void(const std::string& name, std::uint32_t outfit)> onFolderCreate;
-		std::function<void(const FolderEdit& edit)>                        onFolderUpdate;
-		std::function<void(std::uint32_t folder)>                          onFolderRemove;
+		std::function<void(std::uint32_t outfit, std::uint32_t folder)>                             onOutfitFolder;
+		std::function<void(const std::string& name, const std::string& icon, std::uint32_t outfit)> onFolderCreate;
+		std::function<void(const FolderEdit& edit)>                                                 onFolderUpdate;
+		std::function<void(std::uint32_t folder)>                                                   onFolderRemove;
 
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after

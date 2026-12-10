@@ -27,9 +27,11 @@ namespace Library
 	// folder. It orders the outfit lists and nothing else.
 	struct Folder
 	{
-		std::uint32_t     id = 0;  // unique and never reused
-		std::string       name;    // unique among the folders, ASCII case ignored; never `None` or `Uncategorized` as shown
-		OutfitIcons::Icon icon;    // the default one for a file that names none
+		std::uint32_t id = 0;  // unique and never reused
+		std::string   name;    // unique among the folders, ASCII case ignored; never `None` or `Uncategorized` as shown
+		// Its icon: PieceIcons' key, ASCII lower case, with no colour of its own (the lists draw it
+		// in the name's); OutfitIcons::kDefaultKey for a file that names none.
+		std::string icon{ OutfitIcons::kDefaultKey };
 	};
 
 	struct Outfit
@@ -104,12 +106,12 @@ namespace Library
 	// changed nothing: a name that is empty, another folder's (ASCII case ignored) or `None` or
 	// `Uncategorized` as shown, a folder or an outfit that is gone, or a file it cannot write.
 
-	// Adds a folder named `a_name` with the default icon, first in the order, and moves outfit
-	// `a_outfit` into it, last in its order.
-	std::optional<std::string> CreateFolder(std::string_view a_name, std::uint32_t a_outfit);
+	// Adds a folder named `a_name` with icon `a_icon` (Folder::icon), first in the order, and
+	// moves outfit `a_outfit` into it, last in its order.
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon, std::uint32_t a_outfit);
 
 	// Renames folder `a_id` and gives it icon `a_icon`; its place and its outfits stay.
-	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, const OutfitIcons::Icon& a_icon);
+	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, std::string_view a_icon);
 
 	// Takes folder `a_id` out; its outfits go to none, after those there already, in their order.
 	// Its id is never given again.
