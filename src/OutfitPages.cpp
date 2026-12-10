@@ -8,11 +8,15 @@
 //   Outfit browser - Search (and Filter, hidden by kShowFilter), above an outfit page's
 //                  list in its column, in the small font (OutfitBrowser.cpp narrows and
 //                  orders it); each page has its own; Escape first clears the search
-//   Outfit lists - the library outfit list under its icon and Name column labels, which sort
-//                  it (a second click reverses), its count line below it, the selected outfit's name
-//                  (or a hint while none is) and its piece list, and an outfit read only
-//                  in the Wardrobe page's order, which the outfit pages and the Situations page
-//                  share (there each row has a grip and drags a copy of its outfit);
+//   Outfit list drops - an outfit or a category's heading dragged within an outfit list
+//                  (docs/outfit-categories.md §5): where it goes, the insert line or the lit
+//                  category, the scroll at the list's edges, the write (onOutfitPlace,
+//                  onFolderPlace)
+//   Outfit lists - the library outfit list under its grip (Custom), icon and Name column labels,
+//                  which sort it (a second click reverses Icon and Name), its count line below it,
+//                  the selected outfit's name (or a hint while none is) and its piece list, and an
+//                  outfit read only in the Wardrobe page's order, which the outfit pages and the
+//                  Situations page share (there each row also drags a copy of its outfit);
 //                  on the Load page and the Save page's Update tab the selected outfit is on
 //                  the preview, and a second click on it, or Back, shows the ticks again
 //   Load page    - library outfits and the selected one's details; Load ticks its
@@ -54,6 +58,7 @@
 #include "sarrai/Theme.h"
 
 #include <imgui.h>
+#include <imgui_internal.h>  // BeginDragDropTargetCustom, ImRect
 
 #include <algorithm>
 #include <array>
@@ -187,6 +192,166 @@ namespace CaptureWindow::Internal
 		return { input.escapeTaken };
 	}
 
+	// --- Outfit list drops (docs/outfit-categories.md §5) ----------------------
+
+	// A drop in an outfit list, handed over once the list is drawn (RequestListDrop).
+	struct ListDrop
+	{
+		std::uint32_t outfit = 0;  // the outfit dropped; 0 for a heading
+		std::uint32_t folder = 0;  // the heading dropped, or the category the outfit goes into (0 for none)
+		std::uint32_t anchor = 0;  // the outfit or the category it goes next to; 0 for last
+		bool          after = false;
+	};
+
+	// The outfit a drag from an outfit list carries, which a drop inside it moves: never Nothing,
+	// nor one dragged from a situation, which the Situations page takes off its row; nullptr for
+	// none.
+	const OutfitPayload* DraggedListOutfit()
+	{
+		const auto* dragged = DraggedOutfit();
+		return dragged && dragged->from < 0 && dragged->outfit != OutfitRows::kNothing ? dragged : nullptr;
+	}
+
+	// The category heading the drag on now carries; nullptr for none.
+	const FolderPayload* DraggedFolder()
+	{
+		const auto* payload = ImGui::GetDragDropPayload();
+		return payload && payload->IsDataType(kFolderPayload) ? static_cast<const FolderPayload*>(payload->Data) : nullptr;
+	}
+
+	// The category whose heading outfit `a_outfit` is listed under: 0 for Uncategorized.
+	std::uint32_t ListedFolderOf(const State& a_state, std::uint32_t a_outfit)
+	{
+		const auto& request = a_state.request;
+		const auto  outfit = std::ranges::find(request.existingOutfits, a_outfit, &CaptureWindow::ExistingOutfit::id);
+		if (outfit == request.existingOutfits.end()) {
+			return 0;
+		}
+		const bool listed = std::ranges::find(request.folders, outfit->folder, &CaptureWindow::FolderInfo::id) != request.folders.end();
+		return listed ? outfit->folder : 0;
+	}
+
+	// The current list's band from screen Y `a_top` to `a_bottom`, across it.
+	ImRect ListBand(float a_top, float a_bottom)
+	{
+		const float left = ImGui::GetWindowPos().x;
+		return ImRect(ImVec2(left, a_top), ImVec2(left + ImGui::GetWindowWidth(), a_bottom));
+	}
+
+	// Opens a drop target `a_id` (in the current ID scope) over `a_band` and accepts the drag of
+	// payload type `a_type` there, then ends it. Returns whether the drag is taken there now;
+	// `a_delivered` says whether it was dropped.
+	bool AcceptListDrop(const char* a_id, const char* a_type, const ImRect& a_band, bool& a_delivered)
+	{
+		a_delivered = false;
+		if (!ImGui::BeginDragDropTargetCustom(a_band, ImGui::GetID(a_id))) {
+			return false;
+		}
+		const auto* payload = ImGui::AcceptDragDropPayload(a_type, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
+		a_delivered = payload && payload->IsDelivery();
+		ImGui::EndDragDropTarget();
+		return payload != nullptr;
+	}
+
+	// Under Custom, an outfit from the list over row `a_shown` of `visible`, from screen Y `a_top`
+	// to `a_bottom`: its upper half puts it right before the row, its lower half where PlaceAt
+	// says, the insert line showing where; nothing next to the outfit itself.
+	void AcceptRowDrop(const State& a_state, const OutfitBrowser::State& a_browser, std::size_t a_shown, float a_top, float a_bottom,
+		std::optional<ListDrop>& a_drop)
+	{
+		const auto* dragged = DraggedListOutfit();
+		if (!dragged) {
+			return;
+		}
+		const bool below = ImGui::GetMousePos().y >= (a_top + a_bottom) * 0.5f;
+		const auto place = OutfitBrowser::PlaceAt(a_browser, a_state.request, a_shown, below);
+		bool       delivered = false;
+		if (place.anchor == dragged->outfit || !AcceptListDrop("rowDrop", kOutfitPayload, ListBand(a_top, a_bottom), delivered)) {
+			return;
+		}
+		DrawInsertLine(below ? a_bottom : a_top);
+		if (delivered) {
+			a_drop = ListDrop{ .outfit = dragged->outfit, .folder = place.folder, .anchor = place.anchor, .after = place.after };
+		}
+	}
+
+	// A drag over the block of category `a_folder` (0 for Uncategorized): its heading from screen Y
+	// `a_top` to `a_headingBottom`, then its rows shown to `a_bottom`. An outfit from the list goes
+	// last into the category, dropped on the heading under Custom (the heading lit) or anywhere on
+	// the block under Icon or Name (the block lit), never into its own. A heading goes right before
+	// this one over its heading's upper half, else right after it, but always before
+	// Uncategorized, the insert line showing where.
+	void AcceptFolderDrop(const State& a_state, const OutfitBrowser::State& a_browser, std::uint32_t a_folder, float a_top, float a_headingBottom, float a_bottom,
+		std::optional<ListDrop>& a_drop)
+	{
+		bool delivered = false;
+		if (const auto* dragged = DraggedListOutfit()) {
+			if (ListedFolderOf(a_state, dragged->outfit) == a_folder) {
+				return;
+			}
+			const auto band = ListBand(a_top, a_browser.sort == OutfitBrowser::SortKey::kCustom ? a_headingBottom : a_bottom);
+			if (AcceptListDrop("folderDrop", kOutfitPayload, band, delivered)) {
+				DrawDropFrame(band.Min, band.Max);
+				if (delivered) {
+					a_drop = ListDrop{ .outfit = dragged->outfit, .folder = a_folder };
+				}
+			}
+		} else if (const auto* heading = DraggedFolder(); heading && heading->folder != a_folder) {
+			const bool after = a_folder != 0 && ImGui::GetMousePos().y >= (a_top + a_headingBottom) * 0.5f;
+			if (AcceptListDrop("folderDrop", kFolderPayload, ListBand(a_top, a_bottom), delivered)) {
+				DrawInsertLine(after ? a_bottom : a_top);
+				if (delivered) {
+					a_drop = ListDrop{ .folder = heading->folder, .anchor = a_folder, .after = after };  // before Uncategorized: last
+				}
+			}
+		}
+	}
+
+	// While an outfit or a heading from the list is dragged within a row's height of the list's
+	// top or bottom edge, the list scrolls that way.
+	// Contract: inside the list (Theme::BeginList).
+	void ScrollWhileDragging()
+	{
+		constexpr float kRowsPerSecond = 10.0f;
+
+		if (!DraggedListOutfit() && !DraggedFolder()) {
+			return;
+		}
+		const ImVec2 pos = ImGui::GetWindowPos();
+		const ImVec2 size = ImGui::GetWindowSize();
+		const ImVec2 mouse = ImGui::GetMousePos();
+		const float  band = Theme::OutfitRowHeight();
+		if (mouse.x < pos.x || mouse.x > pos.x + size.x || mouse.y < pos.y || mouse.y > pos.y + size.y) {
+			return;
+		}
+		float direction = 0.0f;
+		if (mouse.y < pos.y + band) {
+			direction = -1.0f;
+		} else if (mouse.y > pos.y + size.y - band) {
+			direction = 1.0f;
+		}
+		if (direction != 0.0f) {
+			ImGui::SetScrollY(ImGui::GetScrollY() + direction * kRowsPerSecond * band * ImGui::GetIO().DeltaTime);
+		}
+	}
+
+	// Hands a drop in an outfit list to onOutfitPlace or onFolderPlace; the lists take no drop
+	// until the handler ends with SetOutfits or SetError. Quiet (State::quietSave), as a save made
+	// as the page is edited: the page does not grey.
+	// Contract: the handlers write outfits.json first and change nothing on a refused or failed
+	// write (CLAUDE.md §2.1).
+	void RequestListDrop(State& a_state, const ListDrop& a_drop)
+	{
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.quietSave = true;
+		if (a_drop.outfit != 0) {
+			SKSE::GetTaskInterface()->AddTask([onPlace = a_state.request.onOutfitPlace, a_drop] { onPlace(a_drop.outfit, a_drop.folder, a_drop.anchor, a_drop.after); });
+		} else {
+			SKSE::GetTaskInterface()->AddTask([onPlace = a_state.request.onFolderPlace, a_drop] { onPlace(a_drop.folder, a_drop.anchor, a_drop.after); });
+		}
+	}
+
 	// --- Outfit lists ---------------------------------------------------------
 
 	// Height of the outfit list with every library outfit in view, and `a_extraRows` rows more,
@@ -206,24 +371,42 @@ namespace CaptureWindow::Internal
 		return FittedListHeight((std::max)(rows, rowHeight), rowHeight, countLine);
 	}
 
+	// Whether the outfit lists' rows and headings move by drag (docs/outfit-categories.md §5): the
+	// window has the handlers.
+	bool MovesOutfits(const State& a_state)
+	{
+		return a_state.request.onOutfitPlace && a_state.request.onFolderPlace;
+	}
+
 	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
 	// Uncategorized's name alone, in the name's colour as a situation's heading is, greyed with
 	// no outfit in it (`a_empty`); Edit at its right end with `a_editFolder`, but on
 	// Uncategorized. A click elsewhere on it opens or closes it, but while the search narrows the
-	// list (Toggle). Returns whether it is open.
-	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, bool a_empty, std::uint32_t* a_editFolder)
+	// list (Toggle). With `a_movable` a category's heading drags from anywhere on it, a copy of it
+	// following the mouse. Returns whether it is open.
+	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, bool a_empty, std::uint32_t* a_editFolder, bool a_movable)
 	{
 		const auto& folders = a_state.request.folders;
 		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
 		const bool  uncategorized = found == folders.end();
 		const bool  open = OutfitBrowser::IsOpen(a_browser, a_folder);
+		const char* name = uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str();
+		const bool  grip = a_movable && !uncategorized;
 		ImGui::PushID(static_cast<int>(a_folder));
-		const auto click = Theme::SituationHeading(uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str(),
+		const auto click = Theme::SituationHeading(name,
 			{ .open = open,
 				.dim = a_empty,
 				.icon = Theme::HeadingIcon::kNone,
 				.iconKey = uncategorized ? std::string_view{} : std::string_view{ found->icon },
-				.edit = a_editFolder && !uncategorized });
+				.edit = a_editFolder && !uncategorized,
+				.grip = grip });
+		// Contract: SituationHeading left the part held as the last item (its `grip`).
+		if (grip && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
+			const FolderPayload payload{ .folder = a_folder };
+			ImGui::SetDragDropPayload(kFolderPayload, &payload, sizeof(payload));
+			Theme::SituationDragGhost(name);
+			ImGui::EndDragDropSource();
+		}
 		ImGui::PopID();
 		if (click == Theme::HeadingClick::kEdit && a_editFolder) {
 			*a_editFolder = a_folder;
@@ -351,27 +534,32 @@ namespace CaptureWindow::Internal
 	// the order, as the piece list's labels do. The list stays as tall as the whole wardrobe,
 	// so narrowing it does not move the buttons; `a_reserved` is the browser's height (ListHeight).
 	// Returns the index into request.existingOutfits of the one clicked, or -1;
-	// a click, a chevron's too, plays the focus sound. `a_draggable` (the Situations page): each row has a grip
-	// and drags a copy of its outfit, and a chevron (OutfitChevron) that `a_chevronClicked`
-	// reports, and Nothing comes first, whatever the search and the sort, a row that drags as an
-	// outfit does but has no details to show, its chevron's room empty. The count line counts the
-	// library's outfits alone. With request.folders, the rows go under their category's heading
-	// (DrawFolderHeading), Uncategorized last, a closed one's hidden, the stripes starting again
-	// under each heading.
+	// a click, a chevron's too, plays the focus sound. `a_draggable` (the Situations page): each row
+	// drags a copy of its outfit onto the Situation List, and has a chevron (OutfitChevron) that
+	// `a_chevronClicked` reports, and Nothing comes first, whatever the search and the sort, a row
+	// that drags as an outfit does but has no details to show, its chevron's room empty. The count
+	// line counts the library's outfits alone. With request.folders, the rows go under their
+	// category's heading (DrawFolderHeading), Uncategorized last, a closed one's hidden, the
+	// stripes starting again under each heading.
+	// While the window moves outfits (MovesOutfits), every row and every category's heading drags
+	// and drops within the list (docs/outfit-categories.md §5), and the grip column's label before
+	// the others sorts by Custom; the rows have a grip then, and on the Situations page.
 	// Names are shown as they are (Theme::SelectRow).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, int* a_chevronClicked, std::uint32_t* a_editFolder)
 	{
-		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order
+		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order, Custom's the grip column
 
 		const auto& outfits = a_state.request.existingOutfits;
 		const auto& visible = a_browser.visible;
-		const auto  grip = a_draggable ? Theme::Grip::kEdge : Theme::Grip::kNone;
+		const bool  movable = MovesOutfits(a_state);
+		const auto  grip = a_draggable || movable ? Theme::Grip::kName : Theme::Grip::kNone;
 		const auto  columns = Theme::OutfitColumns(grip);
 		const int   sorted = static_cast<int>(a_browser.sort);
 		// Own ID scope: the piece list's labels beside it (the same table, no scope per column)
 		// have a Name label too, and the two would share one ImGui ID.
 		ImGui::PushID("outfitList");
-		const int column = Theme::HeaderRow(labels, columns, sorted, a_browser.descending, Strings::Get(Text::kSortByIcon));
+		const int column = Theme::HeaderRow(labels, columns, sorted, a_browser.descending, Strings::Get(Text::kSortByIcon),
+			{ .grip = grip, .tip = Strings::Get(Text::kSortByCustomOrder) });
 		ImGui::PopID();
 		if (column >= 0) {
 			QueueMenuSound(kFocusSound);
@@ -390,25 +578,35 @@ namespace CaptureWindow::Internal
 		if (a_editFolder) {
 			*a_editFolder = 0;
 		}
-		// Row `a_index` of request.existingOutfits, striped with `a_striped`.
-		const auto drawRow = [&](int a_index, bool a_striped) {
-			ImGui::PushID(a_index);
-			const bool selected = a_selected == a_index;
-			const auto chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
-			bool       chevronClicked = false;
-			if (DrawOutfitRow(a_state, a_browser, a_index, selected, a_striped, grip, true, nullptr, chevron, &chevronClicked)) {
-				clicked = a_index;
+		// Drops only while no write runs: each is one (RequestListDrop).
+		const bool              drops = movable && a_state.status == Status::kEditing;
+		const bool              custom = a_browser.sort == OutfitBrowser::SortKey::kCustom;
+		std::optional<ListDrop> drop;
+		// Row `a_shown` of `visible`, striped with `a_striped`.
+		const auto drawRow = [&](std::size_t a_shown, bool a_striped) {
+			const int index = visible[a_shown];
+			ImGui::PushID(index);
+			const float top = ImGui::GetCursorScreenPos().y;
+			const bool  selected = a_selected == index;
+			const auto  chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
+			bool        chevronClicked = false;
+			if (DrawOutfitRow(a_state, a_browser, index, selected, a_striped, grip, true, nullptr, chevron, &chevronClicked)) {
+				clicked = index;
 			}
 			if (chevronClicked && a_chevronClicked) {
-				*a_chevronClicked = a_index;
+				*a_chevronClicked = index;
 			}
-			if (a_draggable) {
-				const auto& outfit = OutfitAt(a_state, a_index);
+			if (a_draggable || movable) {
+				const auto& outfit = OutfitAt(a_state, index);
 				OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), grip, &outfit.icon, outfit.layer);
+			}
+			if (drops && custom) {
+				AcceptRowDrop(a_state, a_browser, a_shown, top, top + Theme::OutfitRowHeight(), drop);
 			}
 			ImGui::PopID();
 		};
 		if (Theme::BeginList("outfits", listHeight)) {
+			ScrollWhileDragging();
 			if (a_draggable) {
 				const auto& nothing = NothingOutfit();
 				ImGui::PushID("nothing");
@@ -421,21 +619,32 @@ namespace CaptureWindow::Internal
 			}
 			if (a_browser.sections.empty()) {
 				for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
-					drawRow(visible[drawn], (first + drawn) % 2 == 1);
+					drawRow(drawn, (first + drawn) % 2 == 1);
 				}
 			}
 			// The headings in an ID scope of their own: their ids would meet the rows' indices.
 			for (const auto& section : a_browser.sections) {
+				const float top = ImGui::GetCursorScreenPos().y;
 				ImGui::PushID("folders");
-				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, section.count == 0, a_editFolder);
+				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, section.count == 0, a_editFolder, movable);
 				ImGui::PopID();
 				for (std::size_t drawn = 0; open && drawn < section.count; ++drawn) {
-					drawRow(visible[section.begin + drawn], drawn % 2 == 1);
+					drawRow(section.begin + drawn, drawn % 2 == 1);
+				}
+				if (drops) {
+					ImGui::PushID("folderDrops");
+					ImGui::PushID(static_cast<int>(section.folder));
+					AcceptFolderDrop(a_state, a_browser, section.folder, top, top + Theme::SituationHeadingHeight(), ImGui::GetCursorScreenPos().y, drop);
+					ImGui::PopID();
+					ImGui::PopID();
 				}
 			}
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
+		if (drop) {
+			RequestListDrop(a_state, *drop);
+		}
 		if (visible.size() == outfits.size()) {
 			Theme::CountText(Strings::Format(Text::kOutfitsInWardrobe, outfits.size()).c_str(), false);
 		} else {
@@ -919,6 +1128,9 @@ namespace CaptureWindow::Internal
 				DrawOutfitDetails(a_state, a_state.previewedOutfit, Strings::Get(Text::kSelectOutfitToLoad));
 			}
 			EndColumns();
+		}
+		if (!a_state.error.empty()) {
+			DrawError(a_state.error);  // a drop in the list that did not take
 		}
 		if (clicked >= 0 && chests) {
 			a_state.previewedChest = clicked == a_state.previewedChest ? -1 : clicked;

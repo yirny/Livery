@@ -1,6 +1,6 @@
 # Outfit categories
 
-Stage 1 (§9) built; stage 2 planned. A category is a user-made group of Wardrobe outfits: each outfit is
+Both stages (§9) built. A category is a user-made group of Wardrobe outfits: each outfit is
 in one category or in none, the outfit lists show the categories as headings, and the user
 orders categories and outfits by drag. The window says *category*; the code says *folder*
 (`Library::Folder`), because `Request::categories` already names the Situation marks of the
@@ -29,7 +29,8 @@ Later, apart from this: selecting several outfits at once (docs/memo-outfit-mult
 - An outfit's `category` is a category's id; none, or an id no category has, is None. None is
   no entry of `categories`.
 - The custom order (§4) is the order of `outfits` in the file: within a category, its outfits
-  in file order. No field of its own.
+  in file order. No field of its own; the window gets each outfit's place
+  (`ExistingOutfit::order`).
 - A file with at least one category is written as version 3; one with none as today (1, or 2
   with a layer). A build before this refuses a version 3 file and never writes it, as it does
   a layer's file.
@@ -80,27 +81,35 @@ sort moves a category. A new category goes first.
 
 ## 5. Drag and drop
 
-Every outfit row has a grip (the Situations page's rows have one today). Drops within the
-list:
+Every outfit row has a grip (`Theme::Grip::kName`, level with the headings' dots), and every
+category's heading drags from anywhere on it, its dots in its icon's place while hovered
+(`Theme::SituationHeading`'s `grip`). Not in a window with no Wardrobe (Save only), which has
+no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
 
 | Dragged | Sort | Dropped on | Result |
 | --- | --- | --- | --- |
-| Outfit | Custom | between two rows (insert line) | that place in the custom order, and that category |
-| Outfit | Icon, Name | a category's heading or rows (the whole category lit) | that category, last in its custom order; its own category: nothing |
-| Outfit | any | a heading, open or closed | that category, last in its custom order |
-| Heading | any | between two headings (insert line), never after `Uncategorized` | §3 |
+| Outfit | Custom | a row's upper half: before it; its lower half: before the next row shown under the heading, or after it when it is the last (insert line) | that place in the custom order, and that category |
+| Outfit | Icon, Name | a category's heading or rows (the whole category framed) | that category, last in its custom order |
+| Outfit | Custom | a heading, open or closed (framed) | that category, last in its custom order |
+| Heading | any | a heading's upper half: before it; lower on it or its rows: after it; `Uncategorized`: before it (insert line) | §3 |
+
+- A drop next to the outfit itself, or into its own category, does nothing and shows nothing.
 
 - While the search narrows the list, a drop works as without it. Under Custom the place is
   taken from the rows shown: right before the row under the insert line, or, below the last
   row shown of a category, right after that row. Rows the search hides never move, and none
   comes between the outfit and that row.
-- The list scrolls while a drag is held near its top or bottom edge.
+- The list scrolls while a drag is held within a row's height of its top or bottom edge, 10
+  rows a second.
 - On the Situations page a drop on a situation's row still gives the outfit to that row; only
   a drop inside the outfit list moves it.
 - With no category and a sort other than Custom, a drop inside the list does nothing.
 - The controller has no drag: it changes an outfit's category through the Category field
   (§6). Category order and the custom order are mouse only.
-- Each drop is one library write (§8), made at once, with no popup.
+- Each drop is one library write (§8), made at once, with no popup; while it runs the list
+  takes no drop and the page does not grey (`State::quietSave`). It changes no page's edits:
+  the Wardrobe page's unsaved outfit, the Situations page's edits still to be saved and the
+  Save page's Update tab stay, and no heading opens or closes.
 
 ## 6. The Wardrobe page
 

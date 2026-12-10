@@ -55,7 +55,7 @@ namespace Library
 	void Load();
 
 	// Contract: pointers and references into the library go stale at the next Create, Update,
-	// Duplicate, Remove or folder change. Outfits() is in the file's order, which is each folder's
+	// Duplicate, Remove or folder change, a place's included. Outfits() is in the file's order, which is each folder's
 	// custom order (docs/outfit-categories.md §1); Folders() in the order the lists show them.
 	const std::vector<Outfit>& Outfits();
 	const Outfit*              Find(std::uint32_t a_id);
@@ -92,8 +92,8 @@ namespace Library
 		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
 
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
-	// form is not loaded included), its icon, its layer flags and its folder, under a new id; then
-	// writes the file. Returns why it refused, having changed nothing: the outfit is gone, an empty
+	// form is not loaded included), its icon, its layer flags and its folder, under a new id, right
+	// after it in its folder's order; then writes the file. Returns why it refused, having changed nothing: the outfit is gone, an empty
 	// or taken name, or a file it cannot write.
 	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name);
 
@@ -120,4 +120,13 @@ namespace Library
 	// Moves outfit `a_outfit` into folder `a_folder` (0 for none), last in its order; nothing,
 	// with no write, when it is there already.
 	std::optional<std::string> SetOutfitFolder(std::uint32_t a_outfit, std::uint32_t a_folder);
+
+	// Moves outfit `a_outfit` into outfit `a_anchor`'s folder (none for an id no folder has), right
+	// before it in that folder's order, or right after it with `a_after`; nothing, with no write,
+	// when neither its folder nor its place changes.
+	std::optional<std::string> PlaceOutfit(std::uint32_t a_outfit, std::uint32_t a_anchor, bool a_after);
+
+	// Moves folder `a_id` right before folder `a_anchor`, or right after it with `a_after`; last
+	// for `a_anchor` 0. Nothing, with no write, when its place does not change.
+	std::optional<std::string> PlaceFolder(std::uint32_t a_id, std::uint32_t a_anchor, bool a_after);
 }

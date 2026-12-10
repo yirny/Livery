@@ -172,20 +172,21 @@
 	X(kPlayMenuSoundsTooltip, "Plays the game's menu sounds for clicks in Livery.")
 
 // The outfit lists (their search, header and counts), an outfit's details and the Load page.
-#define LIVERY_STRINGS_OUTFITS(X)                        \
-	X(kSearchOutfits, "Search by outfit name")           \
-	X(kSortByIcon, "Sort by icon")                       \
-	X(kNoOutfitMatches, "No outfit matches.")            \
-	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe") \
-	X(kOutfitsShown, "{0} of {1} outfits")               \
-	X(kItemsCount, "{0} items")                          \
-	X(kItemsCountUnloaded, "{0} items, {1} not loaded")  \
-	X(kLoad, "Load")                                     \
-	X(kAdd, "Add")                                       \
-	X(kSelectChest, "Select a collection")               \
-	X(kSelectOutfitToLoad, "Select an outfit to load")   \
-	X(kUseSelectedItems, "Use Selected Items")           \
-	X(kCurrentOutfit, "Current Outfit")                  \
+#define LIVERY_STRINGS_OUTFITS(X)                                                 \
+	X(kSearchOutfits, "Search by outfit name")                                    \
+	X(kSortByIcon, "Sort by icon")                                                \
+	X(kSortByCustomOrder, "Sort by custom order.\nDrag outfits to reorder them.") \
+	X(kNoOutfitMatches, "No outfit matches.")                                     \
+	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe")                          \
+	X(kOutfitsShown, "{0} of {1} outfits")                                        \
+	X(kItemsCount, "{0} items")                                                   \
+	X(kItemsCountUnloaded, "{0} items, {1} not loaded")                           \
+	X(kLoad, "Load")                                                              \
+	X(kAdd, "Add")                                                                \
+	X(kSelectChest, "Select a collection")                                        \
+	X(kSelectOutfitToLoad, "Select an outfit to load")                            \
+	X(kUseSelectedItems, "Use Selected Items")                                    \
+	X(kCurrentOutfit, "Current Outfit")                                           \
 	X(kDefaultOutfit, "Default Outfit")
 
 // The Wardrobe page, its popups and the Apply popup it shares with Create and Apply. An Apply

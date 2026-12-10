@@ -140,7 +140,7 @@ namespace Settings
 
 	// The sorts the window's lists open with, as the player last chose them by a click on a column
 	// label ([Window] OutfitSort, ItemSort): the outfit lists' in OutfitBrowser::SortKey's order
-	// (Icon, Name), the item lists' in the piece list's (Name, Type, Slot). Safe from any thread.
+	// (Icon, Name, Custom), the item lists' in the piece list's (Name, Type, Slot). Safe from any thread.
 	SortOrder OutfitSort();
 	SortOrder ItemSort();
 

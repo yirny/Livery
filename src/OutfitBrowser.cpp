@@ -3,8 +3,8 @@
 // FILE MAP
 //   Helpers   - name matching and ordering, the icon order, the categories an outfit is in,
 //               filter rows, the Wardrobe categories' runs of the list
-//   Browser   - Reset / Rebuild / Refresh / SetSort, the search and filter accessors, and the
-//               headings' open and closed state
+//   Browser   - Reset / Rebuild / Refresh / SetSort, where a drop under Custom goes, the search
+//               and filter accessors, and the headings' open and closed state
 #include "OutfitBrowser.h"
 
 #include "Strings.h"
@@ -172,7 +172,7 @@ namespace OutfitBrowser
 	{
 		a_state.search.fill('\0');
 		a_state.sort = a_sort;
-		a_state.descending = a_descending;
+		a_state.descending = a_descending && a_sort != SortKey::kCustom;
 		Rebuild(a_state, a_request);
 	}
 
@@ -205,10 +205,14 @@ namespace OutfitBrowser
 		}
 
 		const bool byIcon = a_state.sort == SortKey::kIcon;
+		const bool custom = a_state.sort == SortKey::kCustom;
 		const auto before = [&](int a, int b) {
 			const auto& left = outfits[static_cast<std::size_t>(a)];
 			const auto& right = outfits[static_cast<std::size_t>(b)];
-			auto        order = std::weak_ordering::equivalent;
+			if (custom) {
+				return left.order != right.order ? left.order < right.order : a < b;
+			}
+			auto order = std::weak_ordering::equivalent;
 			if (byIcon) {
 				order = left.layer <=> right.layer;  // the outfits before the layers
 				if (order == 0) {
@@ -230,8 +234,30 @@ namespace OutfitBrowser
 	void SetSort(State& a_state, const CaptureWindow::Request& a_request, SortKey a_key, bool a_descending)
 	{
 		a_state.sort = a_key;
-		a_state.descending = a_descending;
+		a_state.descending = a_descending && a_key != SortKey::kCustom;
 		Refresh(a_state, a_request);
+	}
+
+	Place PlaceAt(const State& a_state, const CaptureWindow::Request& a_request, std::size_t a_shown, bool a_below)
+	{
+		// The run of rows under the heading of the row dropped by; the whole list with none.
+		std::size_t   end = a_state.visible.size();
+		std::uint32_t folder = 0;
+		for (const auto& section : a_state.sections) {
+			if (a_shown >= section.begin && a_shown < section.begin + section.count) {
+				end = section.begin + section.count;
+				folder = section.folder;
+				break;
+			}
+		}
+		const auto idAt = [&](std::size_t a_place) { return a_request.existingOutfits[static_cast<std::size_t>(a_state.visible[a_place])].id; };
+		if (!a_below) {
+			return { .folder = folder, .anchor = idAt(a_shown) };
+		}
+		if (a_shown + 1 < end) {
+			return { .folder = folder, .anchor = idAt(a_shown + 1) };
+		}
+		return { .folder = folder, .anchor = idAt(a_shown), .after = true };
 	}
 
 	bool IsSearching(const State& a_state)

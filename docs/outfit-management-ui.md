@@ -113,11 +113,15 @@ makes that sort the one every page's list starts in when the window opens, writt
   showing which way. The icon column shows its arrow alone; while Name sorts, the up arrow
   over the down one, 2px between their bases, faded until hovered, with the tooltip `Sort by
   icon`. Its click area is a row icon's height and reaches on either side to where `NAME`
-  starts.
+  starts. Where the rows have a grip, a grip's dots over theirs come first: Custom's label
+  (docs/outfit-categories.md §4), with no arrow, faded until hovered and lit while Custom
+  sorts, with the tooltip `Sort by custom order.` / `Drag outfits to reorder them.`; its click
+  area runs from the rows' left edge to the icon column's.
   Icon sorts the outfits before the layers (design.md §7 Layers), then by
   `OutfitIcons::kKeys`' order, then `kColors`' order, then the name (icons and colours not
   in the tables last); Name by the name, ASCII case ignored; descending
-  reverses the whole order. Each page's list starts in the sort last clicked on any of them
+  reverses the whole order; Custom keeps the order the outfits were dragged into, never
+  reversed. Each page's list starts in the sort last clicked on any of them
   (Name ascending until one is).
 - The count line under the list, as the piece list's: `12 outfits in the Wardrobe`, or
   `3 of 12 outfits` while the search narrows it. The list's height cap leaves room for it,

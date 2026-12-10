@@ -975,6 +975,7 @@ namespace
 				.layer = stored->layer,
 				.keepBeneath = stored->keepBeneath,
 				.folder = stored->folder,
+				.order = static_cast<std::size_t>(stored - Library::Outfits().data()),
 				.users = UserLines(stored->id)
 			};
 			outfit.unloaded = UnloadedPieces(stored->pieces);
@@ -2239,26 +2240,33 @@ namespace
 		}
 	}
 
-	// The Wardrobe page's categories (docs/outfit-categories.md §6): each handler writes the library
-	// and ends with the lists as written, the Wardrobe page keeping its edits (folderChange). A
-	// category orders the lists and nothing else, so no row changes and nobody is redressed, and
-	// no HUD message is shown.
+	// The Wardrobe page's categories (docs/outfit-categories.md §6) and the drops in the outfit
+	// lists (§5): each handler writes the library and ends with the lists as written, the pages
+	// keeping their edits (folderChange). A category orders the lists and nothing else, so no row
+	// changes and nobody is redressed, and no HUD message is shown.
 	// Contract: game thread; `armors` matches request.pieces index for index.
 	void AttachFolders(CaptureWindow::Request& request, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors)
 	{
-		const auto show = [actorID, armors](const std::optional<std::string>& a_error) {
+		const auto show = [actorID, armors](const std::optional<std::string>& a_error, bool a_dropped) {
 			if (a_error) {
 				CaptureWindow::SetError(*a_error);
 				return;
 			}
 			auto list = CurrentOutfitList(actorID, armors);
 			list.folderChange = true;
+			list.dropped = a_dropped;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
-		request.onOutfitFolder = [show](std::uint32_t outfit, std::uint32_t folder) { show(Library::SetOutfitFolder(outfit, folder)); };
-		request.onFolderCreate = [show](const std::string& name, const std::string& icon, std::uint32_t outfit) { show(Library::CreateFolder(name, icon, outfit)); };
-		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon)); };
-		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder)); };
+		request.onOutfitFolder = [show](std::uint32_t outfit, std::uint32_t folder) { show(Library::SetOutfitFolder(outfit, folder), false); };
+		request.onFolderCreate = [show](const std::string& name, const std::string& icon, std::uint32_t outfit) {
+			show(Library::CreateFolder(name, icon, outfit), false);
+		};
+		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon), false); };
+		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder), false); };
+		request.onOutfitPlace = [show](std::uint32_t outfit, std::uint32_t folder, std::uint32_t anchor, bool after) {
+			show(anchor != 0 ? Library::PlaceOutfit(outfit, anchor, after) : Library::SetOutfitFolder(outfit, folder), true);
+		};
+		request.onFolderPlace = [show](std::uint32_t folder, std::uint32_t anchor, bool after) { show(Library::PlaceFolder(folder, anchor, after), true); };
 	}
 
 	// the Wardrobe page's Save, Duplicate, Remove and Apply. Save, Duplicate and Remove write the library first; a

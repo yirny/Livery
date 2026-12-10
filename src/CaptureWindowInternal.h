@@ -112,8 +112,10 @@ namespace CaptureWindow::Internal
 		return { Strings::Get(Strings::Text::kColumnName), Strings::Get(Strings::Text::kColumnType), Strings::Get(Strings::Text::kColumnSlot) };
 	}
 
-	// What an outfit row of the Situations page carries while it is dragged (OfferOutfitDrag).
+	// What an outfit row carries while it is dragged (OfferOutfitDrag), and a category's heading in
+	// an outfit list (FolderPayload).
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
+	constexpr const char* kFolderPayload = "LiveryFolder";
 	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
 	// outfit's icon after it (`after`, Theme::Button(label, icon)).
 	struct RowButton
@@ -154,6 +156,18 @@ namespace CaptureWindow::Internal
 	{
 		int           from = -1;   // the situation it is dragged from: index into request.situations; -1 for the outfit list
 		std::uint32_t outfit = 0;  // its library id
+	};
+
+	// The outfit the drag on now carries; nullptr for none.
+	inline const OutfitPayload* DraggedOutfit()
+	{
+		const auto* payload = ImGui::GetDragDropPayload();
+		return payload && payload->IsDataType(kOutfitPayload) ? static_cast<const OutfitPayload*>(payload->Data) : nullptr;
+	}
+
+	struct FolderPayload
+	{
+		std::uint32_t folder = 0;  // Request::folders' id
 	};
 
 	// Sound descriptors in Skyrim.esm, whose load index is always 00.
@@ -945,7 +959,9 @@ namespace CaptureWindow::Internal
 	// and drag a copy of their outfit, and a chevron (OutfitChevron) whose click sets
 	// `*a_chevronClicked` to that index (-1 for none; null to ignore). With request.folders, a
 	// heading per category; with `a_editFolder` (the Wardrobe page) each has Edit, whose click sets
-	// `*a_editFolder` to its id (0 for none).
+	// `*a_editFolder` to its id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
+	// rows and the categories' headings drag and drop within the list, written at once
+	// (docs/outfit-categories.md §5).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr,
 		std::uint32_t* a_editFolder = nullptr);
 
@@ -1273,6 +1289,13 @@ namespace CaptureWindow::Internal
 	// the row (Theme::OutfitDragGhost) named `a_label`, with its `a_grip` and `a_icon` (nullptr
 	// for none), under a layer's badge with `a_layer`.
 	void OfferOutfitDrag(const OutfitPayload& a_payload, const char* a_label, Theme::Grip a_grip, const OutfitIcons::Icon* a_icon, bool a_layer = false);
+
+	// Where a drop puts what is dragged: a line across the current list at `a_y`.
+	void DrawInsertLine(float a_y);
+
+	// Where a drop goes as a whole: a frame from `a_min` to `a_max` (screen pixels), in the
+	// current window.
+	void DrawDropFrame(ImVec2 a_min, ImVec2 a_max);
 
 	// An outfit's icon as the skins draw it. Contract: the key is a view into `a_icon`, so the
 	// result lives no longer than it.

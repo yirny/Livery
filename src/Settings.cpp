@@ -129,7 +129,7 @@ namespace
 	constexpr std::uint32_t kNoGamepadButton = 0;  // the controller hotkey's default and its "none"; keep in step with kIniKeys
 
 	// The sort columns as the INI names them, in the lists' column order (Settings::SortOrder).
-	constexpr std::array<const wchar_t*, 2> kOutfitSortColumns{ L"Icon", L"Name" };
+	constexpr std::array<const wchar_t*, 3> kOutfitSortColumns{ L"Icon", L"Name", L"Custom" };
 	constexpr std::array<const wchar_t*, 3> kItemSortColumns{ L"Name", L"Type", L"Slot" };
 	constexpr Settings::SortOrder           kDefaultOutfitSort{ 1, false };  // Name ascending; keep in step with kIniKeys
 	constexpr Settings::SortOrder           kDefaultItemSort{ 0, false };    // Name ascending; keep in step with kIniKeys
@@ -219,7 +219,7 @@ namespace
 			L"0 = Exclude these NPCs from all groups.\n"
 			L"Requires NpcGroups=1." },
 		{ kWindowSection, kOutfitSortKey, L"Name",
-			L"How Livery sorts its outfit lists: Icon or Name. Livery remembers the column label you last clicked." },
+			L"How Livery sorts its outfit lists: Icon, Name or Custom (the order you drag outfits into). Livery remembers the column label you last clicked." },
 		{ kWindowSection, kOutfitSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
 		{ kWindowSection, kItemSortKey, L"Name",

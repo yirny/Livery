@@ -31,7 +31,8 @@ namespace RE
 // the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
 // outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
 // and a row to onManageApply, its Category field, New category popup, category editor and that
-// editor's Remove to onOutfitFolder, onFolderCreate, onFolderUpdate and onFolderRemove,
+// editor's Remove to onOutfitFolder, onFolderCreate, onFolderUpdate and onFolderRemove, a drop
+// in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -116,6 +117,7 @@ namespace CaptureWindow
 		bool                       layer = false;        // worn over the outfit beneath (Library::Outfit::layer)
 		bool                       keepBeneath = false;  // a layer that keeps the items beneath (Library::Outfit::keepBeneath)
 		std::uint32_t              folder = 0;           // its category's id (Request::folders); 0 for none (Library::Outfit::folder)
+		std::size_t                order = 0;            // its place in the library's file, each category's custom order (docs/outfit-categories.md §4)
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
@@ -549,6 +551,17 @@ namespace CaptureWindow
 		std::function<void(const FolderEdit& edit)>                                                 onFolderUpdate;
 		std::function<void(std::uint32_t folder)>                                                   onFolderRemove;
 
+		// Run on the game thread from a drop in an outfit list (docs/outfit-categories.md §5):
+		// onOutfitPlace with the outfit dropped, which goes right before outfit `anchor`, or right
+		// after it with `after`, in its category, or with `anchor` 0 last in category `folder` (0 for
+		// none); onFolderPlace with the category dropped, which goes right before category `anchor`,
+		// or right after it with `after`, or last with `anchor` 0. As the handlers above, but each
+		// must end by calling SetOutfits() with OutfitList::dropped set too, or SetError(). Empty
+		// leaves the lists with no grip and no drag, but on the Situations page, whose rows drag
+		// onto its situations.
+		std::function<void(std::uint32_t outfit, std::uint32_t folder, std::uint32_t anchor, bool after)> onOutfitPlace;
+		std::function<void(std::uint32_t folder, std::uint32_t anchor, bool after)>                       onFolderPlace;
+
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after
 		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
@@ -699,8 +712,13 @@ namespace CaptureWindow
 		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
 		std::uint32_t duplicatedOutfit = 0;
 		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
-		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits.
+		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits, and
+		// the Situations page its edits, which no category write changes either.
 		bool folderChange = false;
+		// With folderChange, after a drop in an outfit list (onOutfitPlace, onFolderPlace): the
+		// headings stay open or closed as they are, where the other category writes open the
+		// selected outfit's, and the Save page's Update tab stays.
+		bool dropped = false;
 		// After onSituationCreate or onSituationDuplicate: the new situation, which the Situations
 		// page then selects with its Edit situation popup open; nullopt otherwise.
 		std::optional<Situations::Situation> createdSituation;

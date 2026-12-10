@@ -21,11 +21,13 @@ namespace OutfitBrowser
 {
 	constexpr std::size_t kSearchCapacity = 64;  // bytes, UTF-8, including the terminator
 
-	// The outfit lists' columns, in their order (the header's).
+	// The outfit lists' columns, in their order (the header's): the icon's and Name's labels, then
+	// the grip column's (Theme::HeaderGrip), which comes before them on screen.
 	enum class SortKey
 	{
-		kIcon,  // the outfits before the layers, then OutfitIcons' key order, its colour order, the name
-		kName   // the name, ASCII case ignored
+		kIcon,   // the outfits before the layers, then OutfitIcons' key order, its colour order, the name
+		kName,   // the name, ASCII case ignored
+		kCustom  // ExistingOutfit::order, the order the user dragged them into; never descending
 	};
 
 	// One row of the Filter dropdown: a category, or the row for outfits in
@@ -45,13 +47,21 @@ namespace OutfitBrowser
 		std::size_t   count = 0;
 	};
 
+	// Where an outfit dropped between rows under Custom goes (docs/outfit-categories.md §5).
+	struct Place
+	{
+		std::uint32_t folder = 0;     // the category of the rows it goes among; 0 for Uncategorized, or a list with no headings
+		std::uint32_t anchor = 0;     // the outfit it goes next to: ExistingOutfit::id
+		bool          after = false;  // right after `anchor`; else right before it
+	};
+
 	struct State
 	{
 		std::array<char, kSearchCapacity> search{};      // matched anywhere in the name, ASCII case ignored
 		std::vector<FilterOption>         filter;        // per group of Request::categories: its categories, then its "No <group>" row
 		std::unique_ptr<bool[]>           filterTicked;  // one per filter; bool[] for the rows' bool&
 		SortKey                           sort = SortKey::kName;
-		bool                              descending = false;  // the whole order reversed, ties included
+		bool                              descending = false;  // the whole order reversed, ties included; never for Custom
 		// Indices into Request::existingOutfits that pass, in display order: with Request::folders,
 		// category by category (`sections`), sorted within each.
 		std::vector<int>              visible;
@@ -68,7 +78,8 @@ namespace OutfitBrowser
 		std::vector<std::uint32_t> collapsed;
 	};
 
-	// Everything listed, sorted by `sort` (reversed while `descending`), nothing typed or ticked.
+	// Everything listed, sorted by `sort` (reversed while `descending`, never for Custom), nothing
+	// typed or ticked.
 	void Reset(State& state, const CaptureWindow::Request& request, SortKey sort = SortKey::kName, bool descending = false);
 
 	// Rebuilds `visible`. Call after changing search or filterTicked.
@@ -79,8 +90,15 @@ namespace OutfitBrowser
 	// filter's ticks, then refreshes.
 	void Rebuild(State& state, const CaptureWindow::Request& request);
 
-	// Sorts by `key`, reversed while `descending`, then refreshes.
+	// Sorts by `key`, reversed while `descending` (never for Custom), then refreshes.
 	void SetSort(State& state, const CaptureWindow::Request& request, SortKey key, bool descending);
+
+	// Where an outfit dropped under Custom over the row shown at `visible[shown]` goes: right
+	// before that row, or with `below` right before the next row shown under its heading, or right
+	// after it when it is the last one shown there, in that heading's category. So a row the
+	// search hides never comes between the outfit and the row it was dropped by.
+	// Contract: `shown` < visible.size().
+	Place PlaceAt(const State& state, const CaptureWindow::Request& request, std::size_t shown, bool below);
 
 	bool IsSearching(const State& state);
 	bool IsFiltering(const State& state);

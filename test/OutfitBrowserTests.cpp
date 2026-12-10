@@ -408,6 +408,67 @@ TEST_CASE("Closed headings stay closed, but those of categories gone", "[browser
 	CHECK_FALSE(OutfitBrowser::OpenFolder(state, 0));
 }
 
+namespace
+{
+	// The library's file order (ExistingOutfit::order): Town Dress, Scout, Bare, Guard Uniform, iron set.
+	void SetFileOrder(CaptureWindow::Request& request)
+	{
+		constexpr std::size_t kIndices[] = { 2, 4, 3, 1, 0 };  // into existingOutfits, in that order
+		for (std::size_t order = 0; order < std::size(kIndices); ++order) {
+			request.existingOutfits[kIndices[order]].order = order;
+		}
+	}
+
+	bool SamePlace(const OutfitBrowser::Place& place, std::uint32_t folder, std::uint32_t anchor, bool after)
+	{
+		return place.folder == folder && place.anchor == anchor && place.after == after;
+	}
+}
+
+TEST_CASE("Custom keeps the file's order within each category and never reverses", "[browser][categories]")
+{
+	auto request = MakeFolderRequest();
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom, true);
+	CHECK_FALSE(state.descending);
+	using Run = std::pair<std::uint32_t, std::vector<std::string>>;
+	const std::vector<Run> custom{ { 7, { "Scout", "Guard Uniform" } }, { 3, { "Town Dress" } }, { 0, { "Bare", "iron set" } } };
+	CHECK(Sections(state, request) == custom);
+
+	Sort(state, request, OutfitBrowser::SortKey::kName);
+	Sort(state, request, OutfitBrowser::SortKey::kCustom, true);
+	CHECK_FALSE(state.descending);
+	CHECK(Sections(state, request) == custom);
+}
+
+TEST_CASE("A drop under Custom goes by the row shown, in its category", "[browser][categories]")
+{
+	auto request = MakeFolderRequest();
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
+	// Shown: Scout, Guard Uniform | Town Dress | Bare, iron set.
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, false), 7, 5, false));  // before Scout
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, true), 7, 2, false));   // before Guard Uniform
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true), 7, 2, true));    // after Guard Uniform, the last of Guards
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 2, true), 3, 3, true));    // after Town Dress
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, false), 0, 4, false));  // before Bare, Uncategorized
+}
+
+TEST_CASE("A drop during a search never puts a hidden row between", "[browser][categories]")
+{
+	auto request = MakeRequest();  // no category: no headings
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
+	Search(state, "o");
+	OutfitBrowser::Refresh(state, request);
+	REQUIRE(VisibleNames(state, request) == std::vector<std::string>{ "Town Dress", "Scout", "Guard Uniform", "iron set" });  // Bare hidden
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true), 0, 2, false));                                           // right before Guard Uniform, after Bare
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true), 0, 1, true));                                            // after iron set
+}
+
 TEST_CASE("Outfit colours are named by key; an unknown key draws the default", "[icons]")
 {
 	CHECK(OutfitIcons::ColorOf("glass-teal-light").name == Strings::Text::kColorGlassTealLight);

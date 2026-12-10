@@ -3181,7 +3181,9 @@ namespace CaptureWindow::Internal
 		const bool back = Theme::Button(backLabel) || escape;
 
 		if (a_state.status != Status::kEditing) {
-			ImGui::TextDisabled("%s", Strings::Get(Text::kSaving));
+			if (!a_state.quietSave) {
+				ImGui::TextDisabled("%s", Strings::Get(Text::kSaving));
+			}
 			return SaveAction::kNone;
 		}
 		if (pressed && !reason) {
@@ -3297,7 +3299,7 @@ namespace CaptureWindow::Internal
 	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
-		ImGui::BeginDisabled(a_state.status != Status::kEditing);
+		BeginPageDisabled(a_state);  // not greyed for a drop in the Update tab's list (quietSave)
 		const int      tab = DrawSaveTabs(a_state);
 		UpdateTabInput input;
 		bool           iconClicked = false;
@@ -3313,7 +3315,7 @@ namespace CaptureWindow::Internal
 		}
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
-		ImGui::EndDisabled();
+		EndPageDisabled();
 
 		if (const auto row = DrawCreateApplyPopup(a_state)) {
 			RequestSave(a_state, *row);
@@ -3803,7 +3805,11 @@ namespace CaptureWindow
 			OutfitBrowser::Rebuild(*browser, request);
 		}
 		RefreshFolderForm(state, foldersBefore);
-		FillSituationForm(state, situationsBefore);
+		// A category write changes no situation and no row, so the Situations page's edits stay, a
+		// save of them still waiting (a drop in its outfit list).
+		if (!a_list.folderChange) {
+			FillSituationForm(state, situationsBefore);
+		}
 		if (!a_list.createdGroup.empty()) {
 			state.groupForm.selected = std::move(a_list.createdGroup);  // FillGroupForm fills its edits: it was not in groupsBefore
 		}
@@ -3828,16 +3834,17 @@ namespace CaptureWindow
 			state.appliedTicks = TickedPieces(state);
 		}
 		// A category write changes no outfit, so the selected one's edits stay; its category, or a
-		// Duplicate's copy's, is opened on the Wardrobe page's list. Rebuild dropped the closed
-		// headings of categories gone, which Settings writes at the close.
+		// Duplicate's copy's, is opened on the Wardrobe page's list, but after a drop, which leaves
+		// the headings as they are. Rebuild dropped the closed headings of categories gone, which
+		// Settings writes at the close.
 		const bool keepEdits = a_list.folderChange && a_list.duplicatedOutfit == 0;
-		RefillManageForm(state, IndexOfOutfit(state, managed), keepEdits, a_list.folderChange || a_list.duplicatedOutfit != 0);
+		RefillManageForm(state, IndexOfOutfit(state, managed), keepEdits, (a_list.folderChange && !a_list.dropped) || a_list.duplicatedOutfit != 0);
 		RememberCollapsed(state);
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
 		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
-		// while one runs), so this ends its save: the window goes back to the Dress page, as
-		// Back does.
-		const bool saved = state.page == Page::kSave && state.status == Status::kSaving;
+		// while one runs) but a drop in the Update tab's list, which stays, so this ends its save:
+		// the window goes back to the Dress page, as Back does.
+		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange;
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {
 			auto error = std::move(state.error);

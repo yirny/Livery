@@ -6,7 +6,8 @@
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
 //   API       - Load / Outfits / Find / FindByName / Folders / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown /
 //               Create / Update / Duplicate / Remove
-//   Folders   - CreateFolder / UpdateFolder / RemoveFolder / SetOutfitFolder (docs/outfit-categories.md)
+//   Folders   - CreateFolder / UpdateFolder / RemoveFolder / SetOutfitFolder / PlaceOutfit / PlaceFolder
+//               (docs/outfit-categories.md)
 //
 // outfits.json, version 1, 2 while any outfit is a layer, or 3 while there is any folder:
 //   { "version": 3, "nextId": 3, "nextCategoryId": 2,
@@ -41,6 +42,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <utility>
 
 namespace
@@ -500,7 +502,7 @@ namespace Library
 		if (!g_writable) {
 			return UnreadableMessage();
 		}
-		const auto* source = Find(a_id);
+		const auto source = OutfitIndex(a_id);
 		if (!source) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
@@ -510,11 +512,11 @@ namespace Library
 		if (FindByName(a_name)) {
 			return Strings::Format(Strings::Text::kOutfitNameTaken, a_name);
 		}
-		Outfit copy = *source;
+		Outfit copy = g_outfits[*source];
 		copy.id = g_nextId;
 		copy.name = std::string{ a_name };
 		auto outfits = g_outfits;
-		outfits.push_back(std::move(copy));
+		outfits.insert(outfits.begin() + static_cast<std::ptrdiff_t>(*source + 1), std::move(copy));  // right after its source: its folder's order
 		if (auto problem = WriteLibrary(outfits, g_nextId + 1)) {
 			return problem;
 		}
@@ -640,6 +642,68 @@ namespace Library
 			return problem;
 		}
 		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// Contract: as Create.
+	std::optional<std::string> PlaceOutfit(std::uint32_t a_outfit, std::uint32_t a_anchor, bool a_after)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto index = OutfitIndex(a_outfit);
+		if (!index || !OutfitIndex(a_anchor)) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_outfit == a_anchor) {
+			return std::nullopt;
+		}
+		auto outfits = g_outfits;
+		auto outfit = std::move(outfits[*index]);
+		outfits.erase(outfits.begin() + static_cast<std::ptrdiff_t>(*index));
+		const auto anchor = std::ranges::find(outfits, a_anchor, &Outfit::id);
+		const auto folder = anchor->folder;
+		outfit.folder = std::ranges::find(g_folders, folder, &Folder::id) != g_folders.end() ? folder : 0;
+		outfits.insert(a_after ? std::next(anchor) : anchor, std::move(outfit));
+		const auto same = [](const Outfit& a_left, const Outfit& a_right) { return a_left.id == a_right.id && a_left.folder == a_right.folder; };
+		if (std::ranges::equal(outfits, g_outfits, same)) {
+			return std::nullopt;
+		}
+		if (auto problem = WriteLibrary(outfits, g_nextId)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// Contract: as Create.
+	std::optional<std::string> PlaceFolder(std::uint32_t a_id, std::uint32_t a_anchor, bool a_after)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto found = std::ranges::find(g_folders, a_id, &Folder::id);
+		if (found == g_folders.end() || (a_anchor != 0 && std::ranges::find(g_folders, a_anchor, &Folder::id) == g_folders.end())) {
+			return Strings::Get(Strings::Text::kCategoryNoLongerExists);
+		}
+		if (a_id == a_anchor) {
+			return std::nullopt;
+		}
+		auto folders = g_folders;
+		auto folder = std::move(folders[static_cast<std::size_t>(found - g_folders.begin())]);
+		folders.erase(folders.begin() + (found - g_folders.begin()));
+		auto at = a_anchor == 0 ? folders.end() : std::ranges::find(folders, a_anchor, &Folder::id);
+		if (a_anchor != 0 && a_after) {
+			++at;
+		}
+		folders.insert(at, std::move(folder));
+		if (std::ranges::equal(folders, g_folders, {}, &Folder::id, &Folder::id)) {
+			return std::nullopt;
+		}
+		if (auto problem = WriteLibrary(g_outfits, folders, g_nextFolderId)) {
+			return problem;
+		}
+		g_folders = std::move(folders);
 		return std::nullopt;
 	}
 }
