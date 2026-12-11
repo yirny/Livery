@@ -131,8 +131,10 @@ Wardrobe; `Assignments::Assign`); a situation row holds none. The Dress page's U
 ticks, the layer's left out, to the worn library outfit (`Library::Update`, name kept), then the
 ticks go on; Save to Wardrobe... opens the Save page's Create tab, whose Create with Apply Now
 ticked (Create and Apply) saves the ticks as a new outfit and gives it the row the Wardrobe
-page's Apply would (docs/ui-redesign.md §4). The library write comes first; a failed one moves
-and assigns nothing.
+page's Apply would (docs/ui-redesign.md §4); the Update tab's Apply Now does the same for an
+outfit they do not wear. The ticks go on for real only as the window closes or switches, or
+with a save that dresses the target (docs/realtime-dress.md). The library write comes first; a
+failed one moves and assigns nothing.
 
 Never through `TESNPC::defaultOutfit` (DOFT): `Actor::SetDefaultOutfit` writes an NPC_
 change form into the save, a runtime 0xFF outfit does not survive a load,

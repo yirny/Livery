@@ -48,7 +48,7 @@ By default you can dress your followers and spouse, and save what your friends w
 2. Select the items you want them to wear. They change at once; selecting an item deselects those on the same body slot.
 3. **Exit**.
 
-**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC as you leave the page, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
+**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC when you close Livery, switch characters, or apply an outfit, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
 
 Items Livery put on stay on: the NPC no longer swaps them for better armor you give them. Give them an enchanted or more tempered copy of an item they wear, and they put it on as the trade menu closes. An NPC Livery dresses wears only the items you selected and gear you can see in their inventory, so select the whole look: a wig on its own leaves them in nothing but the wig. **Restore Outfit** gives them back their own clothes.
 

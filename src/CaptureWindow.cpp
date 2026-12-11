@@ -28,12 +28,13 @@
 //                  Live Preview tick, handed to onPreviewOn / onPreviewOff in an SKSE task that
 //                  also freezes or unfreezes the game, with Restore Outfit at its line's right
 //                  end while Livery dresses the actor; Update / Save to Wardrobe... / Exit; the
-//                  ticks dress an actor (onDressTicks, onDressCommit as the page is left),
+//                  ticks dress an actor (onDressTicks, going on at the close, a switch or a
+//                  save that dresses them; a tab leaves them),
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
 //                  (Missing items first for an outfit holding items that are not loaded,
 //                  onUpdateWorn), Restore hands over to onRestore; on a group the ticks of the
-//                  outfits its preview shows leave their items off on its rows as the page is
-//                  left (onGroupTicks), Update updates the outfit its preview shows, Clear Group
+//                  outfits its preview shows leave their items off on its rows as the window
+//                  closes or switches (onGroupTicks), Update updates the outfit its preview shows, Clear Group
 //                  Outfits (in Restore Outfit's place) hands over to onClearGroup, and leaving
 //                  its other ticks changed asks to discard them
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
@@ -43,9 +44,12 @@
 //                  popup first when that asks);
 //                  Update shows the wardrobe's outfits, the chosen one's pieces and the ticked
 //                  ones in three columns (ChooseOutfit), its confirm popup before the write
-//                  (Missing items before that for an outfit holding items that are not loaded);
+//                  (Missing items before that for an outfit holding items that are not loaded),
+//                  with Apply Now (off at Open; ticked and greyed for an outfit they wear) the
+//                  Apply popup in its place when that asks;
 //                  both tabs hand over to onSave, and a save that took goes back to the Dress
-//                  page, the window open (SetOutfits)
+//                  page, the window open (SetOutfits), the ticks back to what they wear after
+//                  one that dresses nobody
 //   Appearance   - Window skin, Restore Original Palette and Play menu sounds, written to the
 //                  INI at once (Settings); the window is drawn in a new skin from the next frame
 //   Outfit pages - the outfit browser and lists, the Load, the Wardrobe page and Edit pages:
@@ -660,8 +664,8 @@ namespace CaptureWindow::Internal
 	// The Dress page's ticks changed since they were shown (State::appliedTicks) that give a group
 	// target nothing (docs/realtime-dress.md): all but those of the outfit and the layer its
 	// preview shows (PieceGroup::kLiveryOutfit, kLiveryLayer), which go on its rows as left off as
-	// the page is left (Request::onGroupTicks) while an item under that heading stays ticked
-	// (OutfitRows::ExcludedByTicks writes nothing for none).
+	// the window closes or turns to another target (Request::onGroupTicks) while an item under
+	// that heading stays ticked (OutfitRows::ExcludedByTicks writes nothing for none).
 	struct TickChanges
 	{
 		std::vector<std::size_t> removed;  // unticked since, ascending
@@ -701,22 +705,22 @@ namespace CaptureWindow::Internal
 		return !changes.removed.empty() || !changes.added.empty();
 	}
 
-	// Hands a group target's Dress page ticks to Request::onGroupTicks, with what its preview shows
-	// (`a_leaving`: the window closes or turns to another target). Every time the page is left:
-	// the handler writes only a change.
-	void HandOverGroupTicks(const State& a_state, bool a_leaving)
+	// A group target's Dress page ticks with what its preview shows (CaptureWindow::GroupTicks).
+	CaptureWindow::GroupTicks GroupTicksOf(const State& a_state)
+	{
+		const auto& request = a_state.request;
+		return { .pieces = TickedPieces(a_state), .outfit = request.wornOutfit, .row = request.wornFor, .layer = request.wornLayer, .layerRow = request.wornLayerFor };
+	}
+
+	// Hands a group target's Dress page ticks to Request::onGroupTicks as the window closes or
+	// turns to another target, from any page: the handler writes only a change.
+	void HandOverGroupTicks(const State& a_state)
 	{
 		const auto& request = a_state.request;
 		if (!request.onGroupTicks) {
 			return;
 		}
-		CaptureWindow::GroupTicks ticks{ .pieces = TickedPieces(a_state),
-			.outfit = request.wornOutfit,
-			.row = request.wornFor,
-			.layer = request.wornLayer,
-			.layerRow = request.wornLayerFor,
-			.leaving = a_leaving };
-		SKSE::GetTaskInterface()->AddTask([onTicks = request.onGroupTicks, ticks = std::move(ticks)] { onTicks(ticks); });
+		SKSE::GetTaskInterface()->AddTask([onTicks = request.onGroupTicks, ticks = GroupTicksOf(a_state)] { onTicks(ticks); });
 	}
 
 	// Hands the Dress page's ticks to Request::onDressTicks once they changed since the last
@@ -1182,10 +1186,11 @@ namespace CaptureWindow::Internal
 			a_state.openLeave = true;
 			return;
 		}
-		// A group target's ticks go on its rows as the Dress page is left, before the close or the
-		// switch is queued (Request::onGroupTicks).
-		if (a_state.page == Page::kCapture && (a_leave.exit || a_leave.switchTo || a_leave.page != Page::kCapture)) {
-			HandOverGroupTicks(a_state, a_leave.exit || a_leave.switchTo.has_value());
+		// A group target's ticks go on its rows before the close or the switch is queued
+		// (Request::onGroupTicks), an actor's in the close's or the switch's own handler
+		// (Request::onDressTicks); a tab leaves both as they are (docs/realtime-dress.md).
+		if (a_leave.exit || a_leave.switchTo) {
+			HandOverGroupTicks(a_state);
 		}
 		if (a_leave.exit) {
 			RequestCancel();
@@ -1195,16 +1200,6 @@ namespace CaptureWindow::Internal
 			a_state.pageAfterSwitch = a_leave.pageAfterSwitch;
 			RequestSwitch(a_state, *a_leave.switchTo);  // Switch builds every page anew
 			return;
-		}
-		// A tab leaves the Dress page's ticks dressed for real first (Request::onDressCommit), so
-		// the page opened writes to the rows and the library as that dressing left them. With ticks
-		// to go on, the page's own preview waits for that dressing's SetOutfits (previewAfterRedress),
-		// which refreshes what it shows (the Wardrobe page's left-off items).
-		bool committing = false;
-		if (a_state.page == Page::kCapture && a_leave.page != Page::kCapture && a_state.request.onDressCommit) {
-			HandOverTicks(a_state);
-			committing = a_state.handedTicks != a_state.wornPieces;
-			SKSE::GetTaskInterface()->AddTask([onCommit = a_state.request.onDressCommit] { onCommit(); });
 		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
 		a_state.situationForm.viewedOutfit = 0;
@@ -1225,11 +1220,7 @@ namespace CaptureWindow::Internal
 			LoadChest(a_state, chest);
 		}
 		if (auto pieces = PagePreview(a_state, a_leave.page)) {
-			if (committing) {
-				a_state.previewAfterRedress = true;
-			} else {
-				QueuePreview(a_state, std::move(*pieces));
-			}
+			QueuePreview(a_state, std::move(*pieces));
 		} else if (ownPreview) {
 			QueuePreview(a_state, TickedPieces(a_state));
 		}
@@ -3063,23 +3054,49 @@ namespace CaptureWindow::Internal
 		return !a_state.updateTab && !a_state.request.saveOnly && a_state.createApplyNow;
 	}
 
-	// The Create tab's Apply Now tick under its items, with its "(?)", none in a Save only window
-	// (CreateApplies).
+	// Whether the Update tab's outfit is one the window shows them wearing now, as the base or the
+	// layer (on a group, the preview's): its update dresses them in it as updated, Apply Now or not.
+	bool UpdatesWornOutfit(const State& a_state)
+	{
+		if (!a_state.updateTab || a_state.chosenOutfit < 0) {
+			return false;
+		}
+		const auto id = OutfitAt(a_state, a_state.chosenOutfit).id;
+		return id == a_state.request.wornOutfit || id == a_state.request.wornLayer;
+	}
+
+	// Whether Update also gives the outfit a row, as Create and Apply gives a new one: the Update
+	// tab's Apply Now tick is on for an outfit they do not wear, in a window that may dress the
+	// target (CreateApplies).
+	bool UpdateApplies(const State& a_state)
+	{
+		return a_state.updateTab && a_state.chosenOutfit >= 0 && !a_state.request.saveOnly && a_state.updateApplyNow && !UpdatesWornOutfit(a_state);
+	}
+
+	// The Apply Now tick under the tab's items, with its "(?)", none in a Save only window
+	// (CreateApplies, UpdateApplies). On the Update tab it is greyed while no outfit is chosen,
+	// and ticked and greyed for one they wear (UpdatesWornOutfit), which its "(?)" explains.
 	void DrawApplyNowTick(State& a_state)
 	{
 		if (a_state.request.saveOnly) {
 			return;
 		}
-		bool on = a_state.createApplyNow;
+		const bool update = a_state.updateTab;
+		const bool worn = UpdatesWornOutfit(a_state);
+		bool&      tick = update ? a_state.updateApplyNow : a_state.createApplyNow;
+		bool       on = worn || tick;
+		ImGui::BeginDisabled(worn || (update && a_state.chosenOutfit < 0));
 		if (Theme::Checkbox(Strings::Get(Text::kApplyNow), &on)) {
 			QueueMenuSound(kFocusSound);
-			a_state.createApplyNow = on;
+			tick = on;
 		}
+		ImGui::EndDisabled();
 		ImGui::SameLine();
 		ImGui::TextDisabled("(?)");
 		const bool helpHovered = ImGui::IsItemHovered();
 		if (FocusStandIn("##applyNowHelp") || helpHovered) {
-			DrawHelpTooltip(Strings::Get(Text::kApplyNowHelp));
+			DrawHelpTooltip(Strings::Get(!update ? Text::kApplyNowHelp : worn ? Text::kApplyNowWornHelp :
+																				Text::kApplyNowUpdateHelp));
 		}
 	}
 
@@ -3132,7 +3149,8 @@ namespace CaptureWindow::Internal
 	// The Update tab's fields: the chosen outfit's icon, shown only, and the name (both greyed,
 	// the icon the default one, while no outfit is chosen), then three columns: the wardrobe's
 	// outfits with their search and Sort, the chosen outfit's pieces as the library has them,
-	// and the Save page's ticks, whose ticked pieces replace them (DrawSaveTicks).
+	// and the Save page's ticks, whose ticked pieces replace them (DrawSaveTicks), over the Apply
+	// Now tick.
 	UpdateTabInput DrawUpdateTab(State& a_state)
 	{
 		UpdateTabInput input;
@@ -3166,6 +3184,7 @@ namespace CaptureWindow::Internal
 			Theme::LabelText(Strings::Get(Text::kNewItems));
 			Theme::AfterFieldGap();
 			DrawSaveTicks(a_state);
+			DrawApplyNowTick(a_state);
 			EndColumns(3);
 		}
 		ImGui::PopID();
@@ -3227,21 +3246,57 @@ namespace CaptureWindow::Internal
 	}
 
 	// The popup of Create with Apply Now on, opened when it asks first (ApplyAsksFirst): the Wardrobe page's
-	// Apply popup for the outfit Create makes first (`Create A, then ...?`, A after the icon
-	// Create gives it). Returns the row the user applies it to, or nullopt; Cancel saves nothing.
-	std::optional<std::size_t> DrawCreateApplyPopup(const State& a_state)
+	// What the Update tab's save changes: the outfit's pieces replaced by the ticked ones, and its
+	// name by the tab's when that differs. Contract: the Update tab has an outfit chosen.
+	void DrawUpdateChangeLines(const State& a_state)
+	{
+		const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
+		const auto  current = std::to_string(outfit.pieces.size());
+		const auto  selected = std::to_string(SavePieces(a_state).size());
+		RunLine(Text::kReplaceItems, { OutfitRun(outfit), TextRun(current.c_str()), TextRun(selected.c_str()) });
+		if (const auto name = Trimmed(a_state.updateName.data()); name != outfit.name) {
+			RunLine(Text::kNewName, { OutfitRun(name, outfit.icon, outfit.layer) });
+		}
+	}
+
+	// The popup of a save that applies (Create with Apply Now on, or Update with it on), opened when
+	// it asks first (ApplyAsksFirst): the Wardrobe page's Apply popup for the outfit Create makes
+	// first (`Create A, then ...?`, A after the icon Create gives it), or for the Update tab's
+	// outfit with its changes saved first (`Save changes and ...?`, under it the lines of the
+	// Update tab's confirm popup, which it stands in for). Returns the row the user applies it
+	// to, or nullopt; Cancel saves nothing.
+	std::optional<std::size_t> DrawSaveApplyPopup(const State& a_state)
 	{
 		if (!BeginModal(kCreateApplyPopup)) {
 			return std::nullopt;
 		}
-		const auto name = Trimmed(a_state.createName.data());
-		const auto row = DrawApplyPopupBody(a_state, { .name = name, .icon = CreateIcon(a_state, SavePieces(a_state)), .applyLabel = Strings::Get(Text::kCreateAndApply), .saveFirst = ApplySubject::SaveFirst::kCreate, .layer = a_state.createLayer });
+		if (a_state.updateTab && a_state.chosenOutfit < 0) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return std::nullopt;
+		}
+		std::optional<std::size_t> row;
+		if (a_state.updateTab) {
+			const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
+			row = DrawApplyPopupBody(a_state, { .name = Trimmed(a_state.updateName.data()),
+												  .icon = outfit.icon,
+												  .id = outfit.id,
+												  .applyLabel = Strings::Get(Text::kSaveAndApply),
+												  .saveFirst = ApplySubject::SaveFirst::kEdits,
+												  .saveFirstHelp = std::string("\n") + Strings::Get(Text::kSavedFirstHelp),
+												  .drawSaveLines = &DrawUpdateChangeLines,
+												  .layer = outfit.layer });
+		} else {
+			const auto name = Trimmed(a_state.createName.data());
+			row = DrawApplyPopupBody(a_state, { .name = name, .icon = CreateIcon(a_state, SavePieces(a_state)), .applyLabel = Strings::Get(Text::kCreateAndApply), .saveFirst = ApplySubject::SaveFirst::kCreate, .layer = a_state.createLayer });
+		}
 		ImGui::EndPopup();
 		return row;
 	}
 
 	// Update tab: returns true when the user confirmed replacing the outfit's pieces with
-	// the ticked ones, and its name with the tab's. No row changes.
+	// the ticked ones, and its name with the tab's. No row changes but with Apply Now
+	// (UpdateApplies), the row then given as the Wardrobe page's Apply gives one that asks nothing.
 	bool DrawConfirmPopup(const State& a_state)
 	{
 		if (!BeginModal(kConfirmPopup)) {
@@ -3252,13 +3307,7 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return false;
 		}
-		const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
-		const auto  current = std::to_string(outfit.pieces.size());
-		const auto  selected = std::to_string(SavePieces(a_state).size());
-		RunLine(Text::kReplaceItems, { OutfitRun(outfit), TextRun(current.c_str()), TextRun(selected.c_str()) });
-		if (const auto name = Trimmed(a_state.updateName.data()); name != outfit.name) {
-			RunLine(Text::kNewName, { OutfitRun(name, outfit.icon, outfit.layer) });
-		}
+		DrawUpdateChangeLines(a_state);
 		BeginButtonRow({ Strings::Get(Text::kConfirm), Strings::Get(Text::kCancel) });
 		const bool confirm = Theme::Button(Strings::Get(Text::kConfirm));
 		ImGui::SameLine();
@@ -3283,9 +3332,12 @@ namespace CaptureWindow::Internal
 		a_state.createKeepBeneath = false;
 	}
 
-	// Hands the save to onSave; `a_applyRow` (Apply Now) is the row the new outfit goes
-	// to and is worn for, the saved pieces under Player's Inventory moving first. An update of
-	// an outfit with pieces that are not loaded was asked about first (State::removeMissing).
+	// Hands the save to onSave; `a_applyRow` (Apply Now) is the row the outfit goes to and is
+	// worn for, the saved pieces under Player's Inventory moving first. A save that applies it, or
+	// updates the outfit they wear (UpdatesWornOutfit), dresses them in the Dress page's ticks
+	// first (a group's rows take them: SaveRequest::groupTicks); any other gives the ticks back to
+	// what they wear once it took (State::ticksBackAfterSave, docs/realtime-dress.md). An update
+	// of an outfit with pieces that are not loaded was asked about first (State::removeMissing).
 	// Contract: the onSave handler writes the library before it assigns anything, and a
 	// refused or failed write assigns nothing (CLAUDE.md §2.1).
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
@@ -3296,6 +3348,8 @@ namespace CaptureWindow::Internal
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
+		const bool dresses = a_applyRow.has_value() || UpdatesWornOutfit(a_state);
+		a_state.ticksBackAfterSave = !dresses && !a_state.request.saveOnly;
 		CaptureWindow::SaveRequest save{ .outfit = TargetOutfit(a_state),
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
@@ -3312,6 +3366,9 @@ namespace CaptureWindow::Internal
 			save.fromPlayer = save.pieces;
 			std::erase_if(save.fromPlayer, [&a_state](std::size_t a_piece) { return a_state.request.pieces[a_piece].group != CaptureWindow::PieceGroup::kPlayer; });
 		}
+		if (a_state.request.groupTarget && dresses) {
+			save.groupTicks = GroupTicksOf(a_state);
+		}
 		auto onSave = a_state.request.onSave;
 		SKSE::GetTaskInterface()->AddTask([onSave, save = std::move(save)] { onSave(save); });
 	}
@@ -3319,7 +3376,7 @@ namespace CaptureWindow::Internal
 	// Create with Apply Now on gives the new outfit the row the Wardrobe page's Apply would: it
 	// asks first when that offers a situation or replaces the Default (ApplyAsksFirst), else
 	// saves at once for the Default.
-	// Contract: called in the window's own ID scope, as DrawCreateApplyPopup is.
+	// Contract: called in the window's own ID scope, as DrawSaveApplyPopup is.
 	void BeginCreateAndApply(State& a_state)
 	{
 		if (ApplyAsksFirst(a_state, 0, a_state.createLayer)) {
@@ -3329,13 +3386,34 @@ namespace CaptureWindow::Internal
 		RequestSave(a_state, DirectApplyRow(a_state, a_state.createLayer));
 	}
 
+	// Update's question, after Missing items: with Apply Now (UpdateApplies) the Apply popup when
+	// it asks first (DrawSaveApplyPopup, with the confirm popup's lines), else the confirm popup.
+	// Contract: called in the window's own ID scope, as the popups are drawn; the Update tab has an
+	// outfit chosen.
+	void OpenUpdateQuestion(const State& a_state)
+	{
+		const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
+		ImGui::OpenPopup(UpdateApplies(a_state) && ApplyAsksFirst(a_state, outfit.id, outfit.layer) ? kCreateApplyPopup : kConfirmPopup);
+	}
+
+	// The row the Update tab's confirmed save gives the outfit: with Apply Now the one the Wardrobe
+	// page's Apply gives when it asks nothing (DirectApplyRow), else none.
+	std::optional<std::size_t> ConfirmedApplyRow(const State& a_state)
+	{
+		if (!UpdateApplies(a_state)) {
+			return std::nullopt;
+		}
+		return DirectApplyRow(a_state, OutfitAt(a_state, a_state.chosenOutfit).layer);
+	}
+
 	// Contract: its own ticks (StartSaveTicks) are all Create and Update save, and both are greyed
 	// while none is ticked, which onSave relies on (CLAUDE.md §2.1: no empty outfit); the Dress
 	// page's ticks and the preview never change for a tick. Each tab keeps its name while the
 	// window is open, the Update tab its outfit, the Create tab an icon chosen in Choose icon,
 	// until a Create starts that tab again (SetOutfits). Create saves at once (with Apply Now on,
 	// after its popup when it asks first, BeginCreateAndApply); Update asks in its
-	// confirm popup first, and before that about the outfit's pieces that are not loaded
+	// confirm popup first (with Apply Now on, in the Apply popup when that asks first,
+	// OpenUpdateQuestion), and before that about the outfit's pieces that are not loaded
 	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
@@ -3358,14 +3436,14 @@ namespace CaptureWindow::Internal
 		EndButtonRow();
 		EndPageDisabled();
 
-		if (const auto row = DrawCreateApplyPopup(a_state)) {
+		if (const auto row = DrawSaveApplyPopup(a_state)) {
 			RequestSave(a_state, *row);
 		}
 		if (DrawMissingItemsPopup(a_state, a_state.updateTab ? a_state.chosenOutfit : -1) == MissingChoice::kGoOn) {
-			ImGui::OpenPopup(kConfirmPopup);
+			OpenUpdateQuestion(a_state);
 		}
 		if (DrawConfirmPopup(a_state)) {
-			RequestSave(a_state, std::nullopt);
+			RequestSave(a_state, ConfirmedApplyRow(a_state));
 		}
 		if (const auto held = DrawStoreAskPopup(a_state)) {
 			RequestSave(a_state, held->applyRow);  // opened by RequestSave, which no longer asks
@@ -3393,7 +3471,7 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			if (a_state.updateTab) {
 				if (!OpenMissingItems(a_state, a_state.chosenOutfit)) {
-					ImGui::OpenPopup(kConfirmPopup);
+					OpenUpdateQuestion(a_state);
 				}
 			} else {
 				RequestSave(a_state, std::nullopt);
@@ -3543,7 +3621,7 @@ namespace CaptureWindow
 			}
 			state.appliedTicks = state.wornPieces;  // the ticks just set
 			state.handedTicks = state.wornPieces;
-			state.previewAfterRedress = false;
+			state.ticksBackAfterSave = false;
 			// The Update tab's name is filled when an outfit is chosen (ChooseOutfit).
 			RestartCreateTab(state);
 			state.updateName.fill('\0');
@@ -3633,6 +3711,7 @@ namespace CaptureWindow
 			state.resetImGui = true;
 			state.page = Page::kCapture;
 			state.createApplyNow = true;  // a Switch keeps it
+			state.updateApplyNow = false;
 			state.recentreFrames = kRecentreFrames;
 			state.placeCentre.reset();  // the start place
 			state.movedByUser = false;
@@ -3860,9 +3939,21 @@ namespace CaptureWindow
 		if (state.page == Page::kChestEdit && state.chest.chest < 0) {
 			GoToPage(state, Page::kChests);
 		}
+		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
+		// while one runs) but a drop in the Update tab's list, which stays, so this ends its save.
+		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange;
 		const bool redressed = a_list.actorPieces.has_value();
 		if (redressed) {
 			FollowActorPieces(state, *a_list.actorPieces);
+		}
+		// A save that dressed nobody gives the Dress page's ticks back to what they wear, as shown
+		// last (docs/realtime-dress.md); one that redressed them did so above.
+		const bool ticksBack = saved && std::exchange(state.ticksBackAfterSave, false) && !redressed;
+		if (ticksBack) {
+			std::fill_n(state.pieceTicked.get(), request.pieces.size(), false);
+			for (const auto piece : state.appliedTicks) {
+				state.pieceTicked[piece] = true;
+			}
 		}
 		state.chosenOutfit = IndexOfOutfit(state, chosen);
 		if (request.existingOutfits.empty()) {
@@ -3912,29 +4003,24 @@ namespace CaptureWindow
 			RememberCollapsed(state);
 		}
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
-		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
-		// while one runs) but a drop in the Update tab's list, which stays, so this ends its save:
-		// the window goes back to the Dress page, as Back does.
-		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange;
+		// A save ends here: the window goes back to the Dress page, as Back does.
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {
 			auto error = std::move(state.error);
 			GoToPage(state, Page::kCapture);
 			state.error = std::move(error);  // the list's, shown on the Dress page
 		}
-		// The preview follows the ticks when the page shows them and a tick just went, or the
-		// Update tab's outfit leaves it.
+		// The preview follows the ticks when the page shows them and a tick just went, they went
+		// back to what the actor wears, or the Update tab's outfit leaves it.
 		const bool managedGone = managed != 0 && state.manage.outfit < 0;
-		if (!redressed && (managedGone || showedOutfit || (dropped && !PagePreview(state, state.page)))) {
+		if (!redressed && (managedGone || showedOutfit || ticksBack || (dropped && !PagePreview(state, state.page)))) {
 			QueuePreview(state, TickedPieces(state));
 		} else if (!redressed && a_list.duplicatedOutfit != 0 && state.manage.outfit >= 0) {
 			QueuePreview(state, ManagedPreview(state));  // the copy with every item ticked: no row leaves one off
 		}
-		// The page a tab opened over the Dress page's ticks going on (Leave) shows its own preview
-		// now, from what this refreshed.
 		// A group's preview began again on what its member wears (Request::groupTarget), as a
 		// redress leaves an actor's: the page's own goes over it likewise.
-		if (redressed && (request.groupTarget || std::exchange(state.previewAfterRedress, false))) {
+		if (redressed && request.groupTarget) {
 			if (auto pieces = PagePreview(state, state.page)) {
 				QueuePreview(state, std::move(*pieces));
 			}

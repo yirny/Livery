@@ -68,6 +68,18 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   dressing puts on as a piece stays on as the real item: a copy replaces it only at the next save
   of an outfit holding it.
 
+## Commit-point limits
+
+- A Take or Store of the storage popups that moved an item drops the Dress page's ticks not
+  gone on yet (`RunStorageRequest`), though it gives no new instruction on what the target
+  wears. Stage 4 rebuilds those popups: keep the ticks then, unticking only items no longer
+  carried.
+- Whether the Dress page needs a page-wide line saying its ticks can be changed back until
+  Livery closes or an outfit is saved: judged in game.
+- Changelog lines for 1.4.0, for the wording pass: `Changes on the Dress page now apply when you
+  close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
+  `Added Apply Now to the Update Existing Outfit tab.`
+
 ## Window ideas, with stage 3 where they fit
 
 - Manage Stored Items: Select All and Deselect All (wording not settled).

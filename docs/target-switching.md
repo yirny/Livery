@@ -198,8 +198,9 @@ window gets no camera input, as at Open. Game thread.
   them nothing to wear now, their own clothes are ticked and previewed: what they wear, or for
   one Livery dresses what a release would leave on them, their worn armor less the copies it
   added, then their own it took off (`InViewPieces`).
-- `Save to Wardrobe...` works on every target, and so does the Create tab's `Apply Now` tick
-  (Create and Apply; on a group it gives a row of the group's, below).
+- `Save to Wardrobe...` works on every target, and so do the Create tab's and the Update tab's
+  `Apply Now` ticks (Create and Apply, Update with Apply Now; on a group they give a row of the
+  group's, below).
 - `Restore Outfit` is hidden on a group and on an actor without 3D. A group has `Clear Group
   Outfits` in its place, greyed while none of its rows holds an outfit: its popup asks `Clear
   outfits of #{Group}?`, over `Every outfit is taken off this group's situations.` and `Its
@@ -226,15 +227,16 @@ window gets no camera input, as at Open. Game thread.
   pieces become copies. The Situations page offers the places and spells around the player
   and reads no condition for them.
 - Group: a group's row holds outfit ids, with the items each leaves off (docs/npc-groups.md
-  §4). As the window leaves the Dress page for a tab, closes or turns to another target, the
-  ticks of the outfit and the layer the preview shows go to the group's rows they are shown
-  for (`Request::onGroupTicks`, `AttachGroupTicks`): their unticked items are left off there,
+  §4). As the window closes or turns to another target, or with a save that dresses the group
+  (`SaveRequest::groupTicks`, after the library write; docs/realtime-dress.md), the ticks of
+  the outfit and the layer the preview shows go to the group's rows they are shown for
+  (`Request::onGroupTicks`, `WriteGroupTicks`); a tab leaves them. Their unticked items are left off there,
   as an actor's ticks leave them (`OutfitRows::ExcludedByTicks`; nothing for an outfit with
   none of its items ticked), `group-rows.json` written only for a change. Its other ticks give it
   nothing; Exit or a switch with those changed asks `Discard your changes?`, naming the group
   under it and how to give it the changes, and lists those changes alone
   (`UnappliedTicks`, docs/ui-redesign.md §1); the outfits' ticks go to the rows either way.
-  A refused write is shown on the page left for a tab and logged on a close or a switch. Its Update, shown while the preview
+  A refused write is shown on the Dress page after the save and logged on a close or a switch. Its Update, shown while the preview
   wears a library outfit, updates that outfit with the ticks less the layer's after the same
   popup as on an actor (`Library::Update`): no row changes, the preview follows the outfit as
   written, and the group's members wearing it are dressed anew once the window is closed

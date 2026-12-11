@@ -306,6 +306,9 @@ only by the user's choice on the Update Outfit popup (§4.1); no window shows th
      a copy of its armor (§4.1).
    - 3C (built): the Update Outfit popup when a saved item differs from a piece's designated one
      (§4.1).
+   - Before 3D (built): the Dress page's ticks go on only as the window closes or switches, or
+     with a save that dresses the target, and the Update tab has Apply Now
+     (docs/realtime-dress.md), so a save stores the items only ticked as they lie.
    - 3D: the Dress page's one row per item differing in tempering or player enchantment, a tick on
      such a row a designation (the adjustment, co-save `ADJS`, then holds item values).
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
@@ -324,7 +327,10 @@ translation test fails for these until the pass before the release: `kManageStor
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudTookStored`, `kHudReturnedStored`,
 `kManageStoredItemsOffTip`, `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kStoreActualItemsTitle`,
 `kStoreActualItemsBody`, `kDesignationTitle`, `kDesignationBody`, `kOriginalItem`, `kCurrentItem`;
-and in `LIVERY_STRINGS_SETTINGS`, `kSetStoreItems` and `kSetStoreItemsTip`.
+and in `LIVERY_STRINGS_SETTINGS`, `kSetStoreItems` and `kSetStoreItemsTip`. In
+`LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, and
+`kPlayerHelpMove`'s Japanese line still has the wording from before the ticks stopped going on
+as the Dress page is left (the test does not see it).
 
 ## 11. In-game checks
 
@@ -429,3 +435,30 @@ Stage 3C (not run yet; may wait to be run with 3D):
     Confirm, then the popup with Current chosen: `... as designated by a save` names the new item,
     and the next Apply wears it. With the setting off, or No on Store actual items?, no popup
     opens and the designation stays.
+
+When the Dress page's ticks go on (not run yet; may wait to be run with 3D):
+
+42. On a follower, tick an item under Player's Inventory, open the Wardrobe tab and come back:
+    no `moved` HUD message, the item still under Player's Inventory and ticked, the preview
+    showing it. Its heading's (?) reads `Selected items move to ... when you close Livery,
+    switch characters, or apply an outfit.`.
+43. As 42, then Exit: the item moves (HUD), and the follower wears it.
+44. As 42, then Save to Wardrobe... and Create with Apply Now off: the outfit is saved, the
+    Dress page's ticks are back to what they wear, the preview shows that; with the setting on
+    the item goes into the storage from the player (`Storage: stored armor ...`).
+45. As 42, then Create and Apply: one `moved` HUD message, the follower wears the new outfit;
+    Live Preview off: no empty torso.
+46. The Save page's Update tab on the outfit the follower wears: Apply Now is ticked and greyed,
+    its (?) reads `This outfit is worn now, ...`; Update: they wear it as updated, with the
+    Dress page's extra ticks on.
+47. The Update tab on an outfit they do not wear, Apply Now on, while they wear another outfit
+    for a situation: one popup (`Save changes and make ... their new ... outfit?` with the
+    `Replace ...` line under it); Yes gives it that row and they wear it. Apply Now off: the
+    confirm popup only, no row changes, the ticks are back to what they wear.
+48. With ticks pending, the Wardrobe page's Apply for the row they wear now: the ticks are
+    dropped and the Dress page shows what they wear; its Apply of another outfit as Default
+    (Apply as Default) while they wear a situation's: the ticks stay.
+49. With ticks pending, start a fight (or let the game close the menu): nothing moves, they wear
+    what they wore before the window opened.
+50. A group target: untick an item of the outfit its preview shows, open the Wardrobe tab:
+    group-rows.json is not written (its time stays); Exit writes it.

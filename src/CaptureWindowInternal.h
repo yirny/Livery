@@ -517,9 +517,9 @@ namespace CaptureWindow::Internal
 		// The Dress page's ticks last handed to Request::onDressTicks (indices, ascending), so each
 		// change goes once (HandOverTicks); wornPieces as a request starts.
 		std::vector<std::size_t> handedTicks;
-		// A tab left the Dress page with ticks to go on (Request::onDressCommit): the page opened
-		// shows its own preview once that dressing's SetOutfits refreshed it, not from the rows before.
-		bool                     previewAfterRedress = false;
+		// The save handed over gives the Dress page's ticks back to what they wear once it took
+		// (RequestSave): Create, or an update of an outfit they do not wear, without Apply Now.
+		bool                     ticksBackAfterSave = false;
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
 		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details
@@ -628,6 +628,9 @@ namespace CaptureWindow::Internal
 		// The Create tab's Apply Now tick (CreateApplies): kept while the window is open, a Switch
 		// included, on again at Open.
 		bool createApplyNow = true;
+		// The Update tab's Apply Now tick (UpdateApplies), as createApplyNow but off at Open; it
+		// shows ticked and greyed while the outfit chosen is one they wear.
+		bool updateApplyNow = false;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
 		// the ask made when it last opened (Request::onListTargets), and whether it was open.
 		std::vector<CaptureWindow::TargetChoice> targets;

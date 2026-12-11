@@ -93,74 +93,76 @@
 	X(kListSeparator, ", ")
 
 // The Dress page: its title, item list, Live Preview and its buttons and popups.
-#define LIVERY_STRINGS_DRESS(X)                                                                                                                          \
-	X(kDressFor, "Dress {0}")                                                                                                                            \
-	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                              \
-	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                       \
-	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                   \
-	X(kGroupUnmanaged, "Outfit (Unmanaged)")                                                                                                             \
-	X(kGroupInventory, "Inventory")                                                                                                                      \
-	X(kGroupPlayerInventory, "{0}'s Inventory")                                                                                                          \
-	X(kPlayer, "Player")                                                                                                                                 \
-	X(kPlayerHelpMove, "Selected items move to {0} as you leave this page.")                                                                             \
-	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                \
-	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                               \
-	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                   \
-	X(kItemsSelected, "{0} of {1} items selected")                                                                                                       \
-	X(kAddFrom, "Add from")                                                                                                                              \
-	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                   \
-	X(kAddFromChest, "Collection...")                                                                                                                    \
-	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                  \
-	X(kAddFromChestTip, "Add items from a collection.")                                                                                                  \
-	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                        \
-	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                     \
-	X(kUnequipAll, "Unequip All")                                                                                                                        \
-	X(kUnequipAllTip, "Unequip all items.")                                                                                                              \
-	X(kReset, "Wear")                                                                                                                                    \
-	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                 \
-	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                            \
-	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
-	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
-	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
-	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                         \
-	X(kLivePreview, "Live Preview")                                                                                                                      \
-	X(kPreviewSummary, "Keeps the game running.")                                                                                                        \
-	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                          \
-	X(kPreviewLeftDrag, "Left drag - turns around the character")                                                                                        \
-	X(kPreviewRightDrag, "Right drag - pans")                                                                                                            \
-	X(kPreviewWheel, "Mouse wheel - zooms")                                                                                                              \
-	X(kPreviewMove, "W / A / S / D - moves (hold Shift for half speed)")                                                                                 \
-	X(kPreviewOn, "Preview on {0}")                                                                                                                      \
-	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                   \
-	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
-	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
-	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                         \
-	X(kUpdateWornQuestion, "Update {0}?")                                                                                                                \
-	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                          \
-	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
-	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
-	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
-	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
-	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
-	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                      \
-	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                          \
-	X(kClearEveryOutfit, "All outfits are cleared from this group's situations.")                                                                        \
-	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                  \
-	X(kChangesRemoved, "Removed")                                                                                                                        \
-	X(kChangesAdded, "Added")                                                                                                                            \
+#define LIVERY_STRINGS_DRESS(X)                                                                                                                           \
+	X(kDressFor, "Dress {0}")                                                                                                                             \
+	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                               \
+	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                        \
+	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                    \
+	X(kGroupUnmanaged, "Outfit (Unmanaged)")                                                                                                              \
+	X(kGroupInventory, "Inventory")                                                                                                                       \
+	X(kGroupPlayerInventory, "{0}'s Inventory")                                                                                                           \
+	X(kPlayer, "Player")                                                                                                                                  \
+	X(kPlayerHelpMove, "Selected items move to {0} when you close Livery, switch characters, or apply an outfit.\nUntil then, you can change your mind.") \
+	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                 \
+	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                                \
+	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                    \
+	X(kItemsSelected, "{0} of {1} items selected")                                                                                                        \
+	X(kAddFrom, "Add from")                                                                                                                               \
+	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                    \
+	X(kAddFromChest, "Collection...")                                                                                                                     \
+	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
+	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
+	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
+	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                      \
+	X(kUnequipAll, "Unequip All")                                                                                                                         \
+	X(kUnequipAllTip, "Unequip all items.")                                                                                                               \
+	X(kReset, "Wear")                                                                                                                                     \
+	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                  \
+	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                             \
+	X(kRestoreOutfit, "Restore Outfit")                                                                                                                   \
+	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")        \
+	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.")  \
+	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                          \
+	X(kLivePreview, "Live Preview")                                                                                                                       \
+	X(kPreviewSummary, "Keeps the game running.")                                                                                                         \
+	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                           \
+	X(kPreviewLeftDrag, "Left drag - turns around the character")                                                                                         \
+	X(kPreviewRightDrag, "Right drag - pans")                                                                                                             \
+	X(kPreviewWheel, "Mouse wheel - zooms")                                                                                                               \
+	X(kPreviewMove, "W / A / S / D - moves (hold Shift for half speed)")                                                                                  \
+	X(kPreviewOn, "Preview on {0}")                                                                                                                       \
+	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                    \
+	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                             \
+	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                        \
+	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                          \
+	X(kUpdateWornQuestion, "Update {0}?")                                                                                                                 \
+	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                           \
+	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                           \
+	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                 \
+	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                        \
+	X(kDiscardYourChanges, "Discard your changes?")                                                                                                       \
+	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                             \
+	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                       \
+	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                           \
+	X(kClearEveryOutfit, "All outfits are cleared from this group's situations.")                                                                         \
+	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                   \
+	X(kChangesRemoved, "Removed")                                                                                                                         \
+	X(kChangesAdded, "Added")                                                                                                                             \
 	X(kApplyToActor, "Apply to {0}")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
-#define LIVERY_STRINGS_SAVE(X)                                                            \
-	X(kCreateNewOutfit, "Create New Outfit")                                              \
-	X(kUpdateExistingOutfit, "Update Existing Outfit")                                    \
-	X(kCreateAndApply, "Create and Apply")                                                \
-	X(kApplyNow, "Apply Now")                                                             \
-	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.") \
-	X(kUpdateOutfit, "Update {0}")                                                        \
-	X(kCurrentItems, "Current Items")                                                     \
-	X(kNewItems, "New Items")                                                             \
-	X(kSelectOutfitToUpdate, "Select an outfit to update")                                \
+#define LIVERY_STRINGS_SAVE(X)                                                                      \
+	X(kCreateNewOutfit, "Create New Outfit")                                                        \
+	X(kUpdateExistingOutfit, "Update Existing Outfit")                                              \
+	X(kCreateAndApply, "Create and Apply")                                                          \
+	X(kApplyNow, "Apply Now")                                                                       \
+	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.")           \
+	X(kApplyNowUpdateHelp, "Wear the outfit as soon as it is updated.\n\nOff: only update it.")     \
+	X(kApplyNowWornHelp, "This outfit is worn now, so the changes go on as soon as it is updated.") \
+	X(kUpdateOutfit, "Update {0}")                                                                  \
+	X(kCurrentItems, "Current Items")                                                               \
+	X(kNewItems, "New Items")                                                                       \
+	X(kSelectOutfitToUpdate, "Select an outfit to update")                                          \
 	X(kReplaceItems, "Replace {0}'s {1} items with the {2} selected items?")
 
 // The Appearance page.

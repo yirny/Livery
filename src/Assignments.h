@@ -115,7 +115,7 @@ namespace Assignments
 	// Contract: game thread; their 3D is not loaded.
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
 
-	// The Dress page's ticks `a_ticked`, as the window leaves the Dress page or the actor
+	// The Dress page's ticks `a_ticked`, as the window leaves the actor or a save dresses them
 	// (docs/realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
 	// them), then one dressing in what they make: their own clothes or the Default's items
 	// become the Default's items, never while a base is on the Default's list; otherwise the
