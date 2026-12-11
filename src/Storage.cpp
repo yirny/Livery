@@ -2,19 +2,22 @@
 //
 // FILE MAP
 //   Constants - the co-save records, the container's base
-//   State     - the container's reference, the loans, the designated items
+//   State     - the container's reference, the loans, the NPCs' own items, the designated items
 //   Items     - an inventory's armor one item at a time, each item's values, the one a row stands for
 //   Container - found by the recorded reference, placed at the first Store or KeepSaved
 //   Moves     - one item between two inventories, checked by the counts on both sides
+//   Own items - an NPC's own items a save took: recorded, given up, given back at their release
 //   Co-save   - an item's values and the lists, written and read
-//   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / Settle / ReturnLoans /
-//               ForgetLoans / IsLent / Designated / Designations / KeepDesignations / Undesignate /
-//               AddFirstDesignations / SavedItems / KeepSaved / Designate / Save / Load / Revert
+//   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / Settle / Release /
+//               ForgetDead / IsLent / WasTheirs / Designated / Designations / KeepDesignations /
+//               Undesignate / AddFirstDesignations / SavedItems / KeepSaved / StoreReplaced /
+//               Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
-// version 1: the items on loan, each with whom it is on loan to. Record DSGN, version 1: whether
-// the first designations ran, then the designated items.
+// version 1: the items on loan, each with whom it is on loan to. Record OWND, version 1: the
+// NPCs' own items a save stored or kept on loan, each with whose it was and whether they wore
+// it. Record DSGN, version 1: whether the first designations ran, then the designated items.
 #include "PCH.h"
 
 #include "Storage.h"
@@ -33,6 +36,8 @@ namespace
 	constexpr std::uint32_t kVersion = 1;  // the only version read
 	constexpr std::uint32_t kLoansRecord = 'LOAN';
 	constexpr std::uint32_t kLoansVersion = 1;
+	constexpr std::uint32_t kOwnedRecord = 'OWND';
+	constexpr std::uint32_t kOwnedVersion = 1;
 	constexpr std::uint32_t kDesignationsRecord = 'DSGN';
 	constexpr std::uint32_t kDesignationsVersion = 1;
 
@@ -55,8 +60,18 @@ namespace
 		Identity   item;
 	};
 
-	// Contract: game thread only, all three.
+	// One item of NPC `actor`'s own that a save stored or kept on loan (Storage::Release): the
+	// entry stands for the item on loan to them while one of their loans answers it
+	// (StorageRules::PairOwned), else for the item in the storage. The player has none.
+	struct OwnedEntry
+	{
+		RE::FormID          actor = 0;
+		StorageRules::Owned owned;
+	};
+
+	// Contract: game thread only, all four.
 	std::vector<Loan>                      g_loans;
+	std::vector<OwnedEntry>                g_owned;
 	std::vector<StorageRules::Designation> g_designations;  // one per outfit and armor
 	bool                                   g_designatedOnce = false;
 
@@ -370,6 +385,106 @@ namespace
 		return true;
 	}
 
+	// --- Own items ------------------------------------------------------------
+
+	std::vector<Identity> LoansOf(RE::FormID a_actor)
+	{
+		std::vector<Identity> items;
+		for (const auto& loan : g_loans) {
+			if (loan.actor == a_actor) {
+				items.push_back(loan.item);
+			}
+		}
+		return items;
+	}
+
+	// A save took `a_item` from `a_owner`: an NPC's is recorded as theirs.
+	void AddOwned(const RE::Actor& a_owner, const Identity& a_item, bool a_worn)
+	{
+		if (a_owner.IsPlayerRef()) {
+			return;
+		}
+		g_owned.push_back({ a_owner.GetFormID(), { a_item, a_worn } });
+		LogMove(a_worn ? "recorded as their own, worn," : "recorded as their own", a_item, a_owner);
+	}
+
+	// The index in g_owned of `a_actor`'s first entry with these values that none of their loans
+	// answers (an item of theirs in the storage); nullopt for none.
+	std::optional<std::size_t> OwnedInStorage(RE::FormID a_actor, const Identity& a_item)
+	{
+		std::vector<std::size_t>         indices;
+		std::vector<StorageRules::Owned> owned;
+		for (std::size_t i = 0; i < g_owned.size(); ++i) {
+			if (g_owned[i].actor == a_actor) {
+				indices.push_back(i);
+				owned.push_back(g_owned[i].owned);
+			}
+		}
+		const auto paired = StorageRules::PairOwned(LoansOf(a_actor), owned);
+		for (std::size_t j = 0; j < owned.size(); ++j) {
+			if (!paired.owned[j] && StorageRules::SameItem(owned[j].item, a_item)) {
+				return indices[j];
+			}
+		}
+		return std::nullopt;
+	}
+
+	// An item with these values left the storage for someone else than the NPC it was taken from
+	// (a Take, `a_borrower` 0, or a loan to `a_borrower`): the first such entry is theirs no more.
+	// A loan to its own NPC answers their entry instead.
+	// Contract: before the new loan is recorded.
+	void DisownStored(const Identity& a_item, RE::FormID a_borrower)
+	{
+		if (a_borrower != 0 && OwnedInStorage(a_borrower, a_item)) {
+			return;
+		}
+		for (const auto& entry : g_owned) {
+			if (entry.actor == a_borrower) {
+				continue;
+			}
+			if (const auto index = OwnedInStorage(entry.actor, a_item)) {
+				logger::info("Storage: armor {:08X} of {:08X}'s own left the storage; it is no longer theirs to get back", a_item.item, entry.actor);
+				g_owned.erase(g_owned.begin() + static_cast<std::ptrdiff_t>(*index));
+				return;
+			}
+		}
+	}
+
+	// A loan to `a_actor` ended with the item gone from them: the entry it answered goes too.
+	void DisownGone(RE::FormID a_actor, const Identity& a_item)
+	{
+		const auto found = std::ranges::find_if(g_owned, [&](const OwnedEntry& a_entry) {
+			return a_entry.actor == a_actor && StorageRules::SameItem(a_entry.owned.item, a_item);
+		});
+		if (found != g_owned.end()) {
+			g_owned.erase(found);
+		}
+	}
+
+	// Moves the stored item `a_owned` names back to `a_actor`, and one they wore at the save goes
+	// on, without a lock. False when it is not in the storage (lent, taken, changed since) or the
+	// move did not take.
+	bool GiveBack(RE::Actor& a_actor, const StorageRules::Owned& a_owned, RE::TESObjectREFR& a_container)
+	{
+		const auto same = [&a_owned](const Instance& a_instance) { return StorageRules::SameItem(IdentityOf(a_instance), a_owned.item); };
+		const auto stored = InstancesOf(a_container);
+		const auto found = std::ranges::find_if(stored, same);
+		if (found == stored.end() || !Move(a_container, a_actor, *found, RE::ITEM_REMOVE_REASON::kRemove)) {
+			return false;
+		}
+		LogMove("gave back", a_owned.item, a_actor);
+		auto* equipManager = RE::ActorEquipManager::GetSingleton();
+		if (!a_owned.worn || !equipManager) {
+			return true;
+		}
+		const auto carried = InstancesOf(a_actor);  // read again after the move
+		const auto unworn = std::ranges::find_if(carried, [&same](const Instance& a_instance) { return !IsWorn(a_instance) && same(a_instance); });
+		if (unworn != carried.end()) {
+			equipManager->EquipObject(&a_actor, unworn->armor, unworn->extra, 1, nullptr, false, false, false, true);
+		}
+		return true;
+	}
+
 	// --- Co-save --------------------------------------------------------------
 	//
 	// Contract: SKSE calls Save, Load and Revert on the game thread.
@@ -430,6 +545,45 @@ namespace
 				g_loans.push_back(std::move(loan));
 			} else {
 				logger::warn("Storage: a loan of armor {:08X} to {:08X} names a plugin not loaded; it is dropped", loan.item.item, loan.actor);
+			}
+		}
+	}
+
+	void SaveOwned(SKSE::SerializationInterface& a_intfc)
+	{
+		bool written = a_intfc.OpenRecord(kOwnedRecord, kOwnedVersion) && a_intfc.WriteRecordData(static_cast<std::uint32_t>(g_owned.size()));
+		for (const auto& entry : g_owned) {
+			written = written && a_intfc.WriteRecordData(entry.actor) && WriteItem(a_intfc, entry.owned.item, true) &&
+			          a_intfc.WriteRecordData(static_cast<std::uint8_t>(entry.owned.worn));
+		}
+		if (!written) {
+			logger::error("Could not write the co-save record of the NPCs' own items in the Wardrobe's keeping");
+		}
+	}
+
+	// An entry whose actor or item is of a plugin not loaded now is dropped, with a log line: the
+	// item stays where it is.
+	void LoadOwned(SKSE::SerializationInterface& a_intfc)
+	{
+		std::uint32_t count = 0;
+		if (a_intfc.ReadRecordData(count) != sizeof(count)) {
+			logger::error("Could not read the co-save record of the NPCs' own items in the Wardrobe's keeping");
+			return;
+		}
+		for (std::uint32_t i = 0; i < count; ++i) {
+			OwnedEntry   entry;
+			std::uint8_t worn = 0;
+			bool         resolved = false;
+			if (a_intfc.ReadRecordData(entry.actor) != sizeof(entry.actor) || !ReadItem(a_intfc, entry.owned.item, true, resolved) ||
+				a_intfc.ReadRecordData(worn) != sizeof(worn)) {
+				logger::error("Co-save record OWND ends early; {} of {} item(s) read", i, count);
+				return;
+			}
+			entry.owned.worn = worn != 0;
+			if (resolved && a_intfc.ResolveFormID(entry.actor, entry.actor)) {
+				g_owned.push_back(std::move(entry));
+			} else {
+				logger::warn("Storage: an item of armor {:08X} of {:08X}'s own names a plugin not loaded; it is dropped", entry.owned.item.item, entry.actor);
 			}
 		}
 	}
@@ -556,6 +710,7 @@ namespace Storage
 			return false;
 		}
 		LogMove("took", a_item, *player);
+		DisownStored(a_item, 0);
 		return true;
 	}
 
@@ -569,16 +724,21 @@ namespace Storage
 			logger::error("Storage: container {:08X} was not found; its record is kept", g_containerID);
 			return 0;
 		}
-		// The loans to actors in memory first; ReleaseEveryone returned those of everyone it released.
-		std::vector<RE::FormID> borrowers;
+		// The actors in memory with a loan or an item of their own first; ReleaseEveryone released
+		// everyone it dressed.
+		std::vector<RE::FormID> actors;
 		for (const auto& loan : g_loans) {
-			if (std::ranges::find(borrowers, loan.actor) == borrowers.end()) {
-				borrowers.push_back(loan.actor);
-			}
+			actors.push_back(loan.actor);
 		}
-		for (const auto id : borrowers) {
+		for (const auto& entry : g_owned) {
+			actors.push_back(entry.actor);
+		}
+		std::ranges::sort(actors);
+		const auto [last, end] = std::ranges::unique(actors);
+		actors.erase(last, end);
+		for (const auto id : actors) {
 			if (auto* actor = RE::TESForm::LookupByID<RE::Actor>(id)) {
-				ReturnLoans(*actor);
+				Release(*actor);
 			}
 		}
 		std::size_t moved = 0;
@@ -602,6 +762,7 @@ namespace Storage
 		container->SetDelete(true);
 		logger::info("Storage: returned {} item(s) to the player and deleted container {:08X}", moved, g_containerID);
 		g_containerID = 0;
+		g_owned.clear();  // nothing is left to give back
 		return moved;
 	}
 
@@ -627,11 +788,12 @@ namespace Storage
 				continue;
 			}
 			LogMove("lent", item, a_actor);
+			DisownStored(item, a_actor.GetFormID());
 			g_loans.push_back({ a_actor.GetFormID(), std::move(item) });
 		}
 	}
 
-	void Settle(RE::Actor& a_actor)
+	void Settle(RE::Actor& a_actor, const Keep& a_keep)
 	{
 		const auto id = a_actor.GetFormID();
 		if (std::ranges::none_of(g_loans, [id](const Loan& a_loan) { return a_loan.actor == id; })) {
@@ -654,20 +816,42 @@ namespace Storage
 			off.push_back(a_loan);
 			return true;
 		});
-		auto* container = Container();
+		auto*      container = Container();
+		const auto carries = [&a_actor](const Identity& a_item) {
+			return std::ranges::any_of(InstancesOf(a_actor), [&a_item](const Instance& a_instance) {
+				return !IsWorn(a_instance) && StorageRules::SameItem(IdentityOf(a_instance), a_item);
+			});
+		};
 		for (auto& loan : off) {
+			if (a_keep && a_keep(loan.item) && carries(loan.item)) {
+				LogMove("left on loan, unworn,", loan.item, a_actor);
+				g_loans.push_back(std::move(loan));
+				continue;
+			}
 			const auto returned = ReturnOne(a_actor, loan.item, false, container);
 			if (!returned) {
 				logger::info("Storage: {:08X} no longer carries armor {:08X} lent to them; it is no longer on loan", id, loan.item.item);
+				DisownGone(id, loan.item);
 			} else if (!*returned) {
 				g_loans.push_back(std::move(loan));  // tried again at the next dressing
 			}
 		}
 	}
 
-	std::size_t ReturnLoans(RE::Actor& a_actor)
+	std::size_t Release(RE::Actor& a_actor)
 	{
-		const auto        id = a_actor.GetFormID();
+		const auto id = a_actor.GetFormID();
+		// The player's items are theirs: what is on loan to them stays as it is.
+		if (a_actor.IsPlayerRef()) {
+			if (const auto count = std::erase_if(g_loans, [id](const Loan& a_loan) { return a_loan.actor == id; }); count > 0) {
+				logger::info("Storage: {} item(s) on loan to the player stay with them and are no longer on loan", count);
+			}
+			return 0;
+		}
+		if (a_actor.IsDead()) {
+			ForgetDead(id);
+			return 0;
+		}
 		std::vector<Loan> theirs;
 		std::erase_if(g_loans, [&](const Loan& a_loan) {
 			if (a_loan.actor != id) {
@@ -676,9 +860,27 @@ namespace Storage
 			theirs.push_back(a_loan);
 			return true;
 		});
+		std::vector<StorageRules::Owned> owned;
+		std::erase_if(g_owned, [&](const OwnedEntry& a_entry) {
+			if (a_entry.actor != id) {
+				return false;
+			}
+			owned.push_back(a_entry.owned);
+			return true;
+		});
+		std::vector<Identity> lent;
+		for (const auto& loan : theirs) {
+			lent.push_back(loan.item);
+		}
+		const auto  paired = StorageRules::PairOwned(lent, owned);
 		auto*       container = Container();
 		std::size_t moved = 0;
-		for (auto& loan : theirs) {
+		for (std::size_t i = 0; i < theirs.size(); ++i) {
+			auto& loan = theirs[i];
+			if (paired.loans[i]) {
+				LogMove("left with its owner", loan.item, a_actor);
+				continue;
+			}
 			const auto returned = ReturnOne(a_actor, loan.item, true, container);
 			if (!returned) {
 				logger::info("Storage: {:08X} no longer carries armor {:08X} lent to them; it is no longer on loan", id, loan.item.item);
@@ -688,20 +890,31 @@ namespace Storage
 				g_loans.push_back(std::move(loan));
 			}
 		}
+		for (std::size_t j = 0; j < owned.size(); ++j) {
+			if (!paired.owned[j] && (!container || !GiveBack(a_actor, owned[j], *container))) {
+				logger::info("Storage: armor {:08X} of {:08X}'s own is not in the storage as it was; it stays where it is", owned[j].item.item, id);
+			}
+		}
 		return moved;
 	}
 
-	void ForgetLoans(RE::FormID a_actor)
+	void ForgetDead(RE::FormID a_actor)
 	{
 		const auto count = std::erase_if(g_loans, [a_actor](const Loan& a_loan) { return a_loan.actor == a_actor; });
 		if (count > 0) {
 			logger::info("Storage: {} item(s) lent to {:08X}, who died, stay with them and are no longer on loan", count, a_actor);
 		}
+		std::erase_if(g_owned, [a_actor](const OwnedEntry& a_entry) { return a_entry.actor == a_actor; });
 	}
 
 	bool IsLent(RE::FormID a_actor, const Identity& a_item)
 	{
 		return std::ranges::any_of(g_loans, [&](const Loan& a_loan) { return a_loan.actor == a_actor && StorageRules::SameItem(a_loan.item, a_item); });
+	}
+
+	bool WasTheirs(RE::FormID a_actor, const Identity& a_item)
+	{
+		return std::ranges::any_of(g_owned, [&](const OwnedEntry& a_entry) { return a_entry.actor == a_actor && StorageRules::SameItem(a_entry.owned.item, a_item); });
 	}
 
 	std::optional<Identity> Designated(std::uint32_t a_outfit, RE::FormID a_armor)
@@ -789,7 +1002,11 @@ namespace Storage
 	{
 		using StorageRules::SaveMove;
 		if (a_saved.move == SaveMove::kStore) {
-			return Store(a_owner, a_saved.item, a_allowed);
+			if (!Store(a_owner, a_saved.item, a_allowed)) {
+				return false;
+			}
+			AddOwned(a_owner, a_saved.item, false);
+			return true;
 		}
 		if (a_saved.move != SaveMove::kKeepOnLoan) {
 			return false;
@@ -817,6 +1034,16 @@ namespace Storage
 		}
 		g_loans.push_back({ owner, a_saved.item });
 		LogMove("kept on loan", a_saved.item, a_owner);
+		AddOwned(a_owner, a_saved.item, true);
+		return true;
+	}
+
+	bool StoreReplaced(RE::Actor& a_owner, const Identity& a_item, const Allowed& a_allowed)
+	{
+		if (!Store(a_owner, a_item, a_allowed)) {
+			return false;
+		}
+		AddOwned(a_owner, a_item, true);
 		return true;
 	}
 
@@ -839,6 +1066,9 @@ namespace Storage
 		if (!g_loans.empty()) {
 			SaveLoans(a_intfc);
 		}
+		if (!g_owned.empty()) {
+			SaveOwned(a_intfc);
+		}
 		// A save may designate an item before the first designations ran (Designate).
 		if (g_designatedOnce || !g_designations.empty()) {
 			SaveDesignations(a_intfc);
@@ -853,6 +1083,15 @@ namespace Storage
 				return true;
 			}
 			LoadLoans(a_intfc);
+			return true;
+		}
+		if (a_type == kOwnedRecord) {
+			if (a_version != kOwnedVersion) {
+				logger::warn("Co-save record OWND version {} is not {}; no NPC gets an item of their own back from the Wardrobe's storage", a_version,
+					kOwnedVersion);
+				return true;
+			}
+			LoadOwned(a_intfc);
 			return true;
 		}
 		if (a_type == kDesignationsRecord) {
@@ -891,6 +1130,7 @@ namespace Storage
 	{
 		g_containerID = 0;
 		g_loans.clear();
+		g_owned.clear();
 		g_designations.clear();
 		g_designatedOnce = false;
 	}

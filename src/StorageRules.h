@@ -178,4 +178,39 @@ namespace StorageRules
 		}
 		return a_replaceable && IsPlain(a_item) ? SaveMove::kReplace : SaveMove::kKeepOnLoan;
 	}
+
+	// --- An NPC's release (§7) ---
+
+	// An item of an NPC's own that a save stored or kept on loan: it is theirs again at their
+	// release. `worn`: they wore it at the save, so it goes on again as it comes back from the
+	// storage.
+	struct Owned
+	{
+		Identity item;
+		bool     worn = false;
+	};
+
+	// One actor's loans and the entries of their own items, paired: each entry answers at most
+	// one loan with its values (SameItem), in order. An answered loan is an item of theirs on
+	// loan to them; an entry no loan answers stands for an item in the storage's keeping.
+	struct OwnedLoans
+	{
+		std::vector<bool> loans;  // one per loan: whether an entry answers it
+		std::vector<bool> owned;  // one per entry: whether it answers a loan
+	};
+
+	inline OwnedLoans PairOwned(std::span<const Identity> a_loans, std::span<const Owned> a_owned)
+	{
+		OwnedLoans paired{ std::vector<bool>(a_loans.size(), false), std::vector<bool>(a_owned.size(), false) };
+		for (std::size_t i = 0; i < a_loans.size(); ++i) {
+			for (std::size_t j = 0; j < a_owned.size(); ++j) {
+				if (!paired.owned[j] && SameItem(a_owned[j].item, a_loans[i])) {
+					paired.loans[i] = true;
+					paired.owned[j] = true;
+					break;
+				}
+			}
+		}
+		return paired;
+	}
 }

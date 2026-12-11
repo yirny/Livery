@@ -39,8 +39,8 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 - The Live Preview picks copies by the order of docs/design.md §2: it can show a player-enchanted
   item the dressing will not wear, and never shows a stored item a dressing would borrow.
-- A loaned item the player takes off by hand goes back only at their next dressing or release; no
-  equip event is watched.
+- A loaned item the player takes off by hand goes back only at their next dressing; no equip event
+  is watched.
 - A loaned item tempered or renamed while on loan no longer answers its loan: the loan ends at the
   next dressing and the item stays with them.
 - The Dress page's move of the player's items to an NPC can move a loaned one: the loan ends at
@@ -59,8 +59,16 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - The window counts any player-enchanted row as one a save may designate, so a save that dresses
   nobody may end and begin the Live Preview and refresh the Dress page for an item already
   designated.
-- An item kept on loan to someone Livery does not dress goes into the storage only at their first
-  dressing or release.
+
+## Release limits
+
+- An NPC's own item a save took is known by its values alone: of two alike, a release may give
+  back the other, and a Take of one of them ends the record of either.
+- Restore Outfit releases nothing for an NPC Livery does not dress (`Assignments::Unassign` needs
+  their record): their items kept on loan and stored wait for Release everyone or their death.
+- The player's item kept on loan that a later dressing put on as a piece and then took off goes
+  into the storage even while their Default has no outfit, unless its armor is among the
+  Default's items; an NPC's is kept by its record as theirs.
 
 ## Stage 3B limits
 

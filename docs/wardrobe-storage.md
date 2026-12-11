@@ -108,6 +108,13 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
   item an NPC wears that Livery did not put on (an NPC Livery does not dress, or armor outside its
   pieces) stays on, on loan, as the player's does. Nothing for one already on loan or a plain one
   past the plain limit. Favorites, quest items and an NPC's own outfit items are never stored.
+- An NPC's item stored, replaced or kept on loan is recorded as theirs (`Storage::KeepSaved`,
+  `Storage::StoreReplaced`; log `Storage: recorded as their own ...`), with whether they wore it,
+  for their release (§7).
+- A save takes nothing off: what the actor wears stays on, whether Livery dresses them or not. Gear
+  outside the pieces that Livery would not let an NPC it dresses keep (`[General] UnusedSlots`,
+  `Dressing::TakeOffExtras`) is kept on loan like any other worn item, comes off at the take-off
+  check once the window closes, and goes into the storage at a later dressing (§8.1).
 - Order (`StoreAtSave`): the library write first, and a refused or failed one stores nothing; then,
   with no preview on, the designations the user gave up on the Update Outfit popup (below) go
   (`Storage::Undesignate`), and the player-enchanted items saved become the outfit's designated
@@ -151,11 +158,15 @@ version is skipped with a log line (the items stay in the container, out of reac
 
 Record `LOAN`, version 1, written while an item is on loan (§8.1): the count, then per loan the
 actor's FormID, the armor's, the enchantment's (0 for none), the tempering and the name (16-bit
-length, then its bytes). Record `DSGN`, version 1, written once the first designations ran
-(§8.2) or a save designated an item (§4.1): whether the first designations ran, the count, then
-per designation the outfit's id, the armor's FormID, the
-enchantment's and the name. A loan or designation whose plugin is not loaded is dropped as it is
-read (a loan's item stays with that actor). A record of another version is skipped with a log line.
+length, then its bytes). Record `OWND`, version 1, written while an NPC has an item of their own
+recorded (§7): the count, then per item the NPC's FormID, the item's values as in `LOAN`, and
+whether they wore it at the save (one byte). Record `DSGN`, version 1, written once the first
+designations ran (§8.2) or a save designated an item (§4.1): whether the first designations ran,
+the count, then per designation the outfit's id, the armor's FormID, the enchantment's and the
+name. A loan, an NPC's item or a designation whose plugin is not loaded is dropped as it is read
+(the item stays where it is). A record of another version is skipped with a log line; a Livery
+without `OWND` drops it at its next save, and a release then gives an NPC nothing back from the
+storage.
 
 A Livery that does not know `STOR` drops the record at its next save: the container stays in the
 `.ess` with its items, and no later version finds it by itself. Release everyone before going
@@ -224,17 +235,37 @@ part:
 - The popup that explains the storage after the first save that stored something comes with the
   Log + Retrieve line, which its text points to (docs/memo-wardrobe-storage.md).
 
-## 7. Release everyone
+## 7. Release
 
-Both release paths (the settings page's button and `[Uninstall] ReleaseEveryone=1`) call
-`Storage::ReturnAll` after `Assignments::ReleaseEveryone` (`ReturnStoredItems` in `Plugin.cpp`).
-`ReleaseEveryone` returns the items on loan (§8.1) of each actor it releases; `ReturnAll` returns
-those of any other actor in memory, then gives every stored item to the player by `Take`, then
-deletes the container (`SetDelete`) and clears its record if it holds nothing at all and no item
-is on loan; log `Storage: returned N item(s) to the player and deleted container FF......`, HUD
-`Livery: returned {0} stored items to you.` when any came back. A container that still holds
-something, or has an item on loan to an actor not in memory, stays with its record, so a later
-release can finish.
+A release gives back the state from before Livery (`Storage::Release`, after Livery's locks are
+off and an NPC's own pieces are back on).
+
+- The player (Restore Outfit, and the player's part of Release everyone): no item is on loan to
+  them any more; every item stays where it is, a worn one on. The Wardrobe keeps its items, for
+  the player to take.
+- An NPC (Restore Outfit, a group member's release; `ReleaseActor`): their own items a save took
+  (§4.1, record `OWND`) are paired with their loans by the item's values
+  (`StorageRules::PairOwned`, unit-tested). A loan on an item of theirs ends, and the item stays
+  with them (`Storage: left with its owner ...`); any other loan they carry, worn or not, goes
+  back into the storage (`Storage: returned ...`). Each item of theirs no loan answers that is in
+  the storage by its values comes back to them (`Storage: gave back ...`), and one they wore at
+  the save goes on, without a lock. One lent to someone else, taken by the player, or changed
+  since (tempered, enchanted, renamed) does not: its record ends as it leaves the storage
+  (`Storage::Take`, `Lend`), or it is not found (`... is not in the storage as it was`). Their
+  records end with the release.
+- A death: the loans stay on the corpse and end; their items in the storage stay there and their
+  records end (`Storage::ForgetDead`). A release of someone dead does the same.
+
+Release everyone: both paths (the settings page's button and `[Uninstall] ReleaseEveryone=1`)
+call `Storage::ReturnAll` after `Assignments::ReleaseEveryone` (`ReturnStoredItems` in
+`Plugin.cpp`). `ReleaseEveryone` releases the storage's part of each actor it releases, as above;
+`ReturnAll` does so for any other actor in memory with a loan or an item of their own, then gives
+every stored item to the player by `Take`, then deletes the container (`SetDelete`) and clears its
+record and the NPCs' items if it holds nothing at all and no item is on loan; log `Storage:
+returned N item(s) to the player and deleted container FF......`, HUD `Livery: returned {0} stored
+items to you.` when any came back. A container that still holds something, or has an item on loan
+to an actor not in memory, stays with its record, so a later release can finish. An item of an
+NPC not in memory goes to the player with the rest.
 
 ## 8. Dressing
 
@@ -267,15 +298,22 @@ pick by the same order, from what the actor carries.
   armor ...`.
 - After every dressing (`Storage::Settle`): a loan they wear stays; one they carry unworn goes back
   into the container (`Storage: returned armor ...`); one they no longer carry (sold, given, taken
-  in a menu) is no longer on loan. A return that did not take keeps the loan for the next dressing.
-  A dressing that ends in their own clothes because every piece is gone settles too.
-- A release (Unassign, a group member's release; `ReleaseActor`) returns every item on loan to
-  them that they carry, worn or not (`Storage::ReturnLoans`), after Livery's locks are off.
-- A death leaves the loans on the corpse and forgets them (`Storage::ForgetLoans`); Corpse loot
+  in a menu) is no longer on loan, and an NPC's record of it as theirs (§7) ends. A return that did
+  not take keeps the loan for the next dressing. A dressing that ends in their own clothes because
+  every piece is gone settles too.
+- What a save kept on loan stays with them while their Default has no outfit or Nothing (their own
+  clothes, or the Default's items; `KeptLoans` in `Assignments.cpp`): a loan they carry unworn that
+  is an NPC's own item (§7), one of their own pieces this dressing took off (not one of Livery's
+  pieces of the last dressing), or of an armor among the Default's items, stays on loan (`Storage:
+  left on loan, unworn, ...`), so it goes on again with the Default. Once the Default has an
+  outfit or Nothing, the next dressing returns it to the storage.
+- A release (§7): the player keeps what is on loan to them; an NPC keeps an item of their own and
+  returns the others, after Livery's locks are off.
+- A death leaves the loans on the corpse and forgets them (`Storage::ForgetDead`); Corpse loot
   never removes an item on loan (`ReleaseDead` takes those out of the copies it may remove).
 - Only a dressing borrows: a 3D load, a worn-gear pass and a menu's replenish use what they carry.
   A save keeps an item worn on loan without moving it (§4.1). The player who takes a loaned item
-  off by hand keeps it until their next dressing or release.
+  off by hand keeps it until their next dressing, and for good at a release.
 - The plain limit (§3) counts the items on loan.
 - The window reads the stored items again after each change it asks for (`OutfitList::stored`),
   so `Manage Stored Items (N)` follows a loan or a return. With ActualItems, a stored item with no
@@ -322,6 +360,9 @@ only by the user's choice on the Update Outfit popup (§4.1); no window shows th
      (docs/realtime-dress.md), so a save stores the items only ticked as they lie.
    - Before 3D (built): the storage always on, `Player equipment` in place of the settings for
      copies, moves and storing (§6.1).
+   - Before 3D (built): an NPC's own items a save took go back to them at their release, the
+     player's release leaves what is on loan with them, and what a save kept on loan stays with
+     its wearer while their Default has no outfit (§7, §8.1).
    - 3D: the Dress page's one row per item differing in tempering or player enchantment, a tick on
      such a row a designation (the adjustment, co-save `ADJS`, then holds item values).
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
@@ -485,3 +526,33 @@ Player equipment (not run yet; may wait to be run with 3D):
     under Player's Inventory and a plain item of theirs: the player's item moves to them and is
     worn, with no `stored` or `kept on loan` line for it; theirs is stored and replaced
     (`Replaced the item of armor ...`). Manage Stored Items still offers Store Items....
+
+Release and loans kept (not run yet):
+
+56. On a follower Livery does not dress, wearing their own enchanted cuirass: tick it, Create
+    without Apply. The log has `kept on loan` and `recorded as their own, worn,`. Release
+    everyone: the log has `left with its owner`, the cuirass stays on them, and the container is
+    deleted when nothing else is stored.
+57. On a follower Livery dresses by hand (Full management), carrying an unworn tempered helmet of
+    their own: tick it, Create without Apply: `stored` and `recorded as their own`. Restore Outfit:
+    `gave back`, the helmet is in their inventory and not worn.
+58. On that follower, a plain item of theirs worn as a piece, saved and replaced (`Replaced the
+    item of armor ...`): Restore Outfit gives it back and it goes on (`gave back`), the copy gone.
+59. As 57, but Take the helmet from Manage Stored Items first (`... no longer theirs to get back`)
+    and Store it again: Restore Outfit gives nothing back, and the helmet stays in the storage.
+60. The player, wearing an enchanted ring kept on loan by a Create without Apply, and dressed by
+    Livery: Restore Outfit leaves it on, with `Storage: 1 item(s) on loan to the player stay with
+    them`; a later dressing never moves it into the storage.
+61. The player with no Default outfit and a situation outfit for Cold: wear an enchanted cuirass,
+    Create an outfit with it without Apply (`kept on loan`). Step into Cold: the cuirass comes
+    off and stays in the inventory (`left on loan, unworn,`). Step out: it goes back on. Apply an
+    outfit as Default, then step into Cold and out: the cuirass goes into the storage.
+62. As 61 with a follower dressed by hand: the same, and the cuirass is never in the storage while
+    the Default has no outfit.
+63. The player dressed by the Default's items (no Default outfit) holding an enchanted cuirass:
+    Create an outfit with it without Apply; step into Cold and out: the Default's items go on
+    again with the cuirass, not a bare slot.
+64. Save and load after 56-58's saves but before their release: the log has no OWND error, and
+    the release then does as above.
+65. A follower with an item of their own in the storage dies: the item stays in the storage, and
+    Release everyone gives it to the player.

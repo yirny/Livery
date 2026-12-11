@@ -150,3 +150,29 @@ TEST_CASE("StorageRules: a save leaves an item on loan, and a plain one past the
 	CHECK(StorageRules::OnSave(plain, true, true, false, plainStored) == SaveMove::kNone);
 	CHECK(StorageRules::OnSave(enchanted, false, false, false, plainStored) == SaveMove::kStore);
 }
+
+TEST_CASE("StorageRules: each item of an NPC's own answers one loan of it", "[storage-rules]")
+{
+	using StorageRules::Owned;
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity tempered{ .item = kCuirass, .health = 1.2f };
+	const Identity boots{ .item = kBoots };
+
+	// One of theirs on loan, one lent from the storage, one of theirs stored.
+	const std::vector<Identity> loans{ enchanted, boots };
+	const std::vector<Owned>    owned{ { tempered, false }, { enchanted, true } };
+	const auto                  paired = StorageRules::PairOwned(loans, owned);
+	CHECK(paired.loans == std::vector<bool>{ true, false });
+	CHECK(paired.owned == std::vector<bool>{ false, true });
+
+	// Two loans alike and one entry: the entry answers the first alone.
+	const std::vector<Identity> twice{ enchanted, enchanted };
+	const std::vector<Owned>    once{ { enchanted, true } };
+	const auto                  one = StorageRules::PairOwned(twice, once);
+	CHECK(one.loans == std::vector<bool>{ true, false });
+	CHECK(one.owned == std::vector<bool>{ true });
+
+	// An item tempered since is no longer the one recorded.
+	const std::vector<Identity> changed{ { .item = kCuirass, .enchantment = kEnchantment, .health = 1.1f } };
+	CHECK(StorageRules::PairOwned(changed, once).loans == std::vector<bool>{ false });
+}

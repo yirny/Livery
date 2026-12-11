@@ -1937,7 +1937,7 @@ namespace
 			return false;
 		}
 		if (item.saved.move == StorageRules::SaveMove::kReplace) {
-			return Assignments::StoreWornPiece(*owner, item.saved.item.item, [&] { return Storage::Store(*owner, item.saved.item, SavableFor(item.owner)); });
+			return Assignments::StoreWornPiece(*owner, item.saved.item.item, [&] { return Storage::StoreReplaced(*owner, item.saved.item, SavableFor(item.owner)); });
 		}
 		return Storage::KeepSaved(*owner, item.saved, SavableFor(item.owner));
 	}
