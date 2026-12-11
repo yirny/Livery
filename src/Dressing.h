@@ -58,9 +58,11 @@ namespace Dressing
 	};
 
 	// How the copy of each armor is picked: the armor of `rules` by the Wardrobe storage's order
-	// (docs/wardrobe-storage.md §8: the outfit's designated item, else the most tempered with no
-	// player enchantment, else plain; a copy with another player enchantment never); any other
-	// armor, and all with no rules, by the order Dress names.
+	// (docs/wardrobe-storage.md §8: the designated item, else the most tempered with no player
+	// enchantment, else plain; a copy with another player enchantment never), a rule's exact item
+	// before all while they carry it (a plain one put on while their other copies are locked); any
+	// other armor, all with no rules, and the other copies of a rule only for its exact item
+	// (PieceRule::wardrobeOrder off), by the order Dress names.
 	using Rules = std::vector<StorageRules::PieceRule>;
 
 	// Puts `outfit` on them, per piece the instance they carry (enchanted, else the most

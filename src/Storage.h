@@ -33,6 +33,15 @@ namespace Storage
 	// The values of one item of `a_armor`: `a_extra` its extra list, nullptr for an item with none.
 	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra);
 
+	// An item's values in a co-save record, as LOAN, OWND and DSGN hold them (and Assignments'
+	// RDSG): the armor's FormID, the enchantment's (0 for none), the tempering only with `a_health`
+	// (a designation compares none), then the name (16-bit length, then its bytes). ReadItem's
+	// `a_resolved` is false when the plugin of the armor or the enchantment is not loaded now; it
+	// returns false when the record ends early.
+	// Contract: in the co-save callbacks.
+	bool WriteItem(SKSE::SerializationInterface& a_intfc, const Identity& a_item, bool a_health);
+	bool ReadItem(SKSE::SerializationInterface& a_intfc, Identity& a_item, bool a_health, bool& a_resolved);
+
 	// One stored item, or one that may be stored, with those that have the same values.
 	struct Item
 	{
@@ -74,9 +83,10 @@ namespace Storage
 	// --- Loans (docs/wardrobe-storage.md §8) ---
 
 	// Before a dressing: for each piece of `a_pieces` whose best item in the storage should go to
-	// them (StorageRules::ShouldLend; a plain one only with `a_plainToo`), one such item moves to
-	// them and is recorded as on loan. Nothing while there is no container. An item of an NPC's
-	// own lent to someone else is theirs no more.
+	// them (StorageRules::ShouldLend; a plain one only with `a_plainToo`, but the item a rule names
+	// `exact` to anyone), one such item moves to them and is recorded as on loan; a rule only for
+	// that item (PieceRule::wardrobeOrder off) lends nothing else. Nothing while there is no
+	// container. An item of an NPC's own lent to someone else is theirs no more.
 	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo);
 
 	// Which items on loan to them Settle leaves with them though they do not wear them; empty for

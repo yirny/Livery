@@ -55,16 +55,21 @@ namespace StorageRules
 		return a_designated.item == a_item.item && a_designated.enchantment == a_item.enchantment && a_designated.name == a_item.name;
 	}
 
-	// Where an item stands for a piece: the outfit's designated item first, then the more tempered.
+	// Where an item stands for a piece: the item a dressing was told to put on (PieceRule::exact)
+	// first, then the designated item, then the more tempered.
 	struct Rank
 	{
 		bool  designated = false;
 		float health = 1.0f;
+		bool  exact = false;
 	};
 
 	// Whether `a_left` comes before `a_right`. Equal ranks are no reason to change items.
 	inline bool Outranks(const Rank& a_left, const Rank& a_right)
 	{
+		if (a_left.exact != a_right.exact) {
+			return a_left.exact;
+		}
 		if (a_left.designated != a_right.designated) {
 			return a_left.designated;
 		}
@@ -88,22 +93,65 @@ namespace StorageRules
 	// Whether a dressing borrows an item ranked `a_stored` from the storage for someone whose best
 	// item for the piece ranks `a_own` (nullopt: they carry none that may be worn): only one that
 	// outranks theirs, and one neither designated nor tempered only with `a_plainToo` (the player;
-	// an NPC wears a copy instead).
+	// an NPC wears a copy instead). The item the dressing was told to put on (exact) is lent to
+	// anyone, plain or not, unless they carry one with its values.
 	inline bool ShouldLend(const Rank& a_stored, const std::optional<Rank>& a_own, bool a_plainToo)
 	{
+		if (a_stored.exact) {
+			return !a_own || !a_own->exact;
+		}
 		if (!a_plainToo && !a_stored.designated && !Outranks(a_stored, Rank{})) {
 			return false;
 		}
 		return !a_own || Outranks(a_stored, *a_own);
 	}
 
-	// How one armor of a dressing is picked: by the order above, with the outfit's designated item
-	// when it has one.
+	// How one armor of a dressing is picked: by the order above, with the designated item when the
+	// piece has one.
 	struct PieceRule
 	{
 		std::uint32_t           armor = 0;
 		std::optional<Identity> designated;
+		// The item this dressing puts on for the piece, its tempering too: the one the Dress page
+		// ticked (docs/wardrobe-storage.md §8.3), first whatever its enchantment; nullopt for none.
+		std::optional<Identity> exact;
+		// The other items go by the order above; false for armor of no library outfit, a rule only
+		// for `exact`, whose other items keep the order of docs/design.md §2.
+		bool wardrobeOrder = true;
 	};
+
+	// The item's rank for the piece `a_rule` picks: `exact` first, then as RankFor above with its
+	// designated item.
+	inline std::optional<Rank> RankFor(const Identity& a_item, const PieceRule& a_rule)
+	{
+		if (a_rule.exact && SameItem(*a_rule.exact, a_item)) {
+			return Rank{ .designated = true, .health = a_item.health, .exact = true };
+		}
+		return RankFor(a_item, a_rule.designated ? &*a_rule.designated : nullptr);
+	}
+
+	// The item a piece is picked by (PieceRule::designated): the one the actor's row designates
+	// (`a_row`, OutfitRows::DesignationOf) before the outfit's (`a_outfit`). A row's item with
+	// neither a player enchantment nor a name designates none: the most tempered item without a
+	// player enchantment is worn.
+	inline std::optional<Identity> DesignatedFor(const std::optional<Identity>& a_row, const std::optional<Identity>& a_outfit)
+	{
+		if (!a_row) {
+			return a_outfit;
+		}
+		if (a_row->enchantment == 0 && a_row->name.empty()) {
+			return std::nullopt;
+		}
+		return a_row;
+	}
+
+	// Whether wearing `a_item` for a piece is what the outfit designates for it (`a_outfit`,
+	// nullopt for none): the designated item, or with none an item with neither a player
+	// enchantment nor a name. The tempering does not count (Designates).
+	inline bool FollowsOutfit(const Identity& a_item, const std::optional<Identity>& a_outfit)
+	{
+		return a_outfit ? Designates(*a_outfit, a_item) : a_item.enchantment == 0 && a_item.name.empty();
+	}
 
 	// A piece of library outfit `outfit` that wears the item `item` designates (Designates); the
 	// armor is `item.item`.
@@ -111,6 +159,8 @@ namespace StorageRules
 	{
 		std::uint32_t outfit = 0;
 		Identity      item;
+
+		friend bool operator==(const Designation&, const Designation&) = default;
 	};
 
 	// The designations the first dressing by this order in a save adds (§8): the player-enchanted

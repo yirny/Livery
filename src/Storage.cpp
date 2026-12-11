@@ -200,13 +200,12 @@ namespace
 	std::optional<Best> BestFor(const std::vector<Instance>& a_instances, const StorageRules::PieceRule& a_rule)
 	{
 		std::optional<Best> best;
-		const auto*         designated = a_rule.designated ? &*a_rule.designated : nullptr;
 		for (std::size_t i = 0; i < a_instances.size(); ++i) {
 			const auto& instance = a_instances[i];
 			if (instance.armor->GetFormID() != a_rule.armor || (instance.extra && !instance.extra->GetWorn() && instance.extra->HasType<RE::ExtraCannotWear>())) {
 				continue;
 			}
-			if (const auto rank = StorageRules::RankFor(IdentityOf(a_instances[i]), designated); rank && (!best || StorageRules::Outranks(*rank, best->rank))) {
+			if (const auto rank = StorageRules::RankFor(IdentityOf(a_instances[i]), a_rule); rank && (!best || StorageRules::Outranks(*rank, best->rank))) {
 				best = Best{ *rank, i };
 			}
 		}
@@ -479,32 +478,11 @@ namespace
 
 	// --- Co-save --------------------------------------------------------------
 	//
-	// Contract: SKSE calls Save, Load and Revert on the game thread.
+	// Contract: SKSE calls Save, Load and Revert on the game thread. The items' values go through
+	// Storage::WriteItem and ReadItem.
 
-	// An item's values; the tempering only with `a_health` (a designation compares none).
-	bool WriteItem(SKSE::SerializationInterface& a_intfc, const Identity& a_item, bool a_health)
-	{
-		const auto length = static_cast<std::uint16_t>(std::min<std::size_t>(a_item.name.size(), 0xFFFF));
-		return a_intfc.WriteRecordData(a_item.item) && a_intfc.WriteRecordData(a_item.enchantment) && (!a_health || a_intfc.WriteRecordData(a_item.health)) &&
-		       a_intfc.WriteRecordData(length) && (length == 0 || a_intfc.WriteRecordData(a_item.name.data(), length));
-	}
-
-	// Reads an item's values as WriteItem wrote them. `a_resolved` is false when the plugin of its
-	// armor or enchantment is not loaded now. Returns false when the record ends early.
-	bool ReadItem(SKSE::SerializationInterface& a_intfc, Identity& a_item, bool a_health, bool& a_resolved)
-	{
-		std::uint16_t length = 0;
-		if (a_intfc.ReadRecordData(a_item.item) != sizeof(a_item.item) || a_intfc.ReadRecordData(a_item.enchantment) != sizeof(a_item.enchantment) ||
-			(a_health && a_intfc.ReadRecordData(a_item.health) != sizeof(a_item.health)) || a_intfc.ReadRecordData(length) != sizeof(length)) {
-			return false;
-		}
-		a_item.name.resize(length);
-		if (length != 0 && a_intfc.ReadRecordData(a_item.name.data(), length) != length) {
-			return false;
-		}
-		a_resolved = a_intfc.ResolveFormID(a_item.item, a_item.item) && (a_item.enchantment == 0 || a_intfc.ResolveFormID(a_item.enchantment, a_item.enchantment));
-		return true;
-	}
+	using Storage::ReadItem;
+	using Storage::WriteItem;
 
 	void SaveLoans(SKSE::SerializationInterface& a_intfc)
 	{
@@ -622,6 +600,28 @@ namespace Storage
 	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra)
 	{
 		return ReadIdentity(a_armor, a_extra);
+	}
+
+	bool WriteItem(SKSE::SerializationInterface& a_intfc, const Identity& a_item, bool a_health)
+	{
+		const auto length = static_cast<std::uint16_t>(std::min<std::size_t>(a_item.name.size(), 0xFFFF));
+		return a_intfc.WriteRecordData(a_item.item) && a_intfc.WriteRecordData(a_item.enchantment) && (!a_health || a_intfc.WriteRecordData(a_item.health)) &&
+		       a_intfc.WriteRecordData(length) && (length == 0 || a_intfc.WriteRecordData(a_item.name.data(), length));
+	}
+
+	bool ReadItem(SKSE::SerializationInterface& a_intfc, Identity& a_item, bool a_health, bool& a_resolved)
+	{
+		std::uint16_t length = 0;
+		if (a_intfc.ReadRecordData(a_item.item) != sizeof(a_item.item) || a_intfc.ReadRecordData(a_item.enchantment) != sizeof(a_item.enchantment) ||
+			(a_health && a_intfc.ReadRecordData(a_item.health) != sizeof(a_item.health)) || a_intfc.ReadRecordData(length) != sizeof(length)) {
+			return false;
+		}
+		a_item.name.resize(length);
+		if (length != 0 && a_intfc.ReadRecordData(a_item.name.data(), length) != length) {
+			return false;
+		}
+		a_resolved = a_intfc.ResolveFormID(a_item.item, a_item.item) && (a_item.enchantment == 0 || a_intfc.ResolveFormID(a_item.enchantment, a_item.enchantment));
+		return true;
 	}
 
 	std::vector<Item> Stored()
@@ -757,7 +757,8 @@ namespace Storage
 		for (const auto& piece : a_pieces) {
 			const auto stored = InstancesOf(*container);  // read again after each move
 			const auto offered = BestFor(stored, piece);
-			if (!offered) {
+			// A rule only for the item the dressing was told to put on lends nothing else.
+			if (!offered || (!piece.wardrobeOrder && !offered->rank.exact)) {
 				continue;
 			}
 			const auto own = BestFor(InstancesOf(a_actor), piece);

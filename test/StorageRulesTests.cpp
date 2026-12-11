@@ -84,6 +84,54 @@ TEST_CASE("StorageRules: the storage lends an item only when it outranks theirs,
 	CHECK_FALSE(StorageRules::ShouldLend(Rank{ false, 1.0f }, Rank{ false, 1.0f }, true));
 }
 
+TEST_CASE("StorageRules: the item a dressing is told to put on comes before any other, its tempering too", "[storage-rules]")
+{
+	using StorageRules::PieceRule;
+	const Identity  designated{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity  fine{ .item = kCuirass, .health = 1.1f };
+	const PieceRule rule{ .armor = kCuirass, .designated = designated, .exact = fine };
+	const auto      exact = StorageRules::RankFor(fine, rule);
+	const auto      superior = StorageRules::RankFor({ .item = kCuirass, .health = 1.2f }, rule);
+	const auto      ranked = StorageRules::RankFor({ .item = kCuirass, .enchantment = kEnchantment }, rule);
+	REQUIRE(exact);
+	REQUIRE(superior);
+	REQUIRE(ranked);
+	CHECK(exact->exact);
+	CHECK(StorageRules::Outranks(*exact, *ranked));
+	CHECK(StorageRules::Outranks(*ranked, *superior));
+	CHECK_FALSE(StorageRules::Outranks(*superior, *exact));
+
+	// An enchanted item the piece never wears goes on when it is the one named.
+	const Identity other{ .item = kCuirass, .enchantment = kEnchantment + 1 };
+	CHECK_FALSE(StorageRules::RankFor(other, PieceRule{ .armor = kCuirass, .designated = designated }));
+	CHECK(StorageRules::RankFor(other, PieceRule{ .armor = kCuirass, .designated = designated, .exact = other }));
+}
+
+TEST_CASE("StorageRules: the storage lends the item a dressing is told to put on to anyone, unless they carry it", "[storage-rules]")
+{
+	using StorageRules::Rank;
+	CHECK(StorageRules::ShouldLend(Rank{ .exact = true }, std::nullopt, false));
+	CHECK(StorageRules::ShouldLend(Rank{ .exact = true }, Rank{ true, 1.5f }, false));
+	CHECK_FALSE(StorageRules::ShouldLend(Rank{ .exact = true }, Rank{ .exact = true }, true));
+}
+
+TEST_CASE("StorageRules: a row's item comes before the outfit's, one with no enchantment or name naming none", "[storage-rules]")
+{
+	const Identity outfit{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity row{ .item = kCuirass, .enchantment = kEnchantment + 1 };
+	const Identity named{ .item = kCuirass, .name = "Dawn" };
+	CHECK(StorageRules::DesignatedFor(std::nullopt, outfit) == outfit);
+	CHECK(StorageRules::DesignatedFor(row, outfit) == row);
+	CHECK(StorageRules::DesignatedFor(named, std::nullopt) == named);
+	CHECK_FALSE(StorageRules::DesignatedFor(Identity{ .item = kCuirass }, outfit));
+
+	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f }, outfit));
+	CHECK_FALSE(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, outfit));
+	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, std::nullopt));
+	CHECK_FALSE(StorageRules::FollowsOutfit(named, std::nullopt));
+	CHECK_FALSE(StorageRules::FollowsOutfit(row, std::nullopt));
+}
+
 TEST_CASE("StorageRules: the first designations take each worn enchanted item, none where two fit one piece", "[storage-rules]")
 {
 	using StorageRules::Designation;

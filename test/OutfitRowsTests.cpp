@@ -322,6 +322,66 @@ TEST_CASE("WithoutGone hides a gone outfit's items and KeepGone brings them back
 	CHECK(OutfitRows::ExcludedOf(kept, 9) == Ids{ 99 });
 }
 
+TEST_CASE("SetDesignation keeps one item per piece, sorted, without its tempering", "[rows][designations]")
+{
+	using StorageRules::Identity;
+	Row row{ .outfits = { 5, 2 }, .chosen = 5 };
+	OutfitRows::SetDesignation(row, 5, 30, Identity{ .item = 30, .enchantment = 7, .health = 1.4f });
+	OutfitRows::SetDesignation(row, 5, 10, Identity{ .item = 10, .name = "Dawn" });
+	OutfitRows::SetDesignation(row, 2, 20, Identity{ .item = 20, .enchantment = 8 });
+	REQUIRE(row.designations.size() == 3);
+	CHECK(row.designations[0].outfit == 2);
+	CHECK(row.designations[1].item.item == 10);
+	CHECK(row.designations[2].item.item == 30);
+	const auto kept = OutfitRows::DesignationOf(row, 5, 30);
+	REQUIRE(kept);
+	CHECK(kept->enchantment == 7);
+	CHECK(kept->health == Catch::Approx(1.0f));
+	CHECK_FALSE(OutfitRows::DesignationOf(row, 2, 30));
+
+	OutfitRows::SetDesignation(row, 5, 30, Identity{ .item = 30, .enchantment = 9 });  // another item for the piece
+	CHECK(row.designations.size() == 3);
+	CHECK(OutfitRows::DesignationOf(row, 5, 30)->enchantment == 9);
+	OutfitRows::SetDesignation(row, 5, 30, std::nullopt);  // the outfit's own again
+	CHECK(row.designations.size() == 2);
+}
+
+TEST_CASE("A row's designations go with its outfit: a replaced or taken one loses them, a move carries them", "[rows][designations]")
+{
+	using StorageRules::Identity;
+	Row row;
+	OutfitRows::Give(row, 1, {}, NoLayer);
+	OutfitRows::SetDesignation(row, 1, 11, Identity{ .item = 11, .enchantment = 7 });
+	OutfitRows::Give(row, 1, {}, NoLayer);  // given again: keeps them
+	CHECK(OutfitRows::DesignationOf(row, 1, 11));
+	OutfitRows::Give(row, 2, {}, NoLayer);  // random off: takes 1's place, which leaves with them
+	CHECK(row.designations.empty());
+
+	Row random{ .outfits = { 1, 2 }, .random = true };
+	OutfitRows::SetDesignation(random, 1, 11, Identity{ .item = 11, .enchantment = 7 });
+	const auto carried = OutfitRows::DesignationsOf(random, 1);
+	OutfitRows::Take(random, 1);
+	CHECK(random.designations.empty());
+	Row target{ .outfits = { 1 }, .chosen = 1 };
+	OutfitRows::SetDesignations(target, 1, carried);
+	CHECK(OutfitRows::DesignationOf(target, 1, 11));
+}
+
+TEST_CASE("WithoutGone hides a gone outfit's designations and KeepGone brings them back", "[rows][designations]")
+{
+	using StorageRules::Identity;
+	const auto inLibrary = [](std::uint32_t a_outfit) { return a_outfit != 9; };
+	Row        stored{ .outfits = { 1, 9 }, .random = true };
+	OutfitRows::SetDesignation(stored, 1, 11, Identity{ .item = 11, .enchantment = 7 });
+	OutfitRows::SetDesignation(stored, 9, 99, Identity{ .item = 99, .enchantment = 8 });
+
+	const auto shown = OutfitRows::WithoutGone(stored, inLibrary);
+	CHECK(shown.designations.size() == 1);
+	const auto kept = OutfitRows::KeepGone(shown, stored, inLibrary);
+	CHECK(OutfitRows::DesignationOf(kept, 9, 99));
+	CHECK(OutfitRows::DesignationOf(kept, 1, 11));
+}
+
 TEST_CASE("WornPieces leaves out the items left off, or none when that leaves nothing", "[rows][excluded]")
 {
 	const Ids  pieces{ 10, 20, 30 };

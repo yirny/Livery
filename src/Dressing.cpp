@@ -217,27 +217,45 @@ namespace
 	struct Instance
 	{
 		RE::ExtraDataList* extra = nullptr;  // nullptr: a plain copy
+		// A plain copy that goes on while their other copies of the armor are locked
+		// (EquipPicked): the item the dressing was told to put on, which the engine, given no extra
+		// list, could pass over for one of those.
+		bool alone = false;
 	};
 
-	// Enchanted first, then the most tempered; a higher rank is the better copy. By a rule, the
-	// designated item first, then the most tempered (StorageRules::RankFor).
-	using Rank = std::pair<bool, float>;
+	// A copy's rank, a higher one the better: the item the dressing was told to put on
+	// (PieceRule::exact) first; then an enchanted one, or by a rule the designated item
+	// (StorageRules::RankFor); then the most tempered.
+	struct Rank
+	{
+		bool  exact = false;
+		bool  first = false;
+		float health = 1.0f;  // 1 = not tempered
+
+		friend auto operator<=>(const Rank&, const Rank&) = default;
+	};
 
 	Rank RankOf(const RE::ExtraDataList& extra)
 	{
 		const auto* health = extra.GetByType<RE::ExtraHealth>();
-		return { extra.HasType<RE::ExtraEnchantment>(), health ? health->health : 1.0f };  // 1 = not tempered
+		return { .first = extra.HasType<RE::ExtraEnchantment>(), .health = health ? health->health : 1.0f };
 	}
 
 	// The copy's rank for `armor`, by `rule` when there is one (`extra` nullptr: a plain copy);
-	// nullopt for a copy the rule never wears.
+	// nullopt for a copy the rule never wears. A rule only for its exact item
+	// (PieceRule::wardrobeOrder off) ranks the other copies as no rule does.
 	std::optional<Rank> RankOf(const RE::TESObjectARMO& armor, const RE::ExtraDataList* extra, const StorageRules::PieceRule* rule)
 	{
-		if (!rule) {
-			return extra ? RankOf(*extra) : Rank{ false, 1.0f };
+		if (rule && (rule->exact || rule->wardrobeOrder)) {
+			const auto rank = StorageRules::RankFor(Storage::IdentityOf(armor, extra), *rule);
+			if (rank && (rank->exact || rule->wardrobeOrder)) {
+				return Rank{ .exact = rank->exact, .first = rank->designated, .health = rank->health };
+			}
+			if (rule->wardrobeOrder) {
+				return std::nullopt;
+			}
 		}
-		const auto rank = StorageRules::RankFor(Storage::IdentityOf(armor, extra), rule->designated ? &*rule->designated : nullptr);
-		return rank ? std::optional{ Rank{ rank->designated, rank->health } } : std::nullopt;
+		return extra ? RankOf(*extra) : Rank{};
 	}
 
 	const StorageRules::PieceRule* RuleFor(const Dressing::Rules& rules, const RE::TESObjectARMO& armor)
@@ -248,7 +266,7 @@ namespace
 
 	bool IsWellMade(const Rank& rank)
 	{
-		return rank.first || rank.second > 1.0f;
+		return rank.exact || rank.first || rank.health > 1.0f;
 	}
 
 	// Whether they carry an unworn copy that could go on and outranks `worn`, or, when `rule`
@@ -266,13 +284,46 @@ namespace
 		});
 	}
 
+	// The copy of `armor` with the values `exact` names (StorageRules::SameItem): the one they
+	// wear, else an unworn one that could go on, else for plain values a copy with no extra list,
+	// put on alone; nullopt when they carry none.
+	std::optional<Instance> PickExact(RE::Actor& actor, RE::TESObjectARMO& armor, const StorageRules::Identity& exact)
+	{
+		RE::ExtraDataList* unworn = nullptr;
+		std::int32_t       listed = 0;  // copies on extra lists
+		for (const auto& copy : Copies(actor, &armor)) {
+			listed += copy.extra->GetCount();
+			if (!StorageRules::SameItem(Storage::IdentityOf(armor, copy.extra), exact)) {
+				continue;
+			}
+			if (copy.extra->GetWorn()) {
+				return Instance{ copy.extra };
+			}
+			if (!unworn && !IsLocked(*copy.extra)) {
+				unworn = copy.extra;
+			}
+		}
+		if (unworn) {
+			return Instance{ unworn };
+		}
+		if (StorageRules::IsPlain(exact) && CountOf(actor, armor) > listed) {
+			return Instance{ .alone = true };
+		}
+		return std::nullopt;
+	}
+
 	// Ranked as docs/design.md §2 says: enchanted, most tempered, worn, plain; any other copy
-	// last; by `rule` as it ranks them, a copy it never wears skipped. The worn copy stays when no
-	// unworn one outranks it, or when it is locked: Wear releases Livery's locks before it
-	// dresses, so a lock here is another mod's. nullopt when they carry none. An unworn locked
-	// copy cannot be equipped and is skipped.
+	// last; by `rule` as it ranks them, a copy it never wears skipped, and its exact item before
+	// all (PickExact) while they carry it. The worn copy stays when no unworn one outranks it, or
+	// when it is locked: Wear releases Livery's locks before it dresses, so a lock here is another
+	// mod's. nullopt when they carry none. An unworn locked copy cannot be equipped and is skipped.
 	std::optional<Instance> PickInstance(RE::Actor& actor, RE::TESObjectARMO& armor, const StorageRules::PieceRule* rule)
 	{
+		if (rule && rule->exact) {
+			if (const auto exact = PickExact(actor, armor, *rule->exact)) {
+				return exact;
+			}
+		}
 		if (const auto worn = WornCopy(actor, armor);
 			worn.extra && (IsLocked(*worn.extra) || (RankOf(armor, worn.extra, rule) && !HasBetterCopy(actor, armor, *worn.extra, rule)))) {
 			return Instance{ worn.extra };
@@ -352,6 +403,34 @@ namespace
 		kRefused
 	};
 
+	// Locks each unworn, unlocked copy of `armor` they carry, tagging it, and returns the keys;
+	// Dressing::UnlockOutfitCopies takes those locks off again. An unworn locked copy cannot be
+	// equipped (docs/design.md §2), so an equip given no extra list can then only put on a copy
+	// with none.
+	std::vector<Dressing::InstanceKey> LockOtherCopies(RE::Actor& actor, const RE::TESObjectARMO& armor)
+	{
+		std::vector<Dressing::InstanceKey> locked;
+		for (const auto& copy : Copies(actor, &armor)) {
+			if (copy.extra->GetWorn() || IsLocked(*copy.extra)) {
+				continue;
+			}
+			locked.push_back(Tag(actor, copy));  // adds to the list only: `copy` stays valid
+			Lock(actor, *copy.extra);
+		}
+		return locked;
+	}
+
+	// Puts the copy picked on; one that goes on alone (Instance::alone) while their other copies
+	// of the armor are locked (LockOtherCopies), so the engine, given no extra list, cannot put
+	// one of those on instead.
+	void EquipPicked(RE::Actor& actor, RE::TESObjectARMO& armor, const Instance& instance, bool lock, RE::ActorEquipManager& equipManager)
+	{
+		const auto heldBack = instance.alone ? LockOtherCopies(actor, armor) : std::vector<Dressing::InstanceKey>{};
+		// forceEquip is PreventRemoval: the engine puts ExtraCannotWear on the copy it equips.
+		equipManager.EquipObject(&actor, &armor, instance.extra, 1, nullptr, false, lock, false, true);
+		Dressing::UnlockOutfitCopies(actor, heldBack);  // takes the locks of any keys it is given
+	}
+
 	// Takes the worn copy off and puts the best copy on in its place; when that does not go on,
 	// the worn copy goes back on. Taken off first so no equip call depends on what the engine
 	// does with two copies of one armor; the pick is read again because the unequip can
@@ -366,7 +445,7 @@ namespace
 			return false;  // it would not come off
 		}
 		if (const auto better = PickInstance(actor, armor, rule)) {
-			equipManager.EquipObject(&actor, &armor, better->extra, 1, nullptr, false, lock, false, true);
+			EquipPicked(actor, armor, *better, lock, equipManager);
 			if (WornCopy(actor, armor).extra) {
 				return true;
 			}
@@ -389,23 +468,6 @@ namespace
 			actor.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
 		}
 		equipManager.UnequipObject(&actor, &armor, worn.extra, 1, nullptr, false, false, false, true);
-	}
-
-	// Locks each unworn, unlocked copy of `armor` they carry, tagging it, and returns the keys;
-	// Dressing::UnlockOutfitCopies takes those locks off again. An unworn locked copy cannot be
-	// equipped (docs/design.md §2), so an equip given no extra list can then only put on a copy
-	// with none.
-	std::vector<Dressing::InstanceKey> LockOtherCopies(RE::Actor& actor, const RE::TESObjectARMO& armor)
-	{
-		std::vector<Dressing::InstanceKey> locked;
-		for (const auto& copy : Copies(actor, &armor)) {
-			if (copy.extra->GetWorn() || IsLocked(*copy.extra)) {
-				continue;
-			}
-			locked.push_back(Tag(actor, copy));  // adds to the list only: `copy` stays valid
-			Lock(actor, *copy.extra);
-		}
-		return locked;
 	}
 
 	// Puts one piece on and fills `piece` when it is worn. By `rule`, a worn copy it never wears
@@ -451,8 +513,7 @@ namespace
 		if (const auto current = WornCopy(actor, armor); current.extra) {
 			SwapForBetter(actor, armor, current, lock, equipManager, rule);
 		} else {
-			// forceEquip is PreventRemoval: the engine puts ExtraCannotWear on the copy it equips.
-			equipManager.EquipObject(&actor, &armor, instance->extra, 1, nullptr, false, lock, false, true);
+			EquipPicked(actor, armor, *instance, lock, equipManager);
 		}
 		Dressing::UnlockOutfitCopies(actor, heldBack);  // takes the locks of any keys it is given
 		if (const auto worn = WornCopy(actor, armor); rule && worn.extra && !RankOf(armor, worn.extra, rule)) {
