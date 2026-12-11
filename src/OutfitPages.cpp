@@ -197,15 +197,16 @@ namespace CaptureWindow::Internal
 
 	void DrawSearchFound(bool a_searching, std::size_t a_found)
 	{
+		if (!a_searching) {
+			return;
+		}
 		Theme::PushSmallFont();
 		const auto text = Strings::Format(Text::kSearchFound, a_found);
-		if (!a_searching) {
-			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
-		} else if (a_found == 0) {
+		if (a_found == 0) {
 			ImGui::TextDisabled("%s", text.c_str());
 		} else {
-			// The search field's rule while text is typed (Theme::FieldLook::kHighlighted).
-			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+			// The green of a condition met (the Situations page's): the entries meet the search.
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::PositiveColor());
 			ImGui::TextUnformatted(text.c_str());
 			ImGui::PopStyleColor();
 		}
@@ -500,8 +501,9 @@ namespace CaptureWindow::Internal
 
 	// One outfit of the list: its name, and at its right end the marks of the outfit the actor
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
-	// `a_striped` for every second row; with none of its items loaded, kNoLoadedPiece on hover.
-	// On the Situations page, how many of its items the player has (CarriedOf, less `a_excluded`):
+	// `a_striped` for every second row; with an item whose plugin is not loaded, a warning mark;
+	// with none of its items loaded, the row faded and kNoLoadedPiece on hover.
+	// On the Situations and the Wardrobe page, how many of its items the player has (CarriedOf, less `a_excluded`):
 	// a green dot for all, a yellow one for some; with none, the row faded as a piece list's rows
 	// not carried, its reason on hover anywhere but over another mark.
 	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
@@ -526,8 +528,10 @@ namespace CaptureWindow::Internal
 			editedSituations = EditedSituationsText(a_state, outfit.id);
 			situations = &editedSituations;
 		}
-		const auto               carried = a_state.page == Page::kSituations ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
-		const bool               faded = carried == Carried::kNone;
+		const bool               shownCarried = a_state.page == Page::kSituations || a_state.page == Page::kManage;
+		const auto               carried = shownCarried ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
+		const bool               noneLoaded = !nothing && outfit.pieces.empty();  // puts nothing on (kNoLoadedPiece on hover, below)
+		const bool               faded = carried == Carried::kNone || noneLoaded;
 		const char*              carriedTooltip = CarriedTooltip(carried);
 		const Theme::OutfitMarks marks{ .current = outfit.id != 0 && (outfit.id == a_state.request.wornOutfit || outfit.id == a_state.request.wornLayer),
 			.defaultOutfit = edited ? OutfitRows::Holds(entries[0].row, outfit.id) : HoldsOutfit(a_state, 0, outfit.id),
@@ -535,6 +539,8 @@ namespace CaptureWindow::Internal
 			.dot = carried == Carried::kAll ? Theme::MarkDot::kGood : carried == Carried::kSome ? Theme::MarkDot::kCaution :
 			                                                                                      Theme::MarkDot::kNone,
 			.dotTooltip = faded ? nullptr : carriedTooltip,
+			.warning = outfit.unloadedPieces > 0,
+			.warningTooltip = noneLoaded ? Strings::Get(Text::kNoLoadedPiece) : Strings::Get(Text::kSomeItemsNotLoaded),
 			.rowTooltip = faded ? carriedTooltip : nullptr,
 			.alpha = faded ? kNotCarriedAlpha : 1.0f,
 			.chevron = a_chevron,
@@ -1767,7 +1773,7 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
 		// it is ticked, so its tooltip follows.
-		Theme::LabelText(Strings::Get(Text::kOutfitOptions));
+		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
 		float layerLabelX = 0.0f;
 		if (DrawLayerTick(form.layer, layerLabelX)) {
 			a_state.manageApplyTip = ApplyTooltip(a_state);
@@ -1777,7 +1783,7 @@ namespace CaptureWindow::Internal
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
 		Theme::AfterFieldGap();
-		Theme::LabelText(Strings::Get(Text::kOutfitItems));
+		Theme::LabelText(Strings::Get(Text::kItemsLabel));
 		Theme::AfterFieldGap();
 		// Under the list, its count line and Save's button row.
 		Theme::PushSmallFont();
@@ -2778,7 +2784,8 @@ namespace CaptureWindow::Internal
 		FolderEditorResult folderEditor;
 		if (BeginColumns("manage")) {
 			NextColumn();
-			controls = DrawBrowserControls(a_state, a_state.manageBrowser);
+			Theme::LabelText(Strings::Get(Text::kOutfitList));
+			controls = DrawBrowserControls(a_state, a_state.manageBrowser, true);
 			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, nullptr, &editFolder);
 			NextColumn();
 			ResetCellBaseline();

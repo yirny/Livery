@@ -954,9 +954,9 @@ namespace CaptureWindow::Internal
 	// `a_underLabel`, under a label that opened the column's field (Theme::LabelText).
 	BrowserControls DrawBrowserControls(const State& a_state, OutfitBrowser::State& a_browser, bool a_underLabel = false);
 
-	// The line under a search field, in the small font: while `a_searching`, how many entries
-	// match (`a_found`), in the field's rule colour while typed (grey for none); else left empty,
-	// so what follows does not move as a search starts.
+	// The line under a search field, in the small font, only while `a_searching`: how many
+	// entries match (`a_found`), in the green of a condition met (Theme::PositiveColor; grey for
+	// none).
 	void DrawSearchFound(bool a_searching, std::size_t a_found);
 
 	// The outfit list under the browser. Returns the index into request.existingOutfits of the

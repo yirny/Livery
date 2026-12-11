@@ -923,9 +923,10 @@ namespace CaptureWindow::Internal
 	// the item spacing under the item before it.
 	float ButtonRowGap()
 	{
-		constexpr float kGap = 17.0f;  // pixels at 1080p, on top of one extra item spacing
+		constexpr float kModernGap = 17.0f;  // pixels at 1080p, on top of one extra item spacing
+		constexpr float kSquareGap = 21.0f;  // Vanilla and Nordic
 
-		return ImGui::GetStyle().ItemSpacing.y + kGap * Theme::Scale();
+		return ImGui::GetStyle().ItemSpacing.y + (Theme::AppliedSkin() == Theme::Skin::kModern ? kModernGap : kSquareGap) * Theme::Scale();
 	}
 
 	// ButtonRowGap, then the cursor placed so a row of these buttons is centred.
@@ -2926,19 +2927,23 @@ namespace CaptureWindow::Internal
 		return clicked;
 	}
 
-	// A name field with no label (an outfit's, a chest's, the New situation popup's): hovered while
+	// A name field (an outfit's, a chest's, the New situation popup's): hovered while
 	// not being typed in, it says `a_hint`. Returns true when the user pressed Enter with a name
 	// typed that `a_problem` does not refuse. The empty field shows kNeedName. `a_problem`, why
 	// the name typed cannot be taken (a name another has, checked by the caller as it is typed),
 	// turns it red with the message under it; a failed save turns it red with the message on
 	// hover instead, until the name is edited. With `a_icon`, its icon field comes first on the
-	// line: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
+	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
-	// keeps the outfit's icon) it only shows the icon.
+	// keeps the outfit's icon) it only shows the icon. Without, it has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
 		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon)
 	{
-		Theme::SectionGap();  // a field with no label
+		if (a_icon) {
+			Theme::LabelText(Strings::Get(Text::kNameIconLabel));
+		} else {
+			Theme::SectionGap();  // a field with no label
+		}
 		if (a_icon) {
 			auto icon = a_plainIcon ? FolderRowIcon(a_icon->key) : RowIconOf(*a_icon, a_layer);
 			if (a_iconClicked) {
@@ -3055,8 +3060,9 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, then the
-	// Save page's ticks under their count line (DrawSaveTicks) and the Apply Now tick.
+	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, the Layer
+	// ticks under the Options label, then under the Items label the Save page's ticks under their
+	// count line (DrawSaveTicks) and the Apply Now tick.
 	CreateTabInput DrawCreateTab(State& a_state)
 	{
 		CreateTabInput input;
@@ -3065,9 +3071,12 @@ namespace CaptureWindow::Internal
 		input.enter = DrawNameField(a_state, a_state.createName, &icon, &input.iconClicked, Strings::Get(Text::kOutfitName), a_state.createLayer,
 			OutfitNameProblem(a_state, a_state.createName, -1));
 		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
 		float layerLabelX = 0.0f;
 		DrawLayerTick(a_state.createLayer, layerLabelX);
 		DrawKeepBeneathTick(a_state.createKeepBeneath, a_state.createLayer, layerLabelX);
+		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Get(Text::kItemsLabel));
 		Theme::AfterFieldGap();
 		DrawSaveTicks(a_state);
 		DrawApplyNowTick(a_state);
@@ -3117,7 +3126,8 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		if (BeginColumns("columns", 3)) {
 			NextColumn();
-			const auto controls = DrawBrowserControls(a_state, a_state.updateBrowser);
+			Theme::LabelText(Strings::Get(Text::kOutfitList));
+			const auto controls = DrawBrowserControls(a_state, a_state.updateBrowser, true);
 			input.escapeTaken = controls.escapeTaken;
 			input.clicked = DrawOutfitList(a_state, a_state.updateBrowser, a_state.chosenOutfit);
 			if (chosen) {
@@ -4018,15 +4028,16 @@ namespace CaptureWindow
 			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
 		}
 		// The Situations page's outfit details: a third column as wide as the other two.
-		const bool details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		const bool  details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		const float paddingX = Theme::PagePaddingX();  // the window's across, every skin's (pushed as it begins)
 		if (details) {
 			const float gap = kColumnGap * Theme::Scale();
-			width += (width - ImGui::GetStyle().WindowPadding.x * 2.0f - gap) * 0.5f + gap;
+			width += (width - paddingX * 2.0f - gap) * 0.5f + gap;
 		}
 		if (state.page == Page::kCapture) {
-			width = (std::max)(width, CaptureButtonsWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f);  // a large font's buttons still fit
+			width = (std::max)(width, CaptureButtonsWidth() + paddingX * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {
-			width = (std::max)(width, Theme::HeadingTabsWidth(SaveTabs()) + ImGui::GetStyle().WindowPadding.x * 2.0f);  // the heading's tabs fit on one line
+			width = (std::max)(width, Theme::HeadingTabsWidth(SaveTabs()) + paddingX * 2.0f);  // the heading's tabs fit on one line
 		}
 		const bool tabs = HasTabs(state.page);
 		if (tabs) {
@@ -4057,7 +4068,12 @@ namespace CaptureWindow
 		constexpr auto flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
 		                       ImGuiWindowFlags_NoTitleBar;
 		g_pageSpacingY = ImGui::GetStyle().ItemSpacing.y;
-		if (!ImGui::Begin("Livery", nullptr, flags)) {
+		// Modern's padding across in every skin; the tab column keeps the skin's room from the
+		// window's edge, and the popups the skin's padding.
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(paddingX, ImGui::GetStyle().WindowPadding.y));
+		const bool shown = ImGui::Begin("Livery", nullptr, flags);
+		ImGui::PopStyleVar();
+		if (!shown) {
 			ImGui::End();
 			return;
 		}

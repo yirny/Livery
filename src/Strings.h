@@ -70,6 +70,7 @@
 	X(kNeedChest, "Select a collection.")                                                                                           \
 	X(kNoOutfits, "No outfits in the Wardrobe.")                                                                                    \
 	X(kNoLoadedPiece, "None of its items is loaded.")                                                                               \
+	X(kSomeItemsNotLoaded, "Some of its items are not loaded.")                                                                     \
 	X(kNoChests, "No collections yet.")                                                                                             \
 	X(kNoChanges, "No changes to save.")                                                                                            \
 	X(kNoOutfitToUpdate, "No outfit to update.")                                                                                    \
@@ -195,8 +196,9 @@
 // ApplyFor), {2} the situation; "Create" and "Edits" forms save the outfit or the changes first.
 #define LIVERY_STRINGS_WARDROBE(X)                                                                                                                                                              \
 	X(kSelectOutfitToEdit, "Select an outfit to edit")                                                                                                                                          \
-	X(kOutfitOptions, "Options")                                                                                                                                                                \
-	X(kOutfitItems, "Items")                                                                                                                                                                    \
+	X(kNameIconLabel, "Name / Icon")                                                                                                                                                            \
+	X(kOptionsLabel, "Options")                                                                                                                                                                 \
+	X(kItemsLabel, "Items")                                                                                                                                                                     \
 	X(kItemsSelectedUnloaded, "{0} of {1} items selected, {2} not loaded")                                                                                                                      \
 	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
 	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \

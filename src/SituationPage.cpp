@@ -1980,7 +1980,7 @@ namespace CaptureWindow::Internal
 				ImGui::PopStyleColor();
 			}
 
-			Theme::SectionGap();  // a field of its own, with no label
+			Theme::LabelText(Strings::Get(Text::kOptionsLabel));
 			bool              random = entry.row.random;
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
 			const float       left = ImGui::GetCursorScreenPos().x;
