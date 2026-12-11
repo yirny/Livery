@@ -55,6 +55,9 @@ makes that sort the one every page's list starts in when the window opens, writt
 - One category group, Situation: the captured actor's rows (`SITUATIONS (#{Name})`) that
   hold the outfit (Default and the situations), from `Request::assigned`. Never stored in
   the library.
+- With one or more categories of the Wardrobe (`Request::folders`), the rows go under a heading
+  per category, `Uncategorized` last; each list keeps its own closed headings
+  (docs/outfit-categories.md §2, `OutfitBrowser::State::sections`, `collapsed`).
 - Each row: the outfit's icon and name, one line high. A layer's icon (design.md §7 Layers)
   carries a badge, two stacked diamonds (light blue over dark blue, outlined near black) 0.6
   of the icon's side wide on its lower right corner (`Theme::RowIcon::badge`, `RowIconOf`,
@@ -83,9 +86,13 @@ makes that sort the one every page's list starts in when the window opens, writt
   short of its scroll bar while one shows. The mark: NORDIC UI's MCM page arrow on single-choice and dropdown
   rows in Vanilla and Nordic (Nordic's 4px larger, its window padding 32px); the equipped
   mark on piece rows. A selected outfit row (the outfit the preview shows) has Vanilla's
-  equipped mark or Nordic's MCM page arrow, centred where the arrow would be (on an outfit
-  row without a drag grip, in the equipped mark's column, as on a ticked piece row); Nordic
-  puts the arrow on a ticked dropdown row too, at its start.
+  equipped mark or Nordic's MCM page arrow in the equipped mark's column at its left end, as
+  on a ticked piece row, its grip and name after that column (`Theme::MarkRoomX`). A
+  situation's or a category's heading has no such column, its icon 14px in in every skin, and
+  no arrow while selected (Modern's rule only). Nordic puts the arrow on a ticked dropdown row
+  too, at its start.
+- The main window's padding across is Modern's, 24px, in every skin; the tab column keeps
+  the skin's room from the window's left edge, and popups the skin's padding.
 - A multi-choice dropdown row: Vanilla and Nordic draw the game's checkbox at the row's start
   (after Nordic's arrow), then the label; Modern a check mark at its right end.
 - Marks at the right end of each row's name line, in LabelText's grey, the name cut short
@@ -95,7 +102,14 @@ makes that sort the one every page's list starts in when the window opens, writt
   actor has for a situation (never Default alone). Each shows a tooltip while the mouse is
   over it: `Current Outfit` (and `Default Outfit` on a second line when their Default holds
   it), `Default Outfit` on the bare form, `For Town, Cold` (`OutfitBrowser::State::situations`,
-  computed at Rebuild). The form and the star side by side when both apply.
+  computed at Rebuild). The form and the star side by side when both apply. Farthest from
+  the name, a warning triangle in the text colour for an outfit with pieces of plugins that
+  are not loaded: `Some of its items are not loaded.`; with none of its pieces loaded the
+  mark has no tooltip of its own, the row's `None of its items is loaded.` showing over it
+  too, and the row is faded as a piece row nobody carries.
+- On the Situations and the Wardrobe page, while the player dresses from their inventory
+  only, a dot nearest the name: green when the player carries all the outfit's items,
+  yellow when some; with none the row is faded.
 - Rows meet with no gap (the list lays them out with no item spacing; each row holds the
   former gap, half above and half below, and 5px above and below its name), and every
   second row has the palette's Stripe colour under its fills (Vanilla and Nordic white at
@@ -107,20 +121,27 @@ makes that sort the one every page's list starts in when the window opens, writt
 - Column labels over the list, as the piece list's (`Theme::HeaderRow`): an unnamed icon
   column centred over the rows' icons, then `NAME` over their names. A click on a label
   sorts by its column, a second one reverses the order, the arrow after the sorted label
-  showing which way. The icon column shows its arrow alone; while Name sorts, the up arrow
-  over the down one, 2px between their bases, faded until hovered, with the tooltip `Sort by
+  showing which way; every other label has the up arrow over the down one, 2px between their
+  bases, faded until hovered. The icon column shows its arrows alone, with the tooltip `Sort by
   icon`. Its click area is a row icon's height and reaches on either side to where `NAME`
-  starts.
+  starts. Where the rows have a grip, Custom's label comes first, over their dots: a label
+  link's rounded square with a grip's dots cut out (docs/outfit-categories.md §4), with no
+  arrow, faded until hovered and lit while Custom
+  sorts, with the tooltip `Sort by custom order.` / `Drag outfits to reorder them.`; its click
+  area runs from the rows' left edge to the icon column's.
   Icon sorts the outfits before the layers (design.md §7 Layers), then by
   `OutfitIcons::kKeys`' order, then `kColors`' order, then the name (icons and colours not
   in the tables last); Name by the name, ASCII case ignored; descending
-  reverses the whole order. Each page's list starts in the sort last clicked on any of them
+  reverses the whole order; Custom keeps the order the outfits were dragged into, never
+  reversed. Each page's list starts in the sort last clicked on any of them
   (Name ascending until one is).
 - The count line under the list, as the piece list's: `12 outfits in the Wardrobe`, or
   `3 of 12 outfits` while the search narrows it. The list's height cap leaves room for it,
   and the list keeps the height of the whole library.
 - Search: keeps the outfits whose name contains the typed text, ASCII case ignored. While it
-  narrows the list the field's rule is in the accent and a cross at its right end clears it;
+  narrows the list the field's rule is in the accent, a cross at its right end clears it,
+  and a line under it says `N found` in the green of a condition met (`0 found` in grey);
+  the line is there only while the search narrows the list (the pickers' search alike).
   Escape clears it before it is Back. A selected outfit the search hides stays selected and
   named on the right.
 - A second click on the selected outfit deselects it (the Load page, the Update tab, the

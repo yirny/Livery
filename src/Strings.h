@@ -70,6 +70,7 @@
 	X(kNeedChest, "Select a collection.")                                                                                           \
 	X(kNoOutfits, "No outfits in the Wardrobe.")                                                                                    \
 	X(kNoLoadedPiece, "None of its items is loaded.")                                                                               \
+	X(kSomeItemsNotLoaded, "Some of its items are not loaded.")                                                                     \
 	X(kNoChests, "No collections yet.")                                                                                             \
 	X(kNoChanges, "No changes to save.")                                                                                            \
 	X(kNoOutfitToUpdate, "No outfit to update.")                                                                                    \
@@ -172,20 +173,22 @@
 	X(kPlayMenuSoundsTooltip, "Plays the game's menu sounds for clicks in Livery.")
 
 // The outfit lists (their search, header and counts), an outfit's details and the Load page.
-#define LIVERY_STRINGS_OUTFITS(X)                        \
-	X(kSearchOutfits, "Search by outfit name")           \
-	X(kSortByIcon, "Sort by icon")                       \
-	X(kNoOutfitMatches, "No outfit matches.")            \
-	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe") \
-	X(kOutfitsShown, "{0} of {1} outfits")               \
-	X(kItemsCount, "{0} items")                          \
-	X(kItemsCountUnloaded, "{0} items, {1} not loaded")  \
-	X(kLoad, "Load")                                     \
-	X(kAdd, "Add")                                       \
-	X(kSelectChest, "Select a collection")               \
-	X(kSelectOutfitToLoad, "Select an outfit to load")   \
-	X(kUseSelectedItems, "Use Selected Items")           \
-	X(kCurrentOutfit, "Current Outfit")                  \
+#define LIVERY_STRINGS_OUTFITS(X)                                                 \
+	X(kSearchOutfits, "Search by outfit name")                                    \
+	X(kSearchFound, "{0} found")                                                  \
+	X(kSortByIcon, "Sort by icon")                                                \
+	X(kSortByCustomOrder, "Sort by custom order.\nDrag outfits to reorder them.") \
+	X(kNoOutfitMatches, "No outfit matches.")                                     \
+	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe")                          \
+	X(kOutfitsShown, "{0} of {1} outfits")                                        \
+	X(kItemsCount, "{0} items")                                                   \
+	X(kItemsCountUnloaded, "{0} items, {1} not loaded")                           \
+	X(kLoad, "Load")                                                              \
+	X(kAdd, "Add")                                                                \
+	X(kSelectChest, "Select a collection")                                        \
+	X(kSelectOutfitToLoad, "Select an outfit to load")                            \
+	X(kUseSelectedItems, "Use Selected Items")                                    \
+	X(kCurrentOutfit, "Current Outfit")                                           \
 	X(kDefaultOutfit, "Default Outfit")
 
 // The Wardrobe page, its popups and the Apply popup it shares with Create and Apply. An Apply
@@ -193,6 +196,9 @@
 // ApplyFor), {2} the situation; "Create" and "Edits" forms save the outfit or the changes first.
 #define LIVERY_STRINGS_WARDROBE(X)                                                                                                                                                              \
 	X(kSelectOutfitToEdit, "Select an outfit to edit")                                                                                                                                          \
+	X(kNameIconLabel, "Name / Icon")                                                                                                                                                            \
+	X(kOptionsLabel, "Options")                                                                                                                                                                 \
+	X(kItemsLabel, "Items")                                                                                                                                                                     \
 	X(kItemsSelectedUnloaded, "{0} of {1} items selected, {2} not loaded")                                                                                                                      \
 	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
 	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \
@@ -266,6 +272,23 @@
 	X(kKeep, "Keep")                                                                                                                                                                            \
 	X(kRemoveMissingTip, "Remove them from {0}.")                                                                                                                                               \
 	X(kKeepMissingTip, "Keep them in {0}.")
+
+// The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the Wardrobe
+// page's Category field, the New category popup, the category editor and its Remove popup.
+#define LIVERY_STRINGS_CATEGORIES(X)                                      \
+	X(kCategoryLabel, "Category")                                         \
+	X(kCategoryNone, "None")                                              \
+	X(kNewCategory, "New Category...")                                    \
+	X(kNameNewCategory, "Name the new category and choose its icon.")     \
+	X(kCategoryNameHint, "Category Name")                                 \
+	X(kCategoryIcon, "Category Icon")                                     \
+	X(kUncategorized, "Uncategorized")                                    \
+	X(kCategoryOutfitsCount, "{0} outfits")                               \
+	X(kRemoveCategoryQuestion, "Remove {0}?")                             \
+	X(kCategoryOutfitsUncategorized, "Its outfits become uncategorized.") \
+	X(kCategoryNameTaken, "A category named \"{0}\" already exists.")     \
+	X(kCategoryNameReserved, "\"{0}\" can't be used as a category name.") \
+	X(kCategoryNoLongerExists, "The category no longer exists.")
 
 // The Chests page, its New chest and Remove popups, and the chest editor.
 #define LIVERY_STRINGS_CHESTS(X)                                                                   \
@@ -995,6 +1018,7 @@
 	LIVERY_STRINGS_APPEARANCE(X)   \
 	LIVERY_STRINGS_OUTFITS(X)      \
 	LIVERY_STRINGS_WARDROBE(X)     \
+	LIVERY_STRINGS_CATEGORIES(X)   \
 	LIVERY_STRINGS_CHESTS(X)       \
 	LIVERY_STRINGS_STORAGE(X)      \
 	LIVERY_STRINGS_SITUATIONS(X)   \

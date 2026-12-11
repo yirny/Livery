@@ -923,9 +923,10 @@ namespace CaptureWindow::Internal
 	// the item spacing under the item before it.
 	float ButtonRowGap()
 	{
-		constexpr float kGap = 17.0f;  // pixels at 1080p, on top of one extra item spacing
+		constexpr float kModernGap = 17.0f;  // pixels at 1080p, on top of one extra item spacing
+		constexpr float kSquareGap = 21.0f;  // Vanilla and Nordic
 
-		return ImGui::GetStyle().ItemSpacing.y + kGap * Theme::Scale();
+		return ImGui::GetStyle().ItemSpacing.y + (Theme::AppliedSkin() == Theme::Skin::kModern ? kModernGap : kSquareGap) * Theme::Scale();
 	}
 
 	// ButtonRowGap, then the cursor placed so a row of these buttons is centred.
@@ -1129,6 +1130,7 @@ namespace CaptureWindow::Internal
 		const bool situations = a_state.page == Page::kSituations;
 		const bool chest = a_state.page == Page::kChestEdit;
 		const bool groups = a_state.page == Page::kGroups;
+		const bool folder = a_state.page == Page::kManage && a_state.folderForm.folder != 0;  // the category editor
 		if (!a_state.error.empty() && a_state.autosaveAt <= 0.0) {
 			// The last write was refused, and leaving again gives its edits up. An edit made
 			// since (a save still waiting) is saved first: the error may be another's (a refused
@@ -1139,8 +1141,11 @@ namespace CaptureWindow::Internal
 				FillChestForm(a_state, a_state.chest.chest);
 			} else if (groups) {
 				FillGroupForm(a_state, {});
+			} else if (folder) {
+				FillFolderForm(a_state, a_state.folderForm.folder);
 			}
-		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state)) || (groups && SaveGroupEdits(a_state))) {
+		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state)) || (groups && SaveGroupEdits(a_state)) ||
+				   (folder && SaveFolderEdits(a_state))) {
 			a_state.leave = a_leave;
 			a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
 			return;
@@ -1209,8 +1214,11 @@ namespace CaptureWindow::Internal
 		const int target = a_leave.page == Page::kManage ? IndexOfOutfit(a_state, a_leave.manageOutfit) : -1;
 		if (target >= 0) {
 			// Contract: the Wardrobe page has no unsaved edits now: leaving it with any went through
-			// the unsaved-changes alert, which saved or dropped them.
-			FillManageForm(a_state, target);
+			// the unsaved-changes alert, which saved or dropped them. Its list opens the outfit's
+			// category, and the category editor gives way to the outfit, its edits saved as the
+			// page was left.
+			FillFolderForm(a_state, 0);
+			RefillManageForm(a_state, target, false, true);
 		}
 		// By id: the chest editor's save before the leave may have moved the chests (SetOutfits).
 		if (const int chest = IndexOfChest(a_state, a_leave.loadChest); chest >= 0 && !ChestAt(a_state, chest).pieces.empty()) {
@@ -2942,28 +2950,32 @@ namespace CaptureWindow::Internal
 		return clicked;
 	}
 
-	// A name field with no label (an outfit's, a chest's, the New situation popup's): hovered while
+	// A name field (an outfit's, a chest's, the New situation popup's): hovered while
 	// not being typed in, it says `a_hint`. Returns true when the user pressed Enter with a name
 	// typed that `a_problem` does not refuse. The empty field shows kNeedName. `a_problem`, why
 	// the name typed cannot be taken (a name another has, checked by the caller as it is typed),
 	// turns it red with the message under it; a failed save turns it red with the message on
 	// hover instead, until the name is edited. With `a_icon`, its icon field comes first on the
-	// line: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
+	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
-	// keeps the outfit's icon) it only shows the icon.
+	// keeps the outfit's icon) it only shows the icon. Without, it has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon)
 	{
-		Theme::SectionGap();  // a field with no label
 		if (a_icon) {
-			auto icon = RowIconOf(*a_icon, a_layer);
+			Theme::LabelText(Strings::Get(Text::kNameIconLabel));
+		} else {
+			Theme::SectionGap();  // a field with no label
+		}
+		if (a_icon) {
+			auto icon = a_plainIcon ? FolderRowIcon(a_icon->key) : RowIconOf(*a_icon, a_layer);
 			if (a_iconClicked) {
 				icon.tooltip = nullptr;  // a field that opens Choose icon keeps its own tooltip
 			}
 			const bool clicked = Theme::IconField("##outfitIcon", icon, a_iconClicked != nullptr);
 			if (a_iconClicked) {
-				if (ImGui::IsItemHovered()) {
-					Theme::Tooltip(Strings::Get(Text::kOutfitIcon));
+				if (a_iconTip && ImGui::IsItemHovered()) {
+					Theme::Tooltip(a_iconTip);
 				}
 				*a_iconClicked = clicked;
 			}
@@ -3071,8 +3083,9 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, then the
-	// Save page's ticks under their count line (DrawSaveTicks) and the Apply Now tick.
+	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, the Layer
+	// ticks under the Options label, then under the Items label the Save page's ticks under their
+	// count line (DrawSaveTicks) and the Apply Now tick.
 	CreateTabInput DrawCreateTab(State& a_state)
 	{
 		CreateTabInput input;
@@ -3081,9 +3094,13 @@ namespace CaptureWindow::Internal
 		input.enter = DrawNameField(a_state, a_state.createName, &icon, &input.iconClicked, Strings::Get(Text::kOutfitName), a_state.createLayer,
 			OutfitNameProblem(a_state, a_state.createName, -1));
 		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+		Theme::TickUnderLabelGap();
 		float layerLabelX = 0.0f;
 		DrawLayerTick(a_state.createLayer, layerLabelX);
 		DrawKeepBeneathTick(a_state.createKeepBeneath, a_state.createLayer, layerLabelX);
+		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Get(Text::kItemsLabel));
 		Theme::AfterFieldGap();
 		DrawSaveTicks(a_state);
 		DrawApplyNowTick(a_state);
@@ -3133,7 +3150,8 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		if (BeginColumns("columns", 3)) {
 			NextColumn();
-			const auto controls = DrawBrowserControls(a_state, a_state.updateBrowser);
+			Theme::LabelText(Strings::Get(Text::kOutfitList));
+			const auto controls = DrawBrowserControls(a_state, a_state.updateBrowser, true);
 			input.escapeTaken = controls.escapeTaken;
 			input.clicked = DrawOutfitList(a_state, a_state.updateBrowser, a_state.chosenOutfit);
 			if (chosen) {
@@ -3197,7 +3215,9 @@ namespace CaptureWindow::Internal
 		const bool back = Theme::Button(backLabel) || escape;
 
 		if (a_state.status != Status::kEditing) {
-			ImGui::TextDisabled("%s", Strings::Get(Text::kSaving));
+			if (!a_state.quietSave) {
+				ImGui::TextDisabled("%s", Strings::Get(Text::kSaving));
+			}
 			return SaveAction::kNone;
 		}
 		if (pressed && !reason) {
@@ -3319,7 +3339,7 @@ namespace CaptureWindow::Internal
 	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
-		ImGui::BeginDisabled(a_state.status != Status::kEditing);
+		BeginPageDisabled(a_state);  // not greyed for a drop in the Update tab's list (quietSave)
 		const int      tab = DrawSaveTabs(a_state);
 		UpdateTabInput input;
 		bool           iconClicked = false;
@@ -3336,7 +3356,7 @@ namespace CaptureWindow::Internal
 		DrawStoreNote(a_state, SavePieces(a_state));
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
-		ImGui::EndDisabled();
+		EndPageDisabled();
 
 		if (const auto row = DrawCreateApplyPopup(a_state)) {
 			RequestSave(a_state, *row);
@@ -3558,10 +3578,18 @@ namespace CaptureWindow
 			state.designationRows.clear();
 			state.redesignate.reset();
 			const auto outfitSort = Settings::OutfitSort();
+			// Each list's closed headings as the window last left them; Reset drops those of
+			// categories gone.
+			state.loadBrowser.collapsed = Settings::CollapsedCategories(Settings::OutfitList::kLoad);
+			state.updateBrowser.collapsed = Settings::CollapsedCategories(Settings::OutfitList::kUpdate);
+			state.manageBrowser.collapsed = Settings::CollapsedCategories(Settings::OutfitList::kWardrobe);
+			state.situationBrowser.collapsed = Settings::CollapsedCategories(Settings::OutfitList::kSituations);
 			for (auto* browser : { &state.loadBrowser, &state.updateBrowser, &state.manageBrowser, &state.situationBrowser }) {
 				OutfitBrowser::Reset(*browser, state.request, static_cast<OutfitBrowser::SortKey>(outfitSort.column), outfitSort.descending);
 			}
+			RememberCollapsed(state);
 			state.manage = {};
+			state.folderForm = {};
 			state.discardFor = -1;
 			state.leave.reset();
 			state.leaveAfterSave = false;
@@ -3787,6 +3815,7 @@ namespace CaptureWindow
 		const auto situationsBefore = std::exchange(request.situations, std::move(a_list.situations));
 		request.restoreChanges = std::move(a_list.restoreChanges);
 		request.existingOutfits = std::move(a_list.existingOutfits);
+		const auto foldersBefore = std::exchange(request.folders, std::move(a_list.folders));
 		request.chests = std::move(a_list.chests);
 		const auto groupsBefore = std::exchange(request.groups, std::move(a_list.groups));
 		request.groupRestoreChanges = std::move(a_list.groupRestoreChanges);
@@ -3842,7 +3871,12 @@ namespace CaptureWindow
 		for (auto* browser : { &state.loadBrowser, &state.updateBrowser, &state.manageBrowser, &state.situationBrowser }) {
 			OutfitBrowser::Rebuild(*browser, request);
 		}
-		FillSituationForm(state, situationsBefore);
+		RefreshFolderForm(state, foldersBefore);
+		// A category write changes no situation and no row, so the Situations page's edits stay, a
+		// save of them still waiting (a drop in its outfit list).
+		if (!a_list.folderChange) {
+			FillSituationForm(state, situationsBefore);
+		}
 		if (!a_list.createdGroup.empty()) {
 			state.groupForm.selected = std::move(a_list.createdGroup);  // FillGroupForm fills its edits: it was not in groupsBefore
 		}
@@ -3866,16 +3900,22 @@ namespace CaptureWindow
 		if (redressed) {
 			state.appliedTicks = TickedPieces(state);
 		}
-		// A storage request (docs/wardrobe-storage.md) changed no outfit: the Wardrobe page's
-		// edits stay as the user left them.
+		// A storage request (docs/wardrobe-storage.md) changed no outfit and no category: the
+		// Wardrobe page's edits stay as the user left them.
+		// A category write changes no outfit, so the selected one's edits stay; its category, or a
+		// Duplicate's copy's, is opened on the Wardrobe page's list, but after a drop, which leaves
+		// the headings as they are. Rebuild dropped the closed headings of categories gone, which
+		// Settings writes at the close.
 		if (!storage) {
-			FillManageForm(state, IndexOfOutfit(state, managed));
+			const bool keepEdits = a_list.folderChange && a_list.duplicatedOutfit == 0;
+			RefillManageForm(state, IndexOfOutfit(state, managed), keepEdits, (a_list.folderChange && !a_list.dropped) || a_list.duplicatedOutfit != 0);
+			RememberCollapsed(state);
 		}
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
 		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
-		// while one runs), so this ends its save: the window goes back to the Dress page, as
-		// Back does.
-		const bool saved = state.page == Page::kSave && state.status == Status::kSaving;
+		// while one runs) but a drop in the Update tab's list, which stays, so this ends its save:
+		// the window goes back to the Dress page, as Back does.
+		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange;
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {
 			auto error = std::move(state.error);
@@ -4054,15 +4094,16 @@ namespace CaptureWindow
 			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
 		}
 		// The Situations page's outfit details: a third column as wide as the other two.
-		const bool details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		const bool  details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
+		const float paddingX = Theme::PagePaddingX();  // the window's across, every skin's (pushed as it begins)
 		if (details) {
 			const float gap = kColumnGap * Theme::Scale();
-			width += (width - ImGui::GetStyle().WindowPadding.x * 2.0f - gap) * 0.5f + gap;
+			width += (width - paddingX * 2.0f - gap) * 0.5f + gap;
 		}
 		if (state.page == Page::kCapture) {
-			width = (std::max)(width, CaptureButtonsWidth() + ImGui::GetStyle().WindowPadding.x * 2.0f);  // a large font's buttons still fit
+			width = (std::max)(width, CaptureButtonsWidth() + paddingX * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {
-			width = (std::max)(width, Theme::HeadingTabsWidth(SaveTabs()) + ImGui::GetStyle().WindowPadding.x * 2.0f);  // the heading's tabs fit on one line
+			width = (std::max)(width, Theme::HeadingTabsWidth(SaveTabs()) + paddingX * 2.0f);  // the heading's tabs fit on one line
 		}
 		const bool tabs = HasTabs(state.page);
 		if (tabs) {
@@ -4093,7 +4134,12 @@ namespace CaptureWindow
 		constexpr auto flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
 		                       ImGuiWindowFlags_NoTitleBar;
 		g_pageSpacingY = ImGui::GetStyle().ItemSpacing.y;
-		if (!ImGui::Begin("Livery", nullptr, flags)) {
+		// Modern's padding across in every skin; the tab column keeps the skin's room from the
+		// window's edge, and the popups the skin's padding.
+		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(paddingX, ImGui::GetStyle().WindowPadding.y));
+		const bool shown = ImGui::Begin("Livery", nullptr, flags);
+		ImGui::PopStyleVar();
+		if (!shown) {
 			ImGui::End();
 			return;
 		}

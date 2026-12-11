@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "sarrai/Palettes.h"
 #include "sarrai/Theme.h"
@@ -139,7 +140,7 @@ namespace Settings
 
 	// The sorts the window's lists open with, as the player last chose them by a click on a column
 	// label ([Window] OutfitSort, ItemSort): the outfit lists' in OutfitBrowser::SortKey's order
-	// (Icon, Name), the item lists' in the piece list's (Name, Type, Slot). Safe from any thread.
+	// (Icon, Name, Custom), the item lists' in the piece list's (Name, Type, Slot). Safe from any thread.
 	SortOrder OutfitSort();
 	SortOrder ItemSort();
 
@@ -152,6 +153,29 @@ namespace Settings
 	// that crashes before then loses them. Safe from any thread.
 	// Contract: writes the file, so call it as the window closes, never per frame.
 	void SaveSorts();
+
+	// The outfit lists that each keep their own closed category headings
+	// (docs/outfit-categories.md §2): [Window] CollapsedCategoriesWardrobe, ...Situations, ...Load,
+	// ...Update.
+	enum class OutfitList
+	{
+		kWardrobe,
+		kSituations,
+		kLoad,
+		kUpdate
+	};
+
+	// The list's closed headings as the window last left them: category ids, 0 for
+	// Uncategorized. Safe from any thread.
+	std::vector<std::uint32_t> CollapsedCategories(OutfitList a_list);
+
+	// Remember the list's closed headings, for SaveCollapsedCategories to write when they differ
+	// from those remembered. Safe from any thread.
+	void SetCollapsedCategories(OutfitList a_list, const std::vector<std::uint32_t>& a_folders);
+
+	// Writes them to the INI in one write when any changed since the last call, as SaveSorts.
+	// Contract: as SaveSorts'.
+	void SaveCollapsedCategories();
 
 	// Whether the Dress page's ticks (and Create and Apply) in an NPC's window move the ticked
 	// pieces from the player's inventory to the NPC; off, the NPC gets new copies. Safe from any

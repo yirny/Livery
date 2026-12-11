@@ -20,7 +20,9 @@
 
 #include <imgui.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -118,8 +120,10 @@ namespace CaptureWindow::Internal
 		return { Strings::Get(Strings::Text::kColumnName), Strings::Get(Strings::Text::kColumnType), Strings::Get(Strings::Text::kColumnSlot) };
 	}
 
-	// What an outfit row of the Situations page carries while it is dragged (OfferOutfitDrag).
+	// What an outfit row carries while it is dragged (OfferOutfitDrag), and a category's heading in
+	// an outfit list (FolderPayload).
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
+	constexpr const char* kFolderPayload = "LiveryFolder";
 	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
 	// outfit's icon after it (`after`, Theme::Button(label, icon)).
 	struct RowButton
@@ -160,6 +164,18 @@ namespace CaptureWindow::Internal
 	{
 		int           from = -1;   // the situation it is dragged from: index into request.situations; -1 for the outfit list
 		std::uint32_t outfit = 0;  // its library id
+	};
+
+	// The outfit the drag on now carries; nullptr for none.
+	inline const OutfitPayload* DraggedOutfit()
+	{
+		const auto* payload = ImGui::GetDragDropPayload();
+		return payload && payload->IsDataType(kOutfitPayload) ? static_cast<const OutfitPayload*>(payload->Data) : nullptr;
+	}
+
+	struct FolderPayload
+	{
+		std::uint32_t folder = 0;  // Request::folders' id
 	};
 
 	// Sound descriptors in Skyrim.esm, whose load index is always 00.
@@ -239,6 +255,21 @@ namespace CaptureWindow::Internal
 		std::string nameProblem;
 		// Why `pieces` cannot be saved (NpcOnlyProblem), or empty: read anew as nameProblem is.
 		std::string itemProblem;
+	};
+
+	// The Wardrobe page's categories (docs/outfit-categories.md §6): the category editor, shown in
+	// the page's right column in place of an outfit's form while `folder` is set, its edits saved
+	// as they are made (ScheduleAutosave), and the New category popup's field.
+	struct FolderForm
+	{
+		std::uint32_t                   folder = 0;  // the category the editor edits: Request::folders' id; 0 for none
+		std::array<char, kNameCapacity> name{};      // its name as edited
+		std::string                     icon;        // its icon as edited (FolderInfo::icon)
+		std::array<char, kNameCapacity> newName{};   // the New category popup's name field
+		std::string                     newIcon;     // and its icon: as it opens, the selected outfit's
+		// The category whose Edit waits for the Discard changes popup about the selected outfit's
+		// unsaved edits; 0 for none.
+		std::uint32_t editAfterDiscard = 0;
 	};
 
 	// The save on the Wardrobe page the Missing items popup was opened for, which goes on once
@@ -517,6 +548,7 @@ namespace CaptureWindow::Internal
 		OutfitBrowser::State     updateBrowser;  // the Save page's Update tab's
 		OutfitBrowser::State     manageBrowser;  // the Wardrobe page's
 		ManageForm               manage;
+		FolderForm               folderForm;
 		ChestForm                chest;
 		StorageForm              storage;
 		GroupForm                groupForm;
@@ -648,8 +680,11 @@ namespace CaptureWindow::Internal
 	std::string Trimmed(const char* a_text);
 	void        DrawError(std::string_view a_message);
 	void        RequestCancel();
-	bool        DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
-		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {});
+	// `a_iconTip` is the icon field's tooltip while it opens Choose icon; nullptr for none. With
+	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
+	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
+		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
+		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
@@ -662,8 +697,10 @@ namespace CaptureWindow::Internal
 	void        SetGroupHeadings(State& a_state);
 
 	// Choose icon (OutfitPages.cpp), opened as kIconPopup with State::iconPicker set: returns
-	// the choice on OK, else nullopt. `a_keepOpen` false closes it (its outfit is gone).
-	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen);
+	// the choice on OK, else nullopt. `a_keepOpen` false closes it (its outfit is gone). With
+	// `a_colors` off (a category's icon) it offers no colour and shows the icons in the text
+	// colour; the choice keeps the colour it opened with.
+	std::optional<OutfitIcons::Icon> DrawIconPopup(State& a_state, bool a_keepOpen, bool a_colors = true);
 
 	void                                 QueueMenuSound(RE::FormID a_sound);
 	void                                 GoToPage(State& a_state, Page a_page);
@@ -1008,11 +1045,41 @@ namespace CaptureWindow::Internal
 	// `a_underLabel`, under a label that opened the column's field (Theme::LabelText).
 	BrowserControls DrawBrowserControls(const State& a_state, OutfitBrowser::State& a_browser, bool a_underLabel = false);
 
+	// The line under a search field, in the small font, only while `a_searching`: how many
+	// entries match (`a_found`), in the green of a condition met (Theme::PositiveColor; grey for
+	// none).
+	void DrawSearchFound(bool a_searching, std::size_t a_found);
+
 	// The outfit list under the browser. Returns the index into request.existingOutfits of the
 	// outfit clicked, or -1. `a_draggable`: the Situations page's list, whose rows have a grip
 	// and drag a copy of their outfit, and a chevron (OutfitChevron) whose click sets
-	// `*a_chevronClicked` to that index (-1 for none; null to ignore).
-	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr);
+	// `*a_chevronClicked` to that index (-1 for none; null to ignore). With request.folders, a
+	// heading per category; with `a_editFolder` (the Wardrobe page) each has Edit, whose click sets
+	// `*a_editFolder` to its id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
+	// rows and the categories' headings drag and drop within the list, written at once
+	// (docs/outfit-categories.md §5).
+	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr,
+		std::uint32_t* a_editFolder = nullptr);
+
+	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
+	// writes them as the window closes. Not per frame: after a change of them only.
+	void RememberCollapsed(const State& a_state);
+
+	// The category editor's edits from category `a_folder` as the request has it (0 closes the
+	// editor); with `a_before`, the categories before a SetOutfits, only when its category changed
+	// or is gone since, so a save made elsewhere leaves them.
+	void FillFolderForm(State& a_state, std::uint32_t a_folder);
+	void RefreshFolderForm(State& a_state, const std::vector<CaptureWindow::FolderInfo>& a_before);
+
+	// Saves the category editor's edits now, a name that cannot be kept giving way to the
+	// category's own first. Returns whether a save is on its way; the page takes no input until
+	// it ends.
+	bool SaveFolderEdits(State& a_state);
+
+	// After a SetOutfits: the Wardrobe page's selected outfit as edited stays, with
+	// `a_keepEdits` (a category write, which changes no outfit), else starts again from the
+	// library (FillManageForm); with `a_showFolder`, its category's heading is opened.
+	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder);
 
 	// The chevron of a Situations page outfit row (Theme::OutfitMarks::chevron): pointing left on
 	// the selected row (`a_selected`) while its details are open, which it closes; else right.
@@ -1319,6 +1386,13 @@ namespace CaptureWindow::Internal
 	// for none), under a layer's badge with `a_layer`.
 	void OfferOutfitDrag(const OutfitPayload& a_payload, const char* a_label, Theme::Grip a_grip, const OutfitIcons::Icon* a_icon, bool a_layer = false);
 
+	// Where a drop puts what is dragged: a line across the current list at `a_y`.
+	void DrawInsertLine(float a_y);
+
+	// Where a drop goes as a whole: a frame from `a_min` to `a_max` (screen pixels), in the
+	// current window.
+	void DrawDropFrame(ImVec2 a_min, ImVec2 a_max);
+
 	// An outfit's icon as the skins draw it. Contract: the key is a view into `a_icon`, so the
 	// result lives no longer than it.
 	// With `a_layer`, under the badge of a layer (Theme::RowIcon::badge), its name in
@@ -1337,6 +1411,21 @@ namespace CaptureWindow::Internal
 	inline Theme::RowIcon RowIconOf(const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		return RowIconOf(a_outfit.icon, a_outfit.layer);
+	}
+
+	// The text colour, 0xRRGGBB: a category's icon has no colour of its own and is drawn in it, as
+	// a situation's star is.
+	inline std::uint32_t TextRgb()
+	{
+		const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+		const auto   channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
+		return channel(text.x) << 16 | channel(text.y) << 8 | channel(text.z);
+	}
+
+	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
+	inline Theme::RowIcon FolderRowIcon(std::string_view a_key)
+	{
+		return { a_key, TextRgb() };
 	}
 
 	// --- names in popup lines -------------------------------------------------

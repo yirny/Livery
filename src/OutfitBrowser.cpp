@@ -2,8 +2,9 @@
 //
 // FILE MAP
 //   Helpers   - name matching and ordering, the icon order, the categories an outfit is in,
-//               filter rows
-//   Browser   - Reset / Rebuild / Refresh / SetSort, and the search and filter accessors
+//               filter rows, the Wardrobe categories' runs of the list
+//   Browser   - Reset / Rebuild / Refresh / SetSort, where a drop under Custom goes, the search
+//               and filter accessors, and the headings' open and closed state
 #include "OutfitBrowser.h"
 
 #include "Strings.h"
@@ -130,6 +131,37 @@ namespace
 		}
 		return rows;
 	}
+
+	// The sorted `visible` regrouped category by category, in Request::folders' order, then
+	// Uncategorized (an outfit in no category, or in one the request does not list), each run
+	// keeping its order; `sections` one per category shown. Nothing with no category.
+	void GroupByFolder(OutfitBrowser::State& a_state, const CaptureWindow::Request& a_request)
+	{
+		a_state.sections.clear();
+		const auto& folders = a_request.folders;
+		if (folders.empty()) {
+			return;
+		}
+		const auto placeOf = [&](int a_outfit) {
+			const auto folder = a_request.existingOutfits[static_cast<std::size_t>(a_outfit)].folder;
+			const auto found = std::ranges::find(folders, folder, &CaptureWindow::FolderInfo::id);
+			return static_cast<std::size_t>(found - folders.begin());  // folders.size() for Uncategorized
+		};
+		std::ranges::stable_sort(a_state.visible, {}, placeOf);
+		const bool  narrowed = OutfitBrowser::IsSearching(a_state) || OutfitBrowser::IsFiltering(a_state);
+		std::size_t begin = 0;
+		for (std::size_t place = 0; place <= folders.size(); ++place) {
+			std::size_t end = begin;
+			while (end < a_state.visible.size() && placeOf(a_state.visible[end]) == place) {
+				++end;
+			}
+			// A category with no match is hidden while the list is narrowed, Uncategorized too.
+			if (end > begin || !narrowed) {
+				a_state.sections.push_back({ .folder = place < folders.size() ? folders[place].id : 0, .begin = begin, .count = end - begin });
+			}
+			begin = end;
+		}
+	}
 }
 
 namespace OutfitBrowser
@@ -140,7 +172,7 @@ namespace OutfitBrowser
 	{
 		a_state.search.fill('\0');
 		a_state.sort = a_sort;
-		a_state.descending = a_descending;
+		a_state.descending = a_descending && a_sort != SortKey::kCustom;
 		Rebuild(a_state, a_request);
 	}
 
@@ -148,6 +180,9 @@ namespace OutfitBrowser
 	{
 		a_state.filter = FilterRows(a_request);
 		a_state.filterTicked = std::make_unique<bool[]>(a_state.filter.size());  // all false
+		std::erase_if(a_state.collapsed, [&a_request](std::uint32_t a_folder) {
+			return a_folder != 0 && std::ranges::find(a_request.folders, a_folder, &CaptureWindow::FolderInfo::id) == a_request.folders.end();
+		});
 
 		a_state.categories.clear();
 		a_state.situations.clear();
@@ -170,10 +205,14 @@ namespace OutfitBrowser
 		}
 
 		const bool byIcon = a_state.sort == SortKey::kIcon;
+		const bool custom = a_state.sort == SortKey::kCustom;
 		const auto before = [&](int a, int b) {
 			const auto& left = outfits[static_cast<std::size_t>(a)];
 			const auto& right = outfits[static_cast<std::size_t>(b)];
-			auto        order = std::weak_ordering::equivalent;
+			if (custom) {
+				return left.order != right.order ? left.order < right.order : a < b;
+			}
+			auto order = std::weak_ordering::equivalent;
 			if (byIcon) {
 				order = left.layer <=> right.layer;  // the outfits before the layers
 				if (order == 0) {
@@ -189,13 +228,36 @@ namespace OutfitBrowser
 			return a_state.descending ? order > 0 : order < 0;
 		};
 		std::ranges::sort(a_state.visible, before);
+		GroupByFolder(a_state, a_request);
 	}
 
 	void SetSort(State& a_state, const CaptureWindow::Request& a_request, SortKey a_key, bool a_descending)
 	{
 		a_state.sort = a_key;
-		a_state.descending = a_descending;
+		a_state.descending = a_descending && a_key != SortKey::kCustom;
 		Refresh(a_state, a_request);
+	}
+
+	Place PlaceAt(const State& a_state, const CaptureWindow::Request& a_request, std::size_t a_shown, bool a_below)
+	{
+		// The run of rows under the heading of the row dropped by; the whole list with none.
+		std::size_t   end = a_state.visible.size();
+		std::uint32_t folder = 0;
+		for (const auto& section : a_state.sections) {
+			if (a_shown >= section.begin && a_shown < section.begin + section.count) {
+				end = section.begin + section.count;
+				folder = section.folder;
+				break;
+			}
+		}
+		const auto idAt = [&](std::size_t a_place) { return a_request.existingOutfits[static_cast<std::size_t>(a_state.visible[a_place])].id; };
+		if (!a_below) {
+			return { .folder = folder, .anchor = idAt(a_shown) };
+		}
+		if (a_shown + 1 < end) {
+			return { .folder = folder, .anchor = idAt(a_shown + 1) };
+		}
+		return { .folder = folder, .anchor = idAt(a_shown), .after = true };
 	}
 
 	bool IsSearching(const State& a_state)
@@ -216,6 +278,27 @@ namespace OutfitBrowser
 	void ClearFilter(State& a_state)
 	{
 		std::fill_n(a_state.filterTicked.get(), a_state.filter.size(), false);
+	}
+
+	bool IsOpen(const State& a_state, std::uint32_t a_folder)
+	{
+		return IsSearching(a_state) || IsFiltering(a_state) || std::ranges::find(a_state.collapsed, a_folder) == a_state.collapsed.end();
+	}
+
+	bool Toggle(State& a_state, std::uint32_t a_folder)
+	{
+		if (IsSearching(a_state) || IsFiltering(a_state)) {
+			return false;
+		}
+		if (std::erase(a_state.collapsed, a_folder) == 0) {
+			a_state.collapsed.push_back(a_folder);
+		}
+		return true;
+	}
+
+	bool OpenFolder(State& a_state, std::uint32_t a_folder)
+	{
+		return std::erase(a_state.collapsed, a_folder) > 0;
 	}
 
 	std::string FilterPreview(const State& a_state)

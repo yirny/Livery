@@ -34,12 +34,14 @@
 #include <format>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <mutex>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include <SKSEMenuFramework.h>
@@ -84,6 +86,13 @@ namespace
 	constexpr auto kOutfitSortDescendingKey = L"OutfitSortDescending";
 	constexpr auto kItemSortKey = L"ItemSort";
 	constexpr auto kItemSortDescendingKey = L"ItemSortDescending";
+
+	// The outfit lists' closed category headings, in Settings::OutfitList's order: category ids
+	// joined by commas, 0 for Uncategorized. Not in kIniKeys: the window's state, written as it
+	// closes once a heading was closed.
+	constexpr std::array<const wchar_t*, 4> kCollapsedCategoriesKeys{ L"CollapsedCategoriesWardrobe", L"CollapsedCategoriesSituations",
+		L"CollapsedCategoriesLoad", L"CollapsedCategoriesUpdate" };
+
 	constexpr auto kTransferSection = L"Transfer";
 	constexpr auto kMoveFromPlayerKey = L"MoveFromPlayer";
 	constexpr auto kProtectFavoritesKey = L"ProtectFavorites";
@@ -122,7 +131,7 @@ namespace
 	constexpr std::uint32_t kNoGamepadButton = 0;  // the controller hotkey's default and its "none"; keep in step with kIniKeys
 
 	// The sort columns as the INI names them, in the lists' column order (Settings::SortOrder).
-	constexpr std::array<const wchar_t*, 2> kOutfitSortColumns{ L"Icon", L"Name" };
+	constexpr std::array<const wchar_t*, 3> kOutfitSortColumns{ L"Icon", L"Name", L"Custom" };
 	constexpr std::array<const wchar_t*, 3> kItemSortColumns{ L"Name", L"Type", L"Slot" };
 	constexpr Settings::SortOrder           kDefaultOutfitSort{ 1, false };  // Name ascending; keep in step with kIniKeys
 	constexpr Settings::SortOrder           kDefaultItemSort{ 0, false };    // Name ascending; keep in step with kIniKeys
@@ -215,7 +224,7 @@ namespace
 			L"0 = Exclude these NPCs from all groups.\n"
 			L"Requires NpcGroups=1." },
 		{ kWindowSection, kOutfitSortKey, L"Name",
-			L"How Livery sorts its outfit lists: Icon or Name. Livery remembers the column label you last clicked." },
+			L"How Livery sorts its outfit lists: Icon, Name or Custom (the order you drag outfits into). Livery remembers the column label you last clicked." },
 		{ kWindowSection, kOutfitSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
 		{ kWindowSection, kItemSortKey, L"Name",
@@ -383,6 +392,13 @@ namespace
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
 	std::atomic<Settings::SortOrder> g_itemSort{ kDefaultItemSort };
 	std::atomic<bool>                g_sortsChanged{ false };  // since the last SaveSorts
+
+	// The outfit lists' closed category headings (Settings::CollapsedCategories), one per
+	// Settings::OutfitList, and whether any changed since the last SaveCollapsedCategories.
+	// Contract: read and written under g_collapsedLock (the window's thread and the game thread).
+	std::mutex                                                              g_collapsedLock;
+	std::array<std::vector<std::uint32_t>, kCollapsedCategoriesKeys.size()> g_collapsed;
+	bool                                                                    g_collapsedChanged = false;
 
 	// --- Keys -----------------------------------------------------------------
 
@@ -848,6 +864,36 @@ namespace
 		logger::info("{} = {}{}", SKSE::stl::utf16_to_utf8(a_columnKey).value_or(""),
 			SKSE::stl::utf16_to_utf8(a_columns[static_cast<std::size_t>(order.column)]).value_or(""), order.descending ? ", descending" : "");
 		return order;
+	}
+
+	// The ids of a CollapsedCategories key, "3,0,7"; a part that is no id is skipped.
+	std::vector<std::uint32_t> ParseIds(std::wstring_view a_text)
+	{
+		std::vector<std::uint32_t> ids;
+		while (!a_text.empty()) {
+			const auto         end = a_text.find(L',');
+			const auto         part = a_text.substr(0, end);
+			wchar_t*           stop = nullptr;
+			const std::wstring copy{ part };
+			const auto         value = std::wcstoul(copy.c_str(), &stop, 10);
+			if (!copy.empty() && stop && *stop == L'\0' && value <= (std::numeric_limits<std::uint32_t>::max)()) {
+				ids.push_back(static_cast<std::uint32_t>(value));
+			}
+			a_text = end == std::wstring_view::npos ? std::wstring_view{} : a_text.substr(end + 1);
+		}
+		return ids;
+	}
+
+	// Every list's closed headings; a missing key closes none.
+	void LoadCollapsedCategories()
+	{
+		constexpr DWORD       kCapacity = 1024;  // wide characters: some hundred ids
+		std::wstring          value(kCapacity, L'\0');
+		const std::lock_guard guard{ g_collapsedLock };
+		for (std::size_t list = 0; list < kCollapsedCategoriesKeys.size(); ++list) {
+			const auto length = ::GetPrivateProfileStringW(kWindowSection, kCollapsedCategoriesKeys[list], L"", value.data(), kCapacity, g_iniPath.c_str());
+			g_collapsed[list] = ParseIds(std::wstring_view{ value.data(), length });
+		}
 	}
 
 	bool IsColumnOf(std::span<const wchar_t* const> a_columns, Settings::SortOrder a_order)
@@ -1720,6 +1766,7 @@ namespace Settings
 
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
+		LoadCollapsedCategories();
 
 		// A missing key keeps the default (on).
 		::GetPrivateProfileStringW(kSituationsSection, kSituationsEnableKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -1968,6 +2015,46 @@ namespace Settings
 		};
 		if (!WriteIniValues(values)) {
 			g_sortsChanged = true;  // tried again at the next close
+		}
+	}
+
+	std::vector<std::uint32_t> CollapsedCategories(OutfitList a_list)
+	{
+		const std::lock_guard guard{ g_collapsedLock };
+		return g_collapsed[static_cast<std::size_t>(a_list)];
+	}
+
+	void SetCollapsedCategories(OutfitList a_list, const std::vector<std::uint32_t>& a_folders)
+	{
+		const std::lock_guard guard{ g_collapsedLock };
+		auto&                 kept = g_collapsed[static_cast<std::size_t>(a_list)];
+		if (kept != a_folders) {
+			kept = a_folders;
+			g_collapsedChanged = true;
+		}
+	}
+
+	void SaveCollapsedCategories()
+	{
+		std::array<std::wstring, kCollapsedCategoriesKeys.size()> texts;
+		{
+			const std::lock_guard guard{ g_collapsedLock };
+			if (!std::exchange(g_collapsedChanged, false)) {
+				return;
+			}
+			for (std::size_t list = 0; list < texts.size(); ++list) {
+				for (const auto id : g_collapsed[list]) {
+					texts[list] += (texts[list].empty() ? L"" : L",") + std::to_wstring(id);
+				}
+			}
+		}
+		std::array<IniValue, kCollapsedCategoriesKeys.size()> values;
+		for (std::size_t list = 0; list < values.size(); ++list) {
+			values[list] = { kWindowSection, kCollapsedCategoriesKeys[list], texts[list] };
+		}
+		if (!WriteIniValues(values)) {
+			const std::lock_guard guard{ g_collapsedLock };
+			g_collapsedChanged = true;  // tried again at the next close
 		}
 	}
 

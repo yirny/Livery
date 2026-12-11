@@ -528,7 +528,9 @@ would have to be kept in step).
   `TESDataHandler::LookupForm` (ESL ids are 12-bit), as Tailor's `outfits.json`. A file that
   cannot be read leaves the library empty and is never written; `Livery.log` says why
   (`Documents/My Games/Skyrim Special Edition/SKSE/`, `Skyrim Special Edition GOG` for GOG).
-- An outfit has no categories and no gender (the window calls the library the Wardrobe).
+- An outfit has no gender (the window calls the library the Wardrobe). It is in one category
+  of the Wardrobe or in none (`"category"`, a category's id; `Library::Folder`, the file's
+  `"categories"`; docs/outfit-categories.md), which orders the lists and nothing else.
   Other fields are ignored and gone at the next write. Situations are per actor (§7), not in
   the library.
 - An outfit has an icon: `"icon"`, PieceIcons' key of a PNG under `icons/`
@@ -539,8 +541,9 @@ would have to be kept in step).
 - An outfit may be a layer, `"layer": true` (written only when on), worn over the outfit
   beneath (§7 Layers), and a layer may keep the items beneath, `"keepBeneath": true` (written
   only for a layer with it on, read only beside `"layer"`). A library with no layer is written
-  as version 1, one with a layer as version 2; both are read. A Livery without layers refuses
-  version 2, so it never writes the flags away.
+  as version 1, one with a layer as version 2, one with a category as version 3; all are read.
+  A Livery without layers refuses version 2, one without categories version 3, so neither
+  writes the fields away.
 - `Library::Update` replaces pieces, name, icon and the layer flags; a name is taken when
   another outfit has it (ASCII case ignored). The Save page's Update keeps the icon and the
   flags.

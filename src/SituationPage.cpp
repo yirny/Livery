@@ -233,23 +233,6 @@ namespace CaptureWindow::Internal
 
 		// --- Drag and drop ----------------------------------------------------
 
-		// The outfit the drag on now carries; nullptr for none.
-		const OutfitPayload* DraggedOutfit()
-		{
-			const auto* payload = ImGui::GetDragDropPayload();
-			return payload && payload->IsDataType(kOutfitPayload) ? static_cast<const OutfitPayload*>(payload->Data) : nullptr;
-		}
-
-		// Where a drop puts the outfit: a line across the Situation List at `a_y`.
-		void DrawInsertLine(float a_y)
-		{
-			constexpr float kLineWidth = 2.0f;  // pixels at 1080p
-
-			const float left = ImGui::GetWindowPos().x;
-			ImGui::GetWindowDrawList()->AddLine(ImVec2(left, a_y), ImVec2(left + ImGui::GetWindowWidth(), a_y), ImGui::GetColorU32(ImGuiCol_CheckMark),
-				(std::max)(1.0f, kLineWidth * Theme::Scale()));
-		}
-
 		// Accepts the drag over the drop target just begun when it carries an outfit, with the
 		// line at `a_lineY` while it hovers, and ends the target. Returns the payload once dropped.
 		// Contract: right after a BeginDragDropTarget that returned true.
@@ -1682,16 +1665,13 @@ namespace CaptureWindow::Internal
 		// with the details' beside it) takes that outfit off its row.
 		void AcceptTakeOff(State& a_state, const ImRect& a_pane)
 		{
-			constexpr float kFrameWidth = 2.0f;  // pixels at 1080p, around the pane while a drop would take an outfit off
-
 			if (!ImGui::BeginDragDropTargetCustom(a_pane, ImGui::GetID("outfitListDrop"))) {
 				return;
 			}
 			const auto* dragged = DraggedOutfit();
 			if (dragged && dragged->from >= 0) {
 				if (const auto* payload = ImGui::AcceptDragDropPayload(kOutfitPayload, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect)) {
-					ImGui::GetWindowDrawList()->AddRect(a_pane.Min, a_pane.Max, ImGui::GetColorU32(ImGuiCol_CheckMark), 0.0f, ImDrawFlags_None,
-						(std::max)(1.0f, kFrameWidth * Theme::Scale()));
+					DrawDropFrame(a_pane.Min, a_pane.Max);
 					if (payload->IsDelivery()) {
 						DropOnOutfitList(a_state, *static_cast<const OutfitPayload*>(payload->Data));
 					}
@@ -2000,7 +1980,8 @@ namespace CaptureWindow::Internal
 				ImGui::PopStyleColor();
 			}
 
-			Theme::SectionGap();  // a field of its own, with no label
+			Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+			Theme::TickUnderLabelGap();
 			bool              random = entry.row.random;
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
 			const float       left = ImGui::GetCursorScreenPos().x;
@@ -3025,6 +3006,22 @@ namespace CaptureWindow::Internal
 		const auto icon = a_icon ? RowIconOf(*a_icon, a_layer) : Theme::RowIcon{};
 		Theme::OutfitDragGhost(a_label, a_grip, a_icon ? &icon : nullptr);
 		ImGui::EndDragDropSource();
+	}
+
+	void DrawInsertLine(float a_y)
+	{
+		constexpr float kLineWidth = 2.0f;  // pixels at 1080p
+
+		const float left = ImGui::GetWindowPos().x;
+		ImGui::GetWindowDrawList()->AddLine(ImVec2(left, a_y), ImVec2(left + ImGui::GetWindowWidth(), a_y), ImGui::GetColorU32(ImGuiCol_CheckMark),
+			(std::max)(1.0f, kLineWidth * Theme::Scale()));
+	}
+
+	void DrawDropFrame(ImVec2 a_min, ImVec2 a_max)
+	{
+		constexpr float kFrameWidth = 2.0f;  // pixels at 1080p
+
+		ImGui::GetWindowDrawList()->AddRect(a_min, a_max, ImGui::GetColorU32(ImGuiCol_CheckMark), 0.0f, ImDrawFlags_None, (std::max)(1.0f, kFrameWidth * Theme::Scale()));
 	}
 
 	// The Situation List on the left, the outfit list beside it, and while they are open the

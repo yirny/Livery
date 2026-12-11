@@ -6,7 +6,7 @@
 //
 // FILE MAP
 //   List  - the entries that match the search; a tick row each, how many are ticked
-//   Popup - the search, the source's options, the list, Add / Cancel
+//   Popup - the search and how many entries match, the source's options, the list, Add / Cancel
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -200,16 +200,21 @@ namespace CaptureWindow::Internal
 			return false;
 		}
 		ImGui::TextUnformatted(a_texts.lead.c_str());
-		bool        escapeTaken = false;
-		bool        changed = DrawPickerSearch(a_state, a_picker, width, escapeTaken);
+		bool escapeTaken = false;
+		// Contract: the ticks stay as the list changes, so entries of several searches are added
+		// at once; a ticked entry may not be listed, and only the count line tells of it.
+		// The list follows a new search before the line under it counts the matches; an option's
+		// change reaches that line a frame later.
+		if (DrawPickerSearch(a_state, a_picker, width, escapeTaken)) {
+			RefreshPickerList(a_picker, a_source);
+		}
+		DrawSearchFound(a_picker.search[0] != '\0', a_picker.shown.size());
 		const float rowLeft = ImGui::GetCursorScreenPos().x;
-		changed = a_source.DrawOptions() || changed;
+		const bool  optionsChanged = a_source.DrawOptions();
 		if (guess > 0.0f) {
 			a_picker.optionsWidth = ImGui::GetItemRectMax().x - rowLeft;
 		}
-		// Contract: the ticks stay as the list changes, so entries of several searches are added
-		// at once; a ticked entry may not be listed, and only the count line tells of it.
-		if (changed) {
+		if (optionsChanged) {
 			RefreshPickerList(a_picker, a_source);
 		}
 		DrawPickerList(a_picker, a_source, a_texts);
