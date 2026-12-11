@@ -195,7 +195,7 @@ To translate Livery, copy `Data\Interface\Translations\Livery_ENGLISH.txt` as `L
 ## Limits
 
 - Japanese, Chinese or Korean names go in by paste (Ctrl + V); an IME does not open in the window.
-- Items from plugins that are not loaded have no row in the window and stay in the outfit. Edit `outfits.json` to remove them.
+- Items from plugins that are not loaded have no row in the window and stay in the outfit until you use **Clean Up** on the Wardrobe page.
 - Gear another mod puts on an NPC can stay on in a slot their outfit leaves empty, even when **Gear in unused slots** keeps it out. It comes off the next time you trade with them or they load in.
 - Your Sleep outfit goes on only with a mod that puts you into bed: the game's own beds just pass the time.
 - The copies Livery adds to an NPC who has no default outfit show in the trade menu, where you can take them for free.
