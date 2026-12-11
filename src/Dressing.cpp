@@ -396,6 +396,39 @@ namespace
 		return std::nullopt;
 	}
 
+	// The player's item of `armor` with the values `item` names (StorageRules::SameItem) to give
+	// away (the Dress page's ticked item, docs/wardrobe-storage.md §8.3): an unworn one, the worn
+	// one only with `allowWorn`; for plain values one with no extra list first. Never one of
+	// `copies` (Dressing::IsAddedCopy), nor an unworn locked one. nullopt for none.
+	std::optional<Instance> PickItemToGive(RE::Actor& player, RE::TESObjectARMO& armor, const StorageRules::Identity& item, bool allowWorn,
+		const std::vector<Dressing::InstanceKey>& copies)
+	{
+		RE::ExtraDataList* unworn = nullptr;
+		RE::ExtraDataList* worn = nullptr;
+		std::int32_t       listed = 0;  // copies on extra lists, skipped ones included
+		for (const auto& copy : Copies(player, &armor)) {
+			listed += copy.extra->GetCount();
+			if (Dressing::IsAddedCopy(armor, copy.extra, copies) || !StorageRules::SameItem(Storage::IdentityOf(armor, copy.extra), item)) {
+				continue;
+			}
+			if (copy.extra->GetWorn()) {
+				worn = copy.extra;
+			} else if (!unworn && !IsLocked(*copy.extra)) {
+				unworn = copy.extra;
+			}
+		}
+		if (StorageRules::IsPlain(item) && CountOf(player, armor) > listed) {
+			return Instance{};
+		}
+		if (unworn) {
+			return Instance{ unworn };
+		}
+		if (worn && allowWorn) {
+			return Instance{ worn };
+		}
+		return std::nullopt;
+	}
+
 	enum class Outcome
 	{
 		kWorn,
@@ -1134,16 +1167,18 @@ namespace Dressing
 	}
 
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn,
-		const std::vector<InstanceKey>& copies)
+		const std::vector<InstanceKey>& copies, std::span<const std::optional<StorageRules::Identity>> items)
 	{
 		std::vector<RE::TESObjectARMO*> notMoved;
-		for (auto* piece : armor) {
+		for (std::size_t i = 0; i < armor.size(); ++i) {
+			auto* piece = armor[i];
 			if (!piece) {
 				continue;
 			}
-			const auto before = CountOf(npc, *piece);
+			const auto* item = i < items.size() && items[i] ? &*items[i] : nullptr;
+			const auto  before = CountOf(npc, *piece);
 			// The extra list is used at once: the move rebuilds the player's lists.
-			if (const auto instance = PickCopyToGive(player, *piece, allowWorn, copies)) {
+			if (const auto instance = item ? PickItemToGive(player, *piece, *item, allowWorn, copies) : PickCopyToGive(player, *piece, allowWorn, copies)) {
 				player.RemoveItem(piece, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, instance->extra, &npc);
 			}
 			if (CountOf(npc, *piece) <= before) {

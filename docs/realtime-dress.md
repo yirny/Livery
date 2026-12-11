@@ -70,6 +70,10 @@ The Dress page has no Apply: a tick dresses the actor.
 - **Player's Inventory items** move (or are copied, by the setting) as the ticks go on (the
   window closes or turns to another target, or a save dresses the target), and stay under
   Player's Inventory until then. Their heading's help says so (`kPlayerHelpMove`).
+- **Real items**: an armor's items that differ (player enchantment, name, tempering, favorite,
+  on loan) each have a row; a tick names that item, which moves, is lent from the Wardrobe or
+  goes on as it is as the ticks go on, and for an outfit's piece may become the row's own item
+  (docs/wardrobe-storage.md §8.3).
 - **Live Preview off**: ticks still dress the model; the toggle keeps the camera and the game's
   halt only.
 - **Targets**
@@ -132,11 +136,13 @@ The Dress page has no Apply: a tick dresses the actor.
   after the library write, before the save's own dressing: Create and Apply's `Change`, or the
   updated outfit going on; `onUpdateWorn`). A refused or failed write leaves them as they are.
   The Player's Inventory items move first (once: Create and Apply moves only those not among
-  the ticks); then `EXCL` is written for the base and the layer
-  (`ExcludedByTicks`), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
+  the ticks), each the real item ticked (`DressTicks::items`); then `EXCL` is written for the
+  base and the layer (`ExcludedByTicks`) and the row designations of the items ticked
+  (docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
   under a layer over their own clothes those clothes count, and unticking one of them is not
   kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
-  (`Refresh`). With no tick nothing is written and `Refresh` dresses them in what they wore.
+  (`Refresh`), the real items ticked first. With no tick nothing is written and `Refresh`
+  dresses them in what they wore.
   The poll after the close finds them in what is due and leaves the adjustment on.
 - **While the window is open** the ticks reach the actor through the preview's inventory-only
   dressing (`src/OutfitPreview.cpp`), which writes nothing; the preview stays on with Live

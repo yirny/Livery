@@ -72,7 +72,16 @@ namespace CaptureWindow
 		kUnmanaged,     // worn, not put on by Livery, an outfit item (ExtraOutfitItem of any outfit)
 		kCarried,       // in the actor's inventory, not worn, or worn but neither put on by Livery nor an outfit item
 		kPlayer,        // an NPC's window only: in the player's inventory, not the NPC's
+		kStorage,       // the Dress page's item rows only (PieceItem): in the Wardrobe's storage, "Stored Items"
 		kNotCarried     // only a library outfit has it; listed while that outfit is loaded
+	};
+
+	// Where a real item of a piece's armor is (docs/wardrobe-storage.md §8.3).
+	enum class ItemPlace
+	{
+		kTarget,   // the window's actor's inventory
+		kPlayer,   // the player's, in an NPC's window
+		kStorage,  // the Wardrobe's storage
 	};
 
 	// What a save that holds a piece does with the Wardrobe's storage for the item its row stands
@@ -85,6 +94,28 @@ namespace CaptureWindow
 		// player enchantment may be designated (Storage::Designate), and one that is not the
 		// outfit's designated item (DesignatedItem) is asked about before an update.
 		std::optional<StorageRules::Identity> item;
+	};
+
+	// One real item of a piece's armor, or those with the same values in one place, on a row of its
+	// own on the Dress page (docs/wardrobe-storage.md §8.3).
+	struct PieceItem
+	{
+		StorageRules::Identity item;
+		ItemPlace              place = ItemPlace::kTarget;
+		// The item the piece's own row stands for, listed under the piece's heading (Piece::group):
+		// the one they wear, else the one a dressing of the outfit they wear puts on, else the one
+		// they or the player would hand over. Only the first item can be; the others are listed under
+		// their place's heading (Inventory, #{Player}'s Inventory, Stored Items).
+		bool         primary = false;
+		std::string  name;              // as the row shows it: the name the player gave it, else the armor's, with the count after it for two or more
+		bool         worn = false;      // the window's actor wears it
+		bool         favorite = false;  // one of the player's favorites: a star after its name
+		std::string  enchantment;       // as Piece::enchantment
+		std::string  temper;            // as Piece::temper
+		std::string  onLoan;            // the hover text of the mark of an item on loan to the window's actor from the Wardrobe; "" for none
+		std::string  savedIn;           // the hover text of the mark of an item an outfit designates (`Saved in {0}.`); "" for none
+		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
+		PieceStorage storage;           // what a save does with it, as Piece::storage
 	};
 
 	struct Piece
@@ -104,6 +135,10 @@ namespace CaptureWindow
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
 		PieceStorage  storage;
+		// Its real items, each a row of the Dress page in place of the piece's own, which it lists
+		// only while the first is not `primary`; empty lists the piece alone (a group, an NPC whose
+		// 3D is not loaded, Save only, or nobody has one).
+		std::vector<PieceItem> items;
 	};
 
 	// One frame of mouse and key input over the game rather than the window,
@@ -305,13 +340,24 @@ namespace CaptureWindow
 		bool refresh = false;
 	};
 
+	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
+	// its values and where it is.
+	struct TickedItem
+	{
+		std::size_t            piece = 0;
+		StorageRules::Identity item;
+		ItemPlace              place = ItemPlace::kTarget;
+	};
+
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
 	// Request::pieces (ascending, maybe empty), and those of them the window lists under Player's
-	// Inventory now (PieceGroup::kPlayer), which move to the NPC first or are copied.
+	// Inventory now (PieceGroup::kPlayer, or an item there), which move to the NPC first or are
+	// copied; and the real item ticked for each of them that has one, in their order.
 	struct DressTicks
 	{
 		std::vector<std::size_t> pieces;
 		std::vector<std::size_t> fromPlayer;
+		std::vector<TickedItem>  items;
 	};
 
 	// The Dress page's ticks on a group target as Request::onGroupTicks or SaveRequest::groupTicks
@@ -371,6 +417,9 @@ namespace CaptureWindow
 		// An update only: the armor (FormIDs) whose designated item the user gave up for the item
 		// saved now, on the popup that asked (Storage::Undesignate); the others keep theirs.
 		std::vector<std::uint32_t> redesignate;
+		// The real item the Dress page ticked for each of `pieces` that has one
+		// (docs/wardrobe-storage.md §8.3): the one the save designates, stores or hands over.
+		std::vector<TickedItem> items;
 	};
 
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
@@ -771,6 +820,9 @@ namespace CaptureWindow
 		std::vector<std::string> tempers;
 		// One per Request::pieces: Piece::storage now; empty, or another size, for none.
 		std::vector<PieceStorage> storage;
+		// One per Request::pieces: Piece::items now; empty, or another size, leaves every piece
+		// with none.
+		std::vector<std::vector<PieceItem>> items;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.

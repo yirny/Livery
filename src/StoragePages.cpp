@@ -320,10 +320,12 @@ namespace CaptureWindow::Internal
 
 	// --- A save's storing -----------------------------------------------------
 
+	// Each piece stands for the item the Dress page ticked for it, else its own row's
+	// (ChosenStorage; docs/wardrobe-storage.md §8.3).
 	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces)
 	{
 		return std::ranges::any_of(a_pieces, [&a_state](std::size_t a_piece) {
-			const auto& storage = a_state.request.pieces[a_piece].storage;
+			const auto& storage = ChosenStorage(a_state, a_piece);
 			return storage.stores || (storage.item && storage.item->enchantment != 0);
 		});
 	}
@@ -332,7 +334,7 @@ namespace CaptureWindow::Internal
 	{
 		std::size_t StoredCount(const State& a_state, const std::vector<std::size_t>& a_pieces)
 		{
-			return static_cast<std::size_t>(std::ranges::count_if(a_pieces, [&a_state](std::size_t a_piece) { return a_state.request.pieces[a_piece].storage.stores; }));
+			return static_cast<std::size_t>(std::ranges::count_if(a_pieces, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; }));
 		}
 	}
 
@@ -362,16 +364,30 @@ namespace CaptureWindow::Internal
 			const auto&                 designated = OutfitAt(a_state, a_outfit).designated;
 			for (const auto index : a_pieces) {
 				const auto& piece = a_state.request.pieces[index];
-				if (!piece.storage.item) {
+				const auto& storage = ChosenStorage(a_state, index);
+				if (!storage.item) {
 					continue;
 				}
 				for (std::size_t i = 0; i < designated.size(); ++i) {
-					if (designated[i].item.item == piece.armor && !StorageRules::Designates(designated[i].item, *piece.storage.item)) {
+					if (designated[i].item.item == piece.armor && !StorageRules::Designates(designated[i].item, *storage.item)) {
 						rows.push_back({ .piece = index, .designated = i });
 					}
 				}
 			}
 			return rows;
+		}
+
+		// The Current line's item: the piece's icon with the name and marks of the item the Dress
+		// page ticked for it (ChosenItem), else its own; what DrawDesignationChoice reads.
+		CaptureWindow::Piece CurrentPiece(const State& a_state, std::size_t a_piece)
+		{
+			const auto& piece = a_state.request.pieces[a_piece];
+			const auto* item = ChosenItem(a_state, a_piece);
+			return { .name = item ? item->name : piece.name,
+				.icon = piece.icon,
+				.iconColor = piece.iconColor,
+				.enchantment = item ? item->enchantment : piece.enchantment,
+				.temper = item ? item->temper : piece.temper };
 		}
 
 		// A row's Original or Current line: a tick row with the item's icon, the choice's label
@@ -416,9 +432,9 @@ namespace CaptureWindow::Internal
 					if (row.piece >= request.pieces.size() || row.designated >= a_outfit.designated.size()) {
 						continue;  // the lists changed under the popup
 					}
-					const auto& current = request.pieces[row.piece];
+					const auto current = CurrentPiece(a_state, row.piece);
 					ImGui::PushID(static_cast<int>(i));
-					Theme::ListHeading(current.name.c_str(), Theme::HeadingIcon::kNone);
+					Theme::ListHeading(request.pieces[row.piece].name.c_str(), Theme::HeadingIcon::kNone);
 					if (DrawDesignationChoice(a_outfit.designated[row.designated].piece, Text::kOriginalItem, !row.current, columnX)) {
 						row.current = false;
 						QueueMenuSound(kFocusSound);

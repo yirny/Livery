@@ -1068,12 +1068,14 @@ namespace CaptureWindow::Internal
 	}
 
 	// Ticks exactly the previewed outfit's pieces, which the preview already
-	// shows; those nobody carries stay listed, under its heading, while it is loaded.
+	// shows, each on the item its row stands for (DefaultItemOf); those nobody carries stay
+	// listed, under its heading, while it is loaded.
 	void LoadOutfit(State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.previewedOutfit);
 		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
 			a_state.pieceTicked[i] = HasPiece(outfit, i);
+			a_state.pieceItem[i] = DefaultItemOf(a_state.request.pieces[i]);
 		}
 		a_state.loadedOutfit = a_state.previewedOutfit;
 		a_state.inventorySources = { { .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces } };

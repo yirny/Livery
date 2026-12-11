@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <vector>
 
 // Dresses an actor in a set of armor by handing them the items and equipping them,
@@ -235,13 +236,15 @@ namespace Dressing
 
 	// Moves one copy of each armor from the player to `npc` with its extra data (enchantment,
 	// tempering), as the container menu moves an item: an unworn copy, enchanted, else the most
-	// tempered, else plain; the worn copy only with `allowWorn` and no other to give. Never one of
+	// tempered, else plain; the worn copy only with `allowWorn` and no other to give. With
+	// `items` (one per armor, or empty), the copy with those values instead (the Dress page's
+	// ticked item, docs/wardrobe-storage.md §8.3), none when the player has none. Never one of
 	// `copies`, the player's copies this module added (IsAddedCopy). Returns the armor that did
 	// not reach `npc`, read from its inventory again after the moves.
 	// Contract: game thread; `npc` is not the player. A moved copy is the NPC's own from then on:
 	// Dress puts it on without counting it `added`, so Release leaves it with them.
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn,
-		const std::vector<InstanceKey>& copies);
+		const std::vector<InstanceKey>& copies, std::span<const std::optional<StorageRules::Identity>> items = {});
 
 	// Unequips what both hands hold: weapons, a torch, a shield. A spell stays: there is no
 	// unequip call for one. A shield that is one of `pieces`, locked by this module, keeps the

@@ -371,6 +371,12 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
 
+	// How a dressing in what they wear now would pick each item of its library outfits, the row's
+	// designation before the outfit's (docs/wardrobe-storage.md §8.3): the item the Dress page's
+	// row of such a piece stands for. Empty for one Livery does not dress in a library outfit.
+	// Contract: game thread.
+	Dressing::Rules RulesNow(RE::FormID a_actor);
+
 	// The copies Livery added to them for what they wear now (Dressing::Piece::added): such a copy
 	// is not the player's item while it is plain (Dressing::IsAddedCopy), so the Wardrobe's storage
 	// never takes one and none moves to an NPC (docs/wardrobe-storage.md §3).

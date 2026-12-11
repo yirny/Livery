@@ -136,12 +136,20 @@ namespace CaptureWindow::Internal
 		const Theme::RowIcon* after = nullptr;
 	};
 
-	// The marks after a piece's name in a tick row (PieceMarksOf), in order, with the hover
-	// text of each.
+	// A row of the Dress page's list: a piece's own row (`item` -1), or one of its real items
+	// (an index into Piece::items, docs/wardrobe-storage.md §8.3).
+	struct PieceRow
+	{
+		std::size_t piece = 0;
+		int         item = -1;
+	};
+
+	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
+	// hover text of each: enchanted, tempered, a favorite, on loan, an outfit's designated item.
 	struct PieceMarks
 	{
-		std::array<Theme::RowMark, 2>     marks{};
-		std::array<const std::string*, 2> texts{};  // into the piece's fields
+		std::array<Theme::RowMark, 5>     marks{};
+		std::array<const std::string*, 5> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
 		std::size_t                       count = 0;
 
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
@@ -505,17 +513,24 @@ namespace CaptureWindow::Internal
 
 	struct State
 	{
-		std::mutex               mutex;
-		Status                   status = Status::kClosed;
-		CaptureWindow::Request   request;
-		std::unique_ptr<bool[]>  pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
-		std::vector<std::size_t> wornPieces;   // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
+		std::mutex              mutex;
+		Status                  status = Status::kClosed;
+		CaptureWindow::Request  request;
+		std::unique_ptr<bool[]> pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
+		// One per request.pieces: the Dress page's item row ticked for it (docs/wardrobe-storage.md
+		// §8.3), an index into Piece::items, -1 for the piece's own row; read while it is ticked.
+		// As the window opens or a dressing leaves them, the item they wear, else the first one
+		// when `primary` (DefaultItemOf).
+		std::vector<int>         pieceItem;
+		std::vector<std::size_t> wornPieces;  // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
 		// The Dress page's ticks as the window opened or as their last dressing left them (indices,
 		// ascending): HasUnappliedTicks compares with them.
 		std::vector<std::size_t> appliedTicks;
 		// The Dress page's ticks last handed to Request::onDressTicks (indices, ascending), so each
-		// change goes once (HandOverTicks); wornPieces as a request starts.
+		// change goes once (HandOverTicks); wornPieces as a request starts. `handedItems`: the item
+		// row of each (State::pieceItem).
 		std::vector<std::size_t> handedTicks;
+		std::vector<int>         handedItems;
 		// The save handed over gives the Dress page's ticks back to what they wear once it took
 		// (RequestSave): Create, or an update of an outfit they do not wear, without Apply Now.
 		bool                     ticksBackAfterSave = false;
@@ -529,6 +544,7 @@ namespace CaptureWindow::Internal
 		Page                     page = Page::kCapture;
 		GroupHeadings            headings;           // over each group's pieces (CaptureWindow::PieceGroup)
 		std::vector<std::size_t> pieceOrder;         // indices into request.pieces as the list shows them (SortPieces)
+		std::vector<PieceRow>    rowOrder;           // the Dress page's rows, item rows included, as its list shows them (SortPieces)
 		int                      sortColumn = 0;     // the piece list's sorted column: Name, Type or Slot
 		bool                     showSlots = false;  // the piece list has the Slot column (Settings::ShowSlotColumn at Open)
 		bool                     sortDescending = false;
@@ -647,6 +663,9 @@ namespace CaptureWindow::Internal
 		const std::vector<std::size_t>* shown;                                      // the other pieces listed: indices into request.pieces, ascending; null for none
 		const std::string*              heading;                                    // over those that nobody carries
 		Theme::HeadingIcon              shownIcon = Theme::HeadingIcon::kBareForm;  // that heading's: the chest's when a chest brought them last
+		// A row per real item (Piece::items, State::pieceItem; docs/wardrobe-storage.md §8.3): the
+		// Dress page's list.
+		bool items = false;
 	};
 
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
@@ -664,6 +683,14 @@ namespace CaptureWindow::Internal
 	PieceList                InventoryPieces(const State& a_state);
 	void                     SetInventoryShown(State& a_state);  // State::inventoryShown and the heading over it, from State::inventorySources
 	std::vector<std::size_t> Ticked(const State& a_state, const PieceList& a_list);
+	// The item a piece's row stands for as the Dress page opens or follows a dressing: the one they
+	// wear, else the first when it is `primary`; -1 for the piece's own row (State::pieceItem).
+	int DefaultItemOf(const CaptureWindow::Piece& a_piece);
+	// The real item the Dress page ticked for piece `a_piece` (State::pieceItem); nullptr for its
+	// own row.
+	const CaptureWindow::PieceItem* ChosenItem(const State& a_state, std::size_t a_piece);
+	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's.
+	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece);
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
 	bool       DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece = true);
@@ -744,6 +771,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);

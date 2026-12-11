@@ -116,6 +116,17 @@ namespace Storage
 	// Whether one item with these values is on loan to them.
 	bool IsLent(RE::FormID a_actor, const Identity& a_item);
 
+	// An item on loan: to whom, and its values.
+	struct LoanedItem
+	{
+		RE::FormID actor = 0;
+		Identity   item;
+	};
+
+	// Every item on loan now, one entry each: what the Dress page lists, greyed, under Stored
+	// Items for anyone else (docs/wardrobe-storage.md §8.3).
+	std::vector<LoanedItem> Loans();
+
 	// Whether an item with these values is one of their own a save stored or kept on loan.
 	bool WasTheirs(RE::FormID a_actor, const Identity& a_item);
 
@@ -159,9 +170,12 @@ namespace Storage
 	// else the best they carry (a player enchantment first, then the most tempered); with
 	// `a_giving` (the player's in an NPC's window) the best one not worn, the worn one only when
 	// they carry no other. `a_replaceable` names the worn items a copy may replace
-	// (StorageRules::OnSave); empty for none.
+	// (StorageRules::OnSave); empty for none. `a_items`, one per armor or empty: the item with
+	// these values (StorageRules::SameItem), the worn one first, in place of that choice (the
+	// Dress page's ticked item, docs/wardrobe-storage.md §8.3), nullopt when they carry none of
+	// it; nullopt entries choose as above.
 	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
-		const Allowed& a_replaceable);
+		const Allowed& a_replaceable, std::span<const std::optional<Identity>> a_items = {});
 
 	// Does what `a_saved.move` says for one item of `a_owner` with its values, asked again (OnSave):
 	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan

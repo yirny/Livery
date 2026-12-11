@@ -604,7 +604,7 @@ would have to be kept in step).
 
 ## 5. Co-save
 
-Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `ADJS` (version 1; `GRPM` in docs/npc-groups.md §6, `STOR` in docs/wardrobe-storage.md §5), read in the SKSE load
+Co-save id `LVRY`, records `ASGN` (version 6), `EXCL` (version 2), `CHNC` (version 1), `LAYR` (version 1), `PEND` (version 1) and `ADJS` (version 1; `GRPM` in docs/npc-groups.md §6, `STOR`, `LOAN`, `OWND`, `DSGN` and `RDSG` in docs/wardrobe-storage.md §5), read in the SKSE load
 callback, cleared on revert; a record of another version is skipped with a log line. A
 situation is stored by its key (`Situations::Name`, the key `situations.json` uses): a
 length byte and its characters, so situations can be added or removed without a new

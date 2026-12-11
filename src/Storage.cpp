@@ -247,6 +247,23 @@ namespace
 		return worn && (!a_giving || !best) ? worn : best;
 	}
 
+	// The item of `a_armor` among `a_instances` with the values `a_item` names (SameItem), the worn
+	// one first; nullptr for none.
+	const Instance* ItemWithValues(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, const Identity& a_item)
+	{
+		const Instance* found = nullptr;
+		for (const auto& instance : a_instances) {
+			if (instance.armor != &a_armor || !StorageRules::SameItem(IdentityOf(instance), a_item)) {
+				continue;
+			}
+			if (IsWorn(instance)) {
+				return &instance;
+			}
+			found = found ? found : &instance;
+		}
+		return found;
+	}
+
 	// --- Container ------------------------------------------------------------
 
 	// The base to place, nullptr (logged) when it is not the empty, lasting container expected.
@@ -890,6 +907,16 @@ namespace Storage
 		std::erase_if(g_owned, [a_actor](const OwnedEntry& a_entry) { return a_entry.actor == a_actor; });
 	}
 
+	std::vector<LoanedItem> Loans()
+	{
+		std::vector<LoanedItem> loans;
+		loans.reserve(g_loans.size());
+		for (const auto& loan : g_loans) {
+			loans.push_back({ .actor = loan.actor, .item = loan.item });
+		}
+		return loans;
+	}
+
 	bool IsLent(RE::FormID a_actor, const Identity& a_item)
 	{
 		return std::ranges::any_of(g_loans, [&](const Loan& a_loan) { return a_loan.actor == a_actor && StorageRules::SameItem(a_loan.item, a_item); });
@@ -957,14 +984,16 @@ namespace Storage
 	}
 
 	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
-		const Allowed& a_replaceable)
+		const Allowed& a_replaceable, std::span<const std::optional<Identity>> a_items)
 	{
 		const auto                            instances = InstancesOf(a_owner);
 		const auto                            owner = a_owner.GetFormID();
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
-		for (const auto* armor : a_armor) {
-			const auto* instance = armor ? RowItem(instances, *armor, a_giving, a_allowed) : nullptr;
+		for (std::size_t i = 0; i < a_armor.size(); ++i) {
+			const auto* armor = a_armor[i];
+			const auto* wanted = i < a_items.size() && a_items[i] ? &*a_items[i] : nullptr;
+			const auto* instance = armor ? (wanted ? ItemWithValues(instances, *armor, *wanted) : RowItem(instances, *armor, a_giving, a_allowed)) : nullptr;
 			if (!instance) {
 				items.emplace_back();
 				continue;

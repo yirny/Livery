@@ -27,7 +27,7 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetAdjustmentAway / WearTicks / WearTicksAway / ForgetDesignations / SetRows / Refresh / PickAnother /
+//                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AddedCopiesOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
@@ -3308,6 +3308,12 @@ namespace Assignments
 		OutfitRows::SetTicks(adjustment, due.worn, a_ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		SetAdjustmentAway(id, adjustment);
 		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
+	}
+
+	Dressing::Rules RulesNow(RE::FormID a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor);
+		return assignment ? RulesFor(*assignment, WornDue(*assignment)) : Dressing::Rules{};
 	}
 
 	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor)

@@ -316,8 +316,10 @@
 // The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, the
 // Manage Stored Items and Store Items popups, and their HUD messages; then a save's note of what
 // it stores ({0}: how many), the popup that asks before the first save that would store, and the
-// popup before an update whose saved item differs from a piece's designated one. An error's {0} is
-// the names of the items that did not move.
+// popup before an update whose saved item differs from a piece's designated one; then the Dress
+// page's item rows (§8.3): the Stored Items heading's help, the hover texts of their marks ({0}:
+// the outfits) and why a row is greyed ({0}: who has it). An error's {0} is the names of the
+// items that did not move.
 #define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
 	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
 	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
@@ -342,7 +344,14 @@
 	X(kDesignationTitle, "Update Outfit")                                                                                                                                                                                                                                                                                       \
 	X(kDesignationBody, "Some enchanted items of this outfit differ from the items being saved.\nChoose for each whether to keep the original or save the current one.")                                                                                                                                                        \
 	X(kOriginalItem, "Original")                                                                                                                                                                                                                                                                                                \
-	X(kCurrentItem, "Current")
+	X(kCurrentItem, "Current")                                                                                                                                                                                                                                                                                                  \
+	X(kStoredItemsHelp, "Selected items come out of the Wardrobe when you close Livery, switch characters, or apply an outfit.\nThey go back when no longer worn.")                                                                                                                                                             \
+	X(kOnLoanFromWardrobe, "On loan from the Wardrobe.")                                                                                                                                                                                                                                                                        \
+	X(kSavedIn, "Saved in {0}.")                                                                                                                                                                                                                                                                                                \
+	X(kWornBy, "Worn by {0}.")                                                                                                                                                                                                                                                                                                  \
+	X(kHeldBy, "Held by {0}.")                                                                                                                                                                                                                                                                                                  \
+	X(kNotWithInventoryOnly, "Not available while Player equipment is set to Inventory only.")                                                                                                                                                                                                                                  \
+	X(kNotForGroupMembers, "Members of a group don't take items from the Wardrobe.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

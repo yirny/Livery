@@ -17,7 +17,16 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Later stages
 
-- The designated item's place in an outfit's details, how it is chosen and cleared.
+- The designated item's place in an outfit's details, how it is chosen and cleared: the
+  Wardrobe and Situations pages' dropdown of an outfit's piece, and a row designation's tooltip
+  (`Individual selection for {0}` / `Outfit default: {1}`, drafts), after 3D's in-game checks.
+- A row designation's second state: a piece pinned to the item the outfit designates now, which
+  keeps it when the outfit's designation changes, beside following the outfit (picking the
+  outfit's item now gives the piece back to the outfit; docs/wardrobe-storage.md §8.3).
+- Giving a real item to an NPC who is not a follower: a word before it, when the ticks would move
+  one of the player's items; a part of its own after 3D.
+- Taking an item another actor wears or holds from the Dress page's Stored Items rows (greyed
+  until then): moving it, and a confirmation.
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
@@ -105,13 +114,26 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   Inventory only. Your earlier choice carries over.`; and, high on the list, that an item you
   enchanted yourself is worn with an outfit only when that outfit was saved with it.
 
+## Stage 3D limits
+
+- The Live Preview shows the armor, not the item ticked: an item of another enchantment or
+  tempering of the same armor looks alike, and the preview may wear another of them.
+- An item ticked of armor of no library outfit (an added item) goes on as ticked once; the
+  adjustment names its armor alone, so a later dressing of the same outfit picks by the order of
+  docs/design.md §2.
+- Items with the same values in two places (the actor's and the storage's): the one they carry
+  goes on, none is lent.
+- The Update Outfit popup with Original kept: an actor whose Dress page ticks chose the Current
+  item keeps it as their row's (§8.3); one wearing it by hand gets the Original back. Whether the
+  popup should say so: judged in game.
+- A row designation is known by values: of two items alike, either answers it, and one tempered
+  since still does.
+- A row designation of armor that left the outfit stays on the row, unused, and is worn again if
+  the armor comes back, as `EXCL` keeps its items.
+
 ## Window ideas, with stage 3 where they fit
 
 - Manage Stored Items: Select All and Deselect All (wording not settled).
-- The Dress page: one row per item of an armor that differs in tempering or player enchantment.
-  A tick on such a row names that item, which for an outfit's piece is a designation, so it
-  comes with stage 3's designating (Save, Update); the Dress page's adjustment (co-save `ADJS`)
-  would then need the item's values, not the armor's. It replaces the rows' marks of the worn copy.
 - Without copies for the player: Apply to... greyed while nothing could go
   on, and the Situations page's green and yellow carried mark on the Wardrobe page too.
 - The count line `... selected, N not loaded`: a warning icon before it, in the text's colour,
