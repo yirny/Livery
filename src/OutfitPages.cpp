@@ -239,16 +239,21 @@ namespace CaptureWindow::Internal
 	}
 
 	// Opens a drop target `a_id` (in the current ID scope) over `a_band` and accepts the drag of
-	// payload type `a_type` there, then ends it. Returns whether the drag is taken there now;
-	// `a_delivered` says whether it was dropped.
-	bool AcceptListDrop(const char* a_id, const char* a_type, const ImRect& a_band, bool& a_delivered)
+	// payload type `a_type` (a T) there, then ends it. Returns whether the drag is taken there now;
+	// `a_delivered` holds a copy of the payload once it is dropped.
+	// Contract: EndDragDropTarget clears a delivered payload (ImGui::ClearDragDrop zeroes its
+	// buffer), so it is copied before that and never read through DraggedListOutfit or DraggedFolder after.
+	template <class T>
+	bool AcceptListDrop(const char* a_id, const char* a_type, const ImRect& a_band, std::optional<T>& a_delivered)
 	{
-		a_delivered = false;
+		a_delivered.reset();
 		if (!ImGui::BeginDragDropTargetCustom(a_band, ImGui::GetID(a_id))) {
 			return false;
 		}
 		const auto* payload = ImGui::AcceptDragDropPayload(a_type, ImGuiDragDropFlags_AcceptBeforeDelivery | ImGuiDragDropFlags_AcceptNoDrawDefaultRect);
-		a_delivered = payload && payload->IsDelivery();
+		if (payload && payload->IsDelivery()) {
+			a_delivered = *static_cast<const T*>(payload->Data);
+		}
 		ImGui::EndDragDropTarget();
 		return payload != nullptr;
 	}
@@ -263,15 +268,15 @@ namespace CaptureWindow::Internal
 		if (!dragged) {
 			return;
 		}
-		const bool below = ImGui::GetMousePos().y >= (a_top + a_bottom) * 0.5f;
-		const auto place = OutfitBrowser::PlaceAt(a_browser, a_state.request, a_shown, below);
-		bool       delivered = false;
+		const bool                   below = ImGui::GetMousePos().y >= (a_top + a_bottom) * 0.5f;
+		const auto                   place = OutfitBrowser::PlaceAt(a_browser, a_state.request, a_shown, below);
+		std::optional<OutfitPayload> delivered;
 		if (place.anchor == dragged->outfit || !AcceptListDrop("rowDrop", kOutfitPayload, ListBand(a_top, a_bottom), delivered)) {
 			return;
 		}
 		DrawInsertLine(below ? a_bottom : a_top);
 		if (delivered) {
-			a_drop = ListDrop{ .outfit = dragged->outfit, .folder = place.folder, .anchor = place.anchor, .after = place.after };
+			a_drop = ListDrop{ .outfit = delivered->outfit, .folder = place.folder, .anchor = place.anchor, .after = place.after };
 		}
 	}
 
@@ -284,24 +289,25 @@ namespace CaptureWindow::Internal
 	void AcceptFolderDrop(const State& a_state, const OutfitBrowser::State& a_browser, std::uint32_t a_folder, float a_top, float a_headingBottom, float a_bottom,
 		std::optional<ListDrop>& a_drop)
 	{
-		bool delivered = false;
 		if (const auto* dragged = DraggedListOutfit()) {
 			if (ListedFolderOf(a_state, dragged->outfit) == a_folder) {
 				return;
 			}
-			const auto band = ListBand(a_top, a_browser.sort == OutfitBrowser::SortKey::kCustom ? a_headingBottom : a_bottom);
+			const auto                   band = ListBand(a_top, a_browser.sort == OutfitBrowser::SortKey::kCustom ? a_headingBottom : a_bottom);
+			std::optional<OutfitPayload> delivered;
 			if (AcceptListDrop("folderDrop", kOutfitPayload, band, delivered)) {
 				DrawDropFrame(band.Min, band.Max);
 				if (delivered) {
-					a_drop = ListDrop{ .outfit = dragged->outfit, .folder = a_folder };
+					a_drop = ListDrop{ .outfit = delivered->outfit, .folder = a_folder };
 				}
 			}
 		} else if (const auto* heading = DraggedFolder(); heading && heading->folder != a_folder) {
-			const bool after = a_folder != 0 && ImGui::GetMousePos().y >= (a_top + a_headingBottom) * 0.5f;
+			const bool                   after = a_folder != 0 && ImGui::GetMousePos().y >= (a_top + a_headingBottom) * 0.5f;
+			std::optional<FolderPayload> delivered;
 			if (AcceptListDrop("folderDrop", kFolderPayload, ListBand(a_top, a_bottom), delivered)) {
 				DrawInsertLine(after ? a_bottom : a_top);
 				if (delivered) {
-					a_drop = ListDrop{ .folder = heading->folder, .anchor = a_folder, .after = after };  // before Uncategorized: last
+					a_drop = ListDrop{ .folder = delivered->folder, .anchor = a_folder, .after = after };  // before Uncategorized: last
 				}
 			}
 		}
