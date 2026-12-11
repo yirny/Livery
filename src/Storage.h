@@ -116,6 +116,11 @@ namespace Storage
 	// Whether one item with these values is on loan to them.
 	bool IsLent(RE::FormID a_actor, const Identity& a_item);
 
+	// Manage Stored Items' Take of an item on loan to the player (docs/wardrobe-storage.md §6):
+	// one loan to them with these values ends, and the item stays where it is, a worn one on.
+	// False, with nothing changed, when none is on loan to them.
+	bool EndPlayerLoan(const Identity& a_item);
+
 	// An item on loan: to whom, and its values.
 	struct LoanedItem
 	{

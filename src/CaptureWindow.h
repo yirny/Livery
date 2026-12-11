@@ -133,6 +133,7 @@ namespace CaptureWindow
 		std::uint32_t iconColor = 0;    // the icon's tint, 0xRRGGBB
 		std::uint32_t armor = 0;        // the armor's FormID, which the items a row's outfit leaves off name (OutfitRows::Exclusion)
 		std::string   enchantment;      // the hover text of the mark after an enchanted piece's name; "" for none (no mark)
+		bool          playerEnchanted = false;  // that enchantment is the player's (an item's own), its mark in its own colour
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
 		PieceStorage  storage;
@@ -212,14 +213,27 @@ namespace CaptureWindow
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
 	};
 
-	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one that may go into it,
-	// listed on the Manage Stored Items and Store Items popups.
+	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one on loan from it, or
+	// one that may go into it, listed on the Manage Stored Items and Store Items popups.
 	struct StorageItem
 	{
-		Piece       piece;               // its name, icon and marks; `selected`, `group` and `slots` are not read
+		Piece       piece;               // its name with its count, icon, marks, type and slots; `selected` and `group` are not read
+		std::string name;                // its name without the count: the one the player gave it, else the armor's (the search, the Name sort)
 		bool        fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
 		std::size_t count = 1;           // the items with the same values the row stands for (Storage::Item::count)
-		bool        lendable = false;    // no player enchantment: a dressing of the player may borrow it for any outfit
+		bool        lendable = false;    // in the storage with no player enchantment: a dressing of the player may borrow it for any outfit
+		float       health = 1.0f;       // its tempering (ExtraHealth), 1 for none
+		std::string className;           // the Class column (ArmorInfo::ClassOf): Light, Heavy, Clothing, Jewelry; "" for none
+		int         classOrder = 0;      // what the Class column sorts by
+		// The library outfits that use it (ExistingOutfit::id): those holding its armor, or for one
+		// with a player enchantment those that designate it, for everyone or on someone's row
+		// (docs/wardrobe-storage.md §8.2, §8.3). Empty: `Not used in any outfit.`
+		std::vector<std::uint32_t> outfits;
+		std::vector<std::uint32_t> collections;  // the collections holding its armor (ChestInfo::id)
+		// On loan (Manage Stored Items only): the hover text of its person mark, `Worn by {0}.` or
+		// `Held by {0}.`; "" for one in the storage.
+		std::string holder;
+		bool        takeable = true;  // Take may move it: not one on loan to an NPC
 	};
 
 	// The lists of those popups, as the game has them.
@@ -836,8 +850,9 @@ namespace CaptureWindow
 		std::optional<Situations::Situation> wornLayerFor;
 		// One per Request::pieces: the hover texts of each row's marks (Piece::enchantment and
 		// temper) for the copy it stands for now; empty leaves the rows' marks as they are.
-		std::vector<std::string> enchantments;
-		std::vector<std::string> tempers;
+		std::vector<std::string>  enchantments;
+		std::vector<std::uint8_t> playerEnchanted;  // Piece::playerEnchanted, 1 for true; with `enchantments`
+		std::vector<std::string>  tempers;
 		// One per Request::pieces: Piece::storage now; empty, or another size, for none.
 		std::vector<PieceStorage> storage;
 		// One per Request::pieces: Piece::items now; empty, or another size, leaves every piece

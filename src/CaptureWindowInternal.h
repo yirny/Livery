@@ -15,6 +15,7 @@
 
 #include "CaptureWindow.h"
 #include "OutfitBrowser.h"
+#include "StorageBrowser.h"
 #include "Strings.h"
 #include "sarrai/Theme.h"
 
@@ -430,11 +431,17 @@ namespace CaptureWindow::Internal
 	};
 
 	// The storage popups' ticks (docs/wardrobe-storage.md), one per row of request.storage's
-	// lists; a change a handler made (SetOutfits with the lists) unticks them all.
+	// lists, and how each list is searched, filtered and sorted; a change a handler made
+	// (SetOutfits with the lists) unticks them all.
 	struct StorageForm
 	{
-		std::vector<bool> takeTicks;   // Manage Stored Items': one per request.storage.stored
-		std::vector<bool> storeTicks;  // Store Items': one per request.storage.storable
+		std::vector<bool>     takeTicks;     // Manage Stored Items': one per request.storage.stored
+		std::vector<bool>     storeTicks;    // Store Items': one per request.storage.storable
+		StorageBrowser::State storedView;    // Manage Stored Items' search, filter and order
+		StorageBrowser::State storableView;  // Store Items'
+		// The lists or the request's outfits and collections changed (SetOutfits): both views are
+		// refreshed before they are drawn next.
+		bool refresh = true;
 		// Retrieve's: one per request.storeLog.items, the player's ticked as it opens.
 		std::vector<bool> retrieveTicks;
 		bool              lightLog = false;   // a save just replaced the log: its line lights from the next frame

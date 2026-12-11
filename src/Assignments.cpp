@@ -3343,6 +3343,17 @@ namespace Assignments
 		return forgotten;
 	}
 
+	std::vector<StorageRules::Designation> RowDesignations()
+	{
+		std::vector<StorageRules::Designation> all;
+		for (const auto& assignment : g_assignments) {
+			for (const auto& row : assignment.rows) {
+				all.insert(all.end(), row.designations.begin(), row.designations.end());
+			}
+		}
+		return all;
+	}
+
 	std::optional<Picks> SetRows(RE::Actor& a_actor, const OutfitRows::Rows& a_rows)
 	{
 		if (!CanBeDressed(a_actor)) {

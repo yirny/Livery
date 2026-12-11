@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1, 2 and 3 (§9). The storage is always on; the setting `Player
+Built so far: stages 1, 2 and 3, and part 4A of stage 4 (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -203,17 +203,52 @@ only, a group target or an NPC whose 3D is not loaded. With it
 the Wardrobe page's button row ends in the link `Manage Stored Items (N)` (`DrawStorageLink`), N the
 stored items.
 
-- Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): the stored items, one row
-  for those with the same values with its icon and marks (enchantment, tempering), the count after
-  the name for two or more (`{0} ({1})`, `kStoredItemCount`), in name order; a tick per row, a
-  count of the ticked ones; `Take` (greyed with none ticked), `Store Items...` (`Request::onStore`),
-  `Back`. A ticked row moves one item. A failed move is named on the popup's error line. N in the
-  link counts the items, not the rows.
+- Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): the stored items and those on
+  loan (§8.1), one row for those with the same values (on loan: lent to one actor and worn, or
+  carried, by them alike), the count after the name for two or more (`{0} ({1})`,
+  `kStoredItemCount`); a tick per row, the count line `{0} selected`, or `{0} selected ({1}
+  hidden)` while the search or the filter hides ticked rows; `Take` (greyed with none ticked),
+  `Store Items...` (`Request::onStore`), `Back`. A ticked row moves one item, hidden or not; a
+  double-click moves the row's one item alone. A row on loan to an NPC is greyed (it cannot be
+  taken yet, §9). A failed move is named on the popup's error line. N in the link counts the
+  items, stored and on loan, not the rows.
+- Take (`TakeStoredRows` in `Plugin.cpp`): a stored item goes to the player (`Storage::Take`); one
+  on loan to the player stays where it is, a worn one on, and is no longer on loan
+  (`Storage::EndPlayerLoan`, log `Storage: ended the loan of armor ...`).
 - Store Items (`kStoreItemsPopup`, opened inside it): what may be stored (§3), the player's items
-  under their inventory heading, then the NPC's under theirs, rows and counts as above; `Store`
-  (greyed with none ticked), `Back`.
-- Both lists are 10 rows tall and 24 font sizes wide, so the popups keep their size as items
-  move.
+  under their inventory heading, then the NPC's under theirs, rows and counts as above, each
+  heading's rows in the table's order; `Store` (greyed with none ticked), a double-click, `Back`.
+- Both lists are tables 44 font sizes wide and 14 rows tall (`kTableWidthInFonts`,
+  `kTableRowsTall`), so the popups keep their size as items move. Over each, in the small font:
+  `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter by outfit` and
+  `Columns`. The search and the filter are each list's, kept until the window leaves the target;
+  the columns and the sort are both lists', kept in Livery.ini.
+- Columns (`StorageBrowser::Column`, `src/StorageBrowser.h`, unit-tested): Name (always), then as
+  ticked in `Columns` (`[Window] StoredItemColumns`, default `Enchantment,Improvement,Class,Type,
+  Outfits`): Enchantment and Improvement (labelled by the bolt and the hammer, their names on
+  hover; the marks a piece shows after its name, here in cells of their own), Class (Light,
+  Heavy, Clothing, Jewelry: `ArmorInfo::ClassOf`), Type and Slot (as the Dress page's), Outfits
+  (the icons of the outfits that use the item, in the Wardrobe's own order, as many as fit, then
+  `+N`; their names on hover) and Collections (their names; offered only with
+  `Request::offersChests`).
+- An outfit uses an item (`MakeStorageItem` in `Plugin.cpp`) when it holds its armor; one with a
+  player enchantment only when the outfit also designates it, for everyone (§8.2) or on someone's
+  row (§8.3, `Assignments::RowDesignations`). Marks after the name, in the text colour: a person
+  on an item on loan (`Worn by {0}.` / `Held by {0}.`; the player's `Worn by you.` / `In your
+  inventory.`), a broken link on one no outfit uses (`Not used in any outfit.`).
+- Sort (`StorageBrowser::Click`): a click on a label sorts by its column, a second one on the
+  first key reverses it; the three columns clicked last count, the last first, then the name
+  (`[Window] StoredItemSort`, `-` before a reversed column). Enchantment: a player enchantment,
+  then the armor's own, then none; Improvement: the most tempered first; Outfits: by the first
+  outfit's place in the Wardrobe (categories in order, then Uncategorized, each by its custom
+  order), none last; Collections by the first's place in the Collections tab. Only the first
+  key's arrow shows.
+- Filter (`StorageBrowser::Refresh`): the outfits that use a listed item, then `No outfit` while
+  an item has none (the broken link's rule), then the collections holding a listed item's armor,
+  under `Outfits` and `Collections`; an item passes with any ticked row, and the search too.
+- A player enchantment's bolt is purple wherever a row stands for a real item (the Dress page,
+  these tables, the Update Outfit popup), its hover starting with `Enchanted by you.`
+  (`Piece::playerEnchanted`, `EnchantMarks`); the armor's own stays blue.
 
 Handlers (`AttachStorage` in `Plugin.cpp`, game thread): `onStorageList` (as Manage Stored Items
 opens), `onStore` and `onTake` (the ticked rows as indices). Each runs `RunStorageRequest`: the
@@ -490,8 +525,13 @@ Save only keep one row per armor.
    - After 3D (built): the last save's stored items with Retrieve and the popup that explains
      the storage once (§6.2); the Dress page's word before the player's items go to an NPC who
      is not their follower (docs/realtime-dress.md).
-4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
-   contents; the popup and its handlers stay.
+4. The full Manage Stored Items, in three parts, each with its own approval:
+   - 4A (built): the tables, the items on loan listed and counted, Take of the player's loans
+     (§6).
+   - 4B: Take of an item on loan to an NPC, after a word that names who loses what, a copy put on
+     in its place.
+   - 4C: the Dress page's ticks kept across a Take, a Store and a Retrieve, and its Player's
+     Inventory following them.
 5. The Dress page's Recently Saved.
 6. The Dress page's Variation.
 
@@ -508,7 +548,11 @@ translation test fails for these until the pass before the release: `kManageStor
 `kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kOnLoanFromWardrobe`, `kSavedIn`, `kWornBy`,
 `kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kItemsWillBeGiven`, `kStoreLog`,
 `kRetrieve`, `kStoreLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,
-`kRetrieveNpcItems`, `kStorageIntroTitle`, `kStorageIntroBody`, `kStorageIntroInventoryOnly`; in
+`kRetrieveNpcItems`, `kStorageIntroTitle`, `kStorageIntroBody`, `kStorageIntroInventoryOnly`,
+`kColumnEnchantment`, `kColumnImprovement`, `kColumnClass`, `kColumnOutfits`, `kClassLight`,
+`kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
+`kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
+`kEnchantedByYou`, `kNotUsedInOutfit` (and `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
@@ -771,3 +815,30 @@ The last save's stored items and the word before a gift (not run yet):
 91. As 88, then start a fight: the window closes with no popup and nothing moves.
 92. Player equipment at Inventory only, as 88: the Save page's Create and Apply (Apply Now on)
     shows `1 of your items will be given to ...`, its hover that they may not give it back.
+
+Stage 4A, Manage Stored Items as tables (not run yet):
+
+93. Manage Stored Items opens wide, with Search, Filter and Columns over the header; the link's N
+    counts the stored items and those on loan.
+94. An item on loan to a follower is listed with a person after its name: `Worn by {Follower}.`
+    while worn, `Held by {Follower}.` when carried unworn; its row is greyed and cannot be ticked
+    or double-clicked.
+95. An item on loan to the player: `Worn by you.`; Take leaves it on, the log has `Storage: ended
+    the loan of armor ...`, the row is gone, and at their next dressing it is not returned.
+96. A stored item of armor no outfit holds, and a player-enchanted item no outfit designates: a
+    broken link after the name, `Not used in any outfit.` on hover; `No outfit` in the filter
+    lists both.
+97. Click Improvement (most tempered first), then Enchantment: items of equal enchantment stay
+    most tempered first. Click Enchantment again: reversed. Exit and restart the game: the same
+    order and columns (`[Window] StoredItemSort`, `StoredItemColumns` in Livery.ini).
+98. Columns: untick Class and tick Slot; the table follows at once, and Store Items shows the
+    same columns. Collections is offered only with collections on.
+99. The Outfits column: an item in five outfits shows three icons and `+2`; hover lists the five
+    names in the Wardrobe's order.
+100. Search `iron` with a ticked row it hides: `1 selected (1 hidden)`; Take moves the hidden row's
+     item too. Escape with text typed clears the search; Escape again closes the popup.
+101. Double-click a row while another is ticked: only the double-clicked row's item moves.
+102. Store Items: the same table under the player's and the NPC's headings, each sorted; a
+     double-click stores that row's item.
+103. The Dress page: a player-enchanted item's bolt is purple and its hover starts with `Enchanted
+     by you.`; an item with the armor's own enchantment keeps the blue bolt.

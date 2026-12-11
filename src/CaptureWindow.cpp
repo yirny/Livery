@@ -1726,12 +1726,14 @@ namespace CaptureWindow::Internal
 		return std::ranges::none_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; });
 	}
 
-	// A blue lightning bolt on an enchanted piece, as SkyUI marks one, then a pale orange hammer
-	// on a tempered one; none on others. The texts point into `a_enchantment` and `a_temper`.
-	PieceMarks EnchantMarks(const std::string& a_enchantment, const std::string& a_temper)
+	// A blue lightning bolt on an enchanted piece, as SkyUI marks one (a purple one `a_byPlayer`,
+	// for a player enchantment), then a pale orange hammer on a tempered one; none on others. The
+	// texts point into `a_enchantment` and `a_temper`.
+	PieceMarks EnchantMarks(const std::string& a_enchantment, const std::string& a_temper, bool a_byPlayer)
 	{
-		constexpr std::uint32_t kEnchantedColor = 0xA2BEFF;  // SkyUI's enchantment mark's
-		constexpr std::uint32_t kTemperedColor = 0xF2B880;   // Livery's own: SkyUI marks no tempering
+		constexpr std::uint32_t kEnchantedColor = 0xA2BEFF;        // SkyUI's enchantment mark's
+		constexpr std::uint32_t kPlayerEnchantedColor = 0xC8A2FF;  // Livery's own, as light as that one: SkyUI marks no player enchantment
+		constexpr std::uint32_t kTemperedColor = 0xF2B880;         // Livery's own: SkyUI marks no tempering
 
 		PieceMarks marks;
 		const auto add = [&marks](Theme::HeadingIcon a_icon, std::uint32_t a_rgb, const std::string& a_text) {
@@ -1741,14 +1743,14 @@ namespace CaptureWindow::Internal
 				++marks.count;
 			}
 		};
-		add(Theme::HeadingIcon::kLightning, kEnchantedColor, a_enchantment);
+		add(Theme::HeadingIcon::kLightning, a_byPlayer ? kPlayerEnchantedColor : kEnchantedColor, a_enchantment);
 		add(Theme::HeadingIcon::kHammer, kTemperedColor, a_temper);
 		return marks;
 	}
 
 	PieceMarks PieceMarksOf(const CaptureWindow::Piece& a_piece)
 	{
-		return EnchantMarks(a_piece.enchantment, a_piece.temper);
+		return EnchantMarks(a_piece.enchantment, a_piece.temper, a_piece.playerEnchanted);
 	}
 
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
@@ -1756,7 +1758,7 @@ namespace CaptureWindow::Internal
 	// the Wardrobe and a dressed form on one an outfit designates.
 	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item)
 	{
-		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper);
+		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
 		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
 			marks.marks[marks.count] = { a_icon, TextRgb() };
 			marks.texts[marks.count] = a_text;
@@ -1892,7 +1894,8 @@ namespace CaptureWindow::Internal
 	void FollowActorPieces(State& a_state, const CaptureWindow::ActorPieces& a_pieces)
 	{
 		auto&      request = a_state.request;
-		const bool marks = a_pieces.enchantments.size() == request.pieces.size() && a_pieces.tempers.size() == request.pieces.size();
+		const bool marks = a_pieces.enchantments.size() == request.pieces.size() && a_pieces.playerEnchanted.size() == request.pieces.size() &&
+		                   a_pieces.tempers.size() == request.pieces.size();
 		const bool storage = a_pieces.storage.size() == request.pieces.size();
 		const bool items = a_pieces.items.size() == request.pieces.size();
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
@@ -1900,6 +1903,7 @@ namespace CaptureWindow::Internal
 			a_state.pieceTicked[i] = false;
 			if (marks) {
 				request.pieces[i].enchantment = a_pieces.enchantments[i];
+				request.pieces[i].playerEnchanted = a_pieces.playerEnchanted[i] != 0;
 				request.pieces[i].temper = a_pieces.tempers[i];
 			}
 			request.pieces[i].storage = storage ? a_pieces.storage[i] : CaptureWindow::PieceStorage{};
@@ -4267,6 +4271,7 @@ namespace CaptureWindow
 		// The storage lists as they are now, nothing ticked, before the Dress page follows the
 		// actor's pieces: a stored item counts as carried (FadesNotCarried).
 		const bool storage = a_list.storage.has_value();
+		state.storage.refresh = true;  // the lists, or the outfits and collections their columns name
 		if (storage) {
 			request.storage = std::move(*a_list.storage);
 			state.storage.takeTicks.assign(request.storage.stored.size(), false);

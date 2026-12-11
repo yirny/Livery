@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -163,6 +164,24 @@ namespace Settings
 	// changes nothing. Safe from any thread.
 	void SetOutfitSort(SortOrder a_order);
 	void SetItemSort(SortOrder a_order);
+
+	// How Manage Stored Items and Store Items show their lists ([Window] StoredItemColumns,
+	// StoredItemSort; docs/wardrobe-storage.md §6): the columns shown past Name, a bit each by
+	// StorageBrowser::Column, and the sort's keys, the one clicked last first, each SortOrder's
+	// column by StorageBrowser::Column.
+	struct ItemTableView
+	{
+		std::uint32_t            columns = 0;
+		std::array<SortOrder, 3> sort{};  // StorageBrowser::kMaxSortKeys; the first `sortKeys` count
+		std::size_t              sortKeys = 1;
+	};
+
+	// The view as the player last left it; a column or a sort key Livery does not know is
+	// dropped. Safe from any thread.
+	ItemTableView StoredItemView();
+
+	// Remember the view the player chose, for SaveSorts to write. Safe from any thread.
+	void SetStoredItemView(const ItemTableView& a_view);
 
 	// Writes the sorts to the INI in one write when they changed since the last call; a game
 	// that crashes before then loses them. Safe from any thread.

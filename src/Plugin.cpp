@@ -615,20 +615,22 @@ namespace
 	}
 
 	// The hover text of an enchanted piece's mark: the enchantment as the game's item card
-	// describes it, else its name, else "Enchanted"; "" for nullptr, which shows no mark.
+	// describes it, else its name, else "Enchanted"; "" for nullptr, which shows no mark. One the
+	// player gave the item (`byPlayer`) starts with `Enchanted by you.` on a line of its own.
 	// Contract: game thread.
-	std::string EnchantmentText(RE::EnchantmentItem* enchantment)
+	std::string EnchantmentText(RE::EnchantmentItem* enchantment, bool byPlayer = false)
 	{
 		if (!enchantment) {
 			return {};
 		}
-		RE::BSString description;
+		const std::string first = byPlayer ? std::string{ Strings::Get(Strings::Text::kEnchantedByYou) } + "\n" : std::string{};
+		RE::BSString      description;
 		RE::MagicSystem::GetMagicItemDescription(description, enchantment, "", "");
 		if (!description.empty()) {
-			return description.c_str();
+			return first + description.c_str();
 		}
 		const auto* name = enchantment->GetName();
-		return name && *name ? name : Strings::Get(Strings::Text::kEnchanted);
+		return first + (name && *name ? name : Strings::Get(Strings::Text::kEnchanted));
 	}
 
 	// The hover text of a tempered piece's mark: its quality as the game names the item, "Fine"
@@ -872,6 +874,8 @@ namespace
 		const auto type = ArmorInfo::TypeOf(armor);
 		const auto slots = static_cast<std::uint32_t>(armor.GetSlotMask().underlying());
 		auto       icon = PieceIcons::Resolve(armor);
+		// The player enchants only armor with none of its own (formEnchanting).
+		const bool byPlayer = marks.enchantment && marks.enchantment != armor.formEnchanting;
 		return { .name = DisplayName(armor),
 			.selected = selected,
 			.slots = slots,
@@ -883,7 +887,8 @@ namespace
 			.icon = std::move(icon.key),
 			.iconColor = icon.color,
 			.armor = armor.GetFormID(),
-			.enchantment = EnchantmentText(marks.enchantment),
+			.enchantment = EnchantmentText(marks.enchantment, byPlayer),
+			.playerEnchanted = byPlayer,
 			.temper = TemperText(armor, marks.health),
 			.npcOnly = (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 };
 	}
@@ -2322,7 +2327,7 @@ namespace
 		CaptureWindow::PieceItem row{ .item = item, .place = place };
 		const auto               name = item.name.empty() ? DisplayName(armor) : item.name;
 		row.name = count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, name, count) : name;
-		row.enchantment = EnchantmentText(item.enchantment != 0 ? RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment) : armor.formEnchanting);
+		row.enchantment = EnchantmentText(item.enchantment != 0 ? RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment) : armor.formEnchanting, item.enchantment != 0);
 		row.temper = TemperText(armor, item.health);
 		if (item.enchantment == 0 && item.name.empty()) {
 			return row;  // a designation names a player enchantment or a name
@@ -2565,7 +2570,9 @@ namespace
 				given != playerArmor.end() && std::ranges::find(offered, armor) != offered.end()) {
 				marks = given->marks;
 			}
-			pieces.enchantments.push_back(EnchantmentText(marks.enchantment));
+			const bool byPlayer = marks.enchantment && marks.enchantment != armor->formEnchanting;  // as MakePiece tells
+			pieces.enchantments.push_back(EnchantmentText(marks.enchantment, byPlayer));
+			pieces.playerEnchanted.push_back(byPlayer ? 1 : 0);
 			pieces.tempers.push_back(TemperText(*armor, marks.health));
 		}
 	}
@@ -3702,43 +3709,183 @@ namespace
 	// item it is and the values Storage finds it by.
 	struct StorageRow
 	{
-		RE::FormID        owner = 0;  // 0 for a stored item
+		RE::FormID        owner = 0;     // 0 for a stored item or one on loan
+		RE::FormID        borrower = 0;  // the actor it is on loan to (Manage Stored Items); 0 for none
 		Storage::Identity identity;
 		std::string       name;  // as its row shows it
 	};
 
 	// Contract: game thread. The rows of CaptureWindow::StorageLists as the window has them, index
-	// for index (ListStorageItems), so a row's Take or Store finds its item; cleared as the window
-	// leaves the target (LeaveTarget).
+	// for index (ListStorageItems, ListLoans), so a row's Take or Store finds its item; cleared as
+	// the window leaves the target (LeaveTarget).
 	std::vector<StorageRow> g_storedRows;
 	std::vector<StorageRow> g_storableRows;
+
+	// What the storage popups' Outfits and Collections columns read (docs/wardrobe-storage.md §6):
+	// each library outfit's and each collection's loaded armor, by id, and the items with a player
+	// enchantment the outfits designate, for everyone or on someone's row.
+	struct WardrobeUses
+	{
+		std::vector<std::pair<std::uint32_t, std::unordered_set<RE::FormID>>> outfits;
+		std::vector<std::pair<std::uint32_t, std::unordered_set<RE::FormID>>> collections;
+		std::vector<StorageRules::Designation>                                designations;
+	};
+
+	// Contract: game thread.
+	WardrobeUses WardrobeUsesNow()
+	{
+		const auto armorOf = [](const std::vector<PieceFile::PieceRef>& pieces) {
+			std::unordered_set<RE::FormID> armor;
+			for (const auto& piece : pieces) {
+				if (const auto* form = PieceFile::ArmorOf(piece)) {
+					armor.insert(form->GetFormID());
+				}
+			}
+			return armor;
+		};
+		WardrobeUses uses;
+		for (const auto& outfit : Library::Outfits()) {
+			uses.outfits.emplace_back(outfit.id, armorOf(outfit.pieces));
+			for (auto& item : Storage::Designations(outfit.id)) {
+				uses.designations.push_back({ .outfit = outfit.id, .item = std::move(item) });
+			}
+		}
+		for (const auto& chest : Chests::All()) {
+			uses.collections.emplace_back(chest.id, armorOf(chest.pieces));
+		}
+		const auto rows = Assignments::RowDesignations();
+		uses.designations.insert(uses.designations.end(), rows.begin(), rows.end());
+		return uses;
+	}
+
+	// The Class column of `armor`'s rows (ArmorInfo::ClassOf) and its order; "" for none.
+	std::pair<std::string, int> ClassColumnOf(const RE::TESObjectARMO& armor)
+	{
+		using ArmorInfo::ArmorClass;
+		const auto armorClass = ArmorInfo::ClassOf(armor);
+		const auto order = static_cast<int>(armorClass);
+		switch (armorClass) {
+		case ArmorClass::kLight:
+			return { Strings::Get(Strings::Text::kClassLight), order };
+		case ArmorClass::kHeavy:
+			return { Strings::Get(Strings::Text::kClassHeavy), order };
+		case ArmorClass::kClothing:
+			return { Strings::Get(Strings::Text::kClassClothing), order };
+		case ArmorClass::kJewelry:
+			return { Strings::Get(Strings::Text::kClassJewelry), order };
+		case ArmorClass::kOther:
+			break;
+		}
+		return { std::string{}, order };
+	}
+
+	// A storage popup's row for the items with values `item` of `armor`, `count` of them: its
+	// piece (name with the count, icon, marks), its columns, the outfits that use it (those
+	// holding its armor; for a player enchantment, those of them that designate it) and the
+	// collections of its armor.
+	// Contract: game thread.
+	CaptureWindow::StorageItem MakeStorageItem(RE::TESObjectARMO& armor, const Storage::Identity& item, std::size_t count, const WardrobeUses& uses)
+	{
+		auto* enchantment = item.enchantment != 0 ? RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment) : armor.formEnchanting;
+		auto  piece = MakePiece(armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ enchantment, item.health });
+		auto  name = item.name.empty() ? DisplayName(armor) : item.name;  // the name the player gave it, if any
+		// Those alike on one row, counted as the game's inventory counts them.
+		piece.name = count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, name, count) : name;
+		auto [className, classOrder] = ClassColumnOf(armor);
+		CaptureWindow::StorageItem shown{ .piece = std::move(piece),
+			.name = std::move(name),
+			.count = count,
+			.health = item.health,
+			.className = std::move(className),
+			.classOrder = classOrder };
+		for (const auto& [id, held] : uses.outfits) {
+			const auto designates = [&](const StorageRules::Designation& designation) { return designation.outfit == id && StorageRules::Designates(designation.item, item); };
+			if (held.contains(item.item) && (item.enchantment == 0 || std::ranges::any_of(uses.designations, designates))) {
+				shown.outfits.push_back(id);
+			}
+		}
+		for (const auto& [id, held] : uses.collections) {
+			if (held.contains(item.item)) {
+				shown.collections.push_back(id);
+			}
+		}
+		return shown;
+	}
 
 	// Adds `items` (Storage::Stored or Candidates), by name, to a storage popup's list `shown` and
 	// to its rows `rows`, index for index. `owner`: whose they are, 0 for stored ones.
 	// Contract: game thread.
 	void ListStorageItems(std::vector<Storage::Item> items, RE::FormID owner, bool fromPlayer, std::vector<CaptureWindow::StorageItem>& shown,
-		std::vector<StorageRow>& rows)
+		std::vector<StorageRow>& rows, const WardrobeUses& uses)
 	{
 		std::erase_if(items, [](const Storage::Item& item) { return !item.armor; });
-		const auto nameOf = [](const Storage::Item& item) { return item.identity.name.empty() ? DisplayName(*item.armor) : item.identity.name; };
-		std::ranges::stable_sort(items, [&nameOf](const Storage::Item& left, const Storage::Item& right) { return nameOf(left) < nameOf(right); });
 		for (const auto& item : items) {
-			auto       piece = MakePiece(*item.armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ item.enchantment, item.identity.health });
-			const auto name = nameOf(item);  // the name the player gave it, if any
-			// Those alike on one row, counted as the game's inventory counts them.
-			piece.name = item.count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, name, item.count) : name;
-			rows.push_back({ owner, item.identity, name });
-			shown.push_back({ .piece = std::move(piece), .fromPlayer = fromPlayer, .count = item.count, .lendable = item.identity.enchantment == 0 });
+			auto row = MakeStorageItem(*item.armor, item.identity, item.count, uses);
+			row.fromPlayer = fromPlayer;
+			row.lendable = owner == 0 && item.identity.enchantment == 0;
+			rows.push_back({ .owner = owner, .identity = item.identity, .name = row.name });
+			shown.push_back(std::move(row));
 		}
 	}
 
-	// The stored items, as Manage Stored Items lists them and its link counts them.
+	// Adds the items on loan to `shown` and `rows`, as ListStorageItems adds the stored ones: those
+	// alike lent to one actor and worn, or carried, by them alike on one row, with whose they are
+	// on the person mark (StorageItem::holder). Only the player's may be taken (Storage::EndPlayerLoan).
 	// Contract: game thread.
-	void ListStored(CaptureWindow::StorageLists& lists)
+	void ListLoans(std::vector<CaptureWindow::StorageItem>& shown, std::vector<StorageRow>& rows, const WardrobeUses& uses)
+	{
+		struct Lent
+		{
+			RE::FormID             actor = 0;
+			RE::TESObjectARMO*     armor = nullptr;
+			StorageRules::Identity item;
+			bool                   worn = false;
+			std::size_t            count = 1;
+		};
+		std::vector<Lent> lent;
+		for (const auto& loan : Storage::Loans()) {
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(loan.item.item);
+			if (!armor) {
+				continue;
+			}
+			auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(loan.actor);
+			const bool worn = borrower && WearsItem(*borrower, *armor, loan.item);
+			const auto same = std::ranges::find_if(lent, [&](const Lent& listed) { return listed.actor == loan.actor && listed.worn == worn && StorageRules::SameItem(listed.item, loan.item); });
+			if (same != lent.end()) {
+				++same->count;
+			} else {
+				lent.push_back({ .actor = loan.actor, .armor = armor, .item = loan.item, .worn = worn });
+			}
+		}
+		const auto* player = RE::PlayerCharacter::GetSingleton();
+		for (const auto& entry : lent) {
+			const bool toPlayer = player && entry.actor == player->GetFormID();
+			auto       row = MakeStorageItem(*entry.armor, entry.item, entry.count, uses);
+			if (toPlayer) {
+				row.holder = Strings::Get(entry.worn ? Strings::Text::kWornByYou : Strings::Text::kInYourInventory);
+			} else {
+				row.holder = Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, ActorLabel(entry.actor));
+			}
+			row.takeable = toPlayer;
+			rows.push_back({ .borrower = entry.actor, .identity = entry.item, .name = row.name });
+			shown.push_back(std::move(row));
+		}
+	}
+
+	// The stored items and those on loan, as Manage Stored Items lists them and its link counts
+	// them.
+	// Contract: game thread.
+	void ListStored(CaptureWindow::StorageLists& lists, const WardrobeUses& uses)
 	{
 		lists.stored.clear();
 		g_storedRows.clear();
-		ListStorageItems(Storage::Stored(), 0, false, lists.stored, g_storedRows);
+		ListStorageItems(Storage::Stored(), 0, false, lists.stored, g_storedRows, uses);
+		ListLoans(lists.stored, g_storedRows, uses);
+	}
+
+	void ListStored(CaptureWindow::StorageLists& lists)
+	{
+		ListStored(lists, WardrobeUsesNow());
 	}
 
 	// The armor the Wardrobe knows, which alone may be stored (docs/wardrobe-storage.md §3): the
@@ -3779,12 +3926,13 @@ namespace
 	CaptureWindow::StorageLists StorageListsNow(RE::Actor& actor)
 	{
 		CaptureWindow::StorageLists lists;
-		ListStored(lists);
+		const auto                  uses = WardrobeUsesNow();
+		ListStored(lists, uses);
 		g_storableRows.clear();
 		const auto known = WardrobeArmor();
-		const auto list = [&lists, &known](RE::Actor& owner, bool fromPlayer) {
+		const auto list = [&lists, &known, &uses](RE::Actor& owner, bool fromPlayer) {
 			const auto ownerID = owner.GetFormID();
-			ListStorageItems(Storage::Candidates(owner, StorableFor(ownerID, known)), ownerID, fromPlayer, lists.storable, g_storableRows);
+			ListStorageItems(Storage::Candidates(owner, StorableFor(ownerID, known)), ownerID, fromPlayer, lists.storable, g_storableRows, uses);
 		};
 		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
 			list(*player, true);
@@ -3807,17 +3955,21 @@ namespace
 		moves.failed += (moves.failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + name;
 	}
 
-	// Manage Stored Items' Take: each ticked row's item goes to the player, one at a time.
+	// Manage Stored Items' Take: each ticked row's item goes to the player, one at a time; one on
+	// loan to the player stays where it is and is no longer on loan (Storage::EndPlayerLoan). One
+	// on loan to an NPC does not move (its row cannot be ticked).
 	// Contract: as StorageListsNow's; `items` index g_storedRows.
 	StorageMoves TakeStoredRows(const std::vector<std::size_t>& items)
 	{
+		const auto*  player = RE::PlayerCharacter::GetSingleton();
 		StorageMoves moves;
 		for (const auto index : items) {
 			if (index >= g_storedRows.size()) {
 				continue;
 			}
 			const auto& row = g_storedRows[index];
-			if (Storage::Take(row.identity)) {
+			const bool  taken = row.borrower == 0 ? Storage::Take(row.identity) : player && row.borrower == player->GetFormID() && Storage::EndPlayerLoan(row.identity);
+			if (taken) {
 				++moves.moved;
 			} else {
 				AddFailedMove(moves, row.name);

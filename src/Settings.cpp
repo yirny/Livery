@@ -85,6 +85,8 @@ namespace
 	constexpr auto kOutfitSortDescendingKey = L"OutfitSortDescending";
 	constexpr auto kItemSortKey = L"ItemSort";
 	constexpr auto kItemSortDescendingKey = L"ItemSortDescending";
+	constexpr auto kStoredItemColumnsKey = L"StoredItemColumns";
+	constexpr auto kStoredItemSortKey = L"StoredItemSort";
 
 	// The outfit lists' closed category headings, in Settings::OutfitList's order: category ids
 	// joined by commas, 0 for Uncategorized. Not in kIniKeys: the window's state, written as it
@@ -137,6 +139,12 @@ namespace
 	constexpr Settings::SortOrder           kDefaultOutfitSort{ 1, false };  // Name ascending; keep in step with kIniKeys
 	constexpr Settings::SortOrder           kDefaultItemSort{ 0, false };    // Name ascending; keep in step with kIniKeys
 
+	// The storage popups' columns as the INI names them, in StorageBrowser::Column's order
+	// (Settings::ItemTableView), and their view's defaults; keep in step with kIniKeys.
+	constexpr std::array<const wchar_t*, 8> kStoredItemColumns{ L"Name", L"Enchantment", L"Improvement", L"Class", L"Type", L"Slot", L"Outfits", L"Collections" };
+	constexpr auto                          kDefaultStoredItemColumns = L"Enchantment,Improvement,Class,Type,Outfits";
+	constexpr auto                          kDefaultStoredItemSort = L"Name";
+
 	// The profile API reads an INI that starts with this mark (Notepad's "Unicode") as UTF-16 LE,
 	// any other in the ANSI code page.
 	constexpr std::string_view kUtf16Bom = "\xFF\xFE";
@@ -152,7 +160,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 32> kIniKeys{ {
+	constexpr std::array<IniKey, 34> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -231,6 +239,11 @@ namespace
 			L"Slot needs ShowSlotColumn=1; without it, and in an outfit's details, the lists sort by Name." },
 		{ kWindowSection, kItemSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
+		{ kWindowSection, kStoredItemColumnsKey, kDefaultStoredItemColumns,
+			L"The columns of Manage Stored Items, beside Name: Enchantment, Improvement, Class, Type, Slot, Outfits, Collections." },
+		{ kWindowSection, kStoredItemSortKey, kDefaultStoredItemSort,
+			L"How Manage Stored Items sorts its items: up to three of its columns, the one you clicked last first.\n"
+			L"A minus before a column (-Improvement) reverses its order." },
 		{ kTransferSection, kProtectFavoritesKey, L"1",
 			L"1 = your inventory list in an NPC's window leaves out your favorites. Quest items are always left out." },
 		{ kSituationsSection, kSituationsEnableKey, L"1",
@@ -400,6 +413,7 @@ namespace
 	// The sorts the window's lists open with (Settings::OutfitSort, ItemSort).
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
 	std::atomic<Settings::SortOrder> g_itemSort{ kDefaultItemSort };
+	std::atomic<Settings::ItemTableView> g_storedItemView;         // Settings::StoredItemView; Load sets it
 	std::atomic<bool>                g_sortsChanged{ false };  // since the last SaveSorts
 	std::atomic<bool>                g_storageExplained{ false };
 
@@ -901,6 +915,96 @@ namespace
 		logger::info("{} = {}{}", SKSE::stl::utf16_to_utf8(a_columnKey).value_or(""),
 			SKSE::stl::utf16_to_utf8(a_columns[static_cast<std::size_t>(order.column)]).value_or(""), order.descending ? ", descending" : "");
 		return order;
+	}
+
+	// The index in kStoredItemColumns of the column `a_name` names, ASCII case ignored; nullopt for
+	// one Livery does not know.
+	std::optional<int> StoredItemColumnOf(std::wstring_view a_name)
+	{
+		for (std::size_t column = 0; column < kStoredItemColumns.size(); ++column) {
+			const std::wstring_view known{ kStoredItemColumns[column] };
+			if (known.size() == a_name.size() && _wcsnicmp(known.data(), a_name.data(), known.size()) == 0) {
+				return static_cast<int>(column);
+			}
+		}
+		return std::nullopt;
+	}
+
+	// The comma-separated parts of an INI value, spaces around each trimmed, empty ones skipped.
+	std::vector<std::wstring_view> CommaParts(std::wstring_view a_text)
+	{
+		std::vector<std::wstring_view> parts;
+		while (!a_text.empty()) {
+			const auto end = a_text.find(L',');
+			auto       part = a_text.substr(0, end);
+			while (!part.empty() && part.front() == L' ') {
+				part.remove_prefix(1);
+			}
+			while (!part.empty() && part.back() == L' ') {
+				part.remove_suffix(1);
+			}
+			if (!part.empty()) {
+				parts.push_back(part);
+			}
+			a_text = end == std::wstring_view::npos ? std::wstring_view{} : a_text.substr(end + 1);
+		}
+		return parts;
+	}
+
+	// The view's columns and sort as the INI writes them: "Class,Type", "-Improvement,Name".
+	std::wstring StoredItemColumnsText(const Settings::ItemTableView& a_view)
+	{
+		std::wstring text;
+		for (std::size_t column = 1; column < kStoredItemColumns.size(); ++column) {
+			if ((a_view.columns & (1u << column)) != 0) {
+				text += (text.empty() ? L"" : L",") + std::wstring{ kStoredItemColumns[column] };
+			}
+		}
+		return text;
+	}
+
+	std::wstring StoredItemSortText(const Settings::ItemTableView& a_view)
+	{
+		std::wstring text;
+		for (const auto& key : std::span(a_view.sort).first((std::min)(a_view.sortKeys, a_view.sort.size()))) {
+			text += (text.empty() ? L"" : L",") + std::wstring{ key.descending ? L"-" : L"" } + kStoredItemColumns[static_cast<std::size_t>(key.column)];
+		}
+		return text;
+	}
+
+	// [Window] StoredItemColumns and StoredItemSort (Settings::StoredItemView). A column Livery does
+	// not know is skipped, Name among the columns too (it is always shown); a sort keeps its first
+	// three columns, each once, and sorts by Name with none. A missing key keeps the default.
+	Settings::ItemTableView LoadStoredItemView()
+	{
+		Settings::ItemTableView view;
+		wchar_t                 value[256]{};
+		::GetPrivateProfileStringW(kWindowSection, kStoredItemColumnsKey, kDefaultStoredItemColumns, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		for (const auto part : CommaParts(value)) {
+			if (const auto column = StoredItemColumnOf(part); column && *column > 0) {
+				view.columns |= 1u << *column;
+			}
+		}
+		::GetPrivateProfileStringW(kWindowSection, kStoredItemSortKey, kDefaultStoredItemSort, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		view.sortKeys = 0;
+		for (auto part : CommaParts(value)) {
+			const bool descending = part.front() == L'-';
+			if (descending) {
+				part.remove_prefix(1);
+			}
+			const auto column = StoredItemColumnOf(part);
+			const auto kept = std::span(view.sort).first(view.sortKeys);
+			if (column && view.sortKeys < view.sort.size() && std::ranges::none_of(kept, [&](const Settings::SortOrder& a_key) { return a_key.column == *column; })) {
+				view.sort[view.sortKeys++] = { *column, descending };
+			}
+		}
+		if (view.sortKeys == 0) {
+			view.sort[0] = {};
+			view.sortKeys = 1;
+		}
+		logger::info("StoredItemColumns = {}, StoredItemSort = {}", SKSE::stl::utf16_to_utf8(StoredItemColumnsText(view)).value_or(""),
+			SKSE::stl::utf16_to_utf8(StoredItemSortText(view)).value_or(""));
+		return view;
 	}
 
 	// The ids of a CollapsedCategories key, "3,0,7"; a part that is no id is skipped.
@@ -1792,6 +1896,7 @@ namespace Settings
 
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
+		g_storedItemView = LoadStoredItemView();
 		LoadCollapsedCategories();
 		::GetPrivateProfileStringW(kWindowSection, kStorageExplainedKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_storageExplained = std::wstring_view{ value } == L"1";
@@ -2027,6 +2132,24 @@ namespace Settings
 		}
 	}
 
+	ItemTableView StoredItemView()
+	{
+		return g_storedItemView.load();
+	}
+
+	void SetStoredItemView(const ItemTableView& a_view)
+	{
+		auto view = a_view;
+		view.columns &= (1u << kStoredItemColumns.size()) - 2u;  // Name is always shown
+		view.sortKeys = (std::min)(view.sortKeys, view.sort.size());
+		const auto known = [](const SortOrder& a_key) { return a_key.column >= 0 && static_cast<std::size_t>(a_key.column) < kStoredItemColumns.size(); };
+		if (view.sortKeys == 0 || !std::ranges::all_of(std::span(view.sort).first(view.sortKeys), known)) {
+			return;
+		}
+		g_storedItemView = view;
+		g_sortsChanged = true;
+	}
+
 	void SaveSorts()
 	{
 		if (!g_sortsChanged.exchange(false)) {
@@ -2034,11 +2157,16 @@ namespace Settings
 		}
 		const auto       outfit = g_outfitSort.load();
 		const auto       item = g_itemSort.load();
+		const auto       stored = g_storedItemView.load();
+		const auto       columns = StoredItemColumnsText(stored);
+		const auto       sort = StoredItemSortText(stored);
 		const std::array values{
 			IniValue{ kWindowSection, kOutfitSortKey, kOutfitSortColumns[static_cast<std::size_t>(outfit.column)] },
 			IniValue{ kWindowSection, kOutfitSortDescendingKey, outfit.descending ? L"1" : L"0" },
 			IniValue{ kWindowSection, kItemSortKey, kItemSortColumns[static_cast<std::size_t>(item.column)] },
 			IniValue{ kWindowSection, kItemSortDescendingKey, item.descending ? L"1" : L"0" },
+			IniValue{ kWindowSection, kStoredItemColumnsKey, columns },
+			IniValue{ kWindowSection, kStoredItemSortKey, sort },
 		};
 		if (!WriteIniValues(values)) {
 			g_sortsChanged = true;  // tried again at the next close

@@ -185,6 +185,12 @@ namespace Assignments
 	// Contract: game thread.
 	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
 
+	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
+	// this session has (not those it keeps for situations it lacks): what Manage Stored Items
+	// counts as an outfit using an item with a player enchantment.
+	// Contract: game thread.
+	std::vector<StorageRules::Designation> RowDesignations();
+
 	// New picks for random row `a_row` while they wear for it (its outfits gone from the library
 	// left out), for Refresh: when their base is from it a new pick among the bases, by the
 	// selection chances (OutfitRows::Pick), the one they wear included, never one with chance 0

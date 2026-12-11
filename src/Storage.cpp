@@ -922,6 +922,22 @@ namespace Storage
 		return std::ranges::any_of(g_loans, [&](const Loan& a_loan) { return a_loan.actor == a_actor && StorageRules::SameItem(a_loan.item, a_item); });
 	}
 
+	bool EndPlayerLoan(const Identity& a_item)
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return false;
+		}
+		const auto id = player->GetFormID();
+		const auto found = std::ranges::find_if(g_loans, [&](const Loan& a_loan) { return a_loan.actor == id && StorageRules::SameItem(a_loan.item, a_item); });
+		if (found == g_loans.end()) {
+			return false;
+		}
+		g_loans.erase(found);
+		LogMove("ended the loan of", a_item, *player);
+		return true;
+	}
+
 	bool WasTheirs(RE::FormID a_actor, const Identity& a_item)
 	{
 		return std::ranges::any_of(g_owned, [&](const OwnedEntry& a_entry) { return a_entry.actor == a_actor && StorageRules::SameItem(a_entry.owned.item, a_item); });

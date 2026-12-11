@@ -7,12 +7,16 @@
 // FILE MAP
 //   Requests            - a popup's ticked rows handed to Request::onTake / onStore in an SKSE
 //                         task; the window waits (Status::kSaving) for SetOutfits or SetError
+//   Item tables         - Manage Stored Items' and Store Items' lists: Search, Filter and Columns
+//                         over a sortable header (StorageBrowser), a tick row per item with its
+//                         columns, the marks after its name and its icon cells; a double-click
+//                         asks for that row alone
 //   Store Items         - inside Manage Stored Items: the items that may be stored, the player's
-//                         then the NPC's under a heading each, a tick row each; Store, greyed
-//                         with none ticked, closes it and asks for the move / Back
-//   Manage Stored Items - the stored items, a tick row each; Take, greyed with none ticked,
-//                         Store Items..., Back. It stays open over a request, greyed while it
-//                         waits, and shows what a request could not move.
+//                         then the NPC's under a heading each; Store, greyed with none ticked,
+//                         closes it and asks for the move / Back
+//   Manage Stored Items - the stored items and those on loan (an NPC's greyed); Take, greyed with
+//                         none ticked, Store Items..., Back. It stays open over a request, greyed
+//                         while it waits, and shows what a request could not move.
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
 //   A save's storing    - the note of the items a save stores
 //   Designated items    - the popup that holds an update while a saved item differs from a piece's
@@ -33,8 +37,11 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <span>
@@ -46,8 +53,10 @@ namespace CaptureWindow::Internal
 {
 	namespace
 	{
-		constexpr float kWidthInFonts = 24.0f;  // a storage popup's content width, in font sizes
-		constexpr float kRowsTall = 10.0f;      // a storage list's height in rows, whatever it holds
+		constexpr float kWidthInFonts = 24.0f;       // a storage popup's content width, in font sizes
+		constexpr float kRowsTall = 10.0f;           // a storage list's height in rows, whatever it holds
+		constexpr float kTableWidthInFonts = 44.0f;  // Manage Stored Items' and Store Items' width, in font sizes: room for their columns
+		constexpr float kTableRowsTall = 14.0f;      // their lists' height in rows
 
 		using MoveHandler = std::function<void(const std::vector<std::size_t>&)>;
 
@@ -87,18 +96,18 @@ namespace CaptureWindow::Internal
 
 		// --- Lists ------------------------------------------------------------
 
-		void SetPopupWidth()
+		void SetPopupWidth(float a_fonts = kWidthInFonts)
 		{
 			// Set before the popup begins: the list runs past the content into the window's
 			// padding in some skins, which a popup fitted to its content would grow by each frame.
-			const float width = ImGui::GetFontSize() * kWidthInFonts + ImGui::GetStyle().WindowPadding.x * 2.0f;
+			const float width = ImGui::GetFontSize() * a_fonts + ImGui::GetStyle().WindowPadding.x * 2.0f;
 			ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, FLT_MAX));
 		}
 
-		float StorageListHeight()
+		float StorageListHeight(float a_rows = kRowsTall)
 		{
 			const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
-			return FittedListHeight(rowHeight * kRowsTall, rowHeight);
+			return FittedListHeight(rowHeight * a_rows, rowHeight);
 		}
 
 		void DrawListHint(const char* a_hint)
@@ -124,49 +133,542 @@ namespace CaptureWindow::Internal
 			return toggled;
 		}
 
-		// --- Store Items --------------------------------------------------------
+		// --- Item tables ----------------------------------------------------------
 
-		void DrawStorableList(State& a_state)
+		using Column = StorageBrowser::Column;
+
+		// The columns shown, in their order: Name, then those the player chose
+		// (Settings::StoredItemView); Collections only while the window offers collections.
+		std::vector<Column> ShownColumns(const State& a_state)
+		{
+			const auto          chosen = Settings::StoredItemView().columns;
+			std::vector<Column> shown{ Column::kName };
+			for (std::size_t i = 1; i < StorageBrowser::kColumnCount; ++i) {
+				const auto column = static_cast<Column>(i);
+				if ((chosen & (1u << i)) != 0 && (column != Column::kCollections || a_state.request.offersChests)) {
+					shown.push_back(column);
+				}
+			}
+			return shown;
+		}
+
+		const char* ColumnLabel(Column a_column)
+		{
+			switch (a_column) {
+			case Column::kName:
+				return Strings::Get(Text::kColumnName);
+			case Column::kEnchantment:
+				return Strings::Get(Text::kColumnEnchantment);
+			case Column::kImprovement:
+				return Strings::Get(Text::kColumnImprovement);
+			case Column::kClass:
+				return Strings::Get(Text::kColumnClass);
+			case Column::kType:
+				return Strings::Get(Text::kColumnType);
+			case Column::kSlot:
+				return Strings::Get(Text::kColumnSlot);
+			case Column::kOutfits:
+				return Strings::Get(Text::kColumnOutfits);
+			case Column::kCollections:
+				return Strings::Get(Text::kPageChests);
+			}
+			return "";
+		}
+
+		// The mark an icon column's label and cells show; kNone for a column of text.
+		Theme::HeadingIcon ColumnIcon(Column a_column)
+		{
+			switch (a_column) {
+			case Column::kEnchantment:
+				return Theme::HeadingIcon::kLightning;
+			case Column::kImprovement:
+				return Theme::HeadingIcon::kHammer;
+			default:
+				return Theme::HeadingIcon::kNone;
+			}
+		}
+
+		// Each shown column's x from where the rows' text starts (TickRow's columnX): Name after the
+		// row icon, the others from the list's right end leftwards, each as wide as its label with
+		// the sort arrow or its widest cell, and the gap; Name takes what is left.
+		// Contract: outside BeginList, at the list's indent (Theme::ColumnsWidth).
+		std::vector<float> ColumnPositions(std::span<const Column> a_columns, std::span<const CaptureWindow::StorageItem> a_items)
+		{
+			constexpr float kArrowWidth = 8.0f;       // HeaderRow's sort arrow, pixels at 1080p
+			constexpr float kOutfitIcons = 4.0f;      // the icons the Outfits column holds before "+N"
+			constexpr float kCollectionFonts = 8.0f;  // the Collections column's width, in font sizes
+
+			const float arrow = ImGui::GetStyle().ItemInnerSpacing.x + kArrowWidth * Theme::Scale();
+			const auto  widest = [&a_items](auto a_text) {
+				float width = 0.0f;
+				for (const auto& item : a_items) {
+					width = (std::max)(width, ImGui::CalcTextSize(a_text(item).c_str()).x);
+				}
+				return width;
+			};
+			const auto widthOf = [&](Column a_column) {
+				const bool  icon = ColumnIcon(a_column) != Theme::HeadingIcon::kNone;
+				const float label = (icon ? ImGui::GetFontSize() : ImGui::CalcTextSize(ColumnLabel(a_column)).x) + arrow;
+				float       cells = 0.0f;
+				switch (a_column) {
+				case Column::kClass:
+					cells = widest([](const CaptureWindow::StorageItem& a_item) -> const std::string& { return a_item.className; });
+					break;
+				case Column::kType:
+					cells = widest([](const CaptureWindow::StorageItem& a_item) -> const std::string& { return a_item.piece.type; });
+					break;
+				case Column::kSlot:
+					cells = widest([](const CaptureWindow::StorageItem& a_item) -> const std::string& { return a_item.piece.slotText; });
+					break;
+				case Column::kOutfits:
+					cells = kOutfitIcons * Theme::RowCellIconStep();
+					break;
+				case Column::kCollections:
+					cells = kCollectionFonts * ImGui::GetFontSize();
+					break;
+				default:
+					break;
+				}
+				return (std::max)(label, cells) + Theme::ColumnGap();
+			};
+			std::vector<float> x(a_columns.size(), Theme::RowIconRoom());
+			float              right = Theme::ColumnsWidth();
+			for (std::size_t i = a_columns.size(); i-- > 1;) {
+				right -= widthOf(a_columns[i]);
+				x[i] = right;
+			}
+			return x;
+		}
+
+		// The outfits that use `a_item`, by index into Request::existingOutfits, in the Wardrobe's
+		// own order (`a_places`, StorageBrowser::WardrobePlaces).
+		std::vector<std::size_t> OutfitsOf(const State& a_state, const CaptureWindow::StorageItem& a_item, const std::vector<std::size_t>& a_places)
+		{
+			const auto&              outfits = a_state.request.existingOutfits;
+			std::vector<std::size_t> found;
+			for (std::size_t i = 0; i < outfits.size(); ++i) {
+				if (std::ranges::find(a_item.outfits, outfits[i].id) != a_item.outfits.end()) {
+					found.push_back(i);
+				}
+			}
+			std::ranges::sort(found, {}, [&a_places](std::size_t a_index) { return a_index < a_places.size() ? a_places[a_index] : a_index; });
+			return found;
+		}
+
+		// The Outfits cell: the outfits' icons, as many as the column holds, the last place given to
+		// "+N" when they do not all fit. Returns the tooltip, the outfits' names one per line, while
+		// the mouse is over them; "" otherwise.
+		// Contract: right after the item's TickRow.
+		std::string DrawOutfitsCell(const State& a_state, const std::vector<std::size_t>& a_outfits, float a_columnX, float a_width)
+		{
+			if (a_outfits.empty()) {
+				return {};
+			}
+			const auto&                 outfits = a_state.request.existingOutfits;
+			const float                 step = Theme::RowCellIconStep();
+			const auto                  room = static_cast<std::size_t>((std::max)(1.0f, std::floor((a_width - Theme::ColumnGap()) / step)));  // the icons that fit before the next column's gap
+			const auto                  shown = a_outfits.size() <= room ? a_outfits.size() : room - 1;
+			std::vector<Theme::RowIcon> icons;
+			for (std::size_t i = 0; i < shown; ++i) {
+				icons.push_back(RowIconOf(outfits[a_outfits[i]]));
+			}
+			const auto more = shown < a_outfits.size() ? Strings::Format(Text::kMoreIcons, a_outfits.size() - shown) : std::string{};
+			if (Theme::RowCellIcons(a_columnX, icons, more.empty() ? nullptr : more.c_str()) < 0) {
+				return {};
+			}
+			std::string names;
+			for (const auto index : a_outfits) {
+				names += (names.empty() ? "" : "\n") + outfits[index].name;
+			}
+			return names;
+		}
+
+		// The Collections cell: their names, in Request::chests' order.
+		std::string CollectionsText(const State& a_state, const CaptureWindow::StorageItem& a_item)
+		{
+			std::string names;
+			for (const auto& chest : a_state.request.chests) {
+				if (std::ranges::find(a_item.collections, chest.id) != a_item.collections.end()) {
+					names += (names.empty() ? "" : Strings::Get(Text::kListSeparator)) + chest.name;
+				}
+			}
+			return names;
+		}
+
+		// What a table's row asked for this frame.
+		struct RowInput
+		{
+			bool toggled = false;
+			bool doubleClicked = false;
+		};
+
+		// A row of a storage table: its tick and its cells; after its name a person on one on loan
+		// (StorageItem::holder) and a broken link on one no outfit uses (`Not used in any outfit.`);
+		// in its icon cells the enchantment's and the tempering's marks and the outfits' icons. Each
+		// mark and icon shows its tooltip; elsewhere the cell cut short. `a_rowEnd`: where the last
+		// column ends, as a column's x (Theme::ColumnsWidth, read outside the list).
+		RowInput DrawTableRow(const State& a_state, const CaptureWindow::StorageItem& a_item, bool& a_ticked, std::span<const Column> a_columns,
+			std::span<const float> a_columnX, float a_rowEnd, const std::vector<std::size_t>& a_places)
+		{
+			const auto&                                           piece = a_item.piece;
+			const std::string                                     collections = CollectionsText(a_state, a_item);
+			std::array<const char*, StorageBrowser::kColumnCount> cells{};
+			for (std::size_t i = 0; i < a_columns.size(); ++i) {
+				switch (a_columns[i]) {
+				case Column::kName:
+					cells[i] = piece.name.c_str();
+					break;
+				case Column::kClass:
+					cells[i] = a_item.className.c_str();
+					break;
+				case Column::kType:
+					cells[i] = piece.type.c_str();
+					break;
+				case Column::kSlot:
+					cells[i] = piece.slotText.c_str();
+					break;
+				case Column::kCollections:
+					cells[i] = collections.c_str();
+					break;
+				default:
+					cells[i] = "";  // an icon cell
+					break;
+				}
+			}
+			const std::string unused = Strings::Get(Text::kNotUsedInOutfit);
+			PieceMarks        marks;
+			const auto        add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
+				marks.marks[marks.count] = { a_icon, TextRgb() };
+				marks.texts[marks.count] = a_text;
+				++marks.count;
+			};
+			if (!a_item.holder.empty()) {
+				add(Theme::HeadingIcon::kPerson, &a_item.holder);
+			}
+			if (a_item.outfits.empty()) {
+				add(Theme::HeadingIcon::kUnlink, &unused);
+			}
+
+			RowInput input;
+			bool     on = a_ticked;
+			input.toggled = Theme::TickRow(std::span(cells).first(a_columns.size()), a_columnX, &on, { piece.icon, piece.iconColor }, marks.Shown());
+			if (input.toggled) {
+				a_ticked = on;
+			}
+			input.doubleClicked = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+
+			const std::string* tip = HoveredMarkText(marks);
+			std::string        outfitNames;
+			const auto         itemMarks = PieceMarksOf(piece);  // the enchantment's first, then the tempering's
+			for (std::size_t i = 0; i < a_columns.size(); ++i) {
+				switch (a_columns[i]) {
+				case Column::kEnchantment:
+					if (!piece.enchantment.empty() && Theme::RowCellMark(a_columnX[i], itemMarks.marks[0])) {
+						tip = &piece.enchantment;
+					}
+					break;
+				case Column::kImprovement:
+					if (!piece.temper.empty() && Theme::RowCellMark(a_columnX[i], itemMarks.marks[itemMarks.count - 1])) {
+						tip = &piece.temper;
+					}
+					break;
+				case Column::kOutfits:
+					{
+						const float width = (i + 1 < a_columns.size() ? a_columnX[i + 1] : a_rowEnd) - a_columnX[i];
+						outfitNames = DrawOutfitsCell(a_state, OutfitsOf(a_state, a_item, a_places), a_columnX[i], width);
+						if (!outfitNames.empty()) {
+							tip = &outfitNames;
+						}
+						break;
+					}
+				default:
+					break;
+				}
+			}
+			if (tip) {
+				Theme::Tooltip(tip->c_str());
+			} else {
+				ShowClippedTip();
+			}
+			return input;
+		}
+
+		// Refreshes both views, as the request or the sort changed (StorageForm::refresh), each with
+		// the sort the player chose last (Settings::StoredItemView).
+		void RefreshViews(State& a_state)
+		{
+			auto& form = a_state.storage;
+			if (!std::exchange(form.refresh, false)) {
+				return;
+			}
+			const auto                           view = Settings::StoredItemView();
+			std::vector<StorageBrowser::SortKey> keys;
+			for (std::size_t i = 0; i < view.sortKeys && i < view.sort.size(); ++i) {
+				keys.push_back({ .column = static_cast<Column>(view.sort[i].column), .descending = view.sort[i].descending });
+			}
+			for (auto* browser : { &form.storedView, &form.storableView }) {
+				StorageBrowser::SetSort(*browser, keys);
+			}
+			StorageBrowser::Refresh(form.storedView, a_state.request, a_state.request.storage.stored);
+			StorageBrowser::Refresh(form.storableView, a_state.request, a_state.request.storage.storable);
+		}
+
+		// The player's columns and `a_sort` as the view to keep (Settings::SetStoredItemView).
+		void KeepView(std::uint32_t a_columns, std::span<const StorageBrowser::SortKey> a_sort)
+		{
+			Settings::ItemTableView view{ .columns = a_columns, .sortKeys = (std::min)(a_sort.size(), std::size_t{ 3 }) };
+			for (std::size_t i = 0; i < view.sortKeys; ++i) {
+				view.sort[i] = { static_cast<int>(a_sort[i].column), a_sort[i].descending };
+			}
+			Settings::SetStoredItemView(view);
+		}
+
+		// A Filter row's label: the outfit's or the collection's name, or `No outfit`.
+		std::string FilterLabel(const State& a_state, const StorageBrowser::FilterOption& a_option)
+		{
+			using Kind = StorageBrowser::FilterOption::Kind;
+			const auto& request = a_state.request;
+			switch (a_option.kind) {
+			case Kind::kOutfit:
+				if (const auto found = std::ranges::find(request.existingOutfits, a_option.id, &CaptureWindow::ExistingOutfit::id); found != request.existingOutfits.end()) {
+					return found->name;
+				}
+				break;
+			case Kind::kNoOutfit:
+				return Strings::Get(Text::kNoOutfit);
+			case Kind::kCollection:
+				if (const auto found = std::ranges::find(request.chests, a_option.id, &CaptureWindow::ChestInfo::id); found != request.chests.end()) {
+					return found->name;
+				}
+				break;
+			}
+			return {};
+		}
+
+		// The ticked rows' labels joined, for the dropdown's closed frame.
+		std::string FilterPreview(const State& a_state, const StorageBrowser::State& a_view)
+		{
+			std::string preview;
+			for (std::size_t i = 0; i < a_view.options.size(); ++i) {
+				if (a_view.ticked[i] != 0) {
+					preview += (preview.empty() ? "" : Strings::Get(Text::kListSeparator)) + FilterLabel(a_state, a_view.options[i]);
+				}
+			}
+			return preview;
+		}
+
+		// The Filter dropdown's rows: Outfits, then Collections, each under a grey heading, a tick
+		// row each. Returns whether a tick changed.
+		bool DrawFilterRows(const State& a_state, StorageBrowser::State& a_view)
+		{
+			using Kind = StorageBrowser::FilterOption::Kind;
+			const auto& style = ImGui::GetStyle();
+			bool        changed = false;
+			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));  // rows carry their own gap
+			for (std::size_t i = 0; i < a_view.options.size(); ++i) {
+				const auto& option = a_view.options[i];
+				const bool  collection = option.kind == Kind::kCollection;
+				if (i == 0 || collection != (a_view.options[i - 1].kind == Kind::kCollection)) {
+					if (i > 0) {
+						ImGui::Dummy(ImVec2(0.0f, style.ItemInnerSpacing.y));
+					}
+					ImGui::SetCursorPosX(ImGui::GetCursorPosX() + style.FramePadding.x);
+					ImGui::TextDisabled("%s", collection ? Strings::Get(Text::kPageChests) : Strings::Get(Text::kColumnOutfits));
+				}
+				bool on = a_view.ticked[i] != 0;
+				ImGui::PushID(static_cast<int>(i));
+				if (DrawCategoryRow(FilterLabel(a_state, option).c_str(), on)) {
+					a_view.ticked[i] = on ? 1 : 0;
+					changed = true;
+				}
+				ImGui::PopID();
+			}
+			ImGui::PopStyleVar();
+			return changed;
+		}
+
+		// Over a storage table, in the small font, on one line: Search (Escape with text typed clears
+		// it, while no dropdown is open), Filter with its clear button, and Columns.
+		void DrawTableControls(State& a_state, StorageBrowser::State& a_view)
+		{
+			constexpr float kSearchShare = 0.4f;  // of the line's width; Filter takes as much less Columns' share
+			constexpr float kColumnsShare = 0.25f;
+
+			auto&      form = a_state.storage;
+			const bool escapeTaken = StorageBrowser::IsSearching(a_view) && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+			                         !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+			ImGui::PushID("controls");
+			Theme::PushSmallFont();
+			const float gap = ImGui::GetStyle().ItemSpacing.x;
+			const float width = ImGui::GetContentRegionAvail().x - gap * 2.0f;
+
+			// Search
+			const Theme::FieldStyle searchStyle{ .look = StorageBrowser::IsSearching(a_view) ? Theme::FieldLook::kHighlighted : Theme::FieldLook::kNormal,
+				.shape = Theme::FieldShape::kUnderlined,
+				.icon = Theme::FieldIcon::kSearch };
+			ImGui::SetNextItemWidth(width * kSearchShare);
+			ImGui::SetNextItemAllowOverlap();  // the clear button sits on its right end
+			bool changed = Theme::InputText("##search", a_view.search.data(), a_view.search.size(), ImGuiInputTextFlags_EscapeClearsAll, Strings::Get(Text::kSearchByName),
+				searchStyle);
+			bool clear = escapeTaken;
+			if (StorageBrowser::IsSearching(a_view)) {
+				const ImVec2 fieldMin = ImGui::GetItemRectMin();
+				const ImVec2 fieldMax = ImGui::GetItemRectMax();
+				const float  side = fieldMax.y - fieldMin.y;
+				ImGui::SetCursorScreenPos(ImVec2(fieldMax.x - side, fieldMin.y));
+				if (Theme::ClearButton("##clearSearch", side)) {
+					QueueMenuSound(kFocusSound);
+					clear = true;
+				}
+			}
+			if (clear) {
+				StorageBrowser::ClearSearch(a_view);
+				changed = true;
+			}
+
+			// Filter
+			ImGui::SameLine(0.0f, gap);
+			const bool              filtering = StorageBrowser::IsFiltering(a_view);
+			const Theme::FieldStyle filterStyle{ .look = filtering ? Theme::FieldLook::kHighlighted : Theme::FieldLook::kNormal,
+				.shape = Theme::FieldShape::kUnderlined,
+				.icon = Theme::FieldIcon::kFilter,
+				.previewIsHint = !filtering };
+			const float             side = Theme::FieldHeight(filterStyle);
+			ImGui::SetNextItemWidth((std::max)(0.0f, width * (1.0f - kSearchShare - kColumnsShare) - side - ImGui::GetStyle().ItemInnerSpacing.x));
+			const bool open = Theme::BeginCombo("##filter", ImGuiComboFlags_HeightLargest, filterStyle);
+			if (open) {
+				changed = DrawFilterRows(a_state, a_view) || changed;
+			}
+			Theme::EndCombo(open, filtering ? FilterPreview(a_state, a_view).c_str() : Strings::Get(Text::kFilterByOutfit), filterStyle);
+			ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+			ImGui::BeginDisabled(!filtering);
+			if (Theme::ClearButton("##clearFilter", side)) {
+				QueueMenuSound(kFocusSound);
+				StorageBrowser::ClearFilter(a_view);
+				changed = true;
+			}
+			ImGui::EndDisabled();
+
+			// Columns
+			ImGui::SameLine(0.0f, gap);
+			const Theme::FieldStyle columnsStyle{ .shape = Theme::FieldShape::kUnderlined, .previewIsHint = true };
+			ImGui::SetNextItemWidth(-FLT_MIN);
+			const bool columnsOpen = Theme::BeginCombo("##columns", ImGuiComboFlags_HeightLargest, columnsStyle);
+			if (columnsOpen) {
+				const auto view = Settings::StoredItemView();
+				auto       columns = view.columns;
+				ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+				for (std::size_t i = 1; i < StorageBrowser::kColumnCount; ++i) {
+					if (static_cast<Column>(i) == Column::kCollections && !a_state.request.offersChests) {
+						continue;
+					}
+					bool on = (columns & (1u << i)) != 0;
+					ImGui::PushID(static_cast<int>(i));
+					if (DrawCategoryRow(ColumnLabel(static_cast<Column>(i)), on)) {
+						columns = on ? columns | (1u << i) : columns & ~(1u << i);
+					}
+					ImGui::PopID();
+				}
+				ImGui::PopStyleVar();
+				if (columns != view.columns) {
+					KeepView(columns, a_view.sort);
+				}
+			}
+			Theme::EndCombo(columnsOpen, Strings::Get(Text::kStorageColumns), columnsStyle);
+			Theme::PopSmallFont();
+			ImGui::PopID();
+			if (changed) {
+				form.refresh = true;
+			}
+		}
+
+		// `{0} selected`, or `{0} selected ({1} hidden)` while the search or the filter hides some.
+		void DrawTickedCount(const StorageBrowser::State& a_view, const std::vector<bool>& a_ticks)
+		{
+			const auto ticked = StorageBrowser::CountTicked(a_view, a_ticks);
+			const auto text = ticked.hidden > 0 ? Strings::Format(Text::kStorageSelectedHidden, ticked.count, ticked.hidden) : Strings::Format(Text::kStorageSelected, ticked.count);
+			Theme::CountText(text.c_str());
+		}
+
+		// A storage table: the column labels (a click sorts, StorageBrowser::Click, for both lists),
+		// then the rows `a_view` shows, a tick each, an item that cannot be taken greyed;
+		// `a_owners` puts the player's and the NPC's under a heading each (Store Items). Returns the
+		// row double-clicked, an index into `a_items`; nullopt for none.
+		std::optional<std::size_t> DrawTable(State& a_state, StorageBrowser::State& a_view, std::span<const CaptureWindow::StorageItem> a_items, std::vector<bool>& a_ticks,
+			const char* a_id, const char* a_emptyHint, bool a_owners)
 		{
 			using Group = CaptureWindow::PieceGroup;
-			const auto& request = a_state.request;
-			const auto& items = request.storage.storable;
-			auto&       ticks = a_state.storage.storeTicks;
+			const auto                     columns = ShownColumns(a_state);
+			const auto                     columnX = ColumnPositions(columns, a_items);
+			const float                    rowEnd = Theme::ColumnsWidth();
+			std::vector<const char*>       labels;
+			std::vector<Theme::HeaderIcon> icons;
+			for (const auto column : columns) {
+				const auto icon = ColumnIcon(column);
+				labels.push_back(ColumnLabel(column));
+				icons.push_back({ .icon = icon, .tip = icon != Theme::HeadingIcon::kNone ? ColumnLabel(column) : nullptr });
+			}
+			const auto& first = a_view.sort.front();
+			const auto  sorted = std::ranges::find(columns, first.column);
+			const int   sortedIndex = sorted != columns.end() ? static_cast<int>(sorted - columns.begin()) : -1;
+			if (const int clicked = Theme::HeaderRow(labels, columnX, sortedIndex, first.descending, icons); clicked >= 0) {
+				QueueMenuSound(kFocusSound);
+				StorageBrowser::Click(a_view, columns[static_cast<std::size_t>(clicked)]);
+				KeepView(Settings::StoredItemView().columns, a_view.sort);
+				a_state.storage.refresh = true;
+			}
+
+			const auto                 places = StorageBrowser::WardrobePlaces(a_state.request);
+			std::optional<std::size_t> doubleClicked;
 			PushListRowSpacing();
-			if (Theme::BeginList("storable", StorageListHeight())) {
-				const float columnX[] = { Theme::RowIconRoom() };
-				for (std::size_t i = 0; i < items.size(); ++i) {
-					if (i == 0 || items[i].fromPlayer != items[i - 1].fromPlayer) {
+			if (Theme::BeginList(a_id, StorageListHeight(kTableRowsTall))) {
+				if (a_items.empty() && a_emptyHint) {
+					DrawListHint(a_emptyHint);
+				}
+				for (std::size_t shown = 0; shown < a_view.visible.size(); ++shown) {
+					const auto  i = a_view.visible[shown];
+					const auto& item = a_items[i];
+					if (a_owners && (shown == 0 || item.fromPlayer != a_items[a_view.visible[shown - 1]].fromPlayer)) {
 						// The NPC's by name: the Dress page's own heading names the actor in view.
-						const auto heading = items[i].fromPlayer ? a_state.headings[GroupIndex(Group::kPlayer)] :
-						                                           Strings::Format(Text::kGroupPlayerInventory, request.actorName);
-						Theme::ListHeading(heading.c_str(), GroupIcon(items[i].fromPlayer ? Group::kPlayer : Group::kCarried));
+						const auto heading = item.fromPlayer ? a_state.headings[GroupIndex(Group::kPlayer)] : Strings::Format(Text::kGroupPlayerInventory, a_state.request.actorName);
+						Theme::ListHeading(heading.c_str(), GroupIcon(item.fromPlayer ? Group::kPlayer : Group::kCarried));
 					}
 					ImGui::PushID(static_cast<int>(i));
-					bool on = ticks[i];
-					if (DrawItemRow(items[i], on, columnX)) {
-						ticks[i] = on;
+					ImGui::BeginDisabled(!item.takeable);
+					bool       ticked = a_ticks[i];
+					const auto input = DrawTableRow(a_state, item, ticked, columns, columnX, rowEnd, places);
+					ImGui::EndDisabled();
+					if (input.toggled) {
+						a_ticks[i] = ticked;
 						QueueMenuSound(kFocusSound);
+					}
+					if (input.doubleClicked) {
+						doubleClicked = i;
 					}
 					ImGui::PopID();
 				}
 			}
 			ImGui::PopStyleVar();
 			Theme::EndList();
+			return doubleClicked;
 		}
 
+		// --- Store Items --------------------------------------------------------
+
 		// Store Items, inside Manage Stored Items. Returns the rows to store, the frame Store is
-		// pressed; empty otherwise.
+		// pressed or a row is double-clicked (that row alone); empty otherwise.
 		// Contract: between Manage Stored Items' BeginModal and EndPopup, every frame.
 		std::vector<std::size_t> DrawStoreItemsPopup(State& a_state)
 		{
-			SetPopupWidth();
+			SetPopupWidth(kTableWidthInFonts);
 			if (!BeginModal(kStoreItemsPopup)) {
 				return {};
 			}
+			auto&       form = a_state.storage;
 			const auto& items = a_state.request.storage.storable;
-			auto&       ticks = a_state.storage.storeTicks;
+			auto&       ticks = form.storeTicks;
 			FitTicks(ticks, items.size());
+			RefreshViews(a_state);
 			Theme::PopupTitle(Strings::Get(Text::kStoreItems));
 			ImGui::PushTextWrapPos(0.0f);
 			if (items.empty()) {
@@ -177,72 +679,63 @@ namespace CaptureWindow::Internal
 				ImGui::TextUnformatted(Strings::Get(Text::kStoreItemsHelp));
 			}
 			ImGui::PopTextWrapPos();
-			const auto rows = TickedRows(ticks);
+			// Before anything is drawn: the Escape that closes a dropdown inside, or clears the
+			// search (DrawTableControls), is not Back's too.
+			const bool                 escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
+			                                    !StorageBrowser::IsSearching(form.storableView);
+			const auto                 rows = TickedRows(ticks);
+			std::optional<std::size_t> doubleClicked;
 			if (!items.empty()) {
-				Theme::CountText(Strings::Format(Text::kStorageSelected, rows.size()).c_str());
-				DrawStorableList(a_state);
+				DrawTableControls(a_state, form.storableView);
+				RefreshViews(a_state);
+				DrawTickedCount(form.storableView, ticks);
+				doubleClicked = DrawTable(a_state, form.storableView, items, ticks, "storable", nullptr, true);
 			}
 
 			const char* storeLabel = Strings::Get(Text::kStore);
 			BeginButtonRow({ storeLabel, Strings::Get(Text::kBack) });
 			const bool store = ReasonButton(storeLabel, ReasonIf(rows.empty(), kNeedPiece));
 			ImGui::SameLine();
-			const bool back = Theme::Button(Strings::Get(Text::kBack)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			const bool back = Theme::Button(Strings::Get(Text::kBack)) || escape;
 			EndButtonRow();
-			if (store || back) {
-				QueueMenuSound(store ? kOkSound : kCancelSound);
+			if (store || back || doubleClicked) {
+				QueueMenuSound(back ? kCancelSound : kOkSound);
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::EndPopup();
+			if (doubleClicked) {
+				return { *doubleClicked };
+			}
 			// The ticks as they were before this frame's clicks: Store is greyed without one.
 			return store ? rows : std::vector<std::size_t>{};
 		}
 
 		// --- Manage Stored Items ------------------------------------------------
 
-		void DrawStoredList(State& a_state)
-		{
-			const auto& items = a_state.request.storage.stored;
-			auto&       ticks = a_state.storage.takeTicks;
-			PushListRowSpacing();
-			if (Theme::BeginList("stored", StorageListHeight())) {
-				if (items.empty()) {
-					DrawListHint(Strings::Get(Text::kNoStoredItems));
-				}
-				const float columnX[] = { Theme::RowIconRoom() };
-				for (std::size_t i = 0; i < items.size(); ++i) {
-					ImGui::PushID(static_cast<int>(i));
-					bool on = ticks[i];
-					if (DrawItemRow(items[i], on, columnX)) {
-						ticks[i] = on;
-						QueueMenuSound(kFocusSound);
-					}
-					ImGui::PopID();
-				}
-			}
-			ImGui::PopStyleVar();
-			Theme::EndList();
-		}
-
 		void DrawStoredItemsPopup(State& a_state)
 		{
-			SetPopupWidth();
+			SetPopupWidth(kTableWidthInFonts);
 			if (!BeginModal(kStoredItemsPopup)) {
 				return;
 			}
-			// Before anything is drawn: the Escape that closes Store Items inside is not Back's
-			// too, and that popup is gone once it is drawn. Not while a request is waited for.
-			const bool  escape = a_state.status == Status::kEditing && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
-			                     !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-			const auto& request = a_state.request;
 			auto&       form = a_state.storage;
+			const auto& request = a_state.request;
 			FitTicks(form.takeTicks, request.storage.stored.size());
+			RefreshViews(a_state);
+
+			// Before anything is drawn: the Escape that closes Store Items or a dropdown inside is not
+			// Back's too, and that popup is gone once it is drawn; nor is one that clears the search
+			// (DrawTableControls). Not while a request is waited for.
+			const bool escape = a_state.status == Status::kEditing && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+			                    !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !StorageBrowser::IsSearching(form.storedView);
 
 			Theme::PopupTitle(Strings::Get(Text::kStoredItems));
 			ImGui::BeginDisabled(a_state.status != Status::kEditing);
+			DrawTableControls(a_state, form.storedView);
+			RefreshViews(a_state);
 			const auto rows = TickedRows(form.takeTicks);
-			Theme::CountText(Strings::Format(Text::kStorageSelected, rows.size()).c_str());
-			DrawStoredList(a_state);
+			DrawTickedCount(form.storedView, form.takeTicks);
+			const auto doubleClicked = DrawTable(a_state, form.storedView, request.storage.stored, form.takeTicks, "stored", Strings::Get(Text::kNoStoredItems), false);
 			if (!a_state.error.empty()) {
 				DrawError(a_state.error);
 			}
@@ -266,6 +759,9 @@ namespace CaptureWindow::Internal
 			if (take) {
 				QueueMenuSound(kOkSound);
 				RequestMove(a_state, request.onTake, rows);
+			} else if (doubleClicked) {
+				QueueMenuSound(kOkSound);
+				RequestMove(a_state, request.onTake, { *doubleClicked });  // that row alone, the ticks as they are
 			} else if (store) {
 				QueueMenuSound(kOkSound);
 				form.storeTicks.assign(request.storage.storable.size(), false);

@@ -36,6 +36,9 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   history survives a restart.
 - What is given when the real item would come from the player, or no copy may be given.
 - Group by Outfit in Manage Stored Items (plain sorts first).
+- From the user's spec 2026-12-08 §5.2, not in stage 4: the same column choice on the Dress page,
+  the settings page's `Show Slot` removed with it; a Favorite column (a stored item is never a
+  favorite). Manage Stored Items: Select All and Deselect All (wording not settled).
 - Variation's name rules beyond the settled part (other languages, EditorIDs, the base-form
   search).
 - A per-character Wardrobe together with this (the real items stay per save either way).
@@ -59,7 +62,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   the player's next dressing and the item is the NPC's own.
 - An NPC's own player-enchanted item that a dressing takes off for a plain one is not put back on
   at their release (it counts as replaced by a copy of its armor).
-- Manage Stored Items and its count show no item on loan until stage 4.
 - With `Player equipment` at Actual items only, a stored player-enchanted item an outfit
   designates does not count as carried (the window reads no designation). To look at again once
   the stages are built; fix it in a stage that already reads designations.
@@ -133,7 +135,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Window ideas, with stage 3 where they fit
 
-- Manage Stored Items: Select All and Deselect All (wording not settled).
 - Without copies for the player: Apply to... greyed while nothing could go
   on, and the Situations page's green and yellow carried mark on the Wardrobe page too.
 - The count line `... selected, N not loaded`: a warning icon before it, in the text's colour,
@@ -150,3 +151,10 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - The word before a gift reads the follower flag at Open, and a spouse who is not following is
   asked as any other NPC. A save's note counts the Save page's ticks under Player's Inventory,
   not the Dress page's ticks the save puts on with them.
+
+## Stage 4A limits
+
+- A ticked row takes one item, as Store stores one; several items alike need a Take each (the
+  user's choice, to judge in play).
+- A move unticks every row of both lists (they are read again), after a double-click too.
+- The Outfits column counts anyone's row designation and does not say whose.
