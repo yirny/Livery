@@ -174,6 +174,7 @@
 // The outfit lists (their search, header and counts), an outfit's details and the Load page.
 #define LIVERY_STRINGS_OUTFITS(X)                                                 \
 	X(kSearchOutfits, "Search by outfit name")                                    \
+	X(kSearchFound, "{0} found")                                                  \
 	X(kSortByIcon, "Sort by icon")                                                \
 	X(kSortByCustomOrder, "Sort by custom order.\nDrag outfits to reorder them.") \
 	X(kNoOutfitMatches, "No outfit matches.")                                     \
@@ -194,6 +195,8 @@
 // ApplyFor), {2} the situation; "Create" and "Edits" forms save the outfit or the changes first.
 #define LIVERY_STRINGS_WARDROBE(X)                                                                                                                                                              \
 	X(kSelectOutfitToEdit, "Select an outfit to edit")                                                                                                                                          \
+	X(kOutfitOptions, "Options")                                                                                                                                                                \
+	X(kOutfitItems, "Items")                                                                                                                                                                    \
 	X(kItemsSelectedUnloaded, "{0} of {1} items selected, {2} not loaded")                                                                                                                      \
 	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
 	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \

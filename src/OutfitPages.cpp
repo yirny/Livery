@@ -7,7 +7,8 @@
 // FILE MAP
 //   Outfit browser - Search (and Filter, hidden by kShowFilter), above an outfit page's
 //                  list in its column, in the small font (OutfitBrowser.cpp narrows and
-//                  orders it); each page has its own; Escape first clears the search
+//                  orders it), how many outfits match under it; each page has its own; Escape
+//                  first clears the search
 //   Outfit list drops - an outfit or a category's heading dragged within an outfit list
 //                  (docs/outfit-categories.md §5): where it goes, the insert line or the lit
 //                  category, the scroll at the list's edges, the write (onOutfitPlace,
@@ -168,7 +169,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// Search over Filter (while kShowFilter), in the small font, with no labels, at the top
-	// of the outfit list's column; refreshes the list only when one of them changed.
+	// of the outfit list's column, then how many outfits they leave (DrawSearchFound); refreshes
+	// the list only when one of them changed.
 	BrowserControls DrawBrowserControls(const State& a_state, OutfitBrowser::State& a_browser, bool a_underLabel)
 	{
 		constexpr float kGapBelowRow = 4.0f;  // pixels at 1080p, under the row on top of the item spacing
@@ -185,11 +187,29 @@ namespace CaptureWindow::Internal
 		}
 		Theme::PopSmallFont();
 		ImGui::PopID();
-		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kGapBelowRow * Theme::Scale());
 		if (input.changed) {
 			OutfitBrowser::Refresh(a_browser, a_state.request);
 		}
+		DrawSearchFound(OutfitBrowser::IsSearching(a_browser) || OutfitBrowser::IsFiltering(a_browser), a_browser.visible.size());
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kGapBelowRow * Theme::Scale());
 		return { input.escapeTaken };
+	}
+
+	void DrawSearchFound(bool a_searching, std::size_t a_found)
+	{
+		Theme::PushSmallFont();
+		const auto text = Strings::Format(Text::kSearchFound, a_found);
+		if (!a_searching) {
+			ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
+		} else if (a_found == 0) {
+			ImGui::TextDisabled("%s", text.c_str());
+		} else {
+			// The search field's rule while text is typed (Theme::FieldLook::kHighlighted).
+			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_CheckMark));
+			ImGui::TextUnformatted(text.c_str());
+			ImGui::PopStyleColor();
+		}
+		Theme::PopSmallFont();
 	}
 
 	// --- Outfit list drops (docs/outfit-categories.md §5) ----------------------
@@ -1726,8 +1746,8 @@ namespace CaptureWindow::Internal
 	};
 
 	// Right column: the selected outfit's icon and name as edited, its Category field
-	// (DrawCategoryField), then its pieces as
-	// edited over a count line ending in Edit, ticked as Apply would dress the actor in them
+	// (DrawCategoryField), its Layer ticks under the Options label, then under the Items label
+	// its pieces as edited over a count line ending in Edit, ticked as Apply would dress the actor in them
 	// (a tick puts the preview right), then Save centred, which needs Request::onManageUpdate
 	// (SaveReason), Duplicate at its line's left end and Remove at its right end, links as
 	// Restore is, which need their Request handler (onManageDuplicate, onManageRemove). With no
@@ -1747,6 +1767,7 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
 		// it is ticked, so its tooltip follows.
+		Theme::LabelText(Strings::Get(Text::kOutfitOptions));
 		float layerLabelX = 0.0f;
 		if (DrawLayerTick(form.layer, layerLabelX)) {
 			a_state.manageApplyTip = ApplyTooltip(a_state);
@@ -1755,6 +1776,8 @@ namespace CaptureWindow::Internal
 		if (DrawKeepBeneathTick(form.keepBeneath, form.layer, layerLabelX)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
+		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Get(Text::kOutfitItems));
 		Theme::AfterFieldGap();
 		// Under the list, its count line and Save's button row.
 		Theme::PushSmallFont();

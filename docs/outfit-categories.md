@@ -73,8 +73,9 @@ sort moves a category. A new category goes first.
   (docs/outfit-management-ui.md §1), within the category.
 - Custom: the outfits in the order the user dragged them into (§1). A new outfit goes last in
   its category (None); a Duplicate's copy goes right after its source, in its category.
-- The grip column's label, a grip mark over the rows' grips, is Custom's column label: a
-  click sorts by Custom, and the mark is lit while it does. It has no descending order. Icon
+- The grip column's label, a rounded square with a grip's dots cut out, over the rows' grips,
+  is Custom's column label: a click sorts by Custom, and the mark is lit while it does. It has
+  no descending order. Icon
   and Name keep their labels and arrows.
 - Custom is remembered and shared by the lists as the other sorts are.
 - Sorting by Icon or Name never changes the custom order.
