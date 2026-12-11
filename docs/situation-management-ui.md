@@ -244,16 +244,16 @@ outfit for Town any more`.
   only. A row that wears nothing shows nothing under its heading, and so does a Default
   holding its `pieces` alone, its name shown as one that wears something; an id the library
   no longer has (another save's) shows nothing (§1).
-- While the player dresses from their inventory only (`Request::carriedOnly`), an outfit row
+- While the player gets no copies (`Request::carriedOnly`), an outfit row
   here, in the outfit list or as the name row of its details carries a dot nearest
   the name (`OutfitMarks::dot`, 7px across in a 21px square that takes the mouse too) for how
   many of its items the player has, those `PieceGroup::kNotCarried` missing: here only those
   the row puts on (the items it leaves off out), elsewhere all; none to put on, no dot. All: the
   palette's `Good` colour, tooltip `All items in this outfit are in your inventory.`. Some:
-  `Caution`, tooltip `Some items in this outfit aren't in your inventory.` and `With "Dress
-  yourself from inventory only" on, they won't be equipped.`. None: no dot; tooltip
-  `None of this outfit's items are in your inventory.` and `With "Dress yourself from
-  inventory only" on, nothing will be equipped.`, and the whole row faded as an item
+  `Caution`, tooltip `kOutfitNotCarriedHint` (`You don't have some items in this outfit, so
+  they won't be equipped.` and a line on Player equipment). None: no dot; tooltip
+  `kOutfitNoneCarriedHint` (`You don't have any items in this outfit, so nothing will be
+  equipped.` and the same line), and the whole row faded as an item
   list's rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown
   anywhere on the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and
   drags as any other. Each tooltip's sentences a line each.
