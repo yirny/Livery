@@ -48,7 +48,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - An NPC's own player-enchanted item that a dressing takes off for a plain one is not put back on
   at their release (it counts as replaced by a copy of its armor).
 - Manage Stored Items and its count show no item on loan until stage 4.
-- With the player dressed from their inventory only, a stored player-enchanted item an outfit
+- With `Player equipment` at Actual items only, a stored player-enchanted item an outfit
   designates does not count as carried (the window reads no designation). To look at again once
   the stages are built; fix it in a stage that already reads designations.
 
@@ -80,15 +80,30 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
   `Added Apply Now to the Update Existing Outfit tab.`
 
+## Player equipment limits
+
+- The popup that explains the storage once, after the first save that stored something (the
+  design review's `Your Wardrobe now stores actual items`), comes with Log + Retrieve, which its
+  text points to; until then only the save's note and HUD message tell.
+- Inventory only keeps the player's items out of a save by armor: an NPC's own item of an armor
+  the save hands them from the player is not stored either.
+- Without copies for the player, a stored item they may borrow counts as carried and can be
+  unticked on the Dress page, but `WithNotCarried` ticks it again while it is not in their
+  inventory, so the untick leaves nothing off (from stage 2; seen in code, not in game).
+- Changelog lines for 1.4.0, drafts for the wording pass: `Removed "Transfer items to NPCs":
+  items you select from your inventory now always move to the NPC.`; `"Dress yourself from
+  inventory only" is now "Player equipment": Items and copies, Actual items only (default) or
+  Inventory only. Your earlier choice carries over.`; and, high on the list, that an item you
+  enchanted yourself is worn with an outfit only when that outfit was saved with it.
+
 ## Window ideas, with stage 3 where they fit
 
 - Manage Stored Items: Select All and Deselect All (wording not settled).
 - The Dress page: one row per item of an armor that differs in tempering or player enchantment.
   A tick on such a row names that item, which for an outfit's piece is a designation, so it
   comes with stage 3's designating (Save, Update); the Dress page's adjustment (co-save `ADJS`)
-  would then need the item's values, not the armor's. Only with the key on: with it off Dressing
-  picks the copy whatever the tick. It replaces the rows' marks of the worn copy.
-- With the player dressed from their inventory only: Apply to... greyed while nothing could go
+  would then need the item's values, not the armor's. It replaces the rows' marks of the worn copy.
+- Without copies for the player: Apply to... greyed while nothing could go
   on, and the Situations page's green and yellow carried mark on the Wardrobe page too.
 - The count line `... selected, N not loaded`: a warning icon before it, in the text's colour,
   when an outfit holds items not loaded.

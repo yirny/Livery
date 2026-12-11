@@ -11,11 +11,10 @@
 //                         then the NPC's under a heading each, a tick row each; Store, greyed
 //                         with none ticked, closes it and asks for the move / Back
 //   Manage Stored Items - the stored items, a tick row each; Take, greyed with none ticked,
-//                         Store Items... (setting on), Back. It stays open over a request, greyed while it
+//                         Store Items..., Back. It stays open over a request, greyed while it
 //                         waits, and shows what a request could not move.
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
-//   A save's storing    - the note of the items a save stores, and the Store actual items? popup
-//                         that holds a save until the setting is chosen (Yes / No / Back)
+//   A save's storing    - the note of the items a save stores
 //   Designated items    - the popup that holds an update while a saved item differs from a piece's
 //                         designated one: Original or Current per piece, then Update / Back
 //
@@ -23,7 +22,6 @@
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
-#include "Settings.h"
 
 #include "sarrai/Theme.h"
 
@@ -261,25 +259,18 @@ namespace CaptureWindow::Internal
 				DrawError(a_state.error);
 			}
 
-			// Store Items only while the setting is on (Request::onStore); Take whatever it says.
 			const char* takeLabel = Strings::Get(Text::kTake);
 			const char* storeLabel = Strings::Get(Text::kStoreItemsLink);
 			const char* backLabel = Strings::Get(Text::kBack);
-			const bool  offersStore = static_cast<bool>(request.onStore);
-			if (offersStore) {
-				BeginButtonRow({ takeLabel, storeLabel, backLabel });
-			} else {
-				BeginButtonRow({ takeLabel, backLabel });
-			}
+			BeginButtonRow({ takeLabel, storeLabel, backLabel });
 			ImGui::BeginDisabled(!request.onTake);
 			const bool take = ReasonButton(takeLabel, ReasonIf(rows.empty(), kNeedPiece), Strings::Get(Text::kTakeTip));
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			bool store = false;
-			if (offersStore) {
-				store = Theme::Button(storeLabel);
-				ImGui::SameLine();
-			}
+			ImGui::BeginDisabled(!request.onStore);
+			const bool store = Theme::Button(storeLabel);
+			ImGui::EndDisabled();
+			ImGui::SameLine();
 			const bool back = Theme::Button(backLabel) || escape;
 			EndButtonRow();
 			ImGui::EndDisabled();
@@ -315,9 +306,8 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(!request.onStorageList);
 		const bool clicked = Theme::LeftLineLink(Strings::Format(Text::kManageStoredItems, request.storage.stored.size()).c_str());
 		ImGui::EndDisabled();
-		// With the setting off the link is there only for the items still stored (Request::onStore).
 		if (ImGui::IsItemHovered()) {
-			Theme::Tooltip(Strings::Get(request.onStore ? Text::kManageStoredItemsTip : Text::kManageStoredItemsOffTip));
+			Theme::Tooltip(Strings::Get(Text::kManageStoredItemsTip));
 		}
 		return clicked;
 	}
@@ -362,7 +352,7 @@ namespace CaptureWindow::Internal
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces)
 	{
 		const auto count = StoredCount(a_state, a_pieces);
-		if (!a_state.request.storesItems || count == 0) {
+		if (count == 0) {
 			return;
 		}
 		ImGui::TextUnformatted(Strings::Format(Text::kItemsWillBeStored, count).c_str());
@@ -370,51 +360,6 @@ namespace CaptureWindow::Internal
 		if (FocusStandIn("##storeNote") || hovered) {
 			Theme::Tooltip(Strings::Get(Text::kItemsWillBeStoredTip));
 		}
-	}
-
-	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, HeldSave a_then)
-	{
-		if (!a_state.request.asksToStore || StoredCount(a_state, a_pieces) == 0) {
-			return false;
-		}
-		a_state.heldSave = a_then;
-		ImGui::OpenPopup(kStoreAskPopup);
-		return true;
-	}
-
-	std::optional<HeldSave> DrawStoreAskPopup(State& a_state)
-	{
-		if (!BeginModal(kStoreAskPopup)) {
-			return std::nullopt;
-		}
-		Theme::PopupTitle(Strings::Get(Text::kStoreActualItemsTitle));
-		ImGui::TextUnformatted(Strings::Get(Text::kStoreActualItemsBody));
-		const char* yesLabel = Strings::Get(Text::kYes);
-		const char* noLabel = Strings::Get(Text::kNo);
-		const char* backLabel = Strings::Get(Text::kBack);
-		BeginButtonRow({ yesLabel, noLabel, backLabel });
-		const bool yes = Theme::Button(yesLabel);
-		ImGui::SameLine();
-		const bool no = Theme::Button(noLabel);
-		ImGui::SameLine();
-		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-		EndButtonRow();
-		std::optional<HeldSave> then;
-		if (yes || no) {
-			QueueMenuSound(kOkSound);
-			Settings::SetStoreActualItems(yes, "window");
-			a_state.request.storesItems = yes;
-			a_state.request.asksToStore = false;
-			then = std::exchange(a_state.heldSave, std::nullopt);
-			ImGui::CloseCurrentPopup();
-		} else if (back) {
-			QueueMenuSound(kCancelSound);
-			a_state.heldSave.reset();
-			a_state.removeMissing = false;
-			ImGui::CloseCurrentPopup();
-		}
-		ImGui::EndPopup();
-		return then;
 	}
 
 	// --- Designated items -----------------------------------------------------
@@ -505,7 +450,7 @@ namespace CaptureWindow::Internal
 
 	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then)
 	{
-		if (!a_state.request.storesItems || a_state.redesignate || a_outfit < 0) {
+		if (a_state.redesignate || a_outfit < 0) {
 			return false;
 		}
 		auto rows = DesignationConflicts(a_state, a_outfit, a_pieces);

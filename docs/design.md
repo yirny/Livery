@@ -24,9 +24,8 @@ groups `src/GroupStore.cpp` and `src/GroupMembers.cpp` (docs/npc-groups.md).
 An outfit is a list of armor base forms. Dressing an actor in it:
 
 1. For each piece, pick an instance already in the actor's inventory, in this order:
-   enchanted copy, highest-tempered copy, worn copy, plain copy (with `[General]
-   StoreActualItems=1`, a library outfit's pieces follow docs/wardrobe-storage.md §8
-   instead). Player enchantments
+   enchanted copy, highest-tempered copy, worn copy, plain copy (a library outfit's pieces
+   follow docs/wardrobe-storage.md §8 instead). Player enchantments
    (`ExtraEnchantment`) and tempering (`ExtraHealth`) live on the instance, so the
    player's own gear keeps them. Equal ranks keep the worn copy, so a swap happens once
    and then settles. A swap takes the worn copy off before the better one goes on, and
@@ -107,8 +106,8 @@ empties their hands, on any row (§7 Switching). The HUD and the summary line na
 the names' colour with no icon.
 
 Pieces from the player's inventory (the window's `Player's Inventory`) move to an NPC
-as the Dress page's ticks go on, before the dressing, when `[Transfer] MoveFromPlayer` is on
-(`Dressing::MoveFromPlayer`): `TESObjectREFR::RemoveItem(armor, 1, kStoreInContainer,
+as the Dress page's ticks go on, before the dressing (`Dressing::MoveFromPlayer`; an NPC whose
+3D is not loaded and a group get copies instead): `TESObjectREFR::RemoveItem(armor, 1, kStoreInContainer,
 extraList, npc)`, the container menu's path, so the instance keeps its extra data. The copy
 given is an unworn one ranked as step 1 ranks them, the worn one only with
 `ShowPlayerWornPieces` on and no other. The NPC's inventory is read again after the moves;
@@ -327,8 +326,8 @@ says so), so a lock would be needed anyway.
 
 Same dressing path, three differences: no lock (a locked piece cannot be taken off in
 the inventory menu, verified); adding pieces the player lacks is OFF by default,
-switchable in the settings (`[Player] AddMissingPieces`) with a warning that it creates
-items; nothing is put back on the player when they load. Situation outfits (§7) switch
+switchable in the settings (`[Player] Equipment=ItemsAndCopies`, docs/wardrobe-storage.md §6.1)
+with a warning that it creates items; nothing is put back on the player when they load. Situation outfits (§7) switch
 on the player as on an NPC, unlocked like the default, and not in beast form. Restore and
 Release everyone leave the player in what they wear, less the copies Livery added: their
 own pieces Livery took off are not put back on, since what they wore before Livery is no
@@ -409,7 +408,7 @@ container or pickpocket menu of an NPC whose base has no `defaultOutfit`, or on 
 the filter found no call site (§3); through other mods' inventory access (follower frameworks,
 Papyrus `RemoveAllItems`), which the menu filter does not see; or from an actor out of reach at
 release everything, whose copies are ordinary items once Livery is removed. Copies on the player exist only with
-`[Player] AddMissingPieces` on: unlocked ordinary items, and Release takes back only those still
+`[Player] Equipment=ItemsAndCopies`: unlocked ordinary items, and Release takes back only those still
 carried. The capture menu swallows every input event and disables the pause menu, so no save is
 made while a preview is on, and no preview copy reaches a save; only the testing aid `[Debug]
 AllowConsole` (docs/DEVELOPMENT.md) lets the console open over the window, and a save typed
@@ -422,7 +421,7 @@ mapping and a long held time, or the game keeps it held (movement locked, Shift 
 menu closes, even while the window's menu is open (the Fader Menu after a save loaded; another
 mod's HUD menu closing as the window opened); sarrai-common's overlay shows it again.
 
-A dressing's HUD message names the pieces not carried (the player without `AddMissingPieces`)
+A dressing's HUD message names the pieces not carried (the player without copies)
 and those the engine refused to put on (`WithDressingNotes` in `src/Assignments.cpp`).
 
 ### Live Preview camera
@@ -834,7 +833,7 @@ the library write, with one forced redress. The Wardrobe page's Save changes no 
 what the actor wears now: while they wear another outfit for a situation, its popup gives
 the outfit that row (Yes, `OutfitRows::Give`, worn now) or the Default (Apply as Default,
 the situation's outfit staying on); else the outfit goes to the situation they wear it
-for, or the Default. While the player dresses from their inventory only
+for, or the Default. While the player gets no copies
 (`Request::carriedOnly`), that Apply first lists the ticked items they do not carry, before
 its popup and any library write: OK goes on, greyed when they carry none of the ticked items;
 Back changes nothing.
@@ -1119,7 +1118,7 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
   `SKSE::Translation::Translate`) when the window lists the pieces; a key with no
   translation is ignored and the earlier text stays, so a raw `$` key never shows.
 - Keywords are tested by editor ID when the window lists the pieces, so those KID adds count.
-- While the player dresses from their inventory only (`Request::carriedOnly`), every piece
+- While the player gets no copies (`Request::carriedOnly`), every piece
   list draws the rows of `PieceGroup::kNotCarried` at half opacity, with the reason on hover.
   Their ticks and what they do stay as they are.
 - The tick rows (the Dress page's and the Wardrobe page's) draw marks after a piece's name

@@ -117,7 +117,7 @@ as a link at the row's right end, as the Wardrobe page's:
   form after an outfit's Load. Loading an outfit still replaces every tick with its items
   and lists them alone. Ticking a chest item unticks the ticked items on its body slots, as any
   tick does, and the ticks dress the actor in it as in any ticked items (an NPC gets a copy of
-  an item they do not carry; the player gets one only with `AddMissingPieces`).
+  an item they do not carry; the player gets one only with `[Player] Equipment=ItemsAndCopies`).
 - On the Edit page, `Load` of a chest lists its items unticked beside the page's ticks, under
   the heading naming the outfits and chests they came from, with the chest icon when a chest
   brought an item to it last.

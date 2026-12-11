@@ -73,8 +73,6 @@ namespace CaptureWindow::Internal
 	// Manage Stored Items, and Store Items inside it (StoragePages.cpp, docs/wardrobe-storage.md).
 	constexpr const char* kStoredItemsPopup = "Stored items";
 	constexpr const char* kStoreItemsPopup = "Store items";
-	// Before the first save that would store (DrawStoreAskPopup).
-	constexpr const char* kStoreAskPopup = "Store actual items?";
 	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
 	constexpr const char* kDesignationPopup = "Designated items";
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
@@ -487,7 +485,7 @@ namespace CaptureWindow::Internal
 		std::optional<Page>                        pageAfterSwitch;
 	};
 
-	// A save a popup holds until it is answered (AsksToStore, AsksDesignations): the Dress page's
+	// A save a popup holds until it is answered (AsksDesignations): the Dress page's
 	// Update, or the Save page's save with the row Create and Apply gives it.
 	struct HeldSave
 	{
@@ -559,7 +557,7 @@ namespace CaptureWindow::Internal
 		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
 		bool                    removeMissing = false;
 		MissingThen             missingThen = MissingThen::kSave;
-		std::optional<HeldSave> heldSave;  // the save the Store actual items? or Designated items popup holds
+		std::optional<HeldSave> heldSave;  // the save the Designated items popup holds
 		// The Designated items popup's rows, and its answer (SaveRequest::redesignate), which the save
 		// it goes on to takes and clears; nullopt while it was not asked.
 		std::vector<DesignationRow>               designationRows;
@@ -934,26 +932,15 @@ namespace CaptureWindow::Internal
 	// Whether the save changes the storage (SaveRequest::keepsItems).
 	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces);
 
-	// `{0} items will be stored in the Wardrobe.` with its tooltip, while Request::storesItems and
-	// a piece of them stores (Piece::storage); nothing otherwise.
+	// `{0} items will be stored in the Wardrobe.` with its tooltip, while a piece of them stores
+	// (Piece::storage); nothing otherwise.
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces);
 
-	// Whether the save waits for the Store actual items? popup: Request::asksToStore and a piece
-	// of them stores. Opens it then, holding `a_then` (State::heldSave).
-	// Contract: in the page's ID scope, as DrawStoreAskPopup.
-	bool AsksToStore(State& a_state, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
-
-	// The popup: Yes and No set the setting (Settings::SetStoreActualItems) and
-	// Request::storesItems, and return the save it held, to hand over now; Back and Escape drop it
-	// (and the Missing items popup's answer) and return nullopt.
-	// Contract: drawn each frame by the Save page and the Dress page.
-	std::optional<HeldSave> DrawStoreAskPopup(State& a_state);
-
 	// Whether an update of outfit `a_outfit` (index into request.existingOutfits, -1 for none) waits
-	// for the Designated items popup: Request::storesItems, no answer yet (State::redesignate), and
-	// a piece of `a_pieces` whose item (Piece::storage) is not the outfit's designated one for its
-	// armor (docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then`.
-	// Contract: after AsksToStore, in the page's ID scope, as DrawDesignationPopup.
+	// for the Designated items popup: no answer yet (State::redesignate), and a piece of
+	// `a_pieces` whose item (Piece::storage) is not the outfit's designated one for its armor
+	// (docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then` (State::heldSave).
+	// Contract: in the page's ID scope, as DrawDesignationPopup.
 	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
 
 	// The popup: Update sets State::redesignate to the armor of the rows the user chose Current on

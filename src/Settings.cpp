@@ -59,8 +59,6 @@ namespace
 	constexpr auto kCorpseLootKey = L"CorpseLoot";
 	constexpr auto kUnusedSlotsKey = L"UnusedSlots";
 	constexpr auto kShowNotificationsKey = L"ShowNotifications";
-	constexpr auto kStoreItemsKey = L"StoreActualItems";
-	constexpr auto kAskValue = L"Ask";  // StoreActualItems before the window's popup was answered (NewKeyValue)
 	constexpr auto kUiSection = L"UI";
 	constexpr auto kPaletteKey = L"Palette";
 	constexpr auto kMenuSoundsKey = L"MenuSounds";
@@ -73,7 +71,8 @@ namespace
 	constexpr auto kCameraSection = L"Camera";
 	constexpr auto kSpeedPercentKey = L"SpeedPercent";
 	constexpr auto kPlayerSection = L"Player";
-	constexpr auto kAddMissingKey = L"AddMissingPieces";
+	constexpr auto kEquipmentKey = L"Equipment";
+	constexpr auto kAddMissingKey = L"AddMissingPieces";  // before Equipment; read only to carry it over (MigratedPlayerEquipment)
 	constexpr auto kWindowSection = L"Window";
 	constexpr auto kShowPlayerInventoryKey = L"ShowPlayerInventory";
 	constexpr auto kShowPlayerWornKey = L"ShowPlayerWornPieces";
@@ -94,7 +93,6 @@ namespace
 		L"CollapsedCategoriesLoad", L"CollapsedCategoriesUpdate" };
 
 	constexpr auto kTransferSection = L"Transfer";
-	constexpr auto kMoveFromPlayerKey = L"MoveFromPlayer";
 	constexpr auto kProtectFavoritesKey = L"ProtectFavorites";
 	constexpr auto kSituationsSection = L"Situations";
 	constexpr auto kSituationsEnableKey = L"Enable";
@@ -151,7 +149,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 34> kIniKeys{ {
+	constexpr std::array<IniKey, 32> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -174,9 +172,6 @@ namespace
 		{ kIniSection, kShowNotificationsKey, L"1",
 			L"1 = Livery shows its messages on screen.\n"
 			L"0 = only a message when the hotkey cannot open Livery. NotifyChanges requires this to be enabled." },
-		{ kIniSection, kStoreItemsKey, L"1",  // an INI from before it gets Ask instead (NewKeyValue)
-			L"1 = Saving an outfit stores its actual items in the Wardrobe. Stored enchanted and tempered items are worn with the outfit.\n"
-			L"0 = Stored items stay in the Wardrobe until you take them." },
 		{ kUiSection, kPaletteKey, L"Modern",  // a new key gets DetectUiPalette's choice instead (NewKeyValue)
 			L"Window skin: a palette file in Data/SKSE/Plugins/Livery/palettes, named without .ini\n"
 			L"(Modern, Edge, Vanilla, Nordic, or your own copy of one).\n"
@@ -199,10 +194,11 @@ namespace
 		{ kCameraSection, kSpeedPercentKey, L"100",
 			L"Preview camera speed in percent (10 to 200, 100 = normal): W / A / S / D, mouse drag and wheel zoom.\n"
 			L"Hold Shift to move at half speed." },
-		{ kPlayerSection, kAddMissingKey, L"0",
-			L"1 = dressing yourself creates the items you don't carry in your inventory, for free.\n"
-			L"0 = it uses only the items you carry, and a message names the rest.\n"
-			L"In game this is \"Dress yourself from inventory only\", reversed." },
+		{ kPlayerSection, kEquipmentKey, L"ActualItems",  // an INI from before it carries AddMissingPieces over (NewKeyValue)
+			L"Where the items you wear come from: ItemsAndCopies, ActualItems or InventoryOnly.\n"
+			L"ItemsAndCopies = your inventory and the Wardrobe, and free copies of items you don't have.\n"
+			L"ActualItems = your inventory and the Wardrobe, no copies.\n"
+			L"InventoryOnly = your inventory only; saving an outfit doesn't store your items in the Wardrobe." },
 		{ kWindowSection, kShowPlayerInventoryKey, L"1",
 			L"1 = an NPC's window also lists your armor, under \"<your name>'s Inventory\"." },
 		{ kWindowSection, kShowPlayerWornKey, L"0",
@@ -232,9 +228,6 @@ namespace
 			L"Slot needs ShowSlotColumn=1; without it, and in an outfit's details, the lists sort by Name." },
 		{ kWindowSection, kItemSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
-		{ kTransferSection, kMoveFromPlayerKey, L"1",
-			L"1 = items you select from your inventory move to the NPC, enchantments and tempering included.\n"
-			L"0 = the NPC gets plain copies and you keep yours." },
 		{ kTransferSection, kProtectFavoritesKey, L"1",
 			L"1 = your inventory list in an NPC's window leaves out your favorites. Quest items are always left out." },
 		{ kSituationsSection, kSituationsEnableKey, L"1",
@@ -353,6 +346,24 @@ namespace
 
 	std::atomic<CorpseLoot> g_corpseLoot{ kDefaultCorpseLoot };
 
+	using Settings::PlayerEquipment;
+
+	struct PlayerEquipmentOption
+	{
+		const wchar_t* iniValue;
+		Strings::Text  label;
+	};
+	// In PlayerEquipment order.
+	constexpr std::array<PlayerEquipmentOption, 3> kPlayerEquipmentOptions{ {
+		{ L"ItemsAndCopies", Strings::Text::kSetItemsAndCopies },
+		{ L"ActualItems", Strings::Text::kSetActualItemsOnly },
+		{ L"InventoryOnly", Strings::Text::kSetInventoryOnly },
+	} };
+
+	constexpr auto kDefaultPlayerEquipment = PlayerEquipment::kActualItems;  // keep in step with kIniKeys
+
+	std::atomic<PlayerEquipment> g_playerEquipment{ kDefaultPlayerEquipment };
+
 	std::atomic<bool>          g_livePreview{ true };
 	std::atomic<bool>          g_npcReaction{ true };
 	std::atomic<bool>          g_menuSounds{ true };
@@ -362,7 +373,6 @@ namespace
 	std::atomic<std::uint32_t> g_gamepadButton{ kNoGamepadButton };    // a kGamepadButtons code, or kNoGamepadButton
 	std::atomic<std::uint32_t> g_gamepadModifier{ kNoGamepadButton };  // a kGamepadModifiers code, or kNoGamepadButton
 	std::atomic<float>         g_speedPercent{ kDefaultSpeedPercent };
-	std::atomic<bool>          g_playerAddsMissing{ false };
 	std::atomic<bool>          g_showPlayerInventory{ true };
 	std::atomic<bool>          g_showPlayerWorn{ false };
 	std::atomic<bool>          g_showSlotColumn{ false };
@@ -371,7 +381,6 @@ namespace
 	std::atomic<bool>          g_npcGroups{ false };
 	std::atomic<bool>          g_hostileGroups{ false };
 	std::atomic<bool>          g_protectFavorites{ true };
-	std::atomic<bool>          g_moveFromPlayer{ true };
 	std::atomic<bool>          g_situationsEnabled{ true };
 	std::atomic<bool>          g_showNotifications{ true };
 	std::atomic<bool>          g_notifySituationChanges{ false };
@@ -384,9 +393,6 @@ namespace
 	void (*g_situationsChanged)() = nullptr;  // the same
 
 	std::string g_language;  // [UI] Language, empty for Auto; written once in Load, read-only after
-
-	// [General] StoreActualItems (Settings::StoreActualItems).
-	std::atomic<Settings::StoreItems> g_storeItems{ Settings::StoreItems::kAsk };
 
 	// The sorts the window's lists open with (Settings::OutfitSort, ItemSort).
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
@@ -673,9 +679,19 @@ namespace
 		return L"Vanilla";
 	}
 
+	// [Player] Equipment as an INI from before it had it chose: Items and copies while its
+	// AddMissingPieces created the items the player lacks, else Actual items only.
+	const wchar_t* MigratedPlayerEquipment()
+	{
+		wchar_t value[8]{};
+		::GetPrivateProfileStringW(kPlayerSection, kAddMissingKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		const auto mode = std::wstring_view{ value } == L"1" ? PlayerEquipment::kItemsAndCopies : PlayerEquipment::kActualItems;
+		return kPlayerEquipmentOptions[static_cast<std::size_t>(mode)].iniValue;
+	}
+
 	// The value a key the INI lacks is written with: its kIniKeys default, for [UI] Palette
-	// DetectUiPalette's choice, and for StoreActualItems added to an INI from before it
-	// (`a_existingFile`) Ask: the player chose nothing yet (docs/wardrobe-storage.md §2).
+	// DetectUiPalette's choice, and for [Player] Equipment added to an INI from before it
+	// (`a_existingFile`) the old tick's (MigratedPlayerEquipment).
 	std::wstring_view NewKeyValue(const IniKey& a_entry, bool a_existingFile)
 	{
 		const std::wstring_view section = a_entry.section;
@@ -683,8 +699,8 @@ namespace
 		if (section == kUiSection && key == kPaletteKey) {
 			return DetectUiPalette();
 		}
-		if (a_existingFile && section == kIniSection && key == kStoreItemsKey) {
-			return kAskValue;
+		if (a_existingFile && section == kPlayerSection && key == kEquipmentKey) {
+			return MigratedPlayerEquipment();
 		}
 		return a_entry.defaultValue;
 	}
@@ -810,9 +826,26 @@ namespace
 		WriteIniValue(kUiSection, kMenuSoundsKey, value ? L"1" : L"0");
 	}
 
-	void SavePlayerAddsMissing(bool value)
+	void SavePlayerEquipment(PlayerEquipment a_mode)
 	{
-		WriteIniValue(kPlayerSection, kAddMissingKey, value ? L"1" : L"0");
+		WriteIniValue(kPlayerSection, kEquipmentKey, kPlayerEquipmentOptions[static_cast<std::size_t>(a_mode)].iniValue);
+	}
+
+	// A missing key (an INI from before it that could not be written) carries the old tick over;
+	// a value Livery does not know keeps the default.
+	void LoadPlayerEquipment()
+	{
+		wchar_t value[32]{};
+		::GetPrivateProfileStringW(kPlayerSection, kEquipmentKey, L"", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		const wchar_t* read = *value ? value : MigratedPlayerEquipment();
+		auto           mode = kDefaultPlayerEquipment;
+		for (std::size_t option = 0; option < kPlayerEquipmentOptions.size(); ++option) {
+			if (_wcsicmp(read, kPlayerEquipmentOptions[option].iniValue) == 0) {
+				mode = static_cast<PlayerEquipment>(option);
+			}
+		}
+		g_playerEquipment = mode;
+		logger::info("Player Equipment = {}", Strings::English(kPlayerEquipmentOptions[static_cast<std::size_t>(mode)].label));
 	}
 
 	void SaveFlag(const wchar_t* a_section, const wchar_t* a_key, bool a_value)
@@ -1043,10 +1076,8 @@ namespace
 		SaveFlag(kIniSection, kNpcReactionKey, true);
 		g_corpseLoot = kDefaultCorpseLoot;
 		SaveCorpseLoot(kDefaultCorpseLoot);
-		g_moveFromPlayer = true;
-		SaveFlag(kTransferSection, kMoveFromPlayerKey, true);
-		g_playerAddsMissing = false;
-		SavePlayerAddsMissing(false);
+		g_playerEquipment = kDefaultPlayerEquipment;
+		SavePlayerEquipment(kDefaultPlayerEquipment);
 		g_livePreview = true;
 		SaveLivePreview(true);
 		g_speedPercent = kDefaultSpeedPercent;
@@ -1070,8 +1101,6 @@ namespace
 		if (g_groupsChanged) {
 			g_groupsChanged();
 		}
-		g_storeItems = Settings::StoreItems::kOn;
-		SaveFlag(kIniSection, kStoreItemsKey, true);
 		g_menuSounds = true;
 		SaveMenuSounds(true);
 		logger::info("Settings restored to their defaults (SKSE Menu Framework)");
@@ -1280,6 +1309,33 @@ namespace
 		ImGuiMCP::SetItemTooltip("%s\n\n%s", help.c_str(), PageFormat(Text::kSetDefault, defaultLabel).c_str());
 	}
 
+	// Takes effect at the next dressing of the player and the next save; the window reads it as it
+	// opens.
+	// Contract: render thread (RenderSettings).
+	void RenderPlayerEquipment()
+	{
+		constexpr float kComboWidthEms = 10.0f;  // the dropdown's width, of the font size
+
+		const auto current = static_cast<std::size_t>(g_playerEquipment.load());
+		using Strings::Text;
+		LabelBefore(PageText(Text::kSetPlayerEquipment));
+		ImGuiMCP::SetNextItemWidth(ImGuiMCP::GetFontSize() * kComboWidthEms);
+		if (ImGuiMCP::BeginCombo("##PlayerEquipment", PageText(kPlayerEquipmentOptions[current].label))) {
+			for (std::size_t option = 0; option < kPlayerEquipmentOptions.size(); ++option) {
+				if (ImGuiMCP::Selectable(PageText(kPlayerEquipmentOptions[option].label), option == current)) {
+					const auto mode = static_cast<PlayerEquipment>(option);
+					g_playerEquipment = mode;
+					SavePlayerEquipment(mode);
+					logger::info("Player Equipment = {} ({})", Strings::English(kPlayerEquipmentOptions[option].label), kMenuSource);
+				}
+			}
+			ImGuiMCP::EndCombo();
+		}
+		const auto help = PageFormat(Text::kSetPlayerEquipmentTip, PageText(Text::kSetItemsAndCopies), PageText(Text::kSetActualItemsOnly), PageText(Text::kSetInventoryOnly));
+		const auto defaultLabel = PageText(kPlayerEquipmentOptions[static_cast<std::size_t>(kDefaultPlayerEquipment)].label);
+		ImGuiMCP::SetItemTooltip("%s\n\n%s", help.c_str(), PageFormat(Text::kSetDefault, defaultLabel).c_str());
+	}
+
 	// Applies at once: TakeOffExtras reads it at its next run (a 3D load, a trade).
 	// Contract: render thread (RenderSettings).
 	void RenderUnusedSlots()
@@ -1427,8 +1483,8 @@ namespace
 
 		RenderUnusedSlots();
 
-		// Features that can be turned off or on: situations and the Wardrobe's actual items on by
-		// default, the others, which add to the window, off.
+		// Features that can be turned off or on: situations on by default, the others, which add to
+		// the window, off.
 		Heading(PageText(Text::kSetOptionalFeatures));
 
 		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
@@ -1494,15 +1550,6 @@ namespace
 		ImGuiMCP::EndDisabled();
 		ImGuiMCP::Unindent();
 
-		SettingGap();
-
-		// Read at each save and dressing, and when the window opens. Not yet chosen (Ask) shows off.
-		bool storeItems = g_storeItems.load() == Settings::StoreItems::kOn;
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetStoreItems), &storeItems)) {
-			Settings::SetStoreActualItems(storeItems, kMenuSource);
-		}
-		SettingTooltip(Text::kSetStoreItemsTip, Text::kSetOn);
-
 		// Every tick here is immersive when on; so are the dropdowns' defaults.
 		Heading(PageText(Text::kSetImmersion));
 
@@ -1519,26 +1566,7 @@ namespace
 
 		SettingGap();
 
-		// Takes effect as the next ticks go on.
-		bool moveFromPlayer = g_moveFromPlayer.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetTransfer), &moveFromPlayer)) {
-			g_moveFromPlayer = moveFromPlayer;
-			SaveFlag(kTransferSection, kMoveFromPlayerKey, moveFromPlayer);
-			logger::info("MoveFromPlayer = {} (SKSE Menu Framework)", moveFromPlayer);
-		}
-		SettingTooltip(Text::kSetTransferTip, Text::kSetOn);
-
-		SettingGap();
-
-		// Takes effect the next time you dress yourself. The tick is the opposite of AddMissingPieces,
-		// so that on means immersive like the rest of the section; the INI key keeps its meaning.
-		bool inventoryOnly = !g_playerAddsMissing.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetInventoryOnly), &inventoryOnly)) {
-			g_playerAddsMissing = !inventoryOnly;
-			SavePlayerAddsMissing(!inventoryOnly);
-			logger::info("AddMissingPieces = {} (SKSE Menu Framework)", !inventoryOnly);
-		}
-		SettingTooltip(Text::kSetInventoryOnlyTip, Text::kSetOn);
+		RenderPlayerEquipment();
 
 		SettingGap();
 
@@ -1718,11 +1746,7 @@ namespace Settings
 		}
 		logger::info("SpeedPercent = {:.0f}", g_speedPercent.load());
 
-		// A missing key keeps the default (off).
-		::GetPrivateProfileStringW(kPlayerSection, kAddMissingKey, L"0", value, static_cast<DWORD>(std::size(value)),
-			g_iniPath.c_str());
-		g_playerAddsMissing = std::wstring_view{ value } == L"1";
-		logger::info("AddMissingPieces = {}", g_playerAddsMissing.load());
+		LoadPlayerEquipment();
 
 		// A missing key keeps the default.
 		::GetPrivateProfileStringW(kWindowSection, kShowPlayerInventoryKey, L"1", value, static_cast<DWORD>(std::size(value)),
@@ -1734,10 +1758,8 @@ namespace Settings
 		::GetPrivateProfileStringW(kTransferSection, kProtectFavoritesKey, L"1", value, static_cast<DWORD>(std::size(value)),
 			g_iniPath.c_str());
 		g_protectFavorites = std::wstring_view{ value } != L"0";
-		::GetPrivateProfileStringW(kTransferSection, kMoveFromPlayerKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
-		g_moveFromPlayer = std::wstring_view{ value } != L"0";
-		logger::info("ShowPlayerInventory = {}, ShowPlayerWornPieces = {}, ProtectFavorites = {}, MoveFromPlayer = {}", g_showPlayerInventory.load(),
-			g_showPlayerWorn.load(), g_protectFavorites.load(), g_moveFromPlayer.load());
+		logger::info("ShowPlayerInventory = {}, ShowPlayerWornPieces = {}, ProtectFavorites = {}", g_showPlayerInventory.load(), g_showPlayerWorn.load(),
+			g_protectFavorites.load());
 
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kWindowSection, kShowSlotColumnKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -1777,12 +1799,6 @@ namespace Settings
 		::GetPrivateProfileStringW(kIniSection, kShowNotificationsKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_showNotifications = std::wstring_view{ value } != L"0";
 		logger::info("ShowNotifications = {}", g_showNotifications.load());
-
-		// A missing key (an INI from before it that could not be written) asks, as Ask does.
-		::GetPrivateProfileStringW(kIniSection, kStoreItemsKey, kAskValue, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
-		const std::wstring_view storeItems = value;
-		g_storeItems = storeItems == L"1" ? Settings::StoreItems::kOn : (storeItems == L"0" ? Settings::StoreItems::kOff : Settings::StoreItems::kAsk);
-		logger::info("StoreActualItems = {}", ToUtf8(storeItems));
 
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kSituationsSection, kNotifyChangesKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -1929,9 +1945,14 @@ namespace Settings
 		return g_speedPercent.load() / 100.0f;
 	}
 
+	PlayerEquipment PlayerEquipmentMode()
+	{
+		return g_playerEquipment.load();
+	}
+
 	bool PlayerAddsMissingPieces()
 	{
-		return g_playerAddsMissing.load();
+		return g_playerEquipment.load() == PlayerEquipment::kItemsAndCopies;
 	}
 
 	bool ShowPlayerInventory()
@@ -2058,11 +2079,6 @@ namespace Settings
 		}
 	}
 
-	bool MoveFromPlayer()
-	{
-		return g_moveFromPlayer.load();
-	}
-
 	bool SituationsEnabled()
 	{
 		return g_situationsEnabled.load();
@@ -2086,23 +2102,6 @@ namespace Settings
 	bool AllowConsole()
 	{
 		return g_allowConsole.load();
-	}
-
-	StoreItems StoreActualItems()
-	{
-		return g_storeItems.load();
-	}
-
-	bool StoresActualItems()
-	{
-		return g_storeItems.load() == StoreItems::kOn;
-	}
-
-	void SetStoreActualItems(bool a_on, const char* a_source)
-	{
-		g_storeItems = a_on ? StoreItems::kOn : StoreItems::kOff;
-		SaveFlag(kIniSection, kStoreItemsKey, a_on);
-		logger::info("StoreActualItems = {} ({})", a_on, a_source);
 	}
 
 	float DressInterval()

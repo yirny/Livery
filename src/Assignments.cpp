@@ -787,17 +787,13 @@ namespace
 		Storage::AddFirstDesignations(worn);
 	}
 
-	// How a dressing in library outfit `a_outfit` with layer `a_layer` picks each copy: with the
-	// storage on (Settings::StoresActualItems), every loaded piece of the two by the storage's order,
-	// with its designated item, the layer's for armor both hold; with it off, none, which keeps the
-	// order of docs/design.md §2. Other armor (the Default's items, an adjustment's added ones)
-	// keeps that order either way.
+	// How a dressing in library outfit `a_outfit` with layer `a_layer` picks each copy: every
+	// loaded piece of the two by the storage's order, with its designated item, the layer's for
+	// armor both hold. Other armor (the Default's items, an adjustment's added ones) keeps the
+	// order of docs/design.md §2.
 	Dressing::Rules RulesFor(std::uint32_t a_outfit, std::uint32_t a_layer)
 	{
 		Dressing::Rules rules;
-		if (!Settings::StoresActualItems()) {
-			return rules;
-		}
 		DesignateWornFirst();
 		for (const auto id : { a_layer, a_outfit }) {
 			const auto* outfit = id != 0 ? Library::Find(id) : nullptr;
@@ -814,15 +810,18 @@ namespace
 		return rules;
 	}
 
-	// Whether a dressing may borrow items from the storage for them: the player, or an NPC
-	// assigned by hand on whom the hotkey gives Full management now; never a group's member,
-	// whose corpse would keep them.
+	// Whether a dressing may borrow items from the storage for them: the player unless they dress
+	// from their inventory only (Settings::PlayerEquipment), or an NPC assigned by hand on whom the
+	// hotkey gives Full management now; never a group's member, whose corpse would keep them.
 	bool MayBorrow(const Assignment& a_assignment, RE::Actor& a_actor)
 	{
 		if (!a_assignment.groups.empty()) {
 			return false;
 		}
-		return a_actor.IsPlayerRef() || (g_mayBorrow && g_mayBorrow(a_actor));
+		if (a_actor.IsPlayerRef()) {
+			return Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
+		}
+		return g_mayBorrow && g_mayBorrow(a_actor);
 	}
 
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
@@ -954,8 +953,8 @@ namespace
 		return armor;
 	}
 
-	// `a_ticked` with the items of what the rows put on that the player does not carry: dressing
-	// from their inventory only (Settings::PlayerAddsMissingPieces off) they cannot tick those,
+	// `a_ticked` with the items of what the rows put on that the player does not carry: with no
+	// copies made for them (Settings::PlayerAddsMissingPieces off) they cannot tick those,
 	// which leaves nothing off for good (CaptureWindow::Request::carriedOnly).
 	// Contract: game thread; `a_actor` is the player.
 	std::vector<RE::TESObjectARMO*> WithNotCarried(const Assignment& a_assignment, RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked)
@@ -2841,9 +2840,7 @@ namespace Assignments
 
 	void DesignateWornOnce()
 	{
-		if (Settings::StoresActualItems()) {
-			DesignateWornFirst();
-		}
+		DesignateWornFirst();
 	}
 
 	// An actor not in memory (a non-persistent NPC whose cell is not loaded) cannot be

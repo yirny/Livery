@@ -30,15 +30,14 @@ namespace Assignments
 
 	// Whether the hotkey gives Full management on an NPC, asked at each dressing of one assigned
 	// by hand: only then does it borrow items from the Wardrobe's storage
-	// (docs/wardrobe-storage.md §8), as the player always may.
+	// (docs/wardrobe-storage.md §8), as the player may unless they dress from their inventory only.
 	// Contract: call once at kDataLoaded, before any dressing; `a_check` runs on the game thread.
 	void SetMayBorrow(bool (*a_check)(RE::Actor&));
 
 	// Before the first dressing by the Wardrobe storage's order in this save, once: the
 	// player-enchanted items Livery has on actors in memory as pieces of a Wardrobe outfit become
 	// that outfit's designated items (Storage::AddFirstDesignations). Nothing once it ran for the
-	// save, or with StoreActualItems not on. Every such dressing asks for it first; the load
-	// asks too.
+	// save. Every such dressing asks for it first; the load asks too.
 	// Contract: game thread.
 	void DesignateWornOnce();
 

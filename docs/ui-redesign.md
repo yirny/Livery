@@ -103,7 +103,6 @@ INI + SKSE Menu Framework, nothing in the window.
 | --- | --- | --- |
 | `[Window] ShowPlayerInventory` | 1 | NPC target: list the player's armor under heading 5 |
 | `[Window] ShowPlayerWornPieces` | 0 | ...including what the player wears |
-| `[Transfer] MoveFromPlayer` | 1 | the ticks move the player's instance to the NPC (§3); off: a plain copy |
 | `[Transfer] ProtectFavorites` | 1 | favorites are left out of heading 5, as quest items always are |
 
 ## 3. Transfer

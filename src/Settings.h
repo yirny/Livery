@@ -99,7 +99,22 @@ namespace Settings
 	// Multiplier on the preview camera's movement, mouse drags and wheel zoom; 1 is normal. Safe from any thread.
 	float CameraSpeedScale();
 
-	// Whether dressing the player adds the pieces they do not carry, which creates items. Safe from any thread.
+	// Where the player's items come from as Livery dresses them ([Player] Equipment,
+	// docs/wardrobe-storage.md §6.1): their inventory and the Wardrobe's storage, with new copies of
+	// what neither holds; the same with no copies; or their inventory alone, which no save then
+	// stores from (Plugin.cpp's KeptFromStorage).
+	enum class PlayerEquipment
+	{
+		kItemsAndCopies,
+		kActualItems,
+		kInventoryOnly
+	};
+
+	// Safe from any thread.
+	PlayerEquipment PlayerEquipmentMode();
+
+	// PlayerEquipmentMode() is kItemsAndCopies: dressing the player adds the pieces they do not
+	// carry, which creates items. Safe from any thread.
 	bool PlayerAddsMissingPieces();
 
 	// What an NPC's capture window lists of the player's armor: any at all, also the pieces the
@@ -177,11 +192,6 @@ namespace Settings
 	// Contract: as SaveSorts'.
 	void SaveCollapsedCategories();
 
-	// Whether the Dress page's ticks (and Create and Apply) in an NPC's window move the ticked
-	// pieces from the player's inventory to the NPC; off, the NPC gets new copies. Safe from any
-	// thread.
-	bool MoveFromPlayer();
-
 	// Whether situations dress anyone ([Situations] Enable); off, Situations::Evaluate finds
 	// none, so everyone wears their Default, and no row or file changes. Safe from any thread.
 	bool SituationsEnabled();
@@ -216,27 +226,6 @@ namespace Settings
 	// Whether the console may open over the window ([Debug] AllowConsole, a testing aid not in the
 	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
 	bool AllowConsole();
-
-	// Whether a save of an outfit stores its actual items in the Wardrobe ([General]
-	// StoreActualItems, docs/wardrobe-storage.md §2). kAsk, as an INI from before the setting
-	// gets it, until the window's popup before the first save that would store sets it.
-	enum class StoreItems
-	{
-		kOff,
-		kOn,
-		kAsk,
-	};
-
-	// Safe from any thread.
-	StoreItems StoreActualItems();
-
-	// StoreActualItems() is kOn: saves store, dressings borrow from the storage and pick by its
-	// order (docs/wardrobe-storage.md §8), and Store Items is offered. Safe from any thread.
-	bool StoresActualItems();
-
-	// Sets it on or off and writes it to the INI, as the window's popup answers; `a_source` names
-	// the page in the log. Safe from any thread.
-	void SetStoreActualItems(bool a_on, const char* a_source);
 
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at

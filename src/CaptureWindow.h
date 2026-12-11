@@ -77,7 +77,7 @@ namespace CaptureWindow
 
 	// What a save that holds a piece does with the Wardrobe's storage for the item its row stands
 	// for (docs/wardrobe-storage.md §4), as the game had it last; both false where a save stores
-	// nothing (StoreActualItems off, a group, an actor the storage does not reach).
+	// nothing (a group, an actor the storage does not reach).
 	struct PieceStorage
 	{
 		bool stores = false;  // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
@@ -364,9 +364,9 @@ namespace CaptureWindow
 		// An update only: the outfit's pieces whose form is not found (ExistingOutfit::unloaded)
 		// leave it, by the Missing items popup's Remove; false keeps them.
 		bool removeMissing = false;
-		// With Request::storesItems, an item of `pieces` goes into the storage or may be designated
-		// (Piece::storage), which the game asks again; false lets a save that dresses nobody leave
-		// the storage, the Live Preview and the Dress page alone.
+		// An item of `pieces` goes into the storage or may be designated (Piece::storage), which the
+		// game asks again; false lets a save that dresses nobody leave the storage, the Live Preview
+		// and the Dress page alone.
 		bool keepsItems = false;
 		// An update only: the armor (FormIDs) whose designated item the user gave up for the item
 		// saved now, on the popup that asked (Storage::Undesignate); the others keep theirs.
@@ -483,17 +483,11 @@ namespace CaptureWindow
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
 		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
-		// page's Manage Stored Items (Settings::StoresActualItems at Open, or items stored; never
-		// with `saveOnly`, on a group or for an NPC whose 3D is not loaded), its Store Items only
-		// with `onStore`. At Open `storage.stored` alone is filled, for the link's count;
-		// onStorageList fills both lists.
+		// page's Manage Stored Items (never with `saveOnly`, on a group or for an NPC whose 3D is
+		// not loaded), its Store Items only with `onStore`. At Open `storage.stored` alone is
+		// filled, for the link's count; onStorageList fills both lists.
 		StorageLists storage;
 		bool         offersStorage = false;
-		// A save's storing (§4), as Settings::StoreActualItems was at Open: `storesItems` (on) shows
-		// the Save page's and the Dress page's Update's note of the items it stores; `asksToStore`
-		// (not chosen yet) asks first, before a save that would store, and the answer sets both.
-		bool storesItems = false;
-		bool asksToStore = false;
 		// The NPC groups not removed (docs/npc-groups.md §9), in groups.json's order, and what
 		// Restore Presets would change on the Groups page, one line each (empty while every
 		// preset is as installed), with `offersGroups`: the Groups tab (Settings::NpcGroups at
@@ -506,17 +500,21 @@ namespace CaptureWindow
 		// hold) and the races (the playable ones, those the groups hold).
 		std::vector<GroupFormChoice> groupFactions;
 		std::vector<GroupFormChoice> groupRaces;
-		// The ticks move PieceGroup::kPlayer pieces to the NPC as they go on; off, the NPC gets copies.
+		// The ticks move PieceGroup::kPlayer pieces to the NPC as they go on; off (an NPC whose 3D is
+		// not loaded, a group), the NPC gets copies.
 		bool movesFromPlayer = true;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
 		bool protectsFavorites = true;
-		// The Dress page's count line ends in `Add from Wardrobe...`; off for the
-		// player while they dress from their inventory only (Settings::PlayerAddsMissingPieces).
+		// The Dress page's count line ends in `Add from Wardrobe...`; off for the player while no
+		// copies are made for them (Settings::PlayerAddsMissingPieces).
 		bool offersWardrobe = true;
-		// The player dresses from their inventory only (Settings::PlayerAddsMissingPieces off):
-		// every piece list fades PieceGroup::kNotCarried rows and says why on hover. Their ticks
-		// stay as they are: not carrying an item now leaves nothing off the outfit for good.
+		// The player gets no copies (Settings::PlayerAddsMissingPieces off): every piece list fades
+		// PieceGroup::kNotCarried rows and says why on hover. Their ticks stay as they are: not
+		// carrying an item now leaves nothing off the outfit for good.
 		bool carriedOnly = false;
+		// With `carriedOnly`, a stored item the player may borrow counts as carried
+		// (FadesNotCarried); off while they dress from their inventory only (Settings::PlayerEquipment).
+		bool borrowsStored = true;
 		// The window only saves what the actor wears as an outfit: `pieces` holds only that, its
 		// ticks stay as they are and dress nobody, and the Wardrobe and Situations tabs, Update and
 		// Create and Apply are gone. A Live Preview here must not dress them (onPieceToggled, onPreviewPieces empty).

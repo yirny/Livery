@@ -1573,14 +1573,17 @@ namespace CaptureWindow::Internal
 
 	// --- Capture page ---------------------------------------------------------
 
-	// A stored item the player may borrow (StorageItem::lendable) counts as carried: a dressing
-	// lends it (docs/wardrobe-storage.md §8.1). A stored player-enchanted one does not, as only
-	// an outfit that designates it borrows it.
+	// A stored item the player may borrow (StorageItem::lendable) counts as carried while they
+	// borrow at all (Request::borrowsStored): a dressing lends it (docs/wardrobe-storage.md §8.1).
+	// A stored player-enchanted one does not, as only an outfit that designates it borrows it.
 	bool FadesNotCarried(const State& a_state, std::size_t a_piece)
 	{
 		const auto& request = a_state.request;
 		if (!request.carriedOnly || request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
 			return false;
+		}
+		if (!request.borrowsStored) {
+			return true;
 		}
 		const auto armor = request.pieces[a_piece].armor;
 		return std::ranges::none_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; });
@@ -2427,8 +2430,8 @@ namespace CaptureWindow::Internal
 	// until SetOutfits or SetError the page is greyed.
 	void RequestUpdateWorn(State& a_state)
 	{
-		if (AsksToStore(a_state, BaseTicks(a_state), { .updateWorn = true }) || AsksDesignations(a_state, WornOutfitIndex(a_state), BaseTicks(a_state), { .updateWorn = true })) {
-			return;  // handed over once the popup is answered (DrawStoreAskPopup, DrawDesignationPopup)
+		if (AsksDesignations(a_state, WornOutfitIndex(a_state), BaseTicks(a_state), { .updateWorn = true })) {
+			return;  // handed over once the popup is answered (DrawDesignationPopup)
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
@@ -2677,7 +2680,7 @@ namespace CaptureWindow::Internal
 		if (DrawMissingItemsPopup(a_state, WornOutfitIndex(a_state)) == MissingChoice::kGoOn) {
 			RequestUpdateWorn(a_state);  // opened by the Update popup
 		}
-		if (DrawStoreAskPopup(a_state) || DrawDesignationPopup(a_state)) {
+		if (DrawDesignationPopup(a_state)) {
 			RequestUpdateWorn(a_state);  // opened by RequestUpdateWorn, which no longer asks
 		}
 		if (DrawRestorePopup(a_state)) {
@@ -3343,8 +3346,8 @@ namespace CaptureWindow::Internal
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
 	{
 		const int updated = a_state.updateTab ? a_state.chosenOutfit : -1;  // the Update tab's outfit; a Create has no designations
-		if (AsksToStore(a_state, SavePieces(a_state), { .applyRow = a_applyRow }) || AsksDesignations(a_state, updated, SavePieces(a_state), { .applyRow = a_applyRow })) {
-			return;  // handed over once the popup is answered (DrawStoreAskPopup, DrawDesignationPopup)
+		if (AsksDesignations(a_state, updated, SavePieces(a_state), { .applyRow = a_applyRow })) {
+			return;  // handed over once the popup is answered (DrawDesignationPopup)
 		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
@@ -3354,7 +3357,7 @@ namespace CaptureWindow::Internal
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
 			.applyRow = a_applyRow };
-		save.keepsItems = a_state.request.storesItems && KeepsItems(a_state, save.pieces);
+		save.keepsItems = KeepsItems(a_state, save.pieces);
 		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
 		save.redesignate = std::exchange(a_state.redesignate, std::nullopt).value_or(std::vector<std::uint32_t>{});
 		if (!a_state.updateTab) {
@@ -3445,11 +3448,8 @@ namespace CaptureWindow::Internal
 		if (DrawConfirmPopup(a_state)) {
 			RequestSave(a_state, ConfirmedApplyRow(a_state));
 		}
-		if (const auto held = DrawStoreAskPopup(a_state)) {
-			RequestSave(a_state, held->applyRow);  // opened by RequestSave, which no longer asks
-		}
 		if (const auto held = DrawDesignationPopup(a_state)) {
-			RequestSave(a_state, held->applyRow);  // likewise
+			RequestSave(a_state, held->applyRow);  // opened by RequestSave, which no longer asks
 		}
 		if (const auto icon = DrawIconPopup(a_state, true)) {
 			a_state.createIcon = *icon;
