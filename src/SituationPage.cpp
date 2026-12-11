@@ -1540,8 +1540,6 @@ namespace CaptureWindow::Internal
 		// Contract: right after BeginConditionBox, so the fill lies under the condition's row.
 		void LightFocusedCondition(SituationForm& a_form, const ConditionBox& a_box)
 		{
-			constexpr double kLightSeconds = 1.5;  // from the editor's opening to the fill gone
-
 			if (a_form.editorScroll > 0) {
 				ImGui::SetScrollHereY(0.0f);
 				--a_form.editorScroll;

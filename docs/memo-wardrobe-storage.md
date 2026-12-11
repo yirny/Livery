@@ -23,8 +23,10 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - A row designation's second state: a piece pinned to the item the outfit designates now, which
   keeps it when the outfit's designation changes, beside following the outfit (picking the
   outfit's item now gives the piece back to the outfit; docs/wardrobe-storage.md §8.3).
-- Giving a real item to an NPC who is not a follower: a word before it, when the ticks would move
-  one of the player's items; a part of its own after 3D.
+- Storing from the collection editor (the user's spec 2026-12-08, §4.2): a `Store actual items in
+  the Wardrobe` tick where items are put into a collection, off at first, remembered. Not in the
+  stages yet; when it is built, decide whether its storing joins the last save's log and show
+  the log's line in the editor too (docs/wardrobe-storage.md §6.2).
 - Taking an item another actor wears or holds from the Dress page's Stored Items rows (greyed
   until then): moving it, and a confirmation.
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
@@ -94,15 +96,13 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   carried.
 - Whether the Dress page needs a page-wide line saying its ticks can be changed back until
   Livery closes or an outfit is saved: judged in game.
+- A Retrieve that moved an item drops those ticks too, through the same request.
 - Changelog lines for 1.4.0, for the wording pass: `Changes on the Dress page now apply when you
   close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
   `Added Apply Now to the Update Existing Outfit tab.`
 
 ## Player equipment limits
 
-- The popup that explains the storage once, after the first save that stored something (the
-  design review's `Your Wardrobe now stores actual items`), comes with Log + Retrieve, which its
-  text points to; until then only the save's note and HUD message tell.
 - Inventory only keeps the player's items out of a save by armor: an NPC's own item of an armor
   the save hands them from the player is not stored either.
 - Without copies for the player, a stored item they may borrow counts as carried and can be
@@ -138,3 +138,15 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   on, and the Situations page's green and yellow carried mark on the Wardrobe page too.
 - The count line `... selected, N not loaded`: a warning icon before it, in the text's colour,
   when an outfit holds items not loaded.
+
+## Last save's log limits
+
+- The log is the last save's alone and lasts until the window closes; its counts only go down,
+  so an item lent by a dressing and returned later is reached through Manage Stored Items only.
+- An item stored by a save and one alike stored before are one to the storage: the log counts at
+  most what the save stored, and Retrieve or Take may move either.
+- Retrieve on the Save page's Update tab shows the Dress page's ticks on the preview afterwards,
+  not the tab's outfit.
+- The word before a gift reads the follower flag at Open, and a spouse who is not following is
+  asked as any other NPC. A save's note counts the Save page's ticks under Player's Inventory,
+  not the Dress page's ticks the save puts on with them.

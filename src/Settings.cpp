@@ -91,6 +91,9 @@ namespace
 	// closes once a heading was closed.
 	constexpr std::array<const wchar_t*, 4> kCollapsedCategoriesKeys{ L"CollapsedCategoriesWardrobe", L"CollapsedCategoriesSituations",
 		L"CollapsedCategoriesLoad", L"CollapsedCategoriesUpdate" };
+	// 1 once the window explained the Wardrobe's storage (Settings::StorageExplained). Not in
+	// kIniKeys: the window's state, written once.
+	constexpr auto kStorageExplainedKey = L"StorageExplained";
 
 	constexpr auto kTransferSection = L"Transfer";
 	constexpr auto kProtectFavoritesKey = L"ProtectFavorites";
@@ -398,6 +401,7 @@ namespace
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
 	std::atomic<Settings::SortOrder> g_itemSort{ kDefaultItemSort };
 	std::atomic<bool>                g_sortsChanged{ false };  // since the last SaveSorts
+	std::atomic<bool>                g_storageExplained{ false };
 
 	// The outfit lists' closed category headings (Settings::CollapsedCategories), one per
 	// Settings::OutfitList, and whether any changed since the last SaveCollapsedCategories.
@@ -1789,6 +1793,8 @@ namespace Settings
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
 		LoadCollapsedCategories();
+		::GetPrivateProfileStringW(kWindowSection, kStorageExplainedKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_storageExplained = std::wstring_view{ value } == L"1";
 
 		// A missing key keeps the default (on).
 		::GetPrivateProfileStringW(kSituationsSection, kSituationsEnableKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -2037,6 +2043,20 @@ namespace Settings
 		if (!WriteIniValues(values)) {
 			g_sortsChanged = true;  // tried again at the next close
 		}
+	}
+
+	bool StorageExplained()
+	{
+		return g_storageExplained.load();
+	}
+
+	void SetStorageExplained()
+	{
+		if (g_storageExplained.exchange(true)) {
+			return;
+		}
+		const std::array values{ IniValue{ kWindowSection, kStorageExplainedKey, L"1" } };
+		WriteIniValues(values);  // a failed write explains it again in a later game session
 	}
 
 	std::vector<std::uint32_t> CollapsedCategories(OutfitList a_list)

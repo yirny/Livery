@@ -153,9 +153,10 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
   goes back on. A save that dresses nobody does this only when the window saw an
   item to keep or designate (`SaveRequest::keepsItems`); the Dress page then follows what they wear
   and carry, its ticks with it, as after Store Items.
-- HUD `Livery: stored {0} items in the Wardrobe.` for the items stored, replaced or kept on loan; those that
-  were not are named on the window's error line (`Could not store {0}.`). Neither undoes the library
-  write or the row.
+- HUD `Livery: stored {0} items in the Wardrobe.` for the items that went into the storage
+  (stored, or replaced by a copy; not those kept on loan), which become the window's log (§6.2);
+  those that were not are named on the window's error line (`Could not store {0}.`). Neither
+  undoes the library write or the row.
 - The window: `Piece::storage` (`stores`: a save would store or keep the row's item; `item`: its
   values, nullopt while nobody carries one), read at Open and after each dressing or move, with no
   preview on (`PieceStorageNow`; `ActorPieces::storage`); each outfit's designated items
@@ -257,8 +258,36 @@ part:
   key (an INI that could not be written) reads the same. The old keys `AddMissingPieces`,
   `[General] StoreActualItems` and `[Transfer] MoveFromPlayer` stay in such an INI, unread.
   Restore defaults writes `ActualItems`.
-- The popup that explains the storage after the first save that stored something comes with the
-  Log + Retrieve line, which its text points to (docs/memo-wardrobe-storage.md).
+
+### 6.2 The last save's stored items
+
+- The log (`g_storeLog` in `Plugin.cpp`): the items the window's last save that put one into the
+  storage stored (§4.1: stored, or replaced by a copy; not those kept on loan), those alike from
+  one owner once, the player's first, then the NPC's, each by name. A save that stores none
+  leaves it; the close clears it; a switch keeps it. Its rows go to the window with every
+  reading of the stored items (`StoreLogNow`, `OutfitList::storeLog`, `Request::storeLog` at
+  Open), each count cut to what the storage still holds of it (those alike shared out in the
+  log's order); a row at 0 leaves for good, so a lent item returned later does not come back.
+- The line, under the button rows of the Dress, Save and Wardrobe pages while
+  `Request::offersStorage` and the log has a row (`DrawStoreLog` in `src/StoragePages.cpp`):
+  `{0} items stored in the Wardrobe.` (the items), then the inline link `Retrieve`. On hover its
+  items with their icons, then `Retrieve moves them to your inventory.`. As a save replaces the
+  log, the line's fill lights and fades over `kLightSeconds`, as a condition opened from the
+  Applies text does.
+- Retrieve's popup (`kRetrievePopup`): `Retrieve Items`, `Select the items to move to your
+  inventory.`, the count of the ticked rows, the rows as Manage Stored Items draws them (10 rows
+  tall at most); with any of the NPC's, under `Your Items` and `{0}'s Items`. The player's rows
+  are ticked as it opens, the NPC's not: theirs to get back at their release (§7). `Retrieve`
+  (greyed with none ticked) closes it and hands the rows to `Request::onRetrieve`: each row's
+  items, as many as it counts, go to the player by `Storage::Take`, which ends an NPC's record
+  of one as theirs (`RetrieveRows`, through `RunStorageRequest`; HUD and error as Take's), and
+  the log counts them no more. `Back` and Escape close it.
+- The popup that explains the storage once (`kStorageIntroPopup`): after the first save that
+  put an item into the storage while `[Window] StorageExplained` is not 1
+  (`Settings::StorageExplained`, written at once by `SetStorageExplained`; not in the INI
+  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual
+  items`, what a save does and where to get the items back, with Player equipment at Inventory
+  only that the player's own items stay in their inventory, then `OK` (Enter, Escape).
 
 ## 7. Release
 
@@ -458,6 +487,9 @@ Save only keep one row per armor.
      their count (§3, §6).
    - 3D (built): the Dress page's real items, and the rows' designations their ticks make
      (§8.3).
+   - After 3D (built): the last save's stored items with Retrieve and the popup that explains
+     the storage once (§6.2); the Dress page's word before the player's items go to an NPC who
+     is not their follower (docs/realtime-dress.md).
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
    contents; the popup and its handlers stay.
 5. The Dress page's Recently Saved.
@@ -474,7 +506,11 @@ translation test fails for these until the pass before the release: `kManageStor
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudTookStored`, `kHudReturnedStored`,
 `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kDesignationTitle`, `kDesignationBody`,
 `kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kOnLoanFromWardrobe`, `kSavedIn`, `kWornBy`,
-`kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
+`kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kItemsWillBeGiven`, `kStoreLog`,
+`kRetrieve`, `kStoreLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,
+`kRetrieveNpcItems`, `kStorageIntroTitle`, `kStorageIntroBody`, `kStorageIntroInventoryOnly`; in
+`LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
+`kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
 old Japanese line removed) and `kSetPlayerEquipmentTip`. In
 `LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, nor has
@@ -703,3 +739,35 @@ The Dress page's items (not run yet):
     one: right after, Fine is worn.
 80. A Save page opened with a ticked item row shows that item's name; Create stores that item
     (not another of its armor) from the player or the follower.
+
+The last save's stored items and the word before a gift (not run yet):
+
+81. With a Livery.ini that has no `StorageExplained`: on the player, tick an unworn tempered item
+    and an unworn plain item of an outfit's armor, Create with Apply Now off. Back on the Dress
+    page, `2 items stored in the Wardrobe.` and `Retrieve` sit under the buttons, the line lit
+    for a moment; the HUD reads `Livery: stored 2 items in the Wardrobe.`; the `Your Wardrobe now
+    stores actual items` popup opens once, and the INI then has `[Window] StorageExplained=1`.
+    Another such save, in this game session or after a restart: no popup.
+82. Hover the line: both items with their icons, then `Retrieve moves them to your inventory.`.
+    The Wardrobe page and the Save page show the line too; the Situations page does not.
+83. Retrieve: both rows ticked; untick one, Retrieve: that item is back in the inventory (HUD
+    `took 1 items`), the line reads `1 items ...`, and Retrieve offers the other one alone.
+84. A save that stores nothing (every saved item worn): the line stays as it was; the HUD says
+    nothing of storing.
+85. Exit and open the window again: no line.
+86. A follower (Full management) wearing a plain item of their own as an outfit's piece: Create
+    and Apply. The Retrieve popup lists it under `{Follower}'s Items`, unticked; ticked and
+    retrieved, it is in the player's inventory, and Restore Outfit on the follower gives it not
+    back.
+87. Switch to another actor: the line stays; switch to a group: it is gone; back to an actor:
+    it is there again.
+88. An NPC who is not a follower, with Full management (`Other NPCs` set so): tick an item under
+    Player's Inventory, Exit. The `Give items to ...?` popup lists it. Back: the window stays,
+    the tick too. Discard Changes: the window closes, nothing moves, they wear what they wore.
+    Again with Give: the item moves to them and goes on.
+89. As 88 with a follower: no popup.
+90. As 88 with a switch of the target instead of Exit: the same popup; Give moves the item, then
+    the window turns to the new target.
+91. As 88, then start a fight: the window closes with no popup and nothing moves.
+92. Player equipment at Inventory only, as 88: the Save page's Create and Apply (Apply Now on)
+    shows `1 of your items will be given to ...`, its hover that they may not give it back.

@@ -17,12 +17,17 @@
 //   A save's storing    - the note of the items a save stores
 //   Designated items    - the popup that holds an update while a saved item differs from a piece's
 //                         designated one: Original or Current per piece, then Update / Back
+//   Last save's items   - the line of the items the last save stored under the Dress, Save and
+//                         Wardrobe pages, lit as a save replaces it, and its Retrieve popup (the
+//                         player's rows ticked, the NPC's not); the popup that explains the storage
+//                         once; a save's note of the player's items it gives an NPC for good
 //
 // Nothing here moves an item: the handlers do (Plugin.cpp), on the game thread.
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
 
+#include "Settings.h"
 #include "sarrai/Theme.h"
 
 #include <imgui.h>
@@ -349,6 +354,190 @@ namespace CaptureWindow::Internal
 		if (FocusStandIn("##storeNote") || hovered) {
 			Theme::Tooltip(Strings::Get(Text::kItemsWillBeStoredTip));
 		}
+	}
+
+	void DrawGiveNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
+	{
+		if (!a_dresses) {
+			return;
+		}
+		// Those a save keeps in the Wardrobe (Piece::storage) come back from there; the others
+		// stay the NPC's.
+		auto gifts = GiftPieces(a_state, a_pieces);
+		std::erase_if(gifts, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; });
+		if (gifts.empty()) {
+			return;
+		}
+		const auto&       name = a_state.request.actorName;
+		const std::string count = std::to_string(gifts.size());
+		ImGui::BeginGroup();
+		RunLine(Text::kItemsWillBeGiven, { TextRun(count.c_str()), Theme::SubtitleRun{ .text = name.c_str(), .isName = true } });
+		ImGui::EndGroup();
+		const bool hovered = ImGui::IsItemHovered();
+		if (FocusStandIn("##giveNote") || hovered) {
+			Theme::Tooltip(Strings::Format(Text::kGiveItemsNotFollower, name).c_str());
+		}
+	}
+
+	// --- The last save's stored items -------------------------------------------
+
+	namespace
+	{
+		// The Retrieve popup's rows: the player's, then under headings the NPC's when there are any
+		// (StoreLog::npcName), each a tick row as Manage Stored Items' are.
+		void DrawRetrieveList(State& a_state)
+		{
+			using Group = CaptureWindow::PieceGroup;
+			const auto& log = a_state.request.storeLog;
+			auto&       ticks = a_state.storage.retrieveTicks;
+			const bool  headings = !log.npcName.empty();
+			const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
+			const auto  rows = static_cast<float>(log.items.size() + (headings ? 2 : 0));
+			PushListRowSpacing();
+			if (Theme::BeginList("retrieve", FittedListHeight(rowHeight * (std::min)(rows, kRowsTall), rowHeight))) {
+				const float columnX[] = { Theme::RowIconRoom() };
+				for (std::size_t i = 0; i < log.items.size(); ++i) {
+					const bool fromPlayer = log.items[i].fromPlayer;
+					if (headings && (i == 0 || fromPlayer != log.items[i - 1].fromPlayer)) {
+						const auto heading = fromPlayer ? std::string{ Strings::Get(Text::kRetrieveYourItems) } : Strings::Format(Text::kRetrieveNpcItems, log.npcName);
+						Theme::ListHeading(heading.c_str(), GroupIcon(fromPlayer ? Group::kPlayer : Group::kCarried));
+					}
+					ImGui::PushID(static_cast<int>(i));
+					bool on = ticks[i];
+					if (DrawItemRow(log.items[i], on, columnX)) {
+						ticks[i] = on;
+						QueueMenuSound(kFocusSound);
+					}
+					ImGui::PopID();
+				}
+			}
+			ImGui::PopStyleVar();
+			Theme::EndList();
+		}
+
+		// Retrieve's popup: its help, the count of ticked rows, the rows, then Retrieve (greyed
+		// with none ticked), which closes it and hands the rows to Request::onRetrieve, and Back.
+		void DrawRetrievePopup(State& a_state)
+		{
+			SetPopupWidth();
+			if (!BeginModal(kRetrievePopup)) {
+				return;
+			}
+			const auto& request = a_state.request;
+			auto&       ticks = a_state.storage.retrieveTicks;
+			FitTicks(ticks, request.storeLog.items.size());
+			Theme::PopupTitle(Strings::Get(Text::kRetrieveTitle));
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextUnformatted(Strings::Get(Text::kRetrieveHelp));
+			ImGui::PopTextWrapPos();
+			const auto rows = TickedRows(ticks);
+			Theme::CountText(Strings::Format(Text::kStorageSelected, rows.size()).c_str());
+			DrawRetrieveList(a_state);
+
+			const char* retrieveLabel = Strings::Get(Text::kRetrieve);
+			const char* backLabel = Strings::Get(Text::kBack);
+			BeginButtonRow({ retrieveLabel, backLabel });
+			const bool retrieve = ReasonButton(retrieveLabel, ReasonIf(rows.empty(), kNeedPiece));
+			ImGui::SameLine();
+			const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			EndButtonRow();
+			if (retrieve || back) {
+				QueueMenuSound(retrieve ? kOkSound : kCancelSound);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+			if (retrieve) {
+				RequestMove(a_state, request.onRetrieve, rows);
+			}
+		}
+
+		// The popup that explains the storage once (OutfitList::explainStorage), then OK.
+		void DrawStorageIntroPopup(State& a_state)
+		{
+			if (std::exchange(a_state.storage.openIntro, false)) {
+				ImGui::OpenPopup(kStorageIntroPopup);
+			}
+			SetPopupWidth();
+			if (!BeginModal(kStorageIntroPopup)) {
+				return;
+			}
+			Theme::PopupTitle(Strings::Get(Text::kStorageIntroTitle));
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextUnformatted(Strings::Get(Text::kStorageIntroBody));
+			if (Settings::PlayerEquipmentMode() == Settings::PlayerEquipment::kInventoryOnly) {
+				ImGui::TextUnformatted(Strings::Get(Text::kStorageIntroInventoryOnly));
+			}
+			ImGui::PopTextWrapPos();
+			const char* okLabel = Strings::Get(Text::kOk);
+			BeginButtonRow({ okLabel });
+			const bool ok = Theme::Button(okLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+			EndButtonRow();
+			if (ok) {
+				QueueMenuSound(kOkSound);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+
+		// The line's fill, under where its text was drawn last, fading out kLightSeconds after it
+		// lit (as a condition opened from the Applies text lights).
+		void LightStoreLog(const StorageForm& a_form, ImVec2 a_top, float a_width)
+		{
+			const double lit = 1.0 - (ImGui::GetTime() - a_form.logLitAt) / kLightSeconds;
+			if (a_form.logLitAt < 0.0 || lit <= 0.0 || a_form.logHeight <= 0.0f) {
+				return;
+			}
+			ImVec4 fill = ImGui::GetStyleColorVec4(ImGuiCol_Header);  // a selected row's
+			fill.w *= static_cast<float>(lit);
+			const ImVec2 corner{ a_top.x, a_top.y + a_form.logOffset };
+			ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2(a_top.x + a_width, corner.y + a_form.logHeight), ImGui::GetColorU32(fill), ImGui::GetStyle().FrameRounding);
+		}
+	}
+
+	void DrawStoreLog(State& a_state)
+	{
+		auto& form = a_state.storage;
+		if (std::exchange(form.lightLog, false)) {
+			form.logLitAt = ImGui::GetTime();
+		}
+		const auto& request = a_state.request;
+		const auto& items = request.storeLog.items;
+		const bool  page = a_state.page == Page::kCapture || a_state.page == Page::kSave || a_state.page == Page::kManage;
+		if (page && request.offersStorage && !items.empty()) {
+			std::size_t count = 0;  // the items: a row stands for those alike
+			for (const auto& item : items) {
+				count += item.count;
+			}
+			const ImVec2 top = ImGui::GetCursorScreenPos();
+			LightStoreLog(form, top, ImGui::GetContentRegionAvail().x);
+			ImGui::BeginDisabled(a_state.status != Status::kEditing);
+			Theme::CountText(Strings::Format(Text::kStoreLog, count).c_str(), false);
+			const float textTop = ImGui::GetItemRectMin().y;
+			const bool  hovered = ImGui::IsItemHovered();
+			const bool  retrieve = Theme::InlineLink(Strings::Get(Text::kRetrieve)) && request.onRetrieve;
+			ImGui::EndDisabled();
+			form.logOffset = textTop - top.y;
+			form.logHeight = ImGui::GetItemRectMax().y - textTop;
+			if (hovered) {
+				Theme::BeginTooltip();
+				for (const auto& item : items) {
+					Theme::IconText(item.piece.name.c_str(), { item.piece.icon, item.piece.iconColor });
+				}
+				ImGui::TextUnformatted(Strings::Get(Text::kStoreLogTip));
+				Theme::EndTooltip();
+			}
+			if (retrieve) {
+				QueueMenuSound(kOkSound);
+				// The player's ticked, the NPC's not: they are theirs to get back at a release.
+				form.retrieveTicks.assign(items.size(), false);
+				for (std::size_t i = 0; i < items.size(); ++i) {
+					form.retrieveTicks[i] = items[i].fromPlayer;
+				}
+				ImGui::OpenPopup(kRetrievePopup);
+			}
+		}
+		DrawRetrievePopup(a_state);
+		DrawStorageIntroPopup(a_state);
 	}
 
 	// --- Designated items -----------------------------------------------------

@@ -192,6 +192,13 @@ namespace Settings
 	// Contract: as SaveSorts'.
 	void SaveCollapsedCategories();
 
+	// Whether the window explained the Wardrobe's storage once, after the first save that stored
+	// an item ([Window] StorageExplained; docs/wardrobe-storage.md §6.2). SetStorageExplained
+	// writes it to the INI at once. Safe from any thread.
+	// Contract: SetStorageExplained writes the file, so call it once, never per frame.
+	bool StorageExplained();
+	void SetStorageExplained();
+
 	// Whether situations dress anyone ([Situations] Enable); off, Situations::Evaluate finds
 	// none, so everyone wears their Default, and no row or file changes. Safe from any thread.
 	bool SituationsEnabled();

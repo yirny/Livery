@@ -19,8 +19,17 @@ The Dress page has no Apply: a tick dresses the actor.
     of an outfit they wear), its Save of an outfit they wear, a Situations page save that
     dresses them, Restore Outfit. An edit of a row they do not wear now, a rename or a Wardrobe
     page's Apply to such a row keeps them (`ApplyOutfit`).
-  - A Take or Store of the Wardrobe page's storage popups that moved an item drops them too
-    (`RunStorageRequest`), for now (docs/memo-wardrobe-storage.md).
+  - A Take or Store of the Wardrobe page's storage popups, or a Retrieve, that moved an item
+    drops them too (`RunStorageRequest`), for now (docs/memo-wardrobe-storage.md).
+  - Exit, Escape or a switch, from any page, while the ticks would move the player's items
+    (Player's Inventory) to an NPC who is not their follower now (`Request::follower`, the
+    teammate flag at Open) asks first on the Dress page (`kGivePopup`, `LeaveGifts`): `Give items
+    to X?`, the items, that X may not give them back, and, when a save would keep them in the
+    Wardrobe (`Piece::storage`), `Save the outfit to keep them in the Wardrobe instead.`. Give
+    goes on; Discard Changes goes on with none of the ticks (handed over as shown last first);
+    Back and Escape stay, the ticks kept. A save that would hand them over for good (one the
+    Wardrobe keeps out: Inventory only, a group's member) says so on its page instead
+    (`DrawGiveNote`: the Save page, the Dress page's Update popup).
   - A close the window did not ask for drops them, so nobody is dressed in them: a fight or a
     death (`WatchForCombat`), the game closing the menu (Overlay `close`), a load.
 

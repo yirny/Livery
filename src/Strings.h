@@ -149,7 +149,12 @@
 	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                   \
 	X(kChangesRemoved, "Removed")                                                                                                                         \
 	X(kChangesAdded, "Added")                                                                                                                             \
-	X(kApplyToActor, "Apply to {0}")
+	X(kApplyToActor, "Apply to {0}")                                                                                                                      \
+	X(kGiveItemsQuestion, "Give items to {0}?")                                                                                                           \
+	X(kGiveItemsBody, "These items will move from your inventory to {0}.")                                                                                \
+	X(kGiveItemsNotFollower, "{0} is not your follower, so you may not get them back.")                                                                   \
+	X(kGiveItemsSaveInstead, "Save the outfit to keep them in the Wardrobe instead.")                                                                     \
+	X(kGive, "Give")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
 #define LIVERY_STRINGS_SAVE(X)                                                                      \
@@ -315,11 +320,13 @@
 
 // The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, the
 // Manage Stored Items and Store Items popups, and their HUD messages; then a save's note of what
-// it stores ({0}: how many), the popup that asks before the first save that would store, and the
-// popup before an update whose saved item differs from a piece's designated one; then the Dress
-// page's item rows (§8.3): the Stored Items heading's help, the hover texts of their marks ({0}:
-// the outfits) and why a row is greyed ({0}: who has it). An error's {0} is the names of the
-// items that did not move.
+// it stores ({0}: how many) and the popup before an update whose saved item differs from a
+// piece's designated one; then the Dress page's item rows (§8.3): the Stored Items heading's
+// help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has
+// it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC),
+// the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the
+// NPC whose items they were) and the popup that explains the storage once. An error's {0} is the
+// names of the items that did not move.
 #define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
 	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
 	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
@@ -351,7 +358,18 @@
 	X(kWornBy, "Worn by {0}.")                                                                                                                                                                                                                                                                                                  \
 	X(kHeldBy, "Held by {0}.")                                                                                                                                                                                                                                                                                                  \
 	X(kNotWithInventoryOnly, "Not available while Player equipment is set to Inventory only.")                                                                                                                                                                                                                                  \
-	X(kNotForGroupMembers, "Members of a group don't take items from the Wardrobe.")
+	X(kNotForGroupMembers, "Members of a group don't take items from the Wardrobe.")                                                                                                                                                                                                                                            \
+	X(kItemsWillBeGiven, "{0} of your items will be given to {1}.")                                                                                                                                                                                                                                                             \
+	X(kStoreLog, "{0} items stored in the Wardrobe.")                                                                                                                                                                                                                                                                           \
+	X(kRetrieve, "Retrieve")                                                                                                                                                                                                                                                                                                    \
+	X(kStoreLogTip, "Retrieve moves them to your inventory.")                                                                                                                                                                                                                                                                   \
+	X(kRetrieveTitle, "Retrieve Items")                                                                                                                                                                                                                                                                                         \
+	X(kRetrieveHelp, "Select the items to move to your inventory.")                                                                                                                                                                                                                                                             \
+	X(kRetrieveYourItems, "Your Items")                                                                                                                                                                                                                                                                                         \
+	X(kRetrieveNpcItems, "{0}'s Items")                                                                                                                                                                                                                                                                                         \
+	X(kStorageIntroTitle, "Your Wardrobe now stores actual items")                                                                                                                                                                                                                                                              \
+	X(kStorageIntroBody, "When you save or update an outfit, its items are automatically stored in the Wardrobe.\nYou can retrieve recently stored items from the line at the bottom of the window, or manage all stored items on the Wardrobe page.")                                                                          \
+	X(kStorageIntroInventoryOnly, "While Player equipment is set to Inventory only, your own items stay in your inventory.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

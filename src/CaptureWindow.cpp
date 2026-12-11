@@ -36,7 +36,9 @@
 //                  outfits its preview shows leave their items off on its rows as the window
 //                  closes or switches (onGroupTicks), Update updates the outfit its preview shows, Clear Group
 //                  Outfits (in Restore Outfit's place) hands over to onClearGroup, and leaving
-//                  its other ticks changed asks to discard them
+//                  its other ticks changed asks to discard them; on an NPC who is not the
+//                  player's follower, leaving with ticks that give them the player's items asks
+//                  first (Give, Discard Changes, Back)
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
@@ -775,6 +777,50 @@ namespace CaptureWindow::Internal
 		return { .pieces = std::move(a_pieces), .fromPlayer = std::move(fromPlayer), .items = std::move(items) };
 	}
 
+	// Whether ticks `a_ticked` are what the actor wears, each on the item they wear or its own row:
+	// nothing goes on for them (HandOverTicks).
+	bool TicksAsWorn(const State& a_state, const std::vector<std::size_t>& a_ticked)
+	{
+		return a_ticked == a_state.wornPieces && std::ranges::all_of(a_ticked, [&a_state](std::size_t a_piece) {
+			const auto* item = ChosenItem(a_state, a_piece);
+			return !item || item->worn;
+		});
+	}
+
+	std::vector<std::size_t> GiftPieces(const State& a_state, const std::vector<std::size_t>& a_pieces)
+	{
+		const auto& request = a_state.request;
+		if (!request.onDressTicks || request.groupTarget || request.actorIsPlayer || !request.movesFromPlayer || request.follower) {
+			return {};
+		}
+		auto pieces = a_pieces;
+		std::erase_if(pieces, [&a_state](std::size_t a_piece) { return !TicksFromPlayer(a_state, a_piece); });
+		return pieces;
+	}
+
+	// The pieces the ticks not gone on yet would give to an NPC who is not the player's follower
+	// as the window closes or turns to another target (GiftPieces); none while the ticks are what
+	// the actor wears.
+	std::vector<std::size_t> LeaveGifts(const State& a_state)
+	{
+		const auto ticked = TickedPieces(a_state);
+		return TicksAsWorn(a_state, ticked) ? std::vector<std::size_t>{} : GiftPieces(a_state, ticked);
+	}
+
+	// The Dress page's ticks back to those shown last (State::appliedTicks), each piece on its
+	// own item (DefaultItemOf).
+	void TicksBackToApplied(State& a_state)
+	{
+		const auto& request = a_state.request;
+		std::fill_n(a_state.pieceTicked.get(), request.pieces.size(), false);
+		for (const auto piece : a_state.appliedTicks) {
+			a_state.pieceTicked[piece] = true;
+		}
+		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
+			a_state.pieceItem[i] = DefaultItemOf(request.pieces[i]);
+		}
+	}
+
 	// Hands the Dress page's ticks to Request::onDressTicks once they changed since the last
 	// hand-over (State::handedTicks, handedItems): nullopt when they are what the actor wears, each
 	// on the item they wear or its own row.
@@ -795,12 +841,8 @@ namespace CaptureWindow::Internal
 		}
 		a_state.handedTicks = ticked;
 		a_state.handedItems = items;
-		const bool                               asWorn = ticked == a_state.wornPieces && std::ranges::all_of(ticked, [&a_state](std::size_t a_piece) {
-			const auto* item = ChosenItem(a_state, a_piece);
-			return !item || item->worn;
-		});
 		std::optional<CaptureWindow::DressTicks> ticks;
-		if (!asWorn) {
+		if (!TicksAsWorn(a_state, ticked)) {
 			ticks = DressTicksOf(a_state, std::move(ticked));
 		}
 		SKSE::GetTaskInterface()->AddTask([onTicks, ticks = std::move(ticks)] { onTicks(ticks); });
@@ -1207,11 +1249,12 @@ namespace CaptureWindow::Internal
 		});
 	}
 
-	// Whether `a_leave` closes the window or turns it to another target while the Dress page's
-	// ticks are not applied.
+	// Whether `a_leave` closes the window or turns it to another target while a group target's
+	// ticks are not applied, or while the ticks not gone on yet would give the player's items to an
+	// NPC who is not their follower (LeaveGifts): the Dress page asks first.
 	bool LeavesTicksUnapplied(const State& a_state, const PendingLeave& a_leave)
 	{
-		return (a_leave.exit || a_leave.switchTo) && HasUnappliedTicks(a_state);
+		return (a_leave.exit || a_leave.switchTo) && (HasUnappliedTicks(a_state) || !LeaveGifts(a_state).empty());
 	}
 
 	void RequestLeave(State& a_state, PendingLeave a_leave)
@@ -2815,6 +2858,7 @@ namespace CaptureWindow::Internal
 		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
 		DrawStoreNote(a_state, ticks);
+		DrawGiveNote(a_state, ticks, true);
 		const char* updateLabel = Strings::Get(Text::kUpdate);
 		const char* cancelLabel = Strings::Get(Text::kCancel);
 		BeginButtonRow({ updateLabel, cancelLabel });
@@ -2876,10 +2920,74 @@ namespace CaptureWindow::Internal
 		return choice;
 	}
 
+	enum class GiveChoice
+	{
+		kNone,
+		kGive,
+		kDiscard,
+		kBack
+	};
+
+	// The Dress page's alert on an NPC who is not the player's follower, as RequestLeave opens it
+	// (LeaveGifts): `Give items to X?`, that the items listed move from the player's inventory to
+	// them and may not come back, and, when a save would keep them in the Wardrobe instead
+	// (Piece::storage), that; then Give, Discard Changes and Back. Back and Escape forget the
+	// leave; the page goes on the other two.
+	GiveChoice DrawGivePopup(State& a_state)
+	{
+		if (!BeginModal(kGivePopup)) {
+			return GiveChoice::kNone;
+		}
+		if (!a_state.leave) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return GiveChoice::kNone;
+		}
+		const Theme::SubtitleRun npc{ .text = a_state.request.actorName.c_str(), .isName = true };
+		RunLine(Text::kGiveItemsQuestion, { npc });
+		RunLine(Text::kGiveItemsBody, { npc });
+		const auto gifts = LeaveGifts(a_state);
+		for (const auto index : gifts) {
+			const auto& piece = a_state.request.pieces[index];
+			const auto* item = ChosenItem(a_state, index);
+			Theme::IconText(item ? item->name.c_str() : piece.name.c_str(), { piece.icon, piece.iconColor });
+		}
+		RunLine(Text::kGiveItemsNotFollower, { npc });
+		if (std::ranges::any_of(gifts, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; })) {
+			ImGui::TextUnformatted(Strings::Get(Text::kGiveItemsSaveInstead));
+		}
+		const char* giveLabel = Strings::Get(Text::kGive);
+		const char* discardLabel = Strings::Get(Text::kDiscardChanges);
+		const char* backLabel = Strings::Get(Text::kBack);
+		BeginButtonRow({ giveLabel, discardLabel, backLabel });
+		const bool give = Theme::Button(giveLabel);
+		ImGui::SameLine();
+		const bool discard = Theme::Button(discardLabel);
+		ImGui::SameLine();
+		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		auto choice = GiveChoice::kNone;
+		if (give) {
+			choice = GiveChoice::kGive;
+		} else if (discard) {
+			choice = GiveChoice::kDiscard;
+		} else if (back) {
+			choice = GiveChoice::kBack;
+			a_state.leave.reset();
+		}
+		if (choice != GiveChoice::kNone) {
+			QueueMenuSound(choice == GiveChoice::kBack ? kCancelSound : kOkSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return choice;
+	}
+
 	void DrawCapturePage(State& a_state)
 	{
 		if (std::exchange(a_state.openLeave, false)) {
-			ImGui::OpenPopup(kApplyChangesPopup);
+			// A group's ticks dress nobody: its alert; an NPC's would give the player's items.
+			ImGui::OpenPopup(a_state.request.groupTarget ? kApplyChangesPopup : kGivePopup);
 		}
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		const auto list = InventoryPieces(a_state);
@@ -2917,6 +3025,20 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawApplyChangesPopup(a_state) == LeaveChoice::kDiscard) {
 			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
+		}
+		switch (DrawGivePopup(a_state)) {
+		case GiveChoice::kDiscard:
+			// None of the ticks goes on: they are handed over as shown last before the close or
+			// the switch is queued, so the game drops them first.
+			TicksBackToApplied(a_state);
+			HandOverTicks(a_state);
+			[[fallthrough]];
+		case GiveChoice::kGive:
+			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
+			break;
+		case GiveChoice::kNone:
+		case GiveChoice::kBack:
+			break;
 		}
 
 		switch (action) {
@@ -3663,6 +3785,7 @@ namespace CaptureWindow::Internal
 			DrawError(a_state.error);
 		}
 		DrawStoreNote(a_state, SavePieces(a_state));
+		DrawGiveNote(a_state, SavePieces(a_state), CreateApplies(a_state) || UpdateApplies(a_state) || UpdatesWornOutfit(a_state));
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
 		EndPageDisabled();
@@ -4152,6 +4275,12 @@ namespace CaptureWindow
 			request.storage.stored = std::move(*a_list.stored);
 			state.storage.takeTicks.assign(request.storage.stored.size(), false);
 		}
+		if (a_list.storeLog) {
+			request.storeLog = std::move(*a_list.storeLog);
+			state.storage.retrieveTicks.assign(request.storeLog.items.size(), false);
+			state.storage.lightLog = state.storage.lightLog || a_list.newStoreLog;
+			state.storage.openIntro = state.storage.openIntro || a_list.explainStorage;
+		}
 		if (!a_list.suggestedName.empty()) {
 			request.suggestedName = std::move(a_list.suggestedName);
 			RestartCreateTab(state);
@@ -4173,7 +4302,7 @@ namespace CaptureWindow
 		}
 		// No other write runs on the Save page (the Dress page's Save to Wardrobe... is greyed
 		// while one runs) but a drop in the Update tab's list, which stays, so this ends its save.
-		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange;
+		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange && !storage;  // Retrieve runs there too
 		const bool redressed = a_list.actorPieces.has_value();
 		if (redressed) {
 			FollowActorPieces(state, *a_list.actorPieces);
@@ -4182,13 +4311,7 @@ namespace CaptureWindow
 		// last (docs/realtime-dress.md); one that redressed them did so above.
 		const bool ticksBack = saved && std::exchange(state.ticksBackAfterSave, false) && !redressed;
 		if (ticksBack) {
-			std::fill_n(state.pieceTicked.get(), request.pieces.size(), false);
-			for (const auto piece : state.appliedTicks) {
-				state.pieceTicked[piece] = true;
-			}
-			for (std::size_t i = 0; i < request.pieces.size(); ++i) {
-				state.pieceItem[i] = DefaultItemOf(request.pieces[i]);
-			}
+			TicksBackToApplied(state);
 		}
 		state.chosenOutfit = IndexOfOutfit(state, chosen);
 		if (request.existingOutfits.empty()) {
@@ -4520,6 +4643,7 @@ namespace CaptureWindow
 			DrawAppearancePage(state);
 			break;
 		}
+		DrawStoreLog(state);
 		if (tabs) {
 			ImGui::PopItemFlag();  // the page's PushNavPart
 			ImGui::EndGroup();

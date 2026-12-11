@@ -75,6 +75,16 @@ namespace CaptureWindow::Internal
 	constexpr const char* kStoreItemsPopup = "Store items";
 	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
 	constexpr const char* kDesignationPopup = "Designated items";
+	// The last save's stored items (DrawStoreLog): Retrieve's popup, and the one that explains the
+	// storage after the first save that stored an item.
+	constexpr const char* kRetrievePopup = "Retrieve items";
+	constexpr const char* kStorageIntroPopup = "Wardrobe storage";
+	// The Dress page's alert when Exit or a switch of the target, from any page, would give the
+	// player's items to an NPC who is not their follower (GiftPieces).
+	constexpr const char* kGivePopup = "Give items?";
+	// Seconds from a line's lighting to its fill gone: a condition opened from the Applies text,
+	// the line of a save's stored items.
+	constexpr double kLightSeconds = 1.5;
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
@@ -425,6 +435,13 @@ namespace CaptureWindow::Internal
 	{
 		std::vector<bool> takeTicks;   // Manage Stored Items': one per request.storage.stored
 		std::vector<bool> storeTicks;  // Store Items': one per request.storage.storable
+		// Retrieve's: one per request.storeLog.items, the player's ticked as it opens.
+		std::vector<bool> retrieveTicks;
+		bool              lightLog = false;   // a save just replaced the log: its line lights from the next frame
+		double            logLitAt = -1.0;    // ImGui::GetTime() seconds it lit; below 0 for never
+		bool              openIntro = false;  // open kStorageIntroPopup on the next frame
+		float             logOffset = 0.0f;   // pixels from where the line began to its text's top, as drawn last
+		float             logHeight = 0.0f;   // pixels, the line's height as drawn last; 0 before it is drawn
 	};
 
 	// One condition of the Groups page's editor as edited, with the label each of its forms shows
@@ -807,7 +824,8 @@ namespace CaptureWindow::Internal
 	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
 	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a switch
 	// of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
-	// (kApplyChangesPopup). The Situations page, the Groups page and the chest editor save theirs and go once the
+	// (kApplyChangesPopup), and with ticks that would give the player's items to an NPC who is not
+	// their follower its other one (kGivePopup). The Situations page, the Groups page and the chest editor save theirs and go once the
 	// write took; after a refused write (State::error) they drop them and go, so a write that
 	// keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
@@ -819,6 +837,11 @@ namespace CaptureWindow::Internal
 	// `loadChest`, the Dress page first loads it as its Load does (LoadChest). The preview shows
 	// the Wardrobe page's selected outfit as edited there, the Dress page's ticks on the other tabs.
 	void Leave(State& a_state, const PendingLeave& a_leave);
+
+	// Of `a_pieces`, those listed under Player's Inventory (DressTicks::fromPlayer) that would move
+	// from the player to an NPC who is not their follower now (Request::follower): none for the
+	// player, a group, an NPC whose 3D is not loaded, or a window whose ticks dress nobody.
+	std::vector<std::size_t> GiftPieces(const State& a_state, const std::vector<std::size_t>& a_pieces);
 
 	enum class LeaveChoice
 	{
@@ -963,6 +986,19 @@ namespace CaptureWindow::Internal
 	// `{0} items will be stored in the Wardrobe.` with its tooltip, while a piece of them stores
 	// (Piece::storage); nothing otherwise.
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces);
+
+	// `{0} of your items will be given to {1}.`, with why on hover, for a save that dresses the NPC
+	// (`a_dresses`) in pieces of `a_pieces` the player hands over that the save keeps out of the
+	// storage, while the NPC is not the player's follower (GiftPieces); nothing otherwise.
+	void DrawGiveNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses);
+
+	// The last save's stored items (docs/wardrobe-storage.md §6.2) under the Dress, Save and
+	// Wardrobe pages' button rows, with Request::offersStorage: `{0} items stored in the
+	// Wardrobe.`, lit as a save replaces them, its items on hover, then Retrieve, which opens its
+	// popup (kRetrievePopup; Retrieve goes to Request::onRetrieve). Also the popup that explains
+	// the storage once (kStorageIntroPopup, OutfitList::explainStorage), on any page.
+	// Contract: drawn each frame by the window after the page, in the page's group.
+	void DrawStoreLog(State& a_state);
 
 	// Whether an update of outfit `a_outfit` (index into request.existingOutfits, -1 for none) waits
 	// for the Designated items popup: no answer yet (State::redesignate), and a piece of
