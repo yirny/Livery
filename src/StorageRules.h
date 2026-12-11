@@ -46,22 +46,6 @@ namespace StorageRules
 		return a_item.enchantment == 0 && SameHealth(a_item.health, 1.0f) && a_item.name.empty();
 	}
 
-	// Whether `a_item` may be stored next to `a_stored` (the stored items and those on loan): of
-	// the plain items only one of each armor is kept; an enchanted, tempered or renamed one always
-	// may.
-	inline bool MayStore(const Identity& a_item, std::span<const Identity> a_stored)
-	{
-		if (!IsPlain(a_item)) {
-			return true;
-		}
-		for (const auto& stored : a_stored) {
-			if (stored.item == a_item.item && IsPlain(stored)) {
-				return false;
-			}
-		}
-		return true;
-	}
-
 	// --- The order a piece of a Wardrobe outfit is picked by (§8) ---
 
 	// Whether `a_item` is the item `a_designated` names: the same armor, player enchantment and
@@ -163,14 +147,13 @@ namespace StorageRules
 		kReplace,     // it moves into the storage, and a copy of its armor goes on in its place
 	};
 
-	// For item `a_item` of its owner, worn or not, next to `a_stored` (the stored items and those
-	// on loan): one not worn is stored and one worn stays on, on loan, but a plain one worn that a
-	// copy may replace (`a_replaceable`: an NPC's own item Livery put on them as a piece) is stored
-	// and replaced. Nothing for one already on loan to them (`a_lent`), and nothing for a plain one
-	// past the plain limit (MayStore).
-	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_replaceable, bool a_lent, std::span<const Identity> a_stored)
+	// For item `a_item` of its owner, worn or not: one not worn is stored and one worn stays on, on
+	// loan, but a plain one worn that a copy may replace (`a_replaceable`: an NPC's own item Livery
+	// put on them as a piece) is stored and replaced. Nothing for one already on loan to them
+	// (`a_lent`).
+	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_replaceable, bool a_lent)
 	{
-		if (a_lent || !MayStore(a_item, a_stored)) {
+		if (a_lent) {
 			return SaveMove::kNone;
 		}
 		if (!a_worn) {

@@ -121,20 +121,6 @@ namespace CaptureWindow::Internal
 
 		// --- Store Items --------------------------------------------------------
 
-		// One plain item of an armor is stored (StorageRules::MayStore), and both the player and
-		// the NPC may carry one: a tick on one unticks the other.
-		void UntickSamePlain(const std::vector<CaptureWindow::StorageItem>& a_items, std::vector<bool>& a_ticks, std::size_t a_ticked)
-		{
-			if (!a_items[a_ticked].plain) {
-				return;
-			}
-			for (std::size_t i = 0; i < a_items.size(); ++i) {
-				if (i != a_ticked && a_items[i].plain && a_items[i].piece.armor == a_items[a_ticked].piece.armor) {
-					a_ticks[i] = false;
-				}
-			}
-		}
-
 		void DrawStorableList(State& a_state)
 		{
 			using Group = CaptureWindow::PieceGroup;
@@ -155,9 +141,6 @@ namespace CaptureWindow::Internal
 					bool on = ticks[i];
 					if (DrawItemRow(items[i], on, columnX)) {
 						ticks[i] = on;
-						if (on) {
-							UntickSamePlain(items, ticks, i);
-						}
 						QueueMenuSound(kFocusSound);
 					}
 					ImGui::PopID();
@@ -303,8 +286,12 @@ namespace CaptureWindow::Internal
 		if (!request.offersStorage) {
 			return false;
 		}
+		std::size_t stored = 0;  // the items: a row stands for those alike
+		for (const auto& item : request.storage.stored) {
+			stored += item.count;
+		}
 		ImGui::BeginDisabled(!request.onStorageList);
-		const bool clicked = Theme::LeftLineLink(Strings::Format(Text::kManageStoredItems, request.storage.stored.size()).c_str());
+		const bool clicked = Theme::LeftLineLink(Strings::Format(Text::kManageStoredItems, stored).c_str());
 		ImGui::EndDisabled();
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kManageStoredItemsTip));

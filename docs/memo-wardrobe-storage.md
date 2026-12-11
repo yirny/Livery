@@ -8,8 +8,9 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   can reach it (docs/DEVELOPMENT.md); no automatic search for a container of that base is made.
 - A save made by a Livery without `STOR` drops the record and strands the items. A version check
   or a warning at load is not built.
-- A copy Livery added to the player that is no longer tracked looks like a real item and can be
-  stored; the plain limit (one of each armor) bounds it.
+- A copy Livery added that is no longer tracked (one that left the inventory and came back, or
+  one a refused equip left beside the actor's own items, docs/wardrobe-storage.md §8) looks like
+  a real item and can be stored; with the plain limit gone, nothing bounds how many.
 - Favorites cannot be stored by hand either. Storing them by hand, and restoring the favorite at
   Take, wait for the cost and the feel in play.
 - Items with other mods' own instance data (durability, several rings) get no special handling.

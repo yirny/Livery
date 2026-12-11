@@ -176,24 +176,16 @@ namespace
 							 !extra->HasQuestObjectAlias());
 	}
 
-	std::vector<Identity> IdentitiesOf(const std::vector<Storage::Item>& a_items)
+	// Adds `a_item` to `a_items`, which list items with the same values once: to the count of the
+	// one listed, if any.
+	void AddItem(std::vector<Storage::Item>& a_items, Storage::Item&& a_item)
 	{
-		std::vector<Identity> identities;
-		identities.reserve(a_items.size());
-		for (const auto& item : a_items) {
-			identities.push_back(item.identity);
+		const auto same = std::ranges::find_if(a_items, [&a_item](const Storage::Item& a_listed) { return StorageRules::SameItem(a_listed.identity, a_item.identity); });
+		if (same != a_items.end()) {
+			++same->count;
+		} else {
+			a_items.push_back(std::move(a_item));
 		}
-		return identities;
-	}
-
-	// The values of the stored items and of those on loan: what the plain limit counts (§3).
-	std::vector<Identity> StoredOrLent()
-	{
-		auto identities = IdentitiesOf(Storage::Stored());
-		for (const auto& loan : g_loans) {
-			identities.push_back(loan.item);
-		}
-		return identities;
 	}
 
 	// The best rank among `a_instances` of the piece's armor for `a_rule` (StorageRules::RankFor),
@@ -637,7 +629,7 @@ namespace Storage
 		std::vector<Item> items;
 		if (auto* container = Container()) {
 			for (const auto& instance : InstancesOf(*container)) {
-				items.push_back(ItemOf(instance));
+				AddItem(items, ItemOf(instance));
 			}
 		}
 		return items;
@@ -645,20 +637,11 @@ namespace Storage
 
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed)
 	{
-		const auto        stored = StoredOrLent();
 		std::vector<Item> items;
 		for (const auto& instance : InstancesOf(a_owner)) {
-			if (!IsStorable(instance, a_allowed)) {
-				continue;
+			if (IsStorable(instance, a_allowed)) {
+				AddItem(items, ItemOf(instance));
 			}
-			auto item = ItemOf(instance);
-			if (StorageRules::IsPlain(item.identity)) {
-				const bool listed = std::ranges::any_of(items, [&item](const Item& a_listed) { return StorageRules::SameItem(a_listed.identity, item.identity); });
-				if (listed || !StorageRules::MayStore(item.identity, stored)) {
-					continue;
-				}
-			}
-			items.push_back(std::move(item));
 		}
 		return items;
 	}
@@ -675,9 +658,6 @@ namespace Storage
 		};
 		// Every refusal is ruled out before the container is placed, so a refused request leaves
 		// nothing in the save.
-		if (!StorageRules::MayStore(a_item, StoredOrLent())) {
-			return false;
-		}
 		if (const auto instances = InstancesOf(a_owner); find(instances) == instances.end()) {
 			return false;
 		}
@@ -743,8 +723,10 @@ namespace Storage
 		}
 		std::size_t moved = 0;
 		for (const auto& item : Stored()) {
-			if (Take(item.identity)) {
-				++moved;
+			for (std::size_t i = 0; i < item.count; ++i) {
+				if (Take(item.identity)) {
+					++moved;
+				}
 			}
 		}
 		// An item still on loan has to come back here, so the container and its record stay.
@@ -977,7 +959,6 @@ namespace Storage
 		const Allowed& a_replaceable)
 	{
 		const auto                            instances = InstancesOf(a_owner);
-		const auto                            stored = StoredOrLent();
 		const auto                            owner = a_owner.GetFormID();
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
@@ -991,7 +972,7 @@ namespace Storage
 			const bool worn = IsWorn(*instance);
 			if (IsStorable(*instance, a_allowed, worn)) {
 				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor, instance->extra);
-				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item), stored);
+				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item));
 			}
 			items.push_back(std::move(saved));
 		}
@@ -1022,7 +1003,7 @@ namespace Storage
 			return IsStorable(a_instance, a_allowed, true) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
 		});
 		// Not replaceable: the move asked for keeps it on, so no copy was to replace it.
-		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item), StoredOrLent()) != SaveMove::kKeepOnLoan) {
+		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item)) != SaveMove::kKeepOnLoan) {
 			return false;
 		}
 		const auto* container = Container();

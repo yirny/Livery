@@ -33,12 +33,13 @@ namespace Storage
 	// The values of one item of `a_armor`: `a_extra` its extra list, nullptr for an item with none.
 	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra);
 
-	// One stored item, or one that may be stored.
+	// One stored item, or one that may be stored, with those that have the same values.
 	struct Item
 	{
 		RE::TESObjectARMO*   armor = nullptr;
 		Identity             identity;
 		RE::EnchantmentItem* enchantment = nullptr;  // the item's own, else the armor's; nullptr for none
+		std::size_t          count = 1;              // the items with these values (StorageRules::SameItem)
 	};
 
 	// Whether an item may be stored at all: the caller's rule on the item, of that armor with that
@@ -46,13 +47,13 @@ namespace Storage
 	// (Candidates). A copy Livery added (Dressing::IsAddedCopy) is refused by it.
 	using Allowed = std::function<bool(RE::TESObjectARMO&, const RE::ExtraDataList*)>;
 
-	// The stored items, one for each; empty while there is no container.
+	// The stored items, those with the same values once, with their count; empty while there is
+	// no container.
 	std::vector<Item> Stored();
 
 	// The items of `a_owner` that may be stored: items of a plugin's armor that `a_allowed` accepts,
 	// not worn, not a favorite, not a quest item, not an outfit item of theirs and not locked by
-	// Livery. A plain item (StorageRules::IsPlain) is listed once for its armor, and not at all
-	// while a plain one of that armor is stored.
+	// Livery. Those with the same values are listed once, with their count.
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed);
 
 	// Moves one item of `a_owner` with these values into the container, which is placed at the

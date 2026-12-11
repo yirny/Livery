@@ -180,10 +180,10 @@ namespace CaptureWindow
 	// listed on the Manage Stored Items and Store Items popups.
 	struct StorageItem
 	{
-		Piece piece;               // its name, icon and marks; `selected`, `group` and `slots` are not read
-		bool  fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
-		bool  plain = false;       // not enchanted, tempered or renamed: one of each armor is stored
-		bool  lendable = false;    // no player enchantment: a dressing of the player may borrow it for any outfit
+		Piece       piece;               // its name, icon and marks; `selected`, `group` and `slots` are not read
+		bool        fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
+		std::size_t count = 1;           // the items with the same values the row stands for (Storage::Item::count)
+		bool        lendable = false;    // no player enchantment: a dressing of the player may borrow it for any outfit
 	};
 
 	// The lists of those popups, as the game has them.

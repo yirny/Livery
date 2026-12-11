@@ -3204,13 +3204,12 @@ namespace
 		const auto nameOf = [](const Storage::Item& item) { return item.identity.name.empty() ? DisplayName(*item.armor) : item.identity.name; };
 		std::ranges::stable_sort(items, [&nameOf](const Storage::Item& left, const Storage::Item& right) { return nameOf(left) < nameOf(right); });
 		for (const auto& item : items) {
-			auto piece = MakePiece(*item.armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ item.enchantment, item.identity.health });
-			piece.name = nameOf(item);  // the name the player gave it, if any
-			rows.push_back({ owner, item.identity, piece.name });
-			shown.push_back({ .piece = std::move(piece),
-				.fromPlayer = fromPlayer,
-				.plain = StorageRules::IsPlain(item.identity),
-				.lendable = item.identity.enchantment == 0 });
+			auto       piece = MakePiece(*item.armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ item.enchantment, item.identity.health });
+			const auto name = nameOf(item);  // the name the player gave it, if any
+			// Those alike on one row, counted as the game's inventory counts them.
+			piece.name = item.count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, name, item.count) : name;
+			rows.push_back({ owner, item.identity, name });
+			shown.push_back({ .piece = std::move(piece), .fromPlayer = fromPlayer, .count = item.count, .lendable = item.identity.enchantment == 0 });
 		}
 	}
 
