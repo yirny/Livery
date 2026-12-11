@@ -276,9 +276,10 @@ namespace CaptureWindow::Internal
 	// Remove or Keep is chosen.
 	enum class MissingThen
 	{
-		kSave,         // Save: its popup (kManageConfirmPopup)
-		kApply,        // Apply to #{Name} with unsaved edits (StartManageApply)
-		kSaveAndLeave  // the unsaved-changes alert's Save Changes (SaveBeforeLeave)
+		kSave,          // Save: its popup (kManageConfirmPopup)
+		kApply,         // Apply to #{Name} with unsaved edits (StartManageApply)
+		kSaveAndLeave,  // the unsaved-changes alert's Save Changes (SaveBeforeLeave)
+		kCleanUp        // Clean Up: the outfit as stored less those pieces (RequestCleanUp), Remove only
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -1131,8 +1132,9 @@ namespace CaptureWindow::Internal
 
 	// Missing items: outfit `a_outfit`'s pieces whose form is not found, under their plugin's
 	// name, then Remove (State::removeMissing true), Keep (false) and Back; Escape is Back.
+	// Without `a_keep` (the Wardrobe page's Clean Up) only Remove and Cancel, Cancel as Back.
 	// Nothing is written here.
-	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit);
+	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit, bool a_keep = true);
 
 	// Pieces' names (indices into request.pieces) in read-only rows laid out as the outfit
 	// list's.
