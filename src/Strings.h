@@ -106,6 +106,7 @@
 	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                 \
 	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                                \
 	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                    \
+	X(kPlayerHelpNoCopies, "Copies created by Livery cannot be transferred.")                                                                             \
 	X(kItemsSelected, "{0} of {1} items selected")                                                                                                        \
 	X(kAddFrom, "Add from")                                                                                                                               \
 	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                    \

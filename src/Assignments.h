@@ -352,10 +352,11 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
 
-	// The armor of the copies Livery added to them for what they wear now: such a copy is not the
-	// player's item, so the Wardrobe's storage never takes one (docs/wardrobe-storage.md §3).
+	// The copies Livery added to them for what they wear now (Dressing::Piece::added): such a copy
+	// is not the player's item while it is plain (Dressing::IsAddedCopy), so the Wardrobe's storage
+	// never takes one and none moves to an NPC (docs/wardrobe-storage.md §3).
 	// Contract: game thread.
-	std::vector<RE::FormID> AddedArmorOf(RE::FormID a_actor);
+	std::vector<Dressing::InstanceKey> AddedCopiesOf(RE::FormID a_actor);
 
 	// Whether the item of `a_armor` they wear is a piece Livery put on them that was theirs, not
 	// a copy it added: one a copy may replace at a save (docs/wardrobe-storage.md §4.1).
@@ -382,7 +383,8 @@ namespace Assignments
 		// The armor they would wear: `choices.wornArmor`, and their own clothes beside a layer over
 		// them or with nothing of Livery's on them (those Livery took off back on).
 		std::vector<RE::FormID> worn;
-		// The copies Livery added that are none of `worn`: that dressing takes them back.
+		// The copies Livery added that are none of `worn` and still plain: that dressing takes
+		// them back (Dressing::Release).
 		std::vector<RE::FormID> takenBack;
 	};
 	// nullopt when Livery does not dress them. Contract: game thread.

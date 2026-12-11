@@ -1921,7 +1921,12 @@ namespace CaptureWindow::Internal
 		const auto& name = a_state.request.actorName;
 		const auto  apply = Strings::Format(a_state.request.movesFromPlayer ? Text::kPlayerHelpMove : Text::kPlayerHelpCopy, name);
 		const auto* notListed = Strings::Get(a_state.request.protectsFavorites ? Text::kPlayerHelpNotListedFavorites : Text::kPlayerHelpNotListed);
-		DrawHelpTooltip(apply + "\n" + notListed);
+		auto        help = apply + "\n" + notListed;
+		if (a_state.request.copiesLeftOut) {
+			help += "\n";
+			help += Strings::Get(Text::kPlayerHelpNoCopies);
+		}
+		DrawHelpTooltip(help);
 		return false;
 	}
 

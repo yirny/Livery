@@ -34,7 +34,9 @@ An outfit is a list of armor base forms. Dressing an actor in it:
    skipped.
 2. When the actor has none, add a plain copy (`AddObjectToContainer`), give it an
    `ExtraUniqueID` (`InventoryChanges::GetNextUniqueID`) and record the key in the
-   co-save (§5). Copies that stay are made only here, at assignment time, and when an
+   co-save (§5). Their other copies of the armor (locked ones, or ones the outfit never wears,
+   docs/wardrobe-storage.md §8) are locked for that equip and unlocked after it, so the equip,
+   given no extra list, can only put on the new copy. Copies that stay are made only here, at assignment time, and when an
    item of a Wardrobe outfit taken in a menu is replaced (Keeping the outfit on); the live preview's own
    copies go back when it ends.
 3. Equip each chosen instance with `ActorEquipManager::EquipObject(..., a_forceEquip =
@@ -393,13 +395,14 @@ refusal and result, and uninstall mode.
 Livery deletes a copy it added in two places only, each by its own `ExtraUniqueID` key:
 `Dressing::Release` with `removeCopies` (Unassign, a redress, release everything, an NPC's death with
 `CorpseLoot = Original`) and the live
-preview's take-back of the copies it added. An actor's own instance is deleted in one place
+preview's take-back of the copies it added. A copy the player enchanted, tempered or renamed
+since is theirs and is never deleted (docs/wardrobe-storage.md §3). An actor's own instance is deleted in one place
 only, `Dressing::RemoveOwnCopies`, by its key: an NPC's death with `CorpseLoot = Livery` (Death
 above, docs/corpse-loot.md). Otherwise the pieces Livery takes off stay in the inventory. The
 one removal without an instance key is the rollback of a refused equip (`PutOn` in
 `Dressing.cpp`), one copy of the armor just added with `AddObjectToContainer`; it runs only when
-the actor had no unlocked copy, so it can reach the actor's own copy only when that copy is
-unworn and locked by another mod. `MoveFromPlayer` moves the player's instance to the NPC, who
+the actor carries no other copy of the armor, so it can only reach the one just added. With
+another, the added copy stays, logged. `MoveFromPlayer` moves the player's instance to the NPC, who
 owns it from then on: lootable at their death, gone with a respawned NPC.
 
 Copies Livery adds to an NPC reach the player only by looting the corpse (not even so with
@@ -409,7 +412,7 @@ the filter found no call site (§3); through other mods' inventory access (follo
 Papyrus `RemoveAllItems`), which the menu filter does not see; or from an actor out of reach at
 release everything, whose copies are ordinary items once Livery is removed. Copies on the player exist only with
 `[Player] Equipment=ItemsAndCopies`: unlocked ordinary items, and Release takes back only those still
-carried. The capture menu swallows every input event and disables the pause menu, so no save is
+carried and unchanged; Livery never stores one or hands it to an NPC (docs/wardrobe-storage.md §3). The capture menu swallows every input event and disables the pause menu, so no save is
 made while a preview is on, and no preview copy reaches a save; only the testing aid `[Debug]
 AllowConsole` (docs/DEVELOPMENT.md) lets the console open over the window, and a save typed
 there breaks this. While the window is open the
@@ -482,14 +485,15 @@ inventory: an entry whose `ExtraOutfitItem` names the actor base's current `defa
 skipped. `src/TradeFilter.cpp` hooks the calls to those functions, the ones SPID hooks for
 its distributed outfits (`SPID/src/Outfits/OutfitManager+Hooks.cpp`, `FilterInventoryItems*`;
 SPID swaps `defaultOutfit` around the call). Around the original call, the copies Livery added
-to an assigned NPC (the co-save's `added` keys) carry a temporary `ExtraOutfitItem` with the
+to an assigned NPC (the co-save's `added` keys), but one the player enchanted, tempered or renamed
+since, carry a temporary `ExtraOutfitItem` with the
 NPC's `defaultOutfit` (`Dressing::MarkAsOutfitItems`); it is taken off again before the call
 returns, so no `SetOutfit` can ever see it and nothing is flagged as changed. Only the mod's
 copies are hidden: player-given instances stay visible and takeable even while they are part
 of the outfit (taking back one's own item is not a dupe; as the menu closes the NPC gets a copy
 of an item of a Wardrobe outfit, which leaves them as a dressing without the gift would, and
 goes without any other, §2 Keeping the outfit on). Not filtered: the player's own list
-(a copy added to the player is the player's item), an NPC without a default outfit, and
+(the menus show the player the copies added to them), an NPC without a default outfit, and
 corpses (Livery forgets an actor at death, and vanilla shows a corpse's outfit items too).
 The capture window's `Inventory` heading follows the engine's rule: an NPC's own outfit
 copies are left out while unworn (`Plugin.cpp`, `CollectArmor`), so the list shows what the

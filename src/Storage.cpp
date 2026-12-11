@@ -168,7 +168,7 @@ namespace
 	// dressing by Livery locks what an NPC wears.
 	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed, bool a_worn = false)
 	{
-		if (IsWorn(a_instance) != a_worn || a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor)) {
+		if (IsWorn(a_instance) != a_worn || a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor, a_instance.extra)) {
 			return false;
 		}
 		auto* extra = a_instance.extra;
@@ -990,7 +990,7 @@ namespace Storage
 			SavedItem  saved{ .item = IdentityOf(*instance) };
 			const bool worn = IsWorn(*instance);
 			if (IsStorable(*instance, a_allowed, worn)) {
-				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor);
+				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor, instance->extra);
 				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item), stored);
 			}
 			items.push_back(std::move(saved));

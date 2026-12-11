@@ -505,6 +505,9 @@ namespace CaptureWindow
 		bool movesFromPlayer = true;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
 		bool protectsFavorites = true;
+		// Armor of the player's is left out of PieceGroup::kPlayer only because all they have of it
+		// are copies Livery added to them, which never move (Dressing::IsAddedCopy).
+		bool copiesLeftOut = false;
 		// The Dress page's count line ends in `Add from Wardrobe...`; off for the player while no
 		// copies are made for them (Settings::PlayerAddsMissingPieces).
 		bool offersWardrobe = true;

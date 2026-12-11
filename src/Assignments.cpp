@@ -29,7 +29,7 @@
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
-//                 ForgetSituation / Unassign / ChoicesOf / AddedArmorOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
+//                 ForgetSituation / Unassign / ChoicesOf / AddedCopiesOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
 //                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
@@ -1339,6 +1339,18 @@ namespace
 	}
 
 	// --- Release --------------------------------------------------------------
+
+	// Whether a release or a redress takes the copy of `a_piece` back (Dressing::Release): a copy
+	// Livery added, unless the player enchanted, tempered or renamed it since.
+	// Contract: game thread.
+	bool TakesBack(RE::Actor& a_actor, const Dressing::Piece& a_piece)
+	{
+		if (!a_piece.added) {
+			return false;
+		}
+		const auto item = Dressing::IdentityOf(a_actor, a_piece.key);
+		return !item || StorageRules::IsPlain(*item);
+	}
 
 	// Takes off what Livery did to them and forgets them. `removeCopies` also takes back
 	// the copies it added; `putBack` puts their own pieces it took off on again. A corpse
@@ -3397,13 +3409,15 @@ namespace Assignments
 		if (!assignment) {
 			return std::nullopt;
 		}
-		// What a release leaves on them (ReleaseActor): the copies Livery added go, their own items
-		// it put on stay (unlike OwnClothes, which leaves out every piece), and what it took off
-		// goes back on after them, so a worn item keeps its slot (the preview puts on the first).
+		// What a release leaves on them (ReleaseActor): the copies Livery added go (TakesBack), their
+		// own items it put on stay (unlike OwnClothes, which leaves out every piece), and what it
+		// took off goes back on after them, so a worn item keeps its slot (the preview puts on the
+		// first).
 		auto own = Dressing::WornArmor(a_actor);
-		std::erase_if(own, [assignment](const RE::TESObjectARMO* a_armor) {
+		std::erase_if(own, [&a_actor, assignment](const RE::TESObjectARMO* a_armor) {
 			const auto id = a_armor->GetFormID();
-			return std::ranges::any_of(assignment->pieces, [id](const Dressing::Piece& a_piece) { return a_piece.added && a_piece.key.armor == id; });
+			return std::ranges::any_of(assignment->pieces,
+				[&a_actor, id](const Dressing::Piece& a_piece) { return a_piece.key.armor == id && TakesBack(a_actor, a_piece); });
 		});
 		for (const auto& key : assignment->takenOff) {
 			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor);
@@ -3576,17 +3590,17 @@ namespace Assignments
 		};
 	}
 
-	std::vector<RE::FormID> AddedArmorOf(RE::FormID a_actor)
+	std::vector<Dressing::InstanceKey> AddedCopiesOf(RE::FormID a_actor)
 	{
-		std::vector<RE::FormID> armor;
+		std::vector<Dressing::InstanceKey> copies;
 		if (const auto* assignment = FindAssignment(a_actor)) {
 			for (const auto& piece : assignment->pieces) {
 				if (piece.added) {
-					armor.push_back(piece.key.armor);
+					copies.push_back(piece.key);
 				}
 			}
 		}
-		return armor;
+		return copies;
 	}
 
 	bool WearsOwnPiece(RE::Actor& a_actor, RE::FormID a_armor)
@@ -3643,7 +3657,7 @@ namespace Assignments
 					  } };
 		at.worn = FormIDsOf(due.worn);
 		for (const auto& piece : assignment->pieces) {
-			if (piece.added && std::ranges::find(at.worn, piece.key.armor) == at.worn.end()) {
+			if (std::ranges::find(at.worn, piece.key.armor) == at.worn.end() && TakesBack(a_actor, piece)) {
 				at.takenBack.push_back(piece.key.armor);
 			}
 		}
@@ -3677,7 +3691,7 @@ namespace Assignments
 		PutPiecesBackOn(a_actor);
 	}
 
-	// The player's own list is never filtered: a copy added to the player is the player's item.
+	// The player's own list is never filtered: the menus show the player the copies added to them.
 	std::vector<Dressing::InstanceKey> MarkAddedCopies(RE::Actor& a_actor)
 	{
 		const auto  id = a_actor.GetFormID();

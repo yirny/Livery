@@ -18,6 +18,8 @@ player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-
   enchanted or tempered copy of an item.
 - Livery never deletes, copies or creates a stored item. Every move is one item, checked by the
   counts on both sides (§4); a move that did not take changes nothing else and is reported.
+- A copy Livery added is no real item (§3): it is never stored, kept on loan or handed to an NPC,
+  judged copy by copy. One the player enchanted, tempered or renamed is theirs from then on.
 - The window offers no general store-everything action: only armor an outfit or a collection
   holds may be stored, and of the plain items one of each armor (§3).
 - Removing the mod: Release everyone gives every stored item back first (§7).
@@ -55,8 +57,8 @@ as its count, the rest of the entry's count are items with no extra data.
 What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
 
 - Armor an outfit or a collection holds (`WardrobeArmor` in `Plugin.cpp`: the loaded pieces of
-  every outfit and every chest, whatever `[Window] ItemChests` says), and not armor Livery added a
-  copy of to that actor for what they wear now (`Assignments::AddedArmorOf`).
+  every outfit and every chest, whatever `[Window] ItemChests` says), and not a copy Livery added
+  (below); their other items of that armor may be stored.
 - Not worn, not a favorite (`ExtraHotkey`), not a quest item (the entry's or the copy's alias),
   not an NPC's own outfit item (`ExtraOutfitItem`), not a copy Livery locked (`ExtraCannotWear`),
   not armor made in game (`FF......`, which no outfit can name).
@@ -65,6 +67,17 @@ What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
   limit.
 
 A stored item stays stored when its last outfit or collection is removed.
+
+A copy Livery added (a piece's `added` item, known by its `ExtraUniqueID`: `Assignments::AddedCopiesOf`)
+is not the player's item while it is plain (`Dressing::IsAddedCopy`): no save stores it or keeps
+it on loan, Store Items does not list it, and Player's Inventory neither counts it nor hands it
+over (`OfferedPlayerArmor` in `Plugin.cpp`, `Dressing::MoveFromPlayer`). A form the player has
+nothing of but such copies is not listed there, and the heading's tooltip then ends in `Copies
+created by Livery cannot be transferred.` (`Request::copiesLeftOut`). Once the player enchants,
+tempers or renames it, it is theirs: a release or a redress no longer takes it back
+(`Dressing::Release`, `Upgrade`; log `The copy of armor ........ Livery added to ........ was
+changed by the player; it stays with them`), the trade menu shows an NPC's, and it is stored as any
+item. A copy that leaves the inventory (sold, dropped, put in a container) is not followed.
 
 ## 4. Moves
 
@@ -225,8 +238,8 @@ part:
   becomes the NPC's. The NPC's own items are stored as always, a player enchantment is still
   designated, and Manage Stored Items keeps Take and Store Items.
 - Items ticked under Player's Inventory always move to the NPC as the ticks go on
-  (`MovePlayerPieces`); an NPC whose 3D is not loaded and a group get copies
-  (`Request::movesFromPlayer`).
+  (`MovePlayerPieces`), never a copy Livery added to the player (§3); an NPC whose 3D is not
+  loaded and a group get copies (`Request::movesFromPlayer`).
 - An INI without the key gets it appended from `[Player] AddMissingPieces`, the setting it
   replaces (`1`: `ItemsAndCopies`, else `ActualItems`; `MigratedPlayerEquipment`), and a missing
   key (an INI that could not be written) reads the same. The old keys `AddMissingPieces`,
@@ -280,9 +293,13 @@ base and the layer, in this order (`StorageRules::RankFor`, `Dressing::Rules` fr
    nothing.
 
 An item with a player enchantment the outfit does not designate is never worn for it: a worn one
-comes off first, unless another mod locked it, and one the engine puts on in place of a plain copy
-comes off again (the piece counts as refused; a copy added for it stays, logged). Equal ranks keep
-the worn item. Armor of no library outfit (the Default's items, the Dress page's added items) keeps
+comes off first, unless another mod locked it. A copy Livery adds goes on while the actor's other
+items of that armor are locked (`LockOtherCopies` in `Dressing.cpp`), so the engine, given no extra
+list, cannot put one of those on in its place; one that goes on anyway comes off again (the piece
+counts as refused; the copy added stays, logged). A copy the engine refuses is taken back, unless
+they carry another item of that armor, which a removal with no extra list could take: it then
+stays, logged (`... did not go on; it stays with them beside their own`). Equal ranks keep the
+worn item. Armor of no library outfit (the Default's items, the Dress page's added items) keeps
 the order of docs/design.md §2. A menu's replenish and upgrade (`Dressing::Replenish`, `Upgrade`)
 pick by the same order, from what the actor carries.
 
@@ -363,6 +380,8 @@ only by the user's choice on the Update Outfit popup (§4.1); no window shows th
    - Before 3D (built): an NPC's own items a save took go back to them at their release, the
      player's release leaves what is on loan with them, and what a save kept on loan stays with
      its wearer while their Default has no outfit (§7, §8.1).
+   - Before 3D (built): a copy Livery added is never a real item, judged copy by copy, and one
+     the player changed is theirs (§3); a copy added goes on alone (§8).
    - 3D: the Dress page's one row per item differing in tempering or player enchantment, a tick on
      such a row a designation (the adjustment, co-save `ADJS`, then holds item values).
 4. The full Manage Stored Items (on-loan state, sort, search, filters). Replaces the lists'
@@ -383,7 +402,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kOriginalItem`, `kCurrentItem`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
 old Japanese line removed) and `kSetPlayerEquipmentTip`. In
-`LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, and
+`LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, nor has
+`kPlayerHelpNoCopies` in `LIVERY_STRINGS_DRESS`, and
 `kPlayerHelpMove`'s Japanese line still has the wording from before the ticks stopped going on
 as the Dress page is left (the test does not see it).
 
@@ -556,3 +576,21 @@ Release and loans kept (not run yet):
     the release then does as above.
 65. A follower with an item of their own in the storage dies: the item stays in the storage, and
     Release everyone gives it to the player.
+
+Copies (not run yet):
+
+66. Items and copies: Apply an outfit to the player with an item they neither carry nor have
+    stored, so a new copy goes on. Open a follower's window: that armor is not under Player's
+    Inventory, and the heading's tooltip ends in `Copies created by Livery cannot be
+    transferred.`. Buy a real one of that armor: it is listed, and ticking it moves the real one;
+    the copy stays on the player.
+67. As 66, before buying: Store Items does not list the copy; Create an outfit on the player with
+    its row ticked: no `stored` or `kept on loan` line for it. Buy a real one of that armor: Store
+    Items lists it.
+68. Temper that copy at a workbench, then Apply another outfit: the log has `... was changed by
+    the player; it stays with them`, and the tempered item stays in the inventory; Store Items
+    lists it.
+69. A follower dressed by hand who carries, of an outfit's armor, only a player-enchanted item the
+    outfit does not designate: Apply the outfit. No `never wears went on` or `did not go on`
+    line; they wear a new copy, the enchanted item unworn in their inventory. Restore Outfit
+    takes the copy back and leaves the enchanted item.

@@ -41,15 +41,16 @@ namespace Storage
 		RE::EnchantmentItem* enchantment = nullptr;  // the item's own, else the armor's; nullptr for none
 	};
 
-	// Whether items of this armor may be stored at all: the caller's rule on the armor, asked
-	// beside the rules on the item itself (Candidates).
-	using Allowed = std::function<bool(RE::TESObjectARMO&)>;
+	// Whether an item may be stored at all: the caller's rule on the item, of that armor with that
+	// extra list (nullptr for one with none), asked beside the rules on the item itself
+	// (Candidates). A copy Livery added (Dressing::IsAddedCopy) is refused by it.
+	using Allowed = std::function<bool(RE::TESObjectARMO&, const RE::ExtraDataList*)>;
 
 	// The stored items, one for each; empty while there is no container.
 	std::vector<Item> Stored();
 
-	// The items of `a_owner` that may be stored: armor of a plugin that `a_allowed` accepts, not
-	// worn, not a favorite, not a quest item, not an outfit item of theirs and not locked by
+	// The items of `a_owner` that may be stored: items of a plugin's armor that `a_allowed` accepts,
+	// not worn, not a favorite, not a quest item, not an outfit item of theirs and not locked by
 	// Livery. A plain item (StorageRules::IsPlain) is listed once for its armor, and not at all
 	// while a plain one of that armor is stored.
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed);
@@ -146,7 +147,7 @@ namespace Storage
 	// One per armor of `a_armor`, nullopt for armor they carry no item of: the one they wear,
 	// else the best they carry (a player enchantment first, then the most tempered); with
 	// `a_giving` (the player's in an NPC's window) the best one not worn, the worn one only when
-	// they carry no other. `a_replaceable` names the armor whose worn item a copy may replace
+	// they carry no other. `a_replaceable` names the worn items a copy may replace
 	// (StorageRules::OnSave); empty for none.
 	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
 		const Allowed& a_replaceable);

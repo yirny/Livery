@@ -573,10 +573,12 @@ namespace
 	// none) of `count` copies: the worn one, else the best ranked one (RankOf), which Dressing
 	// puts on. The worn one may rank lower: the storage's order (docs/wardrobe-storage.md §8)
 	// leaves an enchanted copy off for a plain one. `giving`: the copy the player hands over
-	// (Dressing::MoveFromPlayer), the best unworn one, the worn one only when it is the only copy.
-	// Without an enchantment of its own, the copy has the armor's (formEnchanting): a plugin's
-	// enchanted armor and armor created in game carry their own.
-	CopyMarks CopyMarksOf(const RE::TESObjectARMO& armor, const RE::InventoryEntryData* entry, std::int32_t count, bool giving)
+	// (Dressing::MoveFromPlayer), the best unworn one, the worn one only when it is the only copy;
+	// never one of `copies`, those Livery added to them (Dressing::IsAddedCopy), which `count`
+	// leaves out. Without an enchantment of its own, the copy has the armor's (formEnchanting): a
+	// plugin's enchanted armor and armor created in game carry their own.
+	CopyMarks CopyMarksOf(const RE::TESObjectARMO& armor, const RE::InventoryEntryData* entry, std::int32_t count, bool giving,
+		const std::vector<Dressing::InstanceKey>& copies = {})
 	{
 		CopyMarks best;  // a plain copy's: one ranked no higher marks nothing
 		CopyMarks worn;
@@ -584,7 +586,7 @@ namespace
 		bool      wornFound = false;
 		if (entry && entry->extraLists) {
 			for (auto* extra : *entry->extraLists) {
-				if (!extra) {
+				if (!extra || Dressing::IsAddedCopy(armor, extra, copies)) {
 					continue;
 				}
 				const auto marks = MarksOfCopy(*extra);
@@ -755,12 +757,50 @@ namespace
 		return armors;
 	}
 
+	// The player's items of `armor` from its inventory entry (null for none) of `count` items,
+	// less `copies`, the copies Livery added to them (Dressing::IsAddedCopy): how many, and
+	// whether one of them is worn.
+	struct OwnItems
+	{
+		std::int32_t count = 0;
+		bool         worn = false;
+	};
+
+	OwnItems OwnItemsOf(const RE::TESObjectARMO& armor, const RE::InventoryEntryData* entry, std::int32_t count, const std::vector<Dressing::InstanceKey>& copies)
+	{
+		OwnItems own{ .count = count };
+		if (!entry || !entry->extraLists) {
+			return own;
+		}
+		for (auto* extra : *entry->extraLists) {
+			if (!extra) {
+				continue;
+			}
+			if (Dressing::IsAddedCopy(armor, extra, copies)) {
+				own.count -= extra->GetCount();
+			} else if (extra->GetWorn()) {
+				own.worn = true;
+			}
+		}
+		return own;
+	}
+
+	// Whether Player's Inventory lists a form the player has `own` of: one at least, and a worn
+	// one only with ShowPlayerWornPieces on (`showWorn`) or another to give. One item at most is
+	// worn, so a count of two or more leaves one carried.
+	bool OffersOwn(const OwnItems& own, bool showWorn)
+	{
+		return own.count > 0 && (!own.worn || showWorn || own.count >= 2);
+	}
+
 	// The player's armor an NPC's window lists under Player's Inventory, as plugin armor
 	// (PluginArmor), each form once, per the settings: none with ShowPlayerInventory off, never a
 	// quest item, a favorite only with ProtectFavorites off, and a form the player wears only with
-	// ShowPlayerWornPieces on or when they carry another copy of it. Each with the marks
-	// of the copy the player would hand over, from the first entry of its form.
-	std::vector<InventoryArmor> OfferedPlayerArmor(RE::PlayerCharacter& player)
+	// ShowPlayerWornPieces on or when they carry another item of it (OffersOwn). The copies Livery
+	// added to them are no items of theirs (OwnItemsOf): a form listed only for such copies is
+	// not, and goes into `a_copiesOnly` when given. Each with the marks of the item the player
+	// would hand over, from the first entry of its form.
+	std::vector<InventoryArmor> OfferedPlayerArmor(RE::PlayerCharacter& player, std::vector<RE::TESObjectARMO*>* a_copiesOnly = nullptr)
 	{
 		std::vector<InventoryArmor> offered;
 		if (!Settings::ShowPlayerInventory()) {
@@ -768,6 +808,7 @@ namespace
 		}
 		const bool showWorn = Settings::ShowPlayerWornPieces();
 		const bool protectFavorites = Settings::ProtectFavorites();
+		const auto copies = Assignments::AddedCopiesOf(player.GetFormID());
 		const auto inventory = player.GetInventory([](RE::TESBoundObject& item) { return item.IsArmor(); });
 		for (const auto& [object, itemData] : inventory) {
 			const auto& [count, entry] = itemData;
@@ -778,14 +819,18 @@ namespace
 			if (entry && (entry->IsQuestObject() || (protectFavorites && entry->IsFavorited()))) {
 				continue;
 			}
-			// One copy at most is worn, so a count of two or more leaves one carried.
-			if (entry && entry->IsWorn() && !showWorn && count < 2) {
+			auto* plugin = PluginArmor(*armor);
+			if (!plugin || std::ranges::find(offered, plugin, &InventoryArmor::armor) != offered.end()) {
 				continue;
 			}
-			auto* plugin = PluginArmor(*armor);
-			if (plugin && std::ranges::find(offered, plugin, &InventoryArmor::armor) == offered.end()) {
-				offered.push_back({ plugin, entry && entry->IsWorn(), CopyMarksOf(*armor, entry.get(), count, true) });
+			if (const auto own = OwnItemsOf(*armor, entry.get(), count, copies); OffersOwn(own, showWorn)) {
+				offered.push_back({ plugin, own.worn, CopyMarksOf(*armor, entry.get(), own.count, true, copies) });
+			} else if (a_copiesOnly && OffersOwn({ .count = count, .worn = entry && entry->IsWorn() }, showWorn)) {
+				a_copiesOnly->push_back(plugin);
 			}
+		}
+		if (a_copiesOnly) {  // a later entry of the same plugin armor may list it after all
+			std::erase_if(*a_copiesOnly, [&offered](RE::TESObjectARMO* a_armor) { return std::ranges::find(offered, a_armor, &InventoryArmor::armor) != offered.end(); });
 		}
 		return offered;
 	}
@@ -1592,7 +1637,7 @@ namespace
 		if (!player || npc.IsPlayerRef() || moving.empty()) {
 			return {};
 		}
-		auto        notMoved = Dressing::MoveFromPlayer(*player, npc, moving, Settings::ShowPlayerWornPieces());
+		auto        notMoved = Dressing::MoveFromPlayer(*player, npc, moving, Settings::ShowPlayerWornPieces(), Assignments::AddedCopiesOf(player->GetFormID()));
 		const auto* name = npc.GetDisplayFullName();
 		const char* who = name && *name ? name : Strings::Get(Strings::Text::kHudThem);
 		std::string left;
@@ -1843,11 +1888,13 @@ namespace
 		return (!groups || groups->empty()) && HasFullManagement(actor);
 	}
 
-	// Storage's rule on the armor of an item `ownerID` carries, at a save: not one Livery added a
-	// copy of to them for what they wear. The save itself makes the armor the Wardrobe's.
+	// Storage's rule on an item `ownerID` carries, at a save: not a copy Livery added to them
+	// (Dressing::IsAddedCopy). The save itself makes the armor the Wardrobe's.
 	Storage::Allowed SavableFor(RE::FormID ownerID)
 	{
-		return [added = Assignments::AddedArmorOf(ownerID)](RE::TESObjectARMO& armor) { return std::ranges::find(added, armor.GetFormID()) == added.end(); };
+		return [copies = Assignments::AddedCopiesOf(ownerID)](RE::TESObjectARMO& armor, const RE::ExtraDataList* extra) {
+			return !Dressing::IsAddedCopy(armor, extra, copies);
+		};
 	}
 
 	// One saved piece's item: whose it is, and what a save does with it.
@@ -1881,7 +1928,7 @@ namespace
 		// An NPC's own item Livery put on them as a piece: a copy may take its place (3B).
 		Storage::Allowed replaceable;
 		if (!actor.IsPlayerRef()) {
-			replaceable = [&actor](RE::TESObjectARMO& armor) { return Assignments::WearsOwnPiece(actor, armor.GetFormID()); };
+			replaceable = [&actor](RE::TESObjectARMO& armor, const RE::ExtraDataList*) { return Assignments::WearsOwnPiece(actor, armor.GetFormID()); };
 		}
 		const auto                      own = Storage::SavedItems(actor, armors, false, SavableFor(actorID), replaceable);
 		std::vector<RE::TESObjectARMO*> given;  // the player's, for the rows the NPC carries none of
@@ -3198,14 +3245,13 @@ namespace
 		return known;
 	}
 
-	// Storage's rule on the armor of an item `ownerID` carries: armor the Wardrobe knows
-	// (`known`, WardrobeArmor), and not one Livery added a copy of to them for what they wear.
+	// Storage's rule on an item `ownerID` carries: of armor the Wardrobe knows (`known`,
+	// WardrobeArmor), and not a copy Livery added to them (Dressing::IsAddedCopy).
 	// Contract: game thread; `known` outlives the rule.
 	Storage::Allowed StorableFor(RE::FormID ownerID, const std::unordered_set<RE::FormID>& known)
 	{
-		return [&known, added = Assignments::AddedArmorOf(ownerID)](RE::TESObjectARMO& armor) {
-			const auto id = armor.GetFormID();
-			return known.contains(id) && std::ranges::find(added, id) == added.end();
+		return [&known, copies = Assignments::AddedCopiesOf(ownerID)](RE::TESObjectARMO& armor, const RE::ExtraDataList* extra) {
+			return known.contains(armor.GetFormID()) && !Dressing::IsAddedCopy(armor, extra, copies);
 		};
 	}
 
@@ -3473,22 +3519,27 @@ namespace
 
 	// The player's armor under Player's Inventory, for an NPC: the forms the NPC does
 	// not carry; the others are listed once, under the NPC's own headings. Returns the armor
-	// it added.
+	// it added. `copiesLeftOut`: a form the NPC does not carry is not listed only because the
+	// player has nothing of it but copies Livery added to them (OfferedPlayerArmor).
 	// Contract: game thread; `armors` matches `pieces` index for index.
-	std::vector<RE::TESObjectARMO*> AddPlayerPieces(RE::Actor& actor, std::vector<RE::TESObjectARMO*>& armors, std::vector<CaptureWindow::Piece>& pieces)
+	std::vector<RE::TESObjectARMO*> AddPlayerPieces(RE::Actor& actor, std::vector<RE::TESObjectARMO*>& armors, std::vector<CaptureWindow::Piece>& pieces,
+		bool& copiesLeftOut)
 	{
 		std::vector<RE::TESObjectARMO*> added;
-		auto*                           player = RE::PlayerCharacter::GetSingleton();
+		copiesLeftOut = false;
+		auto* player = RE::PlayerCharacter::GetSingleton();
 		if (!player || actor.IsPlayerRef()) {
 			return added;
 		}
-		for (const auto& offered : OfferedPlayerArmor(*player)) {
+		std::vector<RE::TESObjectARMO*> copiesOnly;
+		for (const auto& offered : OfferedPlayerArmor(*player, &copiesOnly)) {
 			if (std::ranges::find(armors, offered.armor) == armors.end()) {
 				pieces.push_back(MakePiece(*offered.armor, CaptureWindow::PieceGroup::kPlayer, false, offered.marks));
 				armors.push_back(offered.armor);
 				added.push_back(offered.armor);
 			}
 		}
+		copiesLeftOut = std::ranges::any_of(copiesOnly, [&armors](RE::TESObjectARMO* a_armor) { return std::ranges::find(armors, a_armor) == armors.end(); });
 		return added;
 	}
 
@@ -3671,7 +3722,7 @@ namespace
 			request.pieces.push_back(MakePiece(*piece.armor, group, piece.worn, piece.marks));
 			armors.push_back(piece.armor);
 		}
-		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces);
+		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces, request.copiesLeftOut);
 		// What a save does with the storage for each row, read before the preview begins
 		// (AttachPreview), which dresses through the inventory.
 		const auto storage = PieceStorageNow(actor, armors, offered);
@@ -4069,7 +4120,7 @@ namespace
 			request.pieces.push_back(MakePiece(*piece.armor, CaptureWindow::PieceGroup::kCarried, piece.worn, piece.marks));
 			armors.push_back(piece.armor);
 		}
-		const auto offered = AddPlayerPieces(shown, armors, request.pieces);
+		const auto offered = AddPlayerPieces(shown, armors, request.pieces, request.copiesLeftOut);
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);
 		request.folders = FolderInfos();
 		g_chestsOffered = Settings::ItemChests();
