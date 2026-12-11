@@ -540,7 +540,7 @@ namespace CaptureWindow::Internal
 			                                                                                      Theme::MarkDot::kNone,
 			.dotTooltip = faded ? nullptr : carriedTooltip,
 			.warning = outfit.unloadedPieces > 0,
-			.warningTooltip = noneLoaded ? Strings::Get(Text::kNoLoadedPiece) : Strings::Get(Text::kSomeItemsNotLoaded),
+			.warningTooltip = noneLoaded ? nullptr : Strings::Get(Text::kSomeItemsNotLoaded),  // none loaded: the row's own, below
 			.rowTooltip = faded ? carriedTooltip : nullptr,
 			.alpha = faded ? kNotCarriedAlpha : 1.0f,
 			.chevron = a_chevron,
@@ -1774,6 +1774,7 @@ namespace CaptureWindow::Internal
 		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
 		// it is ticked, so its tooltip follows.
 		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+		Theme::TickUnderLabelGap();
 		float layerLabelX = 0.0f;
 		if (DrawLayerTick(form.layer, layerLabelX)) {
 			a_state.manageApplyTip = ApplyTooltip(a_state);

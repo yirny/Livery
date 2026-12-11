@@ -82,7 +82,7 @@ sort moves a category. A new category goes first.
 
 ## 5. Drag and drop
 
-Every outfit row has a grip (`Theme::Grip::kName`, level with the headings' dots), and every
+Every outfit row has a grip (`Theme::Grip::kName`; in Modern level with the headings' dots), and every
 category's heading drags from anywhere on it, its dots in its icon's place while hovered
 (`Theme::SituationHeading`'s `grip`). Not in a window with no Wardrobe (Save only), which has
 no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:

@@ -87,8 +87,9 @@ makes that sort the one every page's list starts in when the window opens, writt
   rows in Vanilla and Nordic (Nordic's 4px larger, its window padding 32px); the equipped
   mark on piece rows. A selected outfit row (the outfit the preview shows) has Vanilla's
   equipped mark or Nordic's MCM page arrow in the equipped mark's column at its left end, as
-  on a ticked piece row, its grip and name after that column; a selected situation heading
-  has the arrow there too (`Theme::MarkRoomX`). Nordic puts the arrow on a ticked dropdown row
+  on a ticked piece row, its grip and name after that column (`Theme::MarkRoomX`). A
+  situation's or a category's heading has no such column, its icon 14px in in every skin, and
+  no arrow while selected (Modern's rule only). Nordic puts the arrow on a ticked dropdown row
   too, at its start.
 - The main window's padding across is Modern's, 24px, in every skin; the tab column keeps
   the skin's room from the window's left edge, and popups the skin's padding.
@@ -103,8 +104,9 @@ makes that sort the one every page's list starts in when the window opens, writt
   it), `Default Outfit` on the bare form, `For Town, Cold` (`OutfitBrowser::State::situations`,
   computed at Rebuild). The form and the star side by side when both apply. Farthest from
   the name, a warning triangle in the text colour for an outfit with pieces of plugins that
-  are not loaded: `Some of its items are not loaded.`, or with none of its pieces loaded
-  `None of its items is loaded.`, the row then faded as a piece row nobody carries.
+  are not loaded: `Some of its items are not loaded.`; with none of its pieces loaded the
+  mark has no tooltip of its own, the row's `None of its items is loaded.` showing over it
+  too, and the row is faded as a piece row nobody carries.
 - On the Situations and the Wardrobe page, while the player dresses from their inventory
   only, a dot nearest the name: green when the player carries all the outfit's items,
   yellow when some; with none the row is faded.

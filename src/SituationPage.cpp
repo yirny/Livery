@@ -1981,6 +1981,7 @@ namespace CaptureWindow::Internal
 			}
 
 			Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+			Theme::TickUnderLabelGap();
 			bool              random = entry.row.random;
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
 			const float       left = ImGui::GetCursorScreenPos().x;

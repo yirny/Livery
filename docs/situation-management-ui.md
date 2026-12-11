@@ -221,8 +221,8 @@ outfit for Town any more`.
   included, folds; left of it is the name's area (with no chevron, everything left of the die
   or Edit), hovered as a row is but doing nothing when clicked; the die with 4px on each side;
   Edit with its padding to the right end. Edit opens the situation's Edit situation popup
-  (§5), the page's edits saved first; its heading is drawn selected (the single-choice row
-  highlight of the skin) while the popup is open. A drag from anywhere on a heading still
+  (§5), the page's edits saved first; its heading is drawn selected (the selected row's fill,
+  with Modern's rule on its edge; no arrow in Vanilla and Nordic) while the popup is open. A drag from anywhere on a heading still
   moves it in the order (docs/custom-situations.md §7).
 - The die's area (random on) is a button while the actor wears an outfit of the row's list
   (as edited) for it and another is on the list: lit as the chevron while hovered, with `One of these
@@ -238,7 +238,7 @@ outfit for Town any more`.
   the outfit of its own kind (§1).
 - Under a heading, its outfits as rows of the outfit list (name, the form marks but no
   star, since each is chosen for a situation), each with a drag grip: two columns of three
-  dots, in LabelText's grey at low alpha, here level with the headings' names (`Theme::Grip::kName`), in the
+  dots, in LabelText's grey at low alpha, here past the select mark's room (`Theme::Grip::kName`; in Modern level with the headings' icons), in the
   outfit list where its fold headings' text starts, after the chevron (`kEdge`); the name
   starts 12px past the dots. Random on: every outfit on the list. Random off: `chosen`
   only. A row that wears nothing shows nothing under its heading, and so does a Default

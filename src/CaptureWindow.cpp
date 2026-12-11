@@ -3072,6 +3072,7 @@ namespace CaptureWindow::Internal
 			OutfitNameProblem(a_state, a_state.createName, -1));
 		Theme::AfterFieldGap();
 		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+		Theme::TickUnderLabelGap();
 		float layerLabelX = 0.0f;
 		DrawLayerTick(a_state.createLayer, layerLabelX);
 		DrawKeepBeneathTick(a_state.createKeepBeneath, a_state.createLayer, layerLabelX);
