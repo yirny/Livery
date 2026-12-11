@@ -199,7 +199,10 @@
 	X(kNameIconLabel, "Name / Icon")                                                                                                                                                            \
 	X(kOptionsLabel, "Options")                                                                                                                                                                 \
 	X(kItemsLabel, "Items")                                                                                                                                                                     \
-	X(kItemsSelectedUnloaded, "{0} of {1} items selected, {2} not loaded")                                                                                                                      \
+	X(kItemNotLoadedOne, "{0} item is not loaded.")                                                                                                                                             \
+	X(kItemsNotLoadedMany, "{0} items are not loaded.")                                                                                                                                         \
+	X(kCleanUp, "Clean Up")                                                                                                                                                                     \
+	X(kSaveOrDiscardFirst, "Save or discard your changes first.")                                                                                                                               \
 	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
 	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \
 	X(kWardrobeApplyDefault, "Dress {0} in this outfit as their default outfit.")                                                                                                               \

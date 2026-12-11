@@ -146,12 +146,13 @@ makes that sort the one every page's list starts in when the window opens, writt
   named on the right.
 - A second click on the selected outfit deselects it (the Load page, the Update tab, the
   Wardrobe page, the Situations page's outfit list); the preview then shows the ticks again.
-- A details pane's count line (the Load page, Update's Current Items, the Wardrobe page, the
-  Situations page's outfit details) counts the pieces of plugins that are not loaded and says
+- A details pane's count line (the Load page, Update's Current Items, the Situations page's
+  outfit details) counts the pieces of plugins that are not loaded and says
   how many; they have no row and stay in the outfit until the user removes them (Missing
   items, below). Hovering the line lists them under their plugin's name as a heading, each by
   the name `outfits.json` keeps, or its FormID within the plugin when it has none
-  (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines alike).
+  (`ExistingOutfit::unloaded`, `DrawCountLine`; the chests' count lines alike). The Wardrobe
+  page says it on a line of its own with Clean Up (§4).
 - Missing items popup (`kMissingItemsPopup`, `DrawMissingItemsPopup`): before each save that
   updates an outfit holding pieces whose form is not found (plugin not loaded, or the item
   gone from a loaded plugin). Title `Missing items` (`Theme::PopupTitle`), `Some items in this
@@ -165,7 +166,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   the unsaved-changes alert's Save Changes (after the alert, whose leave Back calls off; Save's
   popup that may follow does not ask again, nor does that popup's Apply), the Save page's
   Update (before `Replace items?`) and the Dress page's Update (before its write; Back
-  returns to the Dress page). HUD: Keep `kHudUpdatedUnloaded` (`... stay in it.`), Remove
+  returns to the Dress page), and the Wardrobe page's Clean Up, where it has `Remove` and
+  `Cancel` (Escape) alone. HUD: Keep `kHudUpdatedUnloaded` (`... stay in it.`), Remove
   `kHudUpdated`. Chests are not asked about (autosave, no confirmation).
 - The order and the situation mark text are computed when the list is refreshed, never per
   frame.
@@ -322,8 +324,16 @@ makes that sort the one every page's list starts in when the window opens, writt
     page's; the outfit's own list keeps its order, so sorting is no edit. Under the list, the
     count line ending in `Edit Items...` (`Theme::LabelLink`; its tooltip `Add or remove items
     in this outfit.`), as on the Dress page: `x of y items
-    selected`, y the listed pieces, then `, N not loaded` for pieces from plugins that are not
-    loaded, which stay in the outfit. Then `Save` (wardrobe
+    selected`, y the listed pieces. While the outfit holds pieces from plugins that are not
+    loaded, a line under it (`DrawUnloadedLine`; `Theme::WarningCountText`, then
+    `Theme::InlineLink`): the warning mark and `N items are not loaded.` (`1 item is not
+    loaded.`), hovered the pieces as a count line's tooltip lists them (§1), then `Clean Up`,
+    greyed with `Save or discard your changes first.` while the outfit has library edits. Clean
+    Up asks Missing items (Remove / Cancel), and Remove writes the outfit as stored, its name,
+    icon, layer flags and loaded pieces, less those pieces (`RequestCleanUp`, through
+    `Request::onManageUpdate` as Save, `SaveRequest::removeMissing`), changing no row; with none
+    of its pieces loaded it opens Remove's popup instead (§5), as nothing would be left. The
+    list leaves room for the line only while it shows. Then `Save` (wardrobe
     icon before its label), centred in the column below the room above every button row
     (`ButtonRowGap`, as the page's own
     buttons have), not shown with no outfit selected. The pieces are the Dress
@@ -459,7 +469,8 @@ makes that sort the one every page's list starts in when the window opens, writt
 ## 5. Remove
 
 - `Remove` on the Wardrobe page, enabled with an outfit selected (greyed with `kNeedOutfit` on
-  hover without one). A popup names the outfit and
+  hover without one); Clean Up opens the same popup for an outfit with none of its pieces
+  loaded. A popup names the outfit, then for such an outfit `None of its items is loaded.`, and
   lists who uses it among Livery's assignments in this save, under `Used by:`: each actor
   (their FormID when not in memory) with the rows that hold it (`Lydia: Default, Town`),
   then `Situations using it fall back to the default outfit. Default outfits made from it keep their
@@ -547,6 +558,9 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   rebuilt list; sorting by Name and Type leaving Save greyed; a taken name refused; Edit, Use Selected Items and Back; the three warnings;
   Save of the outfit the captured actor wears, at once with Live Preview on and off (the
   frozen game showing the new outfit, no empty torso); the three skins.
+- Clean Up: the line's count and tooltip; greyed with edits; Remove takes the pieces out of
+  `outfits.json` and the line goes, Cancel writes nothing; with none loaded, Remove's popup
+  and its extra line; reached by keyboard and controller.
 - Remove: Remove of an outfit in use lists its users; the captured actor wearing it for a
   situation changes at once, Live Preview on or off; a default from it keeps its
   pieces; the assignments survive save and load.

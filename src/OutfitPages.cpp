@@ -46,7 +46,10 @@
 //                  Exit, Escape or another tab with unsaved edits shows the unsaved-changes
 //                  alert, whose Save Changes goes through Save's popup; Save, Apply with unsaved
 //                  edits and Save Changes on an outfit holding items that are not loaded ask
-//                  about them first (Missing items: Remove takes them out, Keep, Back)
+//                  about them first (Missing items: Remove takes them out, Keep, Back);
+//                  such an outfit's line under the count line ends in Clean Up, which with no
+//                  unsaved edits asks the same (Remove / Cancel) and writes the outfit as
+//                  stored less those items, or with no item loaded opens Remove outfit?
 //   Edit page    - the edited pieces as the Dress page's piece list with its own ticks,
 //                  Add from Wardrobe... and Live Preview; Use Selected Items makes
 //                  them the edited pieces, Back leaves them; nothing is written
@@ -751,7 +754,7 @@ namespace CaptureWindow::Internal
 		return true;
 	}
 
-	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit)
+	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit, bool a_keep)
 	{
 		if (!BeginModal(kMissingItemsPopup)) {
 			return MissingChoice::kNone;
@@ -767,18 +770,25 @@ namespace CaptureWindow::Internal
 		DrawUnloadedPieces(outfit.unloaded);
 		const char* removeLabel = Strings::Get(Text::kRemove);
 		const char* keepLabel = Strings::Get(Text::kKeep);
-		const char* backLabel = Strings::Get(Text::kBack);
-		BeginButtonRow({ removeLabel, keepLabel, backLabel });
+		const char* backLabel = Strings::Get(a_keep ? Text::kBack : Text::kCancel);
+		if (a_keep) {
+			BeginButtonRow({ removeLabel, keepLabel, backLabel });
+		} else {
+			BeginButtonRow({ removeLabel, backLabel });
+		}
 		const bool remove = Theme::Button(removeLabel);
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Format(Text::kRemoveMissingTip, outfit.name).c_str());
 		}
 		ImGui::SameLine();
-		const bool keep = Theme::Button(keepLabel);
-		if (ImGui::IsItemHovered()) {
-			Theme::Tooltip(Strings::Format(Text::kKeepMissingTip, outfit.name).c_str());
+		bool keep = false;
+		if (a_keep) {
+			keep = Theme::Button(keepLabel);
+			if (ImGui::IsItemHovered()) {
+				Theme::Tooltip(Strings::Format(Text::kKeepMissingTip, outfit.name).c_str());
+			}
+			ImGui::SameLine();
 		}
-		ImGui::SameLine();
 		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
 		auto choice = MissingChoice::kNone;
@@ -1748,13 +1758,45 @@ namespace CaptureWindow::Internal
 		kSave,
 		kDuplicate,
 		kRemove,
-		kNewFolder  // the Category field's New Category...
+		kNewFolder,  // the Category field's New Category...
+		kCleanUp     // Clean Up on the line of the pieces not loaded
 	};
+
+	// The line under the Wardrobe page's count line while the outfit holds pieces that are not
+	// loaded: the warning mark and how many (hovered, the pieces under their plugin's name), then
+	// Clean Up, greyed while the outfit has unsaved edits, as it writes the outfit as stored, or
+	// without the Request handler it needs (onManageUpdate; onManageRemove with no piece loaded, as
+	// the outfit itself goes then). Returns true when Clean Up is clicked.
+	bool DrawUnloadedLine(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
+	{
+		const auto count = a_outfit.unloadedPieces;
+		if (Theme::WarningCountText(Strings::Format(count == 1 ? Text::kItemNotLoadedOne : Text::kItemsNotLoadedMany, count).c_str())) {
+			Theme::BeginTooltip();
+			DrawUnloadedPieces(a_outfit.unloaded);
+			Theme::EndTooltip();
+		}
+		const char* reason = HasLibraryEdits(a_state) ? Strings::Get(Text::kSaveOrDiscardFirst) : nullptr;
+		const bool  handled = a_outfit.pieces.empty() ? static_cast<bool>(a_state.request.onManageRemove) : static_cast<bool>(a_state.request.onManageUpdate);
+		const char* label = Strings::Get(Text::kCleanUp);
+		ImGui::BeginDisabled(reason != nullptr || !handled);
+		const bool clicked = Theme::InlineLink(label);
+		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		ImGui::EndDisabled();
+		if (reason && FocusStandIn(label)) {
+			hovered = true;
+		}
+		// After EndDisabled, so the tooltip is not drawn faded.
+		if (reason && hovered) {
+			Theme::Tooltip(reason);
+		}
+		return clicked && !reason;
+	}
 
 	// Right column: the selected outfit's icon and name as edited, its Category field
 	// (DrawCategoryField), its Layer ticks under the Options label, then under the Items label
-	// its pieces as edited over a count line ending in Edit, ticked as Apply would dress the actor in them
-	// (a tick puts the preview right), then Save centred, which needs Request::onManageUpdate
+	// its pieces as edited, ticked as Apply would dress the actor in them (a tick puts the preview
+	// right), over a count line ending in Edit and, while it holds pieces that are not loaded,
+	// DrawUnloadedLine, then Save centred, which needs Request::onManageUpdate
 	// (SaveReason), Duplicate at its line's left end and Remove at its right end, links as
 	// Restore is, which need their Request handler (onManageDuplicate, onManageRemove). With no
 	// outfit selected, a hint alone. Returns what was clicked; the page opens the icon picker and
@@ -1786,27 +1828,23 @@ namespace CaptureWindow::Internal
 		Theme::AfterFieldGap();
 		Theme::LabelText(Strings::Get(Text::kItemsLabel));
 		Theme::AfterFieldGap();
-		// Under the list, its count line and Save's button row.
+		// Under the list, its count line, the line of the pieces not loaded while there are any,
+		// and Save's button row.
+		const auto& outfit = OutfitAt(a_state, form.outfit);
+		const bool  hasUnloaded = outfit.unloadedPieces > 0;
 		Theme::PushSmallFont();
-		const float under = ImGui::GetTextLineHeightWithSpacing() + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
+		const float lines = ImGui::GetTextLineHeightWithSpacing() * (hasUnloaded ? 2.0f : 1.0f);
 		Theme::PopSmallFont();
+		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
 		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 		}
-		const auto  selected = ManagedWorn(a_state).size();
-		const auto& outfit = OutfitAt(a_state, form.outfit);
-		const auto  unloaded = outfit.unloadedPieces;
-		std::string count;
-		if (unloaded) {
-			count = Strings::Format(Text::kItemsSelectedUnloaded, selected, form.pieces.size(), unloaded);
-		} else {
-			count = Strings::Format(Text::kItemsSelected, selected, form.pieces.size());
-		}
-		DrawCountLine(count.c_str(), outfit.unloaded, false);
+		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
 		const bool edit = Theme::LabelLink(Strings::Get(Text::kEditItems));
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kEditItemsTip));
 		}
+		const bool  cleanUp = hasUnloaded && DrawUnloadedLine(a_state, outfit);
 		const char* saveLabel = Strings::Get(Text::kSave);
 		BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe } });
 		ImGui::BeginDisabled(!a_state.request.onManageUpdate);
@@ -1835,6 +1873,9 @@ namespace CaptureWindow::Internal
 		}
 		if (newFolder) {
 			return ManageFormClick::kNewFolder;
+		}
+		if (cleanUp) {
+			return ManageFormClick::kCleanUp;
 		}
 		return edit ? ManageFormClick::kEdit : ManageFormClick::kNone;
 	}
@@ -2357,6 +2398,29 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(edit), apply] { onUpdate(edit, apply); });
 	}
 
+	// Clean Up past the Missing items popup's Remove: hands onManageUpdate the selected outfit as
+	// stored, its name, icon, layer flags and loaded pieces, with its pieces that are not loaded
+	// leaving it (SaveRequest::removeMissing); no row changes. The page is greyed as for a save.
+	// Contract: Clean Up is greyed while the outfit has unsaved edits, and the popup listed those
+	// pieces under the outfit's name before Remove, the confirmation Library::Update needs
+	// (CLAUDE.md §2.1). Clean Up on an outfit with no piece loaded opens the Remove popup
+	// instead, so this never writes an empty outfit.
+	void RequestCleanUp(State& a_state)
+	{
+		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		CaptureWindow::SaveRequest edit{ .outfit = outfit.id,
+			.name = outfit.name,
+			.pieces = outfit.pieces,
+			.icon = outfit.icon,
+			.layer = outfit.layer,
+			.keepBeneath = outfit.keepBeneath };
+		edit.removeMissing = std::exchange(a_state.removeMissing, false);
+		auto onUpdate = a_state.request.onManageUpdate;
+		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(edit)] { onUpdate(edit, false); });
+	}
+
 	// Names the outfit and who has it among Livery's assignments in this save, then Remove /
 	// Cancel. Returns true on Remove.
 	bool DrawRemovePopup(const State& a_state)
@@ -2372,6 +2436,10 @@ namespace CaptureWindow::Internal
 		}
 		const auto& outfit = OutfitAt(a_state, form.outfit);
 		RunLine(Text::kRemoveFromWardrobe, { OutfitRun(outfit) });
+		// Clean Up opens this popup for such an outfit, as nothing would be left in it.
+		if (outfit.pieces.empty() && outfit.unloadedPieces > 0) {
+			ImGui::TextUnformatted(Strings::Get(Text::kNoLoadedPiece));
+		}
 		if (!outfit.users.empty()) {
 			ImGui::TextUnformatted(Strings::Get(Text::kUsedBy));
 			for (const auto& user : outfit.users) {
@@ -2631,6 +2699,9 @@ namespace CaptureWindow::Internal
 		case MissingThen::kSaveAndLeave:
 			SaveBeforeLeave(a_state);
 			break;
+		case MissingThen::kCleanUp:
+			RequestCleanUp(a_state);
+			break;
 		}
 	}
 
@@ -2658,7 +2729,7 @@ namespace CaptureWindow::Internal
 		if (DrawRemoveFolderPopup(a_state)) {
 			RequestFolderRemove(a_state);
 		}
-		switch (DrawMissingItemsPopup(a_state, a_state.manage.outfit)) {
+		switch (DrawMissingItemsPopup(a_state, a_state.manage.outfit, a_state.missingThen != MissingThen::kCleanUp)) {
 		case MissingChoice::kGoOn:
 			ContinueAfterMissing(a_state);
 			break;
@@ -2839,6 +2910,15 @@ namespace CaptureWindow::Internal
 		} else if (formClick == ManageFormClick::kRemove) {
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRemovePopup);
+		} else if (formClick == ManageFormClick::kCleanUp) {
+			QueueMenuSound(kOkSound);
+			// With no piece loaded nothing would be left: the outfit itself goes, after its popup.
+			if (OutfitAt(a_state, a_state.manage.outfit).pieces.empty()) {
+				ImGui::OpenPopup(kRemovePopup);
+			} else {
+				a_state.missingThen = MissingThen::kCleanUp;
+				OpenMissingItems(a_state, a_state.manage.outfit);
+			}
 		}
 		if (action == ManageAction::kApply) {
 			QueueMenuSound(kOkSound);
