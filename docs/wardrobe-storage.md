@@ -187,7 +187,10 @@ whether they wore it at the save (one byte); the player's entries are of items t
 designations ran (§8.2) or a save designated an item (§4.1): whether the first designations ran,
 the count, then per designation the outfit's id, the armor's FormID, the enchantment's and the
 name. A loan, an item of someone's own or a designation whose plugin is not loaded is dropped as it is read
-(the item stays where it is). A record of another version is skipped with a log line; a Livery
+(the item stays where it is). Once every record is read, a designation of armor its outfit no
+longer holds as the library has it goes (`Storage::KeepHeldDesignations`, docs/wardrobe-edit.md
+§5), as do `EXCL` and `RDSG` entries alike; an outfit the library does not have keeps its own. A
+record of another version is skipped with a log line; a Livery
 without `OWND` drops it at its next save, and nobody then gets an item of their own back from the
 storage.
 
@@ -196,8 +199,9 @@ designation (§8.3): the count, then per entry the actor's FormID, the row's sit
 (as `ASGN` writes it), the outfit's id and the item's values without the tempering, as `DSGN`
 holds them (`Storage::WriteItem`). An entry whose actor, armor or enchantment is of a plugin not
 loaded, whose row this session neither has nor keeps, or whose outfit is not on the row is
-dropped as it is read. A Livery that does not know `RDSG` drops it: every outfit wears what it
-designates.
+dropped as it is read, and one of armor the outfit no longer holds once every record is read
+(`OutfitRows::KeepHeldArmor`). A Livery that does not know `RDSG` drops it: every outfit wears what
+it designates.
 
 A Livery that does not know `STOR` drops the record at its next save: the container stays in the
 `.ess` with its items, and no later version finds it by itself. Release everyone before going

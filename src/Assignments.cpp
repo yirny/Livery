@@ -22,7 +22,8 @@
 //                 groups' members, the dressings that wait for an actor's 3D and the situations'
 //                 items not in the Wardrobe and the Dress page's adjustments in records of their
 //                 own, revert; the Wardrobe's storage (Storage.cpp) writes and reads its own
-//                 records through the same callbacks
+//                 records through the same callbacks; at a load the rows and the designated
+//                 items forget armor their outfits no longer hold (ForgetArmorGone)
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
@@ -2780,6 +2781,47 @@ namespace
 		}
 	}
 
+	// At a co-save load (docs/wardrobe-edit.md §5): the rows read, kept rows included, and the
+	// outfits' designated items (Storage) forget the armor their outfits no longer hold as the
+	// library has them now, changed in another game save or since this one was made: the items
+	// they leave off, those worn in place of a designated one, the designated ones. An outfit the
+	// library does not have keeps its entries. Armor of a plugin not loaded is gone already, as
+	// the records are read.
+	// Contract: after every record was read; the library is loaded (kDataLoaded comes first).
+	void ForgetArmorGone()
+	{
+		// Each outfit's loaded armor, read once; nullopt for one the library does not have.
+		std::vector<std::pair<std::uint32_t, std::optional<std::vector<RE::FormID>>>> held;
+		const auto                                                                    holds = [&held](std::uint32_t a_outfit, RE::FormID a_armor) {
+			auto found = std::ranges::find(held, a_outfit, &decltype(held)::value_type::first);
+			if (found == held.end()) {
+				std::optional<std::vector<RE::FormID>> armor;
+				if (const auto* outfit = Library::Find(a_outfit)) {
+					armor.emplace();
+					for (const auto* piece : Library::LoadedPieces(*outfit)) {
+						armor->push_back(piece->GetFormID());
+					}
+				}
+				held.emplace_back(a_outfit, std::move(armor));
+				found = held.end() - 1;
+			}
+			return !found->second || std::ranges::find(*found->second, a_armor) != found->second->end();
+		};
+		std::size_t rows = 0;
+		for (auto& assignment : g_assignments) {
+			for (auto& row : assignment.rows) {
+				rows += OutfitRows::KeepHeldArmor(row, holds);
+			}
+			for (auto& kept : assignment.kept) {
+				rows += OutfitRows::KeepHeldArmor(kept.row, holds);
+			}
+		}
+		const auto designations = Storage::KeepHeldDesignations(holds);
+		if (rows > 0 || designations > 0) {
+			logger::info("Dropped {} row entr(ies) and {} designated item(s) for armor their outfits no longer hold", rows, designations);
+		}
+	}
+
 	void OnLoad(SKSE::SerializationInterface* a_intfc)
 	{
 		std::uint32_t                     type = 0;
@@ -2869,6 +2911,7 @@ namespace
 		AttachMembers(members);
 		AttachPending(pending);
 		AttachAdjustments(adjustments);
+		ForgetArmorGone();
 		for (auto& assignment : g_assignments) {
 			std::erase_if(assignment.kept, [](const KeptRow& a_kept) { return !HoldsSomething(a_kept.row); });
 		}

@@ -11,7 +11,7 @@
 //   Co-save   - an item's values and the lists, written and read
 //   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / TakeBack / Settle /
 //               Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
-//               Designations / KeepDesignations / Undesignate / AddFirstDesignations /
+//               Designations / KeepDesignations / KeepHeldDesignations / Undesignate / AddFirstDesignations /
 //               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
@@ -1071,6 +1071,11 @@ namespace Storage
 			return a_designation.outfit == a_outfit &&
 			       std::ranges::none_of(a_pieces, [&](const RE::TESObjectARMO* a_piece) { return a_piece && a_piece->GetFormID() == a_designation.item.item; });
 		});
+	}
+
+	std::size_t KeepHeldDesignations(const std::function<bool(std::uint32_t, RE::FormID)>& a_holds)
+	{
+		return std::erase_if(g_designations, [&a_holds](const StorageRules::Designation& a_designation) { return !a_holds(a_designation.outfit, a_designation.item.item); });
 	}
 
 	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors)

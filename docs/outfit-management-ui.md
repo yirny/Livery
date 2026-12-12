@@ -519,7 +519,7 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   and the marks (`test/OutfitBrowserTests.cpp`).
 - `Library`: `Remove` and `Restore`, written through the temporary file as Create and Update are.
 - `Assignments`: `ForgetOutfit`, returning the actors wearing it; `ForgetArmor` (the Edit page's
-  Done).
+  Done); `ForgetArmorGone` (each co-save load, `OutfitRows::KeepHeldArmor`, unit-tested).
 - `Theme` (sarrai-common): the tab column, its icons and rule (Nordic's rope texture), the
   outfit row with its marks (`OutfitMarks`), the rows' fills and NORDIC UI's line, the
   dropdown rows (`DropdownRow`), a label's `(?)` (`LabelHelpMark`), a list heading's
@@ -544,6 +544,9 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   the outfit worn redresses them, on another changes nothing worn; a fight closing the window
   keeps the edits. Another enchanted item of a piece ticked, then Done: the outfit designates
   it (log `as designated by a save`), they wear it; a plain one leaves the piece with none.
+- Co-save load: in a save where an NPC leaves off an item another save's Edit page took out of
+  the outfit, the log's `Dropped N row entr(ies) and M designated item(s)` line; added back, the
+  item starts ticked.
 - Clean Up (Edit page): the line's count and tooltip; Remove takes the pieces out of
   `outfits.json` and the line goes, Cancel writes nothing; Edit... greyed for an outfit with
   none loaded; reached by keyboard and controller.

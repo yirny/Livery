@@ -5,8 +5,7 @@ own settings for an outfit, the Edit page edits the outfit itself, and the Dress
 target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
 on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
 
-Built so far: steps 1-3 (§7). Until step 4 the co-save load drops no entry for armor an outfit
-no longer holds (§5).
+Built: steps 1-4 (§7).
 
 ## 1. Roles
 
@@ -203,9 +202,13 @@ its layer flags changed) is queued for a redress (`MarkPending`), and the cleanu
   `EXCL`.
 - An `EXCL` or `RDSG` entry for armor no longer in the outfit is dropped, so the armor added back
   later starts ticked: at the end of an Edit session (§4) for the rows in this game save and the
-  group rows, and at each co-save load for the rows read (other game saves), the outfit's `DSGN`
-  entries likewise. Entries for items of plugins not loaded stay while the outfit still holds
-  them; the group rows' go with Clean Up's removal of them (by plugin and FormID).
+  group rows, and at each co-save load for the rows read, kept rows included (other game saves;
+  `Assignments::ForgetArmorGone`, `OutfitRows::KeepHeldArmor`), the outfit's `DSGN` entries
+  likewise (`Storage::KeepHeldDesignations`), against the outfit's loaded pieces as the library
+  has them; an outfit the library does not have keeps its entries. One log line counts what went.
+- Items of plugins not loaded: the co-save records drop entries for them as they are read (they
+  cannot be resolved), as before. The group rows keep them while the outfit still holds them and
+  drop them with Clean Up's removal of them (by plugin and FormID).
 
 ## 6. Wording
 

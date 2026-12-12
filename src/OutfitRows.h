@@ -236,6 +236,22 @@ namespace OutfitRows
 		return changed || designated > 0;
 	}
 
+	// At a co-save load (docs/wardrobe-edit.md §5): the items the row's outfits leave off and the
+	// items they wear in place of those they designate keep only the armor `a_holds(outfit, armor)`
+	// says the outfit still holds, as ForgetArmor would forget the rest. Returns how many entries
+	// went (an armor left off, a designation).
+	template <class Holds>
+	std::size_t KeepHeldArmor(Row& a_row, Holds&& a_holds)
+	{
+		std::size_t dropped = 0;
+		for (auto& exclusion : a_row.excluded) {
+			dropped += std::erase_if(exclusion.armor, [&](std::uint32_t a_armor) { return !a_holds(exclusion.outfit, a_armor); });
+		}
+		std::erase_if(a_row.excluded, [](const Exclusion& a_entry) { return a_entry.armor.empty(); });
+		dropped += std::erase_if(a_row.designations, [&](const StorageRules::Designation& a_entry) { return !a_holds(a_entry.outfit, a_entry.item.item); });
+		return dropped;
+	}
+
 	// The pieces worn of an outfit's `a_pieces`: those whose armor (`a_armorOf`) `a_excluded`
 	// does not name, or all of them when that leaves none, as a library update that took every
 	// other item out of the outfit would.

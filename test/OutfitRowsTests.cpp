@@ -406,6 +406,47 @@ TEST_CASE("ForgetArmor drops the outfit's items left off and designated for armo
 	CHECK_FALSE(OutfitRows::ForgetArmor(row, 1, Ids{ 11 }));  // nothing left to forget
 }
 
+TEST_CASE("KeepHeldArmor keeps only the items left off and designated for armor each outfit still holds", "[rows][excluded][designations]")
+{
+	using StorageRules::Identity;
+	Row row{ .outfits = { 1, 2, 3 }, .random = true };
+	OutfitRows::SetExcluded(row, 1, { 11, 12 });
+	OutfitRows::SetExcluded(row, 2, { 21 });
+	OutfitRows::SetExcluded(row, 3, { 31 });
+	OutfitRows::SetDesignation(row, 1, 11, Identity{ .item = 11, .enchantment = 7 });
+	OutfitRows::SetDesignation(row, 1, 13, Identity{ .item = 13, .enchantment = 8 });
+	OutfitRows::SetDesignation(row, 3, 31, Identity{ .item = 31, .enchantment = 9 });
+	// Outfit 1 holds 11 and 13, outfit 2 none of its own any more; outfit 3 is not known, so it keeps all.
+	const auto holds = [](std::uint32_t a_outfit, std::uint32_t a_armor) {
+		switch (a_outfit) {
+		case 1:
+			return a_armor == 11 || a_armor == 13;
+		case 2:
+			return false;
+		default:
+			return true;
+		}
+	};
+
+	CHECK(OutfitRows::KeepHeldArmor(row, holds) == 2);  // 12 and 21 left off
+	CHECK(OutfitRows::ExcludedOf(row, 1) == Ids{ 11 });
+	CHECK(OutfitRows::ExcludedOf(row, 2).empty());
+	CHECK(row.excluded.size() == 2);  // outfit 2's entry went with its last armor
+	CHECK(OutfitRows::ExcludedOf(row, 3) == Ids{ 31 });
+	CHECK(OutfitRows::DesignationOf(row, 1, 11));
+	CHECK(OutfitRows::DesignationOf(row, 1, 13));
+	CHECK(OutfitRows::DesignationOf(row, 3, 31));
+
+	const auto onlyEleven = [](std::uint32_t, std::uint32_t a_armor) { return a_armor == 11; };
+	CHECK(OutfitRows::KeepHeldArmor(row, onlyEleven) == 3);  // 31 left off, 13 and 31 designated
+	CHECK(OutfitRows::ExcludedOf(row, 1) == Ids{ 11 });
+	CHECK(row.excluded.size() == 1);
+	CHECK(OutfitRows::DesignationOf(row, 1, 11));
+	CHECK_FALSE(OutfitRows::DesignationOf(row, 1, 13));
+	CHECK_FALSE(OutfitRows::DesignationOf(row, 3, 31));
+	CHECK(OutfitRows::KeepHeldArmor(row, onlyEleven) == 0);  // nothing left to drop
+}
+
 TEST_CASE("WornPieces leaves out the items left off, or none when that leaves nothing", "[rows][excluded]")
 {
 	const Ids  pieces{ 10, 20, 30 };

@@ -170,6 +170,10 @@ namespace Storage
 	// loaded pieces now) go; with none (the outfit removed), all of them.
 	void KeepDesignations(std::uint32_t a_outfit, std::span<RE::TESObjectARMO* const> a_pieces);
 
+	// At a co-save load (docs/wardrobe-edit.md §5): the designations keep only the armor
+	// `a_holds(outfit, armor)` says their outfit still holds. Returns how many went.
+	std::size_t KeepHeldDesignations(const std::function<bool(std::uint32_t, RE::FormID)>& a_holds);
+
 	// The user's choice at an update (§4.1): outfit `a_outfit`'s designations for the armor of
 	// `a_armors` go, so Designate gives those pieces the items saved now, or none for a plain one.
 	// Returns how many went.
