@@ -203,7 +203,8 @@ outfit for Town any more`.
   square 4px short of the name's line height, grey), its square ending 8px short of `Edit`;
   and `Edit` at the pane's right end, in the small heading style, lit as the chevron is. A heading
   without a chevron is never folded: random off shows its one outfit; a heading with nothing
-  under it wears nothing and its name and star are in the `Subheading` colour at half opacity.
+  under it wears nothing and its name and star are in the `Subheading` colour at half opacity,
+  its count, chevron and rule at half theirs (`SituationHeadingLook::faint`).
   Every heading is open when the page opens.
   The name and star of the situation worn now (the one the base is from: the lowest that
   applies and has a base, or the Default; and the one the layer is from, `EntriesWornNow`, by

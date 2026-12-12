@@ -270,7 +270,7 @@ makes that sort the one every page's list starts in when the window opens, writt
   of that file name (so a key added in an update takes each shipped palette's value in an
   older file), else the skin's own; `Livery.log` names a malformed one. `Subheading` colours
   the piece list's group headings with their `(?)`, the outfit lists' category headings, the
-  Situation List's situation names, and these headings' rules and fold chevrons (#8FAEB6, a
+  Situation List's situation names, and these headings' rules and fold chevrons (#8DA5AB, a
   silvery grey; Edge: its `Label` grey). The game's art (scroll bar, checkbox, equipped marks) keeps its colours.
   Shipped: Modern, Edge, Vanilla, Nordic, each written only when missing. A `[UI] Palette` key
   Livery.ini lacks (a first start) is written with the palette that suits the UI mod a loose

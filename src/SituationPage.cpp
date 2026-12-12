@@ -883,7 +883,7 @@ namespace CaptureWindow::Internal
 			const float top = ImGui::GetCursorScreenPos().y;
 			// The name's colour by what applies now (StateNow): worn, the positive colour; met but
 			// outranked, the same at kOutrankedAlpha of its opacity; otherwise the subheading colour,
-			// at kEmptyAlpha of its opacity on a heading wearing nothing.
+			// at kEmptyAlpha of its opacity on a heading wearing nothing, its count and rule too.
 			constexpr float kOutrankedAlpha = 0.5f;
 			constexpr float kEmptyAlpha = 0.5f;
 			const auto      faded = [](unsigned a_color, float a_alpha) {
@@ -917,6 +917,7 @@ namespace CaptureWindow::Internal
 					.grip = grip,
 					.alert = Overrides(form, editedNow, a_entry) || Overrides(form, form.warningHovered, a_entry),
 					.nameColor = nameColor,
+					.faint = shows ? 1.0f : kEmptyAlpha,
 					.warning = neverWornBy.has_value(),
 					.warningHovered = &warningHovered,
 					.nameHovered = &nameHovered });
