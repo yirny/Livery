@@ -130,6 +130,24 @@ namespace
 
 	// --- Library writes -------------------------------------------------------
 
+	// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
+	// newest first, for the window (Request::recentOutfits). Kept until the game closes, whatever
+	// save is loaded; never written to a file.
+	// Contract: game thread.
+	std::vector<std::uint32_t> g_recentOutfits;
+
+	void NoteRecentOutfit(std::uint32_t id)
+	{
+		g_recentOutfits = StorageRules::NoteRecent(std::move(g_recentOutfits), id);
+	}
+
+	// The history as the window opens, and its Clear.
+	void AttachRecent(CaptureWindow::Request& request)
+	{
+		request.recentOutfits = g_recentOutfits;
+		request.onClearRecent = [] { g_recentOutfits.clear(); };
+	}
+
 	// First "New Outfit NNN" the library does not have yet, or "" when it
 	// has all of them.
 	std::string NextAutomaticName()
@@ -215,7 +233,7 @@ namespace
 
 	// Contract: game thread; the user pressed the Dress page's Update for the library outfit
 	// Livery has on the actor. Only its pieces change (`removeMissing` as UpdateOutfit takes it);
-	// its name stays.
+	// its name stays. Saved, it goes first in Recently Saved.
 	// Returns an error message, or nullopt on success (HUD message shown).
 	std::optional<std::string> UpdateWornPieces(std::uint32_t id, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing)
 	{
@@ -225,7 +243,11 @@ namespace
 		}
 		// Copied: the update leaves `outfit` stale.
 		const std::string name = outfit->name;
-		return UpdateOutfit(id, name, armors, removeMissing);
+		auto              error = UpdateOutfit(id, name, armors, removeMissing);
+		if (!error) {
+			NoteRecentOutfit(id);
+		}
+		return error;
 	}
 
 	// --- Preview --------------------------------------------------------------
@@ -2835,6 +2857,7 @@ namespace
 			// The group's rows and line; `actorID` is not read. Before the line is read: it follows too.
 			auto followed = FollowMemberPreview(armors);
 			return { .existingOutfits = RebuiltOutfits(armors),
+				.recentOutfits = g_recentOutfits,
 				.folders = FolderInfos(),
 				.categories = CategoryOptions(),
 				.assigned = GroupAssignedRows(g_groupTarget),
@@ -2849,6 +2872,7 @@ namespace
 		}
 		const auto                choices = ShownChoices(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
+			.recentOutfits = g_recentOutfits,
 			.folders = FolderInfos(),
 			.categories = CategoryOptions(),
 			.assigned = AssignedRows(choices),
@@ -2946,6 +2970,9 @@ namespace
 			}
 			const auto* saved = save.outfit ? Library::Find(save.outfit) : Library::FindByName(save.name);
 			const auto  outfit = saved ? saved->id : 0;
+			if (outfit != 0) {
+				NoteRecentOutfit(outfit);  // every save here, its items alike or not: it may store them
+			}
 			// The outfit is saved by then: a refusal here is shown with the lists as written.
 			std::string groupError;
 			if (outfit != 0 && save.groupTicks && !group.empty()) {
@@ -3180,9 +3207,18 @@ namespace
 			const auto* before = Library::Find(edit.outfit);
 			const bool  wasLayer = before && before->layer;
 			const bool  keptBeneath = before && before->keepBeneath;
+			auto        itemsBefore = before ? Library::LoadedPieces(*before) : std::vector<RE::TESObjectARMO*>{};
 			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.removeMissing, edit.icon, edit.layer, edit.keepBeneath)) {
 				CaptureWindow::SetError(*error);
 				return;
+			}
+			// Recently Saved takes it only when its loaded items changed: not for a name, an icon, a
+			// layer flag or a Clean Up alone.
+			auto itemsAfter = picked;
+			std::ranges::sort(itemsBefore);
+			std::ranges::sort(itemsAfter);
+			if (itemsAfter != itemsBefore) {
+				NoteRecentOutfit(edit.outfit);
 			}
 			// Its layer flags changed: the others with it on a row are dressed anew by the poll, once
 			// the window is closed and their 3D is loaded (Assignments::MarkPending).
@@ -3244,6 +3280,7 @@ namespace
 				return;
 			}
 			Storage::KeepDesignations(outfit, {});  // its designated items, of this save; other saves' stay unused
+			std::erase(g_recentOutfits, outfit);
 			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
 			// The outfit is gone from the library already, so a failed write here undoes nothing:
 			// the id left on a group's row gives nothing (GroupMembers).
@@ -4533,6 +4570,7 @@ namespace
 			request.pieces[i].storage = storage[i];
 		}
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);  // every loaded piece of the worn outfit and layer in `armors` now
+		AttachRecent(request);
 		request.folders = FolderInfos();
 		// As ActorPiecesOf lists them; a Save only window lists what they wear alone.
 		const bool carriedOnly = DressesFromCarried(actor);
@@ -4939,6 +4977,7 @@ namespace
 		const auto offered = AddPlayerPieces(shown, armors, request.pieces, request.copiesLeftOut);
 		g_offered = offered;
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);
+		AttachRecent(request);
 		request.folders = FolderInfos();
 		g_chestsOffered = Settings::ItemChests();
 		if (g_chestsOffered) {

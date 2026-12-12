@@ -325,8 +325,9 @@
 // help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has
 // it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC),
 // the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the
-// NPC whose items they were) and the popup that explains the storage once. An error's {0} is the
-// names of the items that did not move.
+// NPC whose items they were) and the popup that explains the storage once; then Manage Stored
+// Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its
+// Clear (§8.5). An error's {0} is the names of the items that did not move.
 #define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
 	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
 	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
@@ -391,7 +392,9 @@
 	X(kTakeWornQuestion, "Take worn items?")                                                                                                                                                                                                                                                                                    \
 	X(kTakeWornCopy, "{0}: {1} will wear a copy instead.")                                                                                                                                                                                                                                                                      \
 	X(kTakeWornNoCopy, "{0}: {1} will no longer wear it.")                                                                                                                                                                                                                                                                      \
-	X(kNotAvailableUntilNearby, "Not available until they are nearby.")
+	X(kNotAvailableUntilNearby, "Not available until they are nearby.")                                                                                                                                                                                                                                                         \
+	X(kRecentlySaved, "Recently Saved")                                                                                                                                                                                                                                                                                         \
+	X(kClearRecentTip, "Clear the recently saved outfit history.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

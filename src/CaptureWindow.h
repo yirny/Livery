@@ -532,6 +532,10 @@ namespace CaptureWindow
 		std::vector<CategoryOption>  categories;
 		std::vector<ExistingOutfit>  existingOutfits;  // listed on the outfit pages and the Update tab, in display order
 		std::vector<FolderInfo>      folders;          // the Wardrobe's categories, in the lists' order; none shows the lists with no headings
+		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
+		// library ids, newest first, StorageRules::kRecentOutfits at most; kept by the game until
+		// it closes, and replaced by SetOutfits.
+		std::vector<std::uint32_t>   recentOutfits;
 		std::vector<SituationInfo>   situations;       // one per row of `assigned`: the Default, then the situations not removed
 		std::vector<RowAssignment>   assigned;         // one per row, in `situations`' order
 		std::vector<std::string>     restoreChanges;   // what Restore Presets would change, one line each; empty while every preset is as installed
@@ -774,6 +778,10 @@ namespace CaptureWindow
 		// `storeLog.items` as last handed over, ascending): each row's items, as many as it
 		// counts, go to the player, as onTake moves them. Must end as onTake does.
 		std::function<void(const std::vector<std::size_t>& items)> onRetrieve;
+		// Run on the game thread by Recently Saved's Clear, after the window emptied
+		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
+		// nothing is handed back.
+		std::function<void()> onClearRecent;
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
@@ -870,6 +878,7 @@ namespace CaptureWindow
 	struct OutfitList
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
+		std::vector<std::uint32_t>  recentOutfits;    // as Request::recentOutfits
 		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;

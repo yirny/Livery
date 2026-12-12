@@ -189,6 +189,17 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   stored items: for the wording pass.
 - No unit test: the rules live in CaptureWindow.cpp, which the test target does not build.
 
+## Stage 5B limits
+
+- Recently Saved stays open and shows up to three outfits' items under the others until 5C's
+  folding: closed when the window opens, opened by a save in the same session unless the user
+  closed it.
+- Right after a save, its rows repeat the rows the actor's headings list (the same items,
+  ticked alike).
+- No heading icon (sarrai-common has none that fits); one can come with 5C's bump.
+- The history ends with the game; keeping it across a restart waits (docs/wardrobe-storage.md
+  §8.5).
+
 ## Stage 4A limits
 
 - A ticked row takes one item, as Store stores one; several items alike need a Take each (the

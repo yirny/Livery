@@ -224,3 +224,12 @@ TEST_CASE("StorageRules: each item of an NPC's own answers one loan of it", "[st
 	const std::vector<Identity> changed{ { .item = kCuirass, .enchantment = kEnchantment, .health = 1.1f } };
 	CHECK(StorageRules::PairOwned(changed, once).loans == std::vector<bool>{ false });
 }
+
+TEST_CASE("StorageRules: Recently Saved puts the outfit saved first, once, and keeps the newest three", "[storage-rules]")
+{
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(StorageRules::NoteRecent({}, 7) == Ids{ 7 });
+	CHECK(StorageRules::NoteRecent({ 3, 2, 1 }, 4) == Ids{ 4, 3, 2 });
+	CHECK(StorageRules::NoteRecent({ 3, 2, 1 }, 1) == Ids{ 1, 3, 2 });
+	CHECK(StorageRules::NoteRecent({ 3, 2 }, 3) == Ids{ 3, 2 });
+}

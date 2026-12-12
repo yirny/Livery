@@ -259,4 +259,21 @@ namespace StorageRules
 		}
 		return paired;
 	}
+
+	// --- The Dress page's Recently Saved (§8.5) ---
+
+	// How many outfits Recently Saved lists.
+	inline constexpr std::size_t kRecentOutfits = 3;
+
+	// The outfits Recently Saved lists (library ids, newest first) after a save of outfit
+	// `a_outfit`: it goes first, once, and those past kRecentOutfits leave.
+	inline std::vector<std::uint32_t> NoteRecent(std::vector<std::uint32_t> a_recent, std::uint32_t a_outfit)
+	{
+		std::erase(a_recent, a_outfit);
+		a_recent.insert(a_recent.begin(), a_outfit);
+		if (a_recent.size() > kRecentOutfits) {
+			a_recent.resize(kRecentOutfits);
+		}
+		return a_recent;
+	}
 }

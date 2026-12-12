@@ -562,6 +562,31 @@ the Edit page's Load page).
   available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
 
+### 8.5 Recently Saved
+
+The Dress page lists the items of the outfits saved last under `Recently Saved`, its last
+heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
+one).
+
+- History (`g_recentOutfits` in `Plugin.cpp`, `StorageRules::NoteRecent`): the library ids of the
+  last `StorageRules::kRecentOutfits` (3) different outfits saved, newest first; an outfit saved
+  again moves first. It is the game's, not the save's: kept until the game closes, whatever save
+  is loaded, and written nowhere. It takes an outfit at every save of the Save page (Create, Create
+  and Apply, Update Existing, its items alike or not) and of the Dress page's Update, and at the
+  Wardrobe page's Save of an outfit whose loaded items changed (not for a name, an icon, a layer
+  flag or a Clean Up alone). A Duplicate, a category change and an Apply add none. An outfit
+  removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
+- Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
+  `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
+  outfit lists is not listed again. The same row under another heading ticks with it. No row, no
+  heading.
+- `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
+  confirmation; the history goes in the window and in the game (`Request::onClearRecent`), and a
+  tick on a row no other heading lists goes with it, the Live Preview following
+  (`DropUnlistedTicks`). No outfit or item changes. An outfit pushed out of the history by a
+  newer save unticks its rows alike.
+- Recently Saved has no Wear and no icon, never folds (stage 5C) and never scrolls the list.
+
 ## 9. Stages
 
 1. Storage core, manual Store and Take (built).
@@ -603,7 +628,7 @@ the Edit page's Load page).
    - 5A (built): what the Load page adds listed under headings of its own until the target
      changes, Wear on a loaded outfit's, Stored Items on the Load page in place of its heading
      always shown (§8.4).
-   - 5B: Recently Saved, the outfits last saved, with Clear.
+   - 5B (built): Recently Saved, the outfits last saved, with Clear (§8.5).
    - 5C: headings that fold, a mark on a folded one holding a ticked item, and the Load pages'
      titles with their icon (sarrai-common).
    - 5D: a designated item that cannot be found, with a warning.
@@ -628,7 +653,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
 `kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
 `kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
-`kNotAvailableUntilNearby`, `kStoredItemsFarAway` (and `kTakeTip`, given a second line); in
+`kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip` (and
+`kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
