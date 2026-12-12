@@ -3966,20 +3966,6 @@ namespace CaptureWindow::Internal
 		return chosen != 0 && chosen != a_outfit;  // a layer goes over the row's pieces, if any
 	}
 
-	// A library outfit, or Nothing, as a tooltip names it, quoted, or says it is gone.
-	std::string QuotedOutfitName(const State& a_state, std::uint32_t a_outfit)
-	{
-		const auto* found = KnownOutfit(a_state, a_outfit);
-		return found ? Strings::Format(Text::kQuotedName, found->name) : std::string(Strings::Get(Text::kOutfitGone));
-	}
-
-	// What row `a_row` wears now with random off, as Apply as Default's help names it.
-	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer)
-	{
-		const auto outfit = ChosenOnRow(a_state, a_row, a_layer);
-		return outfit ? QuotedOutfitName(a_state, outfit) : std::string(Strings::Get(Text::kItemsNotSaved));
-	}
-
 	Theme::SubtitleRun HeldOutfitRun(const State& a_state, std::size_t a_row, bool a_layer)
 	{
 		const auto outfit = ChosenOnRow(a_state, a_row, a_layer);
@@ -4178,7 +4164,8 @@ namespace CaptureWindow::Internal
 		bool&      tick = update ? a_state.updateApplyNow : a_state.createApplyNow;
 		bool       on = worn || tick;
 		ImGui::BeginDisabled(worn || (update && a_state.chosenOutfit < 0));
-		if (Theme::Checkbox(Strings::Get(Text::kApplyNow), &on)) {
+		// On a group it gives a row and dresses nobody, so it keeps Apply.
+		if (Theme::Checkbox(Strings::Get(a_state.request.groupTarget ? Text::kApplyNow : Text::kWearNow), &on)) {
 			QueueMenuSound(kFocusSound);
 			tick = on;
 		}
@@ -4368,19 +4355,19 @@ namespace CaptureWindow::Internal
 			return std::nullopt;
 		}
 		std::optional<std::size_t> row;
+		const bool                 group = a_state.request.groupTarget;
 		if (a_state.updateTab) {
 			const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
 			row = DrawApplyPopupBody(a_state, { .name = Trimmed(a_state.updateName.data()),
 												  .icon = outfit.icon,
 												  .id = outfit.id,
-												  .applyLabel = Strings::Get(Text::kSaveAndApply),
+												  .applyLabel = Strings::Get(group ? Text::kSaveAndApply : Text::kSaveAndWear),
 												  .saveFirst = ApplySubject::SaveFirst::kEdits,
-												  .saveFirstHelp = std::string("\n") + Strings::Get(Text::kSavedFirstHelp),
 												  .drawSaveLines = &DrawUpdateChangeLines,
 												  .layer = outfit.layer });
 		} else {
 			const auto name = Trimmed(a_state.createName.data());
-			row = DrawApplyPopupBody(a_state, { .name = name, .icon = CreateIcon(a_state, SavePieces(a_state)), .applyLabel = Strings::Get(Text::kCreateAndApply), .saveFirst = ApplySubject::SaveFirst::kCreate, .layer = a_state.createLayer });
+			row = DrawApplyPopupBody(a_state, { .name = name, .icon = CreateIcon(a_state, SavePieces(a_state)), .applyLabel = Strings::Get(group ? Text::kCreateAndApply : Text::kCreateAndWear), .saveFirst = ApplySubject::SaveFirst::kCreate, .layer = a_state.createLayer });
 		}
 		ImGui::EndPopup();
 		return row;
@@ -4693,7 +4680,8 @@ namespace CaptureWindow
 			state.situationsLabel = Strings::Format(Text::kSituationsLabel, name);
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
 			state.dressTitle = Strings::Format(Text::kDressFor, name);
-			state.manageApplyLabel = Strings::Format(Text::kApplyToActor, name);
+			// Wear Now dresses the target now; on a group it gives a row and dresses nobody.
+			state.manageApplyLabel = state.request.groupTarget ? Strings::Format(Text::kApplyToActor, name) : std::string(Strings::Get(Text::kWearNow));
 		}
 
 		// What Open and Switch set alike: the window shows `a_request`, its pages' ticks, edits,

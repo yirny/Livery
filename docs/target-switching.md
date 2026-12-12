@@ -199,8 +199,8 @@ window gets no camera input, as at Open. Game thread.
   one Livery dresses what a release would leave on them, their worn armor less the copies it
   added, then their own it took off (`InViewPieces`).
 - `Save to Wardrobe...` works on every target, and so do the Create tab's and the Update tab's
-  `Apply Now` ticks (Create and Apply, Update with Apply Now; on a group they give a row of the
-  group's, below).
+  `Wear Now` ticks (Create and Wear, Update with Wear Now; on a group `Apply Now`, Create and
+  Apply: they give a row of the group's, below).
 - `Restore Outfit` is hidden on a group and on an actor without 3D. A group has `Clear Group
   Outfits` in its place, greyed while none of its rows holds an outfit: its popup asks `Clear
   outfits of #{Group}?`, over `Every outfit is taken off this group's situations.` and `Its
@@ -215,7 +215,8 @@ window gets no camera input, as at Open. Game thread.
   outfit and layer are left off on the Default, and the rest is an adjustment their next
   dressing wears when the Default is due with that outfit and layer; over their own clothes or
   the Default's items the ticks become the Default's items (`AssignAway`). Update and Wear
-  work as on a near actor. The ticks, the Wardrobe page's Apply and Save, `Create and Apply`
+  work as on a near actor. The ticks, the Wardrobe page's Wear Now (its tooltip `#{Name} is not
+  nearby.` / `They change into #{Outfit} when you next meet.`) and Save, `Create and Wear`
   and the Situations page's save write their rows at once (`Assignments::AssignAway`,
   `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on them. The HUD is hidden while the window is open, so the line under their name says it
   while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or
@@ -245,7 +246,8 @@ window gets no camera input, as at Open. Game thread.
   popup asks first when the Default holds another of its kind: `Apply A as this group's
   Default?`, the title naming the group), or, while the preview wears another outfit for a
   situation, that situation's row after Yes on the popup an actor gets (`#{Name} is wearing B
-  for Town.`, naming the actor in view; Apply as Default gives the Default). The Wardrobe
+  for Town.`, naming the actor in view). On a group these keep Apply in their labels (`Apply to
+  #{Group}`, `Apply Now`, `Create and Apply`), since they dress nobody. The Wardrobe
   page's Apply leaves the items unticked in its list off on that row, and an outfit's details
   opened from a row on the Situations page tick its items for that row, as on an actor.
   Nothing moves from the player's inventory; members get copies as they are dressed. The write

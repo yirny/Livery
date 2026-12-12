@@ -163,6 +163,7 @@
 	X(kCreateNewOutfit, "Create New Outfit")                                                        \
 	X(kUpdateExistingOutfit, "Update Existing Outfit")                                              \
 	X(kCreateAndApply, "Create and Apply")                                                          \
+	X(kCreateAndWear, "Create and Wear")                                                            \
 	X(kApplyNow, "Apply Now")                                                                       \
 	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.")           \
 	X(kApplyNowUpdateHelp, "Wear the outfit as soon as it is updated.\n\nOff: only update it.")     \
@@ -214,8 +215,9 @@
 	X(kCleanUp, "Clean Up")                                                                                                                                                                     \
 	X(kSaveOrDiscardFirst, "Save or discard your changes first.")                                                                                                                               \
 	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
-	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \
-	X(kWardrobeApplyDefault, "Dress {0} in this outfit as their default outfit.")                                                                                                               \
+	X(kWearNow, "Wear Now")                                                                                                                                                                     \
+	X(kWearNowTip, "Have {0} wear {1} now.")                                                                                                                                                    \
+	X(kWearNowAwayTip, "{0} is not nearby.\nThey change into {1} when you next meet.")                                                                                                          \
 	X(kWardrobeApplyFor, "Dress {0} in this outfit for {1}.")                                                                                                                                   \
 	X(kWardrobeApplyGroup, "Set this outfit as this group's default outfit.")                                                                                                                   \
 	X(kChangesLost, "Changes to {0} will be lost.")                                                                                                                                             \
@@ -237,7 +239,7 @@
 	X(kKeepItemsHint, "To keep these items in the outfit, choose {0} instead.")                                                                                                                 \
 	X(kSaveChangesTo, "Save your changes to {0}?")                                                                                                                                              \
 	X(kSaveAndApply, "Save and Apply")                                                                                                                                                          \
-	X(kSavedFirstHelp, "Your changes are saved first.")                                                                                                                                         \
+	X(kSaveAndWear, "Save and Wear")                                                                                                                                                            \
 	X(kOfferMake, "Make {0} their new {1} outfit?")                                                                                                                                             \
 	X(kOfferMakeCreate, "Create {0}, then make it their new {1} outfit?")                                                                                                                       \
 	X(kOfferMakeEdits, "Save changes and make {0} their new {1} outfit?")                                                                                                                       \
@@ -253,9 +255,9 @@
 	X(kOfferLayer, "Make {0} their new {1} layer?")                                                                                                                                             \
 	X(kOfferLayerCreate, "Create {0}, then make it their new {1} layer?")                                                                                                                       \
 	X(kOfferLayerEdits, "Save changes and make {0} their new {1} layer?")                                                                                                                       \
-	X(kApplyAs, "Apply {0} as {1}'s {2}?")                                                                                                                                                      \
-	X(kApplyAsCreate, "Create {0}, then apply it as {1}'s {2}?")                                                                                                                                \
-	X(kApplyAsEdits, "Save changes and apply {0} as {1}'s {2}?")                                                                                                                                \
+	X(kApplyAs, "Set {0} as {1}'s {2}?")                                                                                                                                                        \
+	X(kApplyAsCreate, "Create {0}, then set it as {1}'s {2}?")                                                                                                                                  \
+	X(kApplyAsEdits, "Save changes and set {0} as {1}'s {2}?")                                                                                                                                  \
 	X(kApplyAsGroup, "Apply {0} as this group's {1}?")                                                                                                                                          \
 	X(kApplyAsGroupCreate, "Create {0}, then apply it as this group's {1}?")                                                                                                                    \
 	X(kApplyAsGroupEdits, "Save changes and apply {0} as this group's {1}?")                                                                                                                    \
@@ -264,11 +266,6 @@
 	X(kApplyForEdits, "Save changes and apply {0} to {1} for {2}?")                                                                                                                             \
 	X(kWearingFor, "{0} is wearing {1} for {2}.")                                                                                                                                               \
 	X(kWearingOneOf, "{0} is wearing {1}, one of their {2} outfits.")                                                                                                                           \
-	X(kApplyAsDefault, "Apply as Default")                                                                                                                                                      \
-	X(kAsDefaultHelp, "Sets \"{0}\" as {1}'s default outfit.\nTheir current situational outfit stays equipped.")                                                                                \
-	X(kAsDefaultHelpReplacing, "Sets \"{0}\" as {1}'s default outfit, replacing {2}.\nTheir current situational outfit stays equipped.")                                                        \
-	X(kAsDefaultLayerHelp, "Sets \"{0}\" as {1}'s default layer.\nIt is worn wherever no situation has a layer of its own.")                                                                    \
-	X(kAsDefaultLayerHelpReplacing, "Sets \"{0}\" as {1}'s default layer, replacing {2}.\nIt is worn wherever no situation has a layer of its own.")                                            \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
 	X(kEditItems, "Edit Items...")                                                                                                                                                              \
 	X(kEditItemsTip, "Add or remove items in this outfit.")                                                                                                                                     \

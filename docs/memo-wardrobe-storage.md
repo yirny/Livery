@@ -63,7 +63,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 3A limits
 
-- A Create's or Create and Apply's player-enchanted items are designated with no word; only an
+- A Create's or Create and Wear's player-enchanted items are designated with no word; only an
   update asks (the Update Outfit popup).
 - The window counts any player-enchanted row as one a save may designate, so a save that dresses
   nobody may end and begin the Live Preview and refresh the Dress page for an item already
@@ -79,7 +79,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   worn at the save) or the Default's items (those of that armor). One that came back and was then
   put on by Livery as a piece, and taken off by a later dressing, waits in the storage for one of
   those dressings like the others; an item stored unworn never comes back with their own clothes.
-- The note before a save that dresses the outfit (Create and Apply on a situation's row they do
+- The note before a save that dresses the outfit (Create and Wear on a situation's row they do
   not wear now included) counts as if the outfit went on; one that does not go on (another
   situation, a refused piece) may store more than the note says. The HUD message counts what
   took.
@@ -109,7 +109,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   Livery closes or an outfit is saved: judged in game.
 - Changelog lines for 1.4.0, for the wording pass: `Changes on the Dress page now apply when you
   close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
-  `Added Apply Now to the Update Existing Outfit tab.`
+  `Added Wear Now to the Update Existing Outfit tab.`
 
 ## Player equipment limits
 
@@ -222,3 +222,14 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   user's choice, to judge in play).
 - A move unticks every row of both lists (they are read again), after a double-click too.
 - The Outfits column counts anyone's row designation and does not say whose.
+
+## Wear Now (docs/wardrobe-edit.md step 1)
+
+- Changelog lines for 1.4.0, drafts for the wording pass: `Apply to <name> on the Wardrobe page
+  is now Wear Now, and Apply Now and Create and Apply on the Save page are now Wear Now and Create
+  and Wear.`; `Removed Apply as Default: to change the default outfit while a situation's outfit
+  is worn, use the Situations page.`
+- Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`,
+  `kTakeLentWhen`) and the Save page's tick help, shown on a group too (`Wear the new outfit as
+  soon as it is saved.`), wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
+  `Apply to [character name]`).

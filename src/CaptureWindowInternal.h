@@ -632,7 +632,7 @@ namespace CaptureWindow::Internal
 		// it goes on to takes and clears; nullopt while it was not asked.
 		std::vector<DesignationRow>               designationRows;
 		std::optional<std::vector<std::uint32_t>> redesignate;
-		std::string                               manageApplyLabel;            // "Apply to #{Name}"
+		std::string                               manageApplyLabel;            // "Wear Now", on a group "Apply to #{Name}"
 		std::string                               manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
 		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces
 		std::vector<std::size_t>                  editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
@@ -853,8 +853,7 @@ namespace CaptureWindow::Internal
 	// Whether giving row `a_row` library outfit `a_outfit` (0 for one not saved yet), a layer
 	// with `a_layer`, replaces what it wears of that kind: the row's pieces, random on or off;
 	// else random off and another of its kind chosen (a layer goes over the pieces).
-	bool        IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
-	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer);
+	bool IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
 	// The `Layered outfit` tick with its "(?)" (docs/outfit-management-ui.md §4).
 	// Returns whether `a_layer` changed; `a_labelX` gets the screen x its label starts at.
 	bool DrawLayerTick(bool& a_layer, float& a_labelX);
@@ -872,7 +871,6 @@ namespace CaptureWindow::Internal
 	// A layer on the preview: its pieces `a_worn` over the Dress page's ticks, what the actor
 	// wears now, less the layer's own pieces `a_own` among them (LayeredOver).
 	std::vector<std::size_t> OverWorn(const State& a_state, const std::vector<std::size_t>& a_own, const std::vector<std::size_t>& a_worn, bool a_keepBeneath);
-	std::string              QuotedOutfitName(const State& a_state, std::uint32_t a_outfit);
 
 	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
 	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a switch
@@ -1268,18 +1266,16 @@ namespace CaptureWindow::Internal
 		std::string       name;        // as the library has it, or as it is created
 		OutfitIcons::Icon icon;        // likewise
 		std::uint32_t     id = 0;      // its library id; 0 for one not created yet
-		std::string       applyLabel;  // the button of the popup that offers no situation: "Apply", "Save and Apply", "Create and Apply"
+		std::string       applyLabel;  // the button of the popup that offers no situation: "Wear Now", "Save and Wear", "Create and Wear" (on a group "Apply", ...)
 		// What is saved first, which the question says before what Apply does (`Create A,
-		// then ...?`, `Save changes and ...?`), and its sentence in Apply as Default's help;
-		// "" for nothing.
+		// then ...?`, `Save changes and ...?`).
 		enum class SaveFirst
 		{
 			kNothing,
 			kCreate,  // the outfit itself, by Create and Apply
 			kEdits    // the Wardrobe page's unsaved library edits
 		};
-		SaveFirst   saveFirst = SaveFirst::kNothing;
-		std::string saveFirstHelp;
+		SaveFirst saveFirst = SaveFirst::kNothing;
 		void (*drawSaveLines)(const State&) = nullptr;  // the lines under the question saying what is saved; nullptr for none
 		// It is a layer, as it will be once saved: Apply gives it to a row as its layer, over the
 		// row's base, and compares it with the layer the actor wears.
@@ -1302,9 +1298,9 @@ namespace CaptureWindow::Internal
 	// would be replaced.
 	bool ApplyAsksFirst(const State& a_state, std::uint32_t a_outfit, bool a_layer);
 
-	// The body of an Apply popup, inside BeginModal: with a row offered (OfferedRow) Yes, Apply
-	// as Default (?) and Cancel, else `a_subject.applyLabel` and Cancel. Returns the row the
-	// user applies the outfit to, or nullopt.
+	// The body of an Apply popup, inside BeginModal: with a row offered (OfferedRow) Yes and
+	// Cancel, else `a_subject.applyLabel` and Cancel. Returns the row the user applies the outfit
+	// to, or nullopt.
 	std::optional<std::size_t> DrawApplyPopupBody(const State& a_state, const ApplySubject& a_subject);
 
 	// --- Condition editor parts (ConditionParts.cpp) --------------------------
@@ -1637,7 +1633,8 @@ namespace CaptureWindow::Internal
 		Theme::RunText(RunsOf(a_text, a_values).Parts());
 	}
 
-	// What row `a_row` wears now with random off, as HeldOutfitName names it, as a line's part.
+	// What row `a_row` wears now with random off, as a line's part: its outfit, else the row's
+	// items not in the Wardrobe.
 	Theme::SubtitleRun HeldOutfitRun(const State& a_state, std::size_t a_row, bool a_layer);
 
 	// The outfit the actor wears now (Request::outfitName), or `items that are not a saved

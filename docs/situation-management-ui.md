@@ -29,10 +29,10 @@ Per actor, per row:
   base on it; a layer goes over them. The page never shows them. A row never holds both:
   giving a base drops them, and giving them takes every base off `outfits` (Changes below).
 - `excluded`: per outfit on `outfits`, the armor FormIDs it leaves off for this actor
-  (`OutfitRows::Exclusion`; design.md §2). Set by Apply to #{Name} from the Wardrobe page's
+  (`OutfitRows::Exclusion`; design.md §2). Set by Wear Now from the Wardrobe page's
   ticks, by the ticks of the details of an outfit selected under the row (§5) and by the Dress
   page's ticks as they go on (`OutfitRows::ExcludedByTicks`; docs/realtime-dress.md); Create
-  and Apply gives the outfit with all its items. An outfit that
+  and Wear gives the outfit with all its items. An outfit that
   leaves `outfits` (taken off, or replaced as `chosen`) loses them. Kept in the co-save's
   `EXCL` record (design.md §5).
 - `chances`: per outfit on `outfits`, its selection chance, 0 to 200, 100 when not set
@@ -73,13 +73,13 @@ only the Default's `pieces` are kept as given.
 
 Changes:
 
-- Giving a row an outfit (Apply to #{Name}, Create and Apply, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
+- Giving a row an outfit (Wear Now, Create and Wear, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
   of `outfits` (a drop: the drop place), or moves there if it is on it already. Random off
   the list keeps its length: an outfit on it becomes the chosen one of its kind (`chosen` for
   a base, `chosenLayer` for a layer) where it is; one not on it takes the place of the one of
   its kind, and the replaced outfit leaves the list; with none of its kind it goes in at the
   front (a drop: the drop place). Either way it is the one of its kind, with no question.
-  Apply to #{Name} and Create and Apply then dress the actor; with random on and the row
+  Wear Now and Create and Wear then dress the actor; with random on and the row
   worn now, it is worn as the pick.
 - A base given to the Default, random on or off, drops its `pieces` (a drop on the page asks
   first, §4); a layer goes over them.

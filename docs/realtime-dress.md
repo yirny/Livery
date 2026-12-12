@@ -9,16 +9,16 @@ The Dress page has no Apply: a tick dresses the actor.
 
 - **When the ticks go on.** The preview shows them at once; they go on for real only as the
   window closes (Exit, Escape), turns to another target, or with a save that dresses the target:
-  Create and Apply, Update with Apply Now, an Update (the Dress page's, or the Save page's
+  Create and Wear, Update with Wear Now, an Update (the Dress page's, or the Save page's
   Update Existing Outfit) of the outfit they wear now as the base or the layer. Leaving the
   Dress page for a tab keeps them as they are. Until then they can be changed back.
-  - A save that dresses nobody (Create, or Update of an outfit they do not wear, with Apply
+  - A save that dresses nobody (Create, or Update of an outfit they do not wear, with Wear
     Now off) puts the ticks back to what they wear once it took.
   - Any other act that changes what they wear now drops them, and the Dress page follows what
-    they wear: the Wardrobe page's Apply to the row they wear the base or the layer for now (or
-    of an outfit they wear), its Save of an outfit they wear, a Situations page save that
-    dresses them, Restore Outfit. An edit of a row they do not wear now, a rename or a Wardrobe
-    page's Apply to such a row keeps them (`ApplyOutfit`).
+    they wear: the Wardrobe page's Wear Now (it gives the row in effect), its Save of an outfit
+    they wear, a Situations page save that dresses them, Restore Outfit. An edit of a row they
+    do not wear now, a rename, or a Wear Now after which they wear neither the outfit nor its
+    row keeps them (`ApplyOutfit`).
   - A Take or Store of the Wardrobe page's storage popups, or a Retrieve, that moved an item
     keeps them (docs/wardrobe-storage.md §6, `OutfitList::keepTicks`): the Dress page follows
     what they wear and carry now, each tick that differs from what they wore staying on the
@@ -47,7 +47,7 @@ The Dress page has no Apply: a tick dresses the actor.
   not take. The adjustment lives while (worn row, worn outfit, layer row, layer) stay the same:
   a dressing with the same four puts it on again (a Situations page save, `Library::Update`), a
   dressing with another four drops it (a situation change, a reroll), and so does an Apply that
-  gives one of its rows an outfit (the Wardrobe page's, Create and Apply; `Assignments::Change`),
+  gives one of its rows an outfit (the Wardrobe page's Wear Now, Create and Wear; `Assignments::Change`),
   so they wear the outfit as the Wardrobe page shows it. An added item the player takes from
   them in a trade or pickpocket menu, with no other copy left, leaves it
   (`Assignments::ForgetTaken`, design.md §2 Keeping the outfit on).
@@ -70,13 +70,13 @@ The Dress page has no Apply: a tick dresses the actor.
   that wears something and nothing under it. Dropping a base (Nothing too) on that Default row
   asks first (`The Default has items that are not a saved outfit.` / `Replace them with {0}?`,
   Yes / Cancel; `DropOrAsk`, `src/SituationPage.cpp`); a layer goes over them, unasked. They
-  leave the Default only by that drop, the Wardrobe page's Apply or Restore Outfit, or one by
+  leave the Default only by that drop, the Wardrobe page's Wear Now or Restore Outfit, or one by
   one as the player takes them in a trade or pickpocket menu with no other copy left
   (`Assignments::ForgetTaken`).
 - **Situation rows hold no items**: `Row::pieces` is on the Default only, and `PCES` is gone
   (never released, so no reader stays; a save that has the record loads without it).
 - **Add from Wardrobe... / Add from Chest...**: the items ticked from them are added items. An
-  outfit is assigned to a row only by the Wardrobe page's Apply, Create and Apply and the
+  outfit is assigned to a row only by the Wardrobe page's Wear Now, Create and Wear (on a group Apply, Create and Apply) and the
   Situations page.
 - **Player's Inventory items** move (or are copied, by the setting) as the ticks go on (the
   window closes or turns to another target, or a save dresses the target), and stay under
@@ -144,9 +144,9 @@ The Dress page has no Apply: a tick dresses the actor.
 - **Commit** (`Assignments::WearTicks`, called with the preview ended): the window hands its
   ticks over as they change (`Request::onDressTicks`, `Plugin.cpp` `g_dressTicks`), and they go
   on in `LeaveTarget` (close, switch) and in the save that dresses the target (`Request::onSave`
-  after the library write, before the save's own dressing: Create and Apply's `Change`, or the
+  after the library write, before the save's own dressing: Create and Wear's `Change`, or the
   updated outfit going on; `onUpdateWorn`). A refused or failed write leaves them as they are.
-  The Player's Inventory items move first (once: Create and Apply moves only those not among
+  The Player's Inventory items move first (once: Create and Wear moves only those not among
   the ticks), each the real item ticked (`DressTicks::items`); then `EXCL` is written for the
   base and the layer (`ExcludedByTicks`) and the row designations of the items ticked
   (docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;

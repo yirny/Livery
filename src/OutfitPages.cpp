@@ -34,16 +34,17 @@
 //                  editing before another is selected); the edited outfit, less its unticked
 //                  pieces, on the preview; Save, under the pieces, lists the changes
 //                  (Save changes?; Confirm / Cancel, or with unticked items it takes out,
-//                  Remove items from the outfit?; Save / Apply to #{Name} / Cancel) and hands
+//                  Remove items from the outfit?; Save / Wear Now / Cancel) and hands
 //                  them to onManageUpdate, the ticked pieces becoming the outfit's; Remove at
 //                  Save's right names who has the outfit (Remove outfit?) and hands it to
 //                  onManageRemove, Duplicate at its left hands the outfit as saved to
 //                  onManageDuplicate (Discard changes / Keep editing first with unsaved edits);
-//                  Apply to #{Name} changes what the actor wears now: the situation outfit
-//                  they wear, when they agree in Apply outfit? (Yes), else the Default (Apply
-//                  as Default; Apply outfit? first when it saves edits or replaces a Default),
-//                  through onManageApply or onManageUpdate (the popup's body is shared with
-//                  the Save page's Create and Apply, ApplySubject); Exit closes the window;
+//                  Wear Now (on a group Apply to #{Name}) gives the outfit the row in effect:
+//                  the situation outfit they wear, when they agree in Apply outfit? (Yes), else
+//                  the one they wear it for or the Default (Apply outfit? first when it saves
+//                  edits or replaces a Default), through onManageApply or onManageUpdate (the
+//                  popup's body is shared with the Save page's Create and Wear, ApplySubject);
+//                  Exit closes the window;
 //                  Exit, Escape or another tab with unsaved edits shows the unsaved-changes
 //                  alert, whose Save Changes goes through Save's popup; Save, Apply with unsaved
 //                  edits and Save Changes on an outfit holding items that are not loaded ask
@@ -2058,20 +2059,20 @@ namespace CaptureWindow::Internal
 		return OfferedRow(a_state, a_outfit, a_layer) || (DirectApplyRow(a_state, a_layer) == 0 && IsTaken(a_state, 0, a_outfit, a_layer));
 	}
 
-	// Apply's tooltip: what it dresses the actor for. Contract: an outfit is selected.
+	// Apply's tooltip: Wear Now's `Have A wear B now.` (an NPC whose 3D is not loaded: they
+	// change into it when next met), or on a group the row it gives the outfit, which dresses
+	// nobody here. Contract: an outfit is selected.
 	std::string ApplyTooltip(const State& a_state)
 	{
-		const auto& name = a_state.request.actorName;
-		const bool  layer = a_state.manage.layer;
-		if (const auto offered = OfferedRow(a_state, ManagedOutfitId(a_state), layer)) {
-			return Strings::Format(Text::kWardrobeApplyOffer, name, RowName(a_state, *offered));
+		const auto& request = a_state.request;
+		const auto& name = request.actorName;
+		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit).name;
+		if (!request.groupTarget) {
+			return Strings::Format(request.unloaded ? Text::kWearNowAwayTip : Text::kWearNowTip, name, outfit);
 		}
-		const auto row = DirectApplyRow(a_state, layer);
-		if (row != 0) {
-			return Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row));
-		}
-		// A group's Default dresses nobody here.
-		return a_state.request.groupTarget ? Strings::Get(Text::kWardrobeApplyGroup) : Strings::Format(Text::kWardrobeApplyDefault, name);
+		const bool layer = a_state.manage.layer;
+		const auto row = OfferedRow(a_state, ManagedOutfitId(a_state), layer).value_or(DirectApplyRow(a_state, layer));
+		return row != 0 ? Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row)) : std::string(Strings::Get(Text::kWardrobeApplyGroup));
 	}
 
 	// Whether Apply would change nothing: no library edits, and the actor wears the selected
@@ -2319,12 +2320,13 @@ namespace CaptureWindow::Internal
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
 		const bool  edits = HasLibraryEdits(a_state);
+		// On a group it gives a row and dresses nobody, so it keeps Apply.
+		const auto label = a_state.request.groupTarget ? (edits ? Text::kSaveAndApply : Text::kApply) : (edits ? Text::kSaveAndWear : Text::kWearNow);
 		return { .name = outfit.name,
 			.icon = outfit.icon,
 			.id = outfit.id,
-			.applyLabel = Strings::Get(edits ? Text::kSaveAndApply : Text::kApply),
+			.applyLabel = Strings::Get(label),
 			.saveFirst = edits ? ApplySubject::SaveFirst::kEdits : ApplySubject::SaveFirst::kNothing,
-			.saveFirstHelp = edits ? std::string("\n") + Strings::Get(Text::kSavedFirstHelp) : std::string(),
 			.drawSaveLines = edits ? &DrawLibraryChangeLines : nullptr,
 			.layer = a_state.manage.layer };
 	}
@@ -2365,25 +2367,13 @@ namespace CaptureWindow::Internal
 		RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, a_row) });
 	}
 
-	// What Apply as Default does, for its "(?)": the outfit becomes the Default, in the place
-	// of what the Default holds, and the situation's outfit stays on.
-	std::string AsDefaultHelp(const State& a_state, const ApplySubject& a_subject)
-	{
-		const auto& name = a_state.request.actorName;
-		const bool  layer = a_subject.layer;
-		const auto  replacing = layer ? Text::kAsDefaultLayerHelpReplacing : Text::kAsDefaultHelpReplacing;
-		auto        help = IsTaken(a_state, 0, a_subject.id, layer) ? Strings::Format(replacing, a_subject.name, name, HeldOutfitName(a_state, 0, layer)) :
-		                                                              Strings::Format(layer ? Text::kAsDefaultLayerHelp : Text::kAsDefaultHelp, a_subject.name, name);
-		return help + a_subject.saveFirstHelp;
-	}
-
 	// Apply's popup when it offers row `a_row`, the situation the actor wears another outfit
 	// for now: `Lydia is wearing B for Town.` (`Lydia is wearing B, one of their Town outfits.`
 	// with random on; the row's items are never one of them; on a group the wearer named is the
 	// actor in view its preview dresses), the question (DrawOfferQuestion),
 	// the lines of what is saved first, `This replaces items that are not a saved outfit.` when a
-	// base takes the row's items' place, then Yes, Apply as Default (its "(?)" says what that
-	// does, AsDefaultHelp) and Cancel. Returns `a_row` on Yes, the Default (0) on Apply as Default.
+	// base takes the row's items' place, then Yes and Cancel. Returns `a_row` on Yes. The Default
+	// is set from here only while it is in effect; the Situations page sets it otherwise.
 	// Contract: the replaced items are named here, before Yes (CLAUDE.md §2.1).
 	std::optional<std::size_t> DrawOfferPopupBody(const State& a_state, const ApplySubject& a_subject, std::size_t a_row)
 	{
@@ -2399,32 +2389,21 @@ namespace CaptureWindow::Internal
 		if (!a_subject.layer && !row.pieces.empty()) {
 			RunLine(Text::kThisReplaces, { TextRun(Strings::Get(Text::kItemsNotSaved)) });
 		}
-		const char* asDefaultLabel = Strings::Get(Text::kApplyAsDefault);
-		const auto  asDefaultWidth = std::format("{} (?)", asDefaultLabel);  // what the button's width is measured on (Theme::HelpButton)
-		BeginButtonRow({ Strings::Get(Text::kYes), asDefaultWidth.c_str(), Strings::Get(Text::kCancel) });
+		BeginButtonRow({ Strings::Get(Text::kYes), Strings::Get(Text::kCancel) });
 		const bool yes = Theme::Button(Strings::Get(Text::kYes));
-		ImGui::SameLine();
-		bool       helpHovered = false;
-		const bool asDefault = Theme::HelpButton(asDefaultLabel, &helpHovered);
-		if (helpHovered) {
-			DrawHelpTooltip(AsDefaultHelp(a_state, a_subject));
-		}
 		ImGui::SameLine();
 		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
-		if (yes || asDefault || cancel) {
-			QueueMenuSound(cancel ? kCancelSound : kOkSound);
+		if (yes || cancel) {
+			QueueMenuSound(yes ? kOkSound : kCancelSound);
 			ImGui::CloseCurrentPopup();
 		}
-		if (yes) {
-			return a_row;
-		}
-		return asDefault ? std::optional<std::size_t>(0) : std::nullopt;
+		return yes ? std::optional<std::size_t>(a_row) : std::nullopt;
 	}
 
-	// Apply's popup with no row offered: `Apply A as #{Name}'s Default?` (`... to #{Name} for
+	// Apply's popup with no row offered: `Set A as #{Name}'s Default?` (`Apply A to #{Name} for
 	// Town?` when they wear it for that situation now), or with something saved first `Save
-	// changes and apply A ...?` (`Create A, then apply it ...?`) and its lines; `This replaces
+	// changes and set A ...?` (`Create A, then set it ...?`) and its lines; `This replaces
 	// B.` when the Default holds one. Then `a_subject.applyLabel` and Cancel. Returns the row
 	// (DirectApplyRow) on the first.
 	// Contract: the replaced outfit is named here, before Apply (CLAUDE.md §2.1).

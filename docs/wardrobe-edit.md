@@ -5,7 +5,8 @@ own settings for an outfit, the Edit page edits the outfit itself, and the Dress
 target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
 on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
 
-Built so far: nothing (§7).
+Built so far: step 1 (§7) but the group icon before the group's name, which needs a
+sarrai-common button: the group label is `Apply to {group}` with the dressed form before it.
 
 ## 1. Roles
 
@@ -73,7 +74,8 @@ Replaces `Apply to {target}` at the page's bottom; a full-width button under the
 - Tooltip: `Have {target} wear {outfit} now.`
 - Greyed when worn as is (`WearsManagedAsIs`), as today.
 - Group target: label `Apply to {group}` with the group icon before the name; it writes the group's
-  row (`GiveGroupRow`) and dresses nobody.
+  row (`GiveGroupRow`) and dresses nobody. Its tooltip names that row: `Dress {group} in this
+  outfit for {situation}.` / `Set this outfit as this group's default outfit.`
 - NPC whose 3D is not loaded: rows only, dressed when next loaded with the window closed. Tooltip:
   `{0} is not nearby.` / `They change into {1} when you next meet.`
 
@@ -187,9 +189,16 @@ Wearing an outfit now says Wear; other acts keep their verbs. Internal names sta
 | Today | New |
 |---|---|
 | `Apply to {0}` (Wardrobe page) | `Wear Now` (`Apply to {0}` with the group icon on a group) |
+| `Apply` / `Save and Apply` (the Apply popup's button) | `Wear Now` / `Save and Wear` |
 | `Apply Now` (Save page's Create and Update tabs) | `Wear Now` |
 | `Create and Apply` | `Create and Wear` |
+| `Apply {0} as {1}'s {2}?` (and its Create / Edits forms) | `Set {0} as {1}'s {2}?` |
 | `Wear` (the Dress page's heading link) | unchanged |
+
+On a group these acts dress nobody, so they keep Apply: `Apply to {group}`, `Apply Now`,
+`Create and Apply`, `Apply` / `Save and Apply`, `Apply {0} as this group's {1}?`.
+`Apply {0} to {1} for {2}?` stays until step 2, whose removal of the Wardrobe page's Save leaves
+it unused.
 
 Each new or changed text is shown to the user for approval in the step that adds it.
 

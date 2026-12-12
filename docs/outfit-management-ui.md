@@ -358,7 +358,7 @@ makes that sort the one every page's list starts in when the window opens, writt
   selected, the Dress page's ticks. A layer shows over the Dress page's ticks, what they wear
   now, less the layer's own pieces among them: the ticks sharing a body slot with one of its
   pieces give way (`OverWorn`, `LayeredOver`).
-- Buttons `Apply to #{Name}` (dressed form before its label) and `Exit`. `Save` is in the right
+- Buttons `Wear Now` (dressed form before its label) and `Exit`. `Save` is in the right
   column, above, with `Remove` (§5) at its line's right end, a link drawn as Restore is, without
   the `(?)` (`Theme::LineLink`), and `Duplicate` at its left end (`Theme::LeftLineLink`); the
   column shows them only with an outfit selected.
@@ -380,8 +380,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     `These unselected items will be removed from #{Outfit}:` (the outfit's icon
     and name in the emphasis colour, `Theme::RunText`), the items as bullets, the other
     changes (rename, icon, the item count only when the Edit page changed the pieces),
-    `To keep these items in the outfit, choose Apply to #{Name} instead.`,
-    and the buttons `Save` (wardrobe icon) / `Apply to #{Name}` (dressed form; greyed as the
+    `To keep these items in the outfit, choose Wear Now instead.`,
+    and the buttons `Save` (wardrobe icon) / `Wear Now` (dressed form; greyed as the
     page's Apply) / `Cancel`. An NPC-only item among the edits greys Save, and Apply with
     unsaved edits, before any write (docs/ui-redesign.md, `Piece::npcOnly`). Its Apply closes the popup and goes on as the page's Apply,
     writing nothing first beyond what that Apply writes; Apply and Cancel call off a leave
@@ -391,10 +391,10 @@ makes that sort the one every page's list starts in when the window opens, writt
     shows the error. On success the window stays open: the list is rebuilt
     (`CaptureWindow::SetOutfits`), the edits start again from the library, the outfit stays
     selected (found by id), and the captured actor is redressed when they wear it (§6).
-  - Apply to #{Name}: changes what the actor wears now. The outfit goes to one row in one
+  - Wear Now: changes what the actor wears now. The outfit goes to one row in one
     `Assignments::Change`, its unticked pieces left off there (none unticked: all its items),
     the window staying open (§6); nothing moves from the
-    player's inventory. The Save page's Create and Apply always gives every item. The row, from `Request::wornFor` (what
+    player's inventory. The Save page's Create and Wear always gives every item. The row, from `Request::wornFor` (what
     `Request::wornOutfit`, or the Default's items not in the Wardrobe, is worn for):
     - They wear another library outfit for a situation now: a popup (`Apply outfit?`) says
       so, `#{Name} is wearing B for Town.` (random on: `#{Name} is wearing B, one of their
@@ -403,12 +403,8 @@ makes that sort the one every page's list starts in when the window opens, writt
       on that list already `Switch to A for Town?`; with library edits `Save changes and
       make A their new Town outfit?` (`Save changes, add A to their Town outfits, and dress
       them in it?`, `Save changes and switch to A for Town?`) and their lines. Buttons `Yes`
-      (that row; random on, worn as the pick),
-      `Apply as Default (?)` and `Cancel`. Apply as Default gives the Default the outfit,
-      the situation's outfit staying; its help: `Sets "A" as #{Name}'s default outfit. Their
-      current situational outfit stays equipped.` (`Sets "A" as #{Name}'s default outfit, replacing
-      "C". ...` when it replaces the Default's), and `Your changes are saved first.` with
-      library edits (a tooltip: the names quoted).
+      (that row; random on, worn as the pick) and `Cancel`. The Default is not offered here:
+      the Situations page sets it while a situation's outfit is worn.
     - They wear it for a situation now: that row, dressed again.
     - Else (the Default, nothing of Livery's, or a situation removed since): the Default.
     - A layer (the tick as edited) goes to a row as its layer, over the row's outfit, and
@@ -416,19 +412,20 @@ makes that sort the one every page's list starts in when the window opens, writt
       another layer for (`Request::wornLayerFor`), or with no layer on the one their outfit is
       worn for, is offered with `Make A their new Town layer?` when that row has a layer chosen
       (random off), `Wear A over their Town outfit?` when it has none, and the random-on
-      questions as they are; Apply as Default's help: `Sets "A" as #{Name}'s default layer.` /
-      `It is worn wherever no situation has a layer of its own.` (`..., replacing "C".`). The
-      popup with no row offered asks `Wear A over their Default outfit?` (`... their Town
+      questions as they are. The popup with no row offered asks `Wear A over their Default outfit?` (`... their Town
       outfit?`), and `This replaces C.` names only a layer the Default has chosen.
     - In the last two cases it asks first (`Apply outfit?`) only with library edits or a
     Default whose worn outfit it replaces, random off, or whose items not in the Wardrobe it
-    replaces, random on or off: `Apply #{Outfit} as #{Name}'s
-    Default?` (`... to #{Name} for Town?`), with library edits `Save changes and apply
+    replaces, random on or off: `Set #{Outfit} as #{Name}'s
+    Default?` (`Apply #{Outfit} to #{Name} for Town?`), with library edits `Save changes and set
     #{Outfit} ...?` and their lines, then `This replaces C.` when it replaces the
-    Default's; buttons `Apply` (`Save and Apply` with library edits) /
-    `Cancel`. With nothing to say it dresses at once. Its tooltip says which: `Dress #{Name}
-    in this outfit as their Town outfit, or make it their default outfit.` / `... for Town.` /
-    `... as their default outfit.` With library edits it goes through `onManageUpdate` with
+    Default's; buttons `Wear Now` (`Save and Wear` with library edits) /
+    `Cancel`. With nothing to say it dresses at once. Its tooltip: `Have #{Name} wear
+    #{Outfit} now.`; for an NPC whose 3D is not loaded `#{Name} is not nearby.` / `They change
+    into #{Outfit} when you next meet.` (docs/wardrobe-edit.md §2.3). On a group the button is
+    `Apply to #{Group}`, the popup's `Apply` / `Save and Apply`, and the tooltip names the row:
+    `Dress #{Group} in this outfit for Town.` / `Set this outfit as this group's default
+    outfit.` With library edits it goes through `onManageUpdate` with
     `apply` and the row: the library write first (CLAUDE.md §2.1), a refused or failed one
     assigns nothing and shows the error; else through `Request::onManageApply` with the
     row. Greyed with no outfit selected, with no edited piece (`kNoLoadedPiece`), with
@@ -518,8 +515,8 @@ adds them (an NPC gets a copy of a piece they lack); nothing moves from the play
 inventory. Not worn now: nothing, since every row reads its outfit from the library each
 time it goes on. Remove: §5.
 
-An Apply (Apply to #{Name}, Save and Apply, the Save page's Create and
-Apply) dresses the captured actor at once, Live Preview on or off, as above, and the window
+An Apply (Wear Now, Save and Wear, the Save page's Create and
+Wear) dresses the captured actor at once, Live Preview on or off, as above, and the window
 stays on its page, the Save page going back to the Dress page as after each of its saves
 (docs/ui-redesign.md §4); with Live Preview on the preview begins again on what they wear
 now (the Dress page) or the outfit the Wardrobe page has selected. The Dress page follows
@@ -537,7 +534,7 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   `Request::onManageUpdate`, `onManageRemove` and each outfit's users for Remove's popup;
   `onManageApply` with one row (`Request::wornFor` tells the row of the outfit worn);
   Apply's popup body (`DrawApplyPopupBody`, `ApplySubject`), which the Save page's Create
-  and Apply shares.
+  and Wear shares.
 - `OutfitBrowser`: the sort keys (`SetSort`), the search and the hidden Filter
   (`kShowFilter`); per outfit its rows and situation mark text. Unit tests cover the keys
   and the marks (`test/OutfitBrowserTests.cpp`).
@@ -567,7 +564,7 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   pieces; the assignments survive save and load.
 - Situations and Apply: ticking a free situation and Default, then one that wears another
   outfit (`"B" replaces "A"`, Confirm, Cancel) and saving with Save, Live Preview on (at once) and off
-  (at close); Apply to #{Name} with nothing to say, with edits (Save and Apply; a taken
+  (at close); Wear Now with nothing to say, with edits (Save and Wear; a taken
   name refused, nothing assigned), for ticked rows and as a replaced Default; the row marks
   and their tooltips; Restore's popup; the heading's `(?)`; Exit with and without edits;
   leaving for another tab with edits, Save Changes, Discard Changes and Back.

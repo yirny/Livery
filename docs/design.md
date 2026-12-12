@@ -117,7 +117,7 @@ a piece that did not arrive is left out of that dressing and counted on the HUD,
 replaced by a copy. A moved instance is the NPC's own: step 1 picks it, it is not recorded
 as added, and Unassign leaves it with them. Quest items (`InventoryEntryData::IsQuestObject`)
 are never offered, favorites (`IsFavorited`) not while `ProtectFavorites` is on. The
-preview and the Save page move nothing, but Create and Apply, which moves them as the ticks do.
+preview and the Save page move nothing, but Create and Wear, which moves them as the ticks do.
 
 The Default is the outfit worn where no situation applies. An outfit chosen for a situation (§7)
 replaces it while the situation lasts, by the same steps: the worn pieces are released
@@ -130,9 +130,9 @@ row and layer stay those it was made for. An NPC or the player dressed for the D
 outfit there gets the ticks as the Default's items (`OutfitRows::Row::pieces`, items not in the
 Wardrobe; `Assignments::Assign`); a situation row holds none. The Dress page's Update writes the
 ticks, the layer's left out, to the worn library outfit (`Library::Update`, name kept), then the
-ticks go on; Save to Wardrobe... opens the Save page's Create tab, whose Create with Apply Now
-ticked (Create and Apply) saves the ticks as a new outfit and gives it the row the Wardrobe
-page's Apply would (docs/ui-redesign.md §4); the Update tab's Apply Now does the same for an
+ticks go on; Save to Wardrobe... opens the Save page's Create tab, whose Create with Wear Now
+ticked (Create and Wear) saves the ticks as a new outfit and gives it the row the Wardrobe
+page's Wear Now would (docs/ui-redesign.md §4); the Update tab's Wear Now does the same for an
 outfit they do not wear. The ticks go on for real only as the window closes or switches, or
 with a save that dresses the target (docs/realtime-dress.md). The library write comes first; a
 failed one moves and assigns nothing.
@@ -173,7 +173,7 @@ says so), so a lock would be needed anyway.
   the change, and a rebuild makes body-morph mods refit. When the task changed what the NPC
   the open window dresses (not a Save only one) wears, the window reads what they wear again
   (`CaptureWindow::SetOutfitsWhileIdle`, skipped while a change of the window's own runs).
-  After Create and Apply dressed a
+  After Create and Wear dressed a
   follower in body armor alone, the hat the dressing took off and their own outfit boots were
   on again seconds later, with no dressing by Livery between (2026-11-09, log; §6 for the
   take-off). The hook writes nothing, so it leaves no
@@ -290,7 +290,7 @@ says so), so a lock would be needed anyway.
   put on that the actor wears no copy of, and the worn armor it did not put on (`GapsOf` in `Plugin.cpp`, read as it opens
   and after each dressing with it open, no preview on): the summary line then says the
   outfit is only assigned, `Assigned X as Default, 1 item not worn.`, an extra piece
-  is added as `, 1 extra item worn`, and the Wardrobe page's Apply is not greyed as worn
+  is added as `, 1 extra item worn`, and the Wardrobe page's Wear Now is not greyed as worn
   already; it dresses them again, a copy added for a piece they no longer carry (§2 step 2),
   the extra pieces taken off (step 4).
 - Unassign (the window's Restore): release the mod's locks, those on their outfit copies
@@ -364,7 +364,7 @@ restart. Each tier has an access in `[General]` (`Settings::AccessOf`), defaults
 
 - `Full`: the whole window. `Off`: a HUD message, no window.
 - `SaveOnly` (`Request::saveOnly`): the window lists only the worn armor with its ticks fixed,
-  has the Dress and Appearance tabs, no Update, Reset, Restore, Apply Now tick or link to the
+  has the Dress and Appearance tabs, no Update, Reset, Restore, Wear Now tick or link to the
   Wardrobe, and writes the library only through the Save page. Its Live Preview only keeps
   the game running and never calls `OutfitPreview`, so the inventory stays untouched. An Update of the
   outfit the NPC wears still redresses them, as for every wearer of an updated outfit.
@@ -717,7 +717,7 @@ export and import: docs/export-import.md (not built).
   Whiterun guards with a distributed outfit kept the group's outfit on through doors and a
   load, the distributed items unworn in the inventory, and wore the distributed outfit again
   once released (docs/npc-groups.md §11).
-- The take-off after the worn-gear pass (2026-11-10, runtime 1.6.1170): Create and Apply of a
+- The take-off after the worn-gear pass (2026-11-10, runtime 1.6.1170): Create and Wear of a
   body-armor-only outfit on a follower carrying a hat, Live Preview off: the pass ran 26 ms
   after the dressing, in the frozen game, and the task took the hat and their outfit boots off
   (`Took off 2 item(s) ... after the game's worn-gear pass`). After the window's close the pass
@@ -850,13 +850,13 @@ die of the row worn on the Situations page picks again among the outfits above 0
 included (`Assignments::PickAnother`), and puts the pick on at once. Giving a row an
 outfit (`OutfitRows::Give`) with random on puts it at the front of the list; with random
 off it becomes `chosen` in the place of the outfit it replaces, which leaves the list, so
-the list keeps its length. The Save page changes no row but by Create and Apply, which gives
-the new outfit the row the Wardrobe page's Apply would (below) in one `Assignments::Change`, after
-the library write, with one forced redress. The Wardrobe page's Save changes no row; its `Apply to <name>` changes
+the list keeps its length. The Save page changes no row but by Create and Wear, which gives
+the new outfit the row the Wardrobe page's Wear Now would (below) in one `Assignments::Change`, after
+the library write, with one forced redress. The Wardrobe page's Save changes no row; its `Wear Now` changes
 what the actor wears now: while they wear another outfit for a situation, its popup gives
-the outfit that row (Yes, `OutfitRows::Give`, worn now) or the Default (Apply as Default,
-the situation's outfit staying on); else the outfit goes to the situation they wear it
-for, or the Default. While the player gets no copies
+the outfit that row (Yes, `OutfitRows::Give`, worn now); else the outfit goes to the situation
+they wear it for, or the Default. The Default changes here only while it is in effect; the
+Situations page sets it otherwise (docs/wardrobe-edit.md §2.3). While the player gets no copies
 (`Request::carriedOnly`), that Apply first lists the ticked items they do not carry, before
 its popup and any library write: OK goes on, greyed when they carry none of the ticked items;
 Back changes nothing.
@@ -973,7 +973,7 @@ redresses at its usual pace. With `[Situations] NotifyChanges` on (off by defaul
 each such redress shows a HUD message naming what they wear now; after a fallback to the
 default it says why instead (they carry none of the outfit's items, none could be put on, or
 none is loaded). The window's messages add the same reason, and the log always has it. The Dress page's ticks,
-the Wardrobe page's Apply and the Save page dress for the current situations at once. The poll stops at `kPreLoadGame` and starts at `kPostLoadGame` and
+the Wardrobe page's Wear Now and the Save page dress for the current situations at once. The poll stops at `kPreLoadGame` and starts at `kPostLoadGame` and
 `kNewGame`, forgetting what it last saw; the close of a window that saved the situations'
 conditions or order, or restored the presets, forgets it too (`Situations::SeeAnew`), so
 everyone is dressed for the situations as edited. The Situations page's save of changed
@@ -1100,7 +1100,7 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
    the other outfits, `outfits.json` staying `"version": 1` until an outfit is a layer and
    returning to it when none is, the `Layered outfit` and `Keep items beneath` ticks on the
    Create tab and the Wardrobe page (their place on each, and the badge's
-   size), Apply to <name> and Create and Apply of a layer, with and without a situation's
+   size), Wear Now and Create and Wear of a layer, with and without a situation's
    outfit worn, the other previews. Tableau's `lib/sarrai-common` is not bumped to the icon
    badge.
    - In game, open: Save's `Layered outfit: on` / `off` and `Keep items beneath: on` / `off`
