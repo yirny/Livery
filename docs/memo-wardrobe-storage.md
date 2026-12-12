@@ -46,8 +46,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 1 limits
 
-- In an NPC's window the Dress page's Player's Inventory group does not follow a Store or Take
-  until the window opens again.
 - A move reloads the Dress page's listing of the actor's items, as a dressing does.
 
 ## Stage 2 limits
@@ -106,13 +104,12 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Commit-point limits
 
-- A Take or Store of the storage popups that moved an item drops the Dress page's ticks not
-  gone on yet (`RunStorageRequest`), though it gives no new instruction on what the target
-  wears. Stage 4 rebuilds those popups: keep the ticks then, unticking only items no longer
-  carried.
+- After a Store, a Take or a Retrieve the Player's Inventory help's copies line
+  (`Request::copiesLeftOut`) stays as the window opened, and an item stored of armor the window
+  did not list as it opened (a chest's only, with Item chests off) shows under Stored Items from
+  the next opening.
 - Whether the Dress page needs a page-wide line saying its ticks can be changed back until
   Livery closes or an outfit is saved: judged in game.
-- A Retrieve that moved an item drops those ticks too, through the same request.
 - Changelog lines for 1.4.0, for the wording pass: `Changes on the Dress page now apply when you
   close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
   `Added Apply Now to the Update Existing Outfit tab.`

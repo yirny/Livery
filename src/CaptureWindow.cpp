@@ -1887,12 +1887,91 @@ namespace CaptureWindow::Internal
 		});
 	}
 
+	// A Dress page tick that differs from what the actor wears (State::wornPieces, each on the item
+	// DefaultItemOf gives): piece `piece` ticked on the item with the values `item` in `place`
+	// (nullopt for its own row), or unticked.
+	struct TickChange
+	{
+		std::size_t                           piece = 0;
+		bool                                  ticked = false;
+		std::optional<StorageRules::Identity> item;
+		CaptureWindow::ItemPlace              place = CaptureWindow::ItemPlace::kTarget;
+	};
+
+	std::vector<TickChange> TickChangesOf(const State& a_state)
+	{
+		const auto&             pieces = a_state.request.pieces;
+		std::vector<TickChange> changes;
+		for (std::size_t i = 0; i < pieces.size(); ++i) {
+			const bool ticked = a_state.pieceTicked[i];
+			const bool worn = std::ranges::binary_search(a_state.wornPieces, i);
+			if (ticked == worn && (!ticked || a_state.pieceItem[i] == DefaultItemOf(pieces[i]))) {
+				continue;
+			}
+			TickChange change{ .piece = i, .ticked = ticked };
+			if (const auto* item = ticked ? ChosenItem(a_state, i) : nullptr) {
+				change.item = item->item;
+				change.place = item->place;
+			}
+			changes.push_back(std::move(change));
+		}
+		return changes;
+	}
+
+	// The row of `a_piece`, as its items are now, that a tick `a_change` stands for: an item with
+	// its values that can be ticked, in its place first, else in another (a Store, a Take or a
+	// Retrieve moved it); for its own row the one DefaultItemOf gives; nullopt when none is left.
+	std::optional<int> ItemRowFor(const CaptureWindow::Piece& a_piece, const TickChange& a_change)
+	{
+		if (!a_change.item) {
+			return DefaultItemOf(a_piece);
+		}
+		const auto& items = a_piece.items;
+		for (const bool samePlace : { true, false }) {
+			const auto found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_item) {
+				return a_item.unavailable.empty() && (!samePlace || a_item.place == a_change.place) && StorageRules::SameItem(a_item.item, *a_change.item);
+			});
+			if (found != items.end()) {
+				return static_cast<int>(found - items.begin());
+			}
+		}
+		return std::nullopt;
+	}
+
+	// `a_changes` (TickChangesOf) over the ticks of what the actor wears now: each piece ticked
+	// stays on its item found again (ItemRowFor), or is unticked when none is left, and takes off
+	// the ticked pieces sharing a body slot with it, as a tick does; each unticked stays so.
+	void KeepTickChanges(State& a_state, const std::vector<TickChange>& a_changes)
+	{
+		const auto&              pieces = a_state.request.pieces;
+		std::vector<std::size_t> kept;
+		for (const auto& change : a_changes) {
+			const auto row = change.ticked ? ItemRowFor(pieces[change.piece], change) : std::nullopt;
+			a_state.pieceTicked[change.piece] = row.has_value();
+			if (row) {
+				a_state.pieceItem[change.piece] = *row;
+				kept.push_back(change.piece);
+			}
+		}
+		for (const auto piece : kept) {
+			for (std::size_t j = 0; j < pieces.size(); ++j) {
+				if (a_state.pieceTicked[j] && (pieces[j].slots & pieces[piece].slots) != 0 && std::ranges::find(kept, j) == kept.end()) {
+					a_state.pieceTicked[j] = false;
+				}
+			}
+		}
+	}
+
 	// SetOutfits after the captured actor was redressed with the window open:
 	// the Dress page lists their pieces as they are now, ticks the ones they wear and lets
-	// the loaded outfit go, as if the window had just opened.
+	// the loaded outfit go, as if the window had just opened. After a storage request that moved
+	// an item (`a_keepTicks`), which gives no new instruction on what they wear, the ticks the
+	// user changed stay over those (KeepTickChanges) and the loaded outfit stays; the ticks are
+	// handed over again from what they wear (HandOverTicks), since their items' rows changed.
 	// Contract: `a_pieces.groups` has one group per request.pieces.
-	void FollowActorPieces(State& a_state, const CaptureWindow::ActorPieces& a_pieces)
+	void FollowActorPieces(State& a_state, const CaptureWindow::ActorPieces& a_pieces, bool a_keepTicks)
 	{
+		const auto changes = a_keepTicks ? TickChangesOf(a_state) : std::vector<TickChange>{};
 		auto&      request = a_state.request;
 		const bool marks = a_pieces.enchantments.size() == request.pieces.size() && a_pieces.playerEnchanted.size() == request.pieces.size() &&
 		                   a_pieces.tempers.size() == request.pieces.size();
@@ -1920,8 +1999,18 @@ namespace CaptureWindow::Internal
 		request.wornLayer = a_pieces.wornLayer;
 		request.layerName = a_pieces.layerName;
 		request.wornLayerFor = a_pieces.wornLayerFor;
-		a_state.loadedOutfit = -1;
-		a_state.inventorySources.clear();
+		if (a_keepTicks) {
+			a_state.appliedTicks = a_state.wornPieces;
+			a_state.handedTicks = a_state.wornPieces;
+			a_state.handedItems.clear();
+			for (const auto piece : a_state.wornPieces) {
+				a_state.handedItems.push_back(a_state.pieceItem[piece]);
+			}
+			KeepTickChanges(a_state, changes);
+		} else {
+			a_state.loadedOutfit = -1;
+			a_state.inventorySources.clear();
+		}
 		SetInventoryShown(a_state);
 		SortPieces(a_state);
 	}
@@ -2251,7 +2340,8 @@ namespace CaptureWindow::Internal
 	// to onPieceToggled (the live preview) in its own SKSE task, queued in click order; so does
 	// each change of Reset on the worn outfit's heading (ResetTicks), which counts as a toggle.
 	// Contract: a piece that is not listed is never ticked: on the Dress page only Load
-	// ticks a piece nobody carries, and the next Load sets every tick again; the Edit page
+	// ticks a piece nobody carries, and the next Load sets every tick again, or a tick on one of
+	// its item rows, which lists it (IsListed of a PieceRow); the Edit page
 	// lists every edited piece it opened with.
 	bool DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece)
 	{
@@ -4311,7 +4401,7 @@ namespace CaptureWindow
 		const bool saved = state.page == Page::kSave && state.status == Status::kSaving && !a_list.folderChange && !storage;  // Retrieve runs there too
 		const bool redressed = a_list.actorPieces.has_value();
 		if (redressed) {
-			FollowActorPieces(state, *a_list.actorPieces);
+			FollowActorPieces(state, *a_list.actorPieces, a_list.keepTicks);
 		}
 		// A save that dressed nobody gives the Dress page's ticks back to what they wear, as shown
 		// last (docs/realtime-dress.md); one that redressed them did so above.
@@ -4342,17 +4432,19 @@ namespace CaptureWindow
 		FollowWornOutfit(state);
 		SetGroupHeadings(state);
 		FollowInventorySources(state);
-		// DrawPieceRows' contract: a piece the Dress page does not list is never ticked.
+		// DrawPieceRows' contract: a piece the Dress page does not list is never ticked; one ticked
+		// on an item row (a Stored Items row of armor nobody carries) is listed by that row.
 		const auto inventory = InventoryPieces(state);
 		bool       dropped = false;
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
-			if (inventory.ticked[i] && !IsListed(state, inventory, i)) {
+			if (inventory.ticked[i] && !IsListed(state, inventory, PieceRow{ i, state.pieceItem[i] })) {
 				inventory.ticked[i] = false;
 				dropped = true;
 			}
 		}
-		// After a redress the ticks as they stand are those shown (HasUnappliedTicks).
-		if (redressed) {
+		// After a redress the ticks as they stand are those shown (HasUnappliedTicks); after a
+		// storage request FollowActorPieces set them to what the actor wears.
+		if (redressed && !a_list.keepTicks) {
 			state.appliedTicks = TickedPieces(state);
 		}
 		// A storage request (docs/wardrobe-storage.md) changed no outfit and no category: the

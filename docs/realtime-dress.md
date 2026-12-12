@@ -20,7 +20,9 @@ The Dress page has no Apply: a tick dresses the actor.
     dresses them, Restore Outfit. An edit of a row they do not wear now, a rename or a Wardrobe
     page's Apply to such a row keeps them (`ApplyOutfit`).
   - A Take or Store of the Wardrobe page's storage popups, or a Retrieve, that moved an item
-    drops them too (`RunStorageRequest`), for now (docs/memo-wardrobe-storage.md).
+    keeps them (docs/wardrobe-storage.md §6, `OutfitList::keepTicks`): the Dress page follows
+    what they wear and carry now, each tick that differs from what they wore staying on the
+    item with its values, wherever it went.
   - Exit, Escape or a switch, from any page, while the ticks would move the player's items
     (Player's Inventory) to an NPC who is not their follower now (`Request::follower`, the
     teammate flag at Open) asks first on the Dress page (`kGivePopup`, `LeaveGifts`): `Give items

@@ -274,8 +274,15 @@ move as its error. `g_storedRows` / `g_storableRows` hold each row's owner and i
 index with the lists as handed over, and are cleared in `LeaveTarget`. The window keeps the
 Wardrobe page's edits across these requests (`ShowOutfitList` skips `FillManageForm` when
 `storage` is set) and unticks both lists. After a move the Dress page follows the actor's items
-(`OutfitList::actorPieces`); in an NPC's window its Player's Inventory group is the list as the
-window opened and follows at the next opening.
+(`OutfitList::actorPieces`), and in an NPC's window its Player's Inventory follows the player's
+armor now (`g_offered`, read again by `OfferedNow`; every handler of the window reads it). Its
+ticks stay (`OutfitList::keepTicks`, `FollowActorPieces`): a piece whose tick and item were what
+the actor wore follows what they wear now (an item on loan to them that a Take took: the copy in
+its place, or nothing); any other keeps its tick, on the item with its values
+(`StorageRules::SameItem`) that can be ticked, in its place first, else in another (a stored item
+taken: Player's Inventory; an item ticked and stored: Stored Items), and is unticked when none is
+left; an own row's tick goes to the piece's primary item now. The ticks handed over are dropped
+(`g_dressTicks`), their items' places as they were, and the window hands them over again.
 
 At Open only the stored list is read (the link's count); the storable list needs the preview
 ended and is read as the popup opens.
@@ -486,7 +493,8 @@ Save only keep one row per armor.
   the wardrobe icon, after Player's Inventory, its (?) `Selected items come out of the Wardrobe
   when you close Livery, switch characters, or apply an outfit.` / `They go back when no longer
   worn.`) the stored items, and those on loan to anyone else, greyed with `Worn by {0}.` or
-  `Held by {0}.`. The stored items are greyed for one who never borrows (§8.1): the player with
+  `Held by {0}.`; the armor of every one is listed from the opening (`AddStoredPieces`), in an
+  outfit or not. The stored items are greyed for one who never borrows (§8.1): the player with
   Inventory only (`Not available while Player equipment is set to Inventory only.`), a group's
   member (`Members of a group don't take items from the Wardrobe.`).
 - A piece's own row stands for its primary item (`PieceItem::primary`), under the piece's
@@ -554,8 +562,8 @@ Save only keep one row per armor.
      (§6).
    - 4B (built): Take of an item on loan to an NPC, after a word that names who loses what for a
      worn one, a copy put on in place of Livery's piece (§6).
-   - 4C: the Dress page's ticks kept across a Take, a Store and a Retrieve, and its Player's
-     Inventory following them.
+   - 4C (built): the Dress page's ticks kept across a Take, a Store and a Retrieve, and its
+     Player's Inventory following them (§6).
 5. The Dress page's Recently Saved.
 6. The Dress page's Variation.
 

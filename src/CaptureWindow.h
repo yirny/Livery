@@ -886,6 +886,10 @@ namespace CaptureWindow
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.
 		std::optional<ActorPieces> actorPieces;
+		// With `actorPieces` after a storage request moved an item, which gives no new instruction
+		// on what they wear: the Dress page's ticks that differ from what they wore stay, over what
+		// they wear now, and its loaded outfit stays (docs/wardrobe-storage.md §6).
+		bool keepTicks = false;
 		// After onStorageList, onStore or onTake: the storage popups' lists, which start again
 		// with nothing ticked; nullopt leaves Request::storage as it is.
 		std::optional<StorageLists> storage;
@@ -972,7 +976,8 @@ namespace CaptureWindow
 	// join the other worn pieces and Update no longer offers it.
 	// With `list.actorPieces` the Dress page lists the pieces as they say, its ticks become
 	// the pieces worn, the loaded outfit is let go, and the preview is left as the handler
-	// began it.
+	// began it; with `list.keepTicks` too, the ticks changed from what they wore stay and the
+	// loaded outfit stays.
 	// Contract: `list.actorPieces->groups` has one group per Request::pieces.
 	void SetOutfits(OutfitList list);
 

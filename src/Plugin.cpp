@@ -1440,6 +1440,12 @@ namespace
 	// menu) and by a load.
 	std::optional<PendingTicks> g_dressTicks;
 
+	// Contract: game thread. The player's armor the open window lists under Player's Inventory
+	// (AddPlayerPieces; a group's for the actor in view), which its handlers read: set as the
+	// window takes a target, read again after a storage request moved an item (RunStorageRequest),
+	// cleared as it leaves the target (LeaveTarget). Empty for the player's window and Save only.
+	std::vector<RE::TESObjectARMO*> g_offered;
+
 	// Contract: game thread. The window's actor when their 3D was not loaded as it took them
 	// (docs/target-switching.md §7), whom it shows as a dressing for the Default alone would leave
 	// them (Assignments::AtDefaultOf); 0 otherwise. Set as the window takes an actor, cleared as
@@ -2908,16 +2914,16 @@ namespace
 	// both change their rows only (docs/target-switching.md §7), and nothing moves.
 	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
 	// dressed, and Create and Apply gives the outfit to the group's row its popup named (GiveGroupRow).
-	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
-	// player's armor among them. A refused or failed write assigns nothing (CLAUDE.md §2.1).
-	void AttachSave(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded, const std::string& group = {})
+	// Contract: game thread; `armors` matches request.pieces index for index; g_offered is set. A
+	// refused or failed write assigns nothing (CLAUDE.md §2.1).
+	void AttachSave(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, const std::optional<Assignments::Choices>& choices, bool unloaded, const std::string& group = {})
 	{
 		request.situations = SituationInfos();
 		request.assigned = AssignedRows(choices);
-		request.onSave = [handle = actor ? actor->GetHandle() : RE::ActorHandle{}, actorID = actor ? actor->GetFormID() : RE::FormID{}, armors, offered, name = request.actorName, unloaded,
+		request.onSave = [handle = actor ? actor->GetHandle() : RE::ActorHandle{}, actorID = actor ? actor->GetFormID() : RE::FormID{}, armors, name = request.actorName, unloaded,
 							 group](const CaptureWindow::SaveRequest& save) {
-			const auto target = handle.get();
+			const auto& offered = g_offered;
+			const auto  target = handle.get();
 			// Before the write, so nothing is saved for a Create and Apply that cannot dress them, or
 			// that the group cannot take.
 			if (save.applyRow && !target && group.empty()) {
@@ -3039,11 +3045,10 @@ namespace
 	// Default alone would leave them, and the ticks change their rows as they would on them dressed
 	// so (WearAwayTicks); nothing moves, and Restore is hidden (docs/target-switching.md §7).
 	// `choices`: ShownChoices for them.
-	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
-	// player's armor among them. A refused or failed library write moves and assigns nothing
-	// (CLAUDE.md §2.1).
-	void AttachAssignment(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded)
+	// Contract: game thread; `armors` matches request.pieces index for index; g_offered is set. A
+	// refused or failed library write moves and assigns nothing (CLAUDE.md §2.1).
+	void AttachAssignment(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const std::optional<Assignments::Choices>& choices,
+		bool unloaded)
 	{
 		const auto handle = actor.GetHandle();
 		const auto actorID = actor.GetFormID();
@@ -3067,9 +3072,10 @@ namespace
 		// The Dress page's Update: the library write comes first, and a refused or failed one
 		// changes nothing (CLAUDE.md §2.1); then the ticks dress them as at a close, which leaves
 		// the outfit's items as ticked on its row and no adjustment once the ticks are the outfit.
-		request.onUpdateWorn = [handle, actorID, armors, offered, unloaded, name = request.actorName](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces,
+		request.onUpdateWorn = [handle, actorID, armors, unloaded, name = request.actorName](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces,
 								   const CaptureWindow::DressTicks& ticks, bool removeMissing, const std::vector<std::uint32_t>& redesignate) {
-			const auto target = handle.get();
+			const auto& offered = g_offered;
+			const auto  target = handle.get();
 			if (!target || (!unloaded && !target->Is3DLoaded())) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
@@ -3150,8 +3156,7 @@ namespace
 	// dressed, Save and Apply gives the outfit to the group's row its popup named (GiveGroupRow), and
 	// AttachGroupApply sets Apply to #{Name}.
 	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered,
-		bool unloaded, const std::string& group = {})
+	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded, const std::string& group = {})
 	{
 		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
@@ -3159,7 +3164,8 @@ namespace
 		// Preview on or off (RedressCaptured keeps the preview in step, on the outfit as edited,
 		// a layer on what they wear, and the Dress page follows what they wear). Save and Apply instead dresses them
 		// as Apply does (ApplyOutfit).
-		request.onManageUpdate = [handle, actorID, armors, offered, unloaded, group](const CaptureWindow::SaveRequest& edit, bool apply) {
+		request.onManageUpdate = [handle, actorID, armors, unloaded, group](const CaptureWindow::SaveRequest& edit, bool apply) {
+			const auto& offered = g_offered;
 			// A group's applyRow is its Default: the window offers it no other row (WornSituationRow).
 			const bool toGroup = apply && edit.applyRow && !group.empty();
 			if (toGroup) {
@@ -3224,7 +3230,8 @@ namespace
 		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its
 		// pieces (Assignments::ForgetOutfit); one HUD message sums it up. The captured actor,
 		// redressed at once, is shown as they are now, and the Dress page follows.
-		request.onManageRemove = [handle, actorID, armors, offered, unloaded](std::uint32_t outfit) {
+		request.onManageRemove = [handle, actorID, armors, unloaded](std::uint32_t outfit) {
+			const auto& offered = g_offered;
 			const auto* stored = Library::Find(outfit);
 			// Read before Remove, which leaves `stored` stale. The armor forms stay valid.
 			const auto name = stored ? stored->name : std::string{};
@@ -3283,9 +3290,10 @@ namespace
 		// Apply to #{Name}: the outfit as the library has it goes to the row the window chose,
 		// its unticked items left off there, and on (ApplyOutfit), the window staying open; the
 		// Dress page follows what they wear.
-		request.onManageApply = [handle, actorID, armors, offered, name = request.actorName, unloaded](std::uint32_t outfit, std::size_t row,
+		request.onManageApply = [handle, actorID, armors, name = request.actorName, unloaded](std::uint32_t outfit, std::size_t row,
 									const std::vector<std::uint32_t>& excluded) {
-			const auto target = handle.get();
+			const auto& offered = g_offered;
+			const auto  target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
@@ -3360,8 +3368,7 @@ namespace
 	// `actor` is null while the window edits a group (§7): the places and spells are the
 	// player's, nothing is checked, and AttachGroupRows replaces the save.
 	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachSituations(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, bool unloaded)
+	void AttachSituations(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded)
 	{
 		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
@@ -3391,8 +3398,9 @@ namespace
 		// outfit selected on the page, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
 		// random. `refresh` (the page's Refresh) dresses them so with no row changed.
-		request.onSituationsSave = [handle, actorID, armors, offered, unloaded](const CaptureWindow::SituationSave& save) {
-			const bool written = !save.edits.empty() || !save.order.empty();
+		request.onSituationsSave = [handle, actorID, armors, unloaded](const CaptureWindow::SituationSave& save) {
+			const auto& offered = g_offered;
+			const bool  written = !save.edits.empty() || !save.order.empty();
 			if (written) {
 				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);
@@ -3461,9 +3469,10 @@ namespace
 		};
 		// Every row of the situation goes (Assignments::ForgetSituation), and those wearing it
 		// are taken out of it as Remove takes them out of a removed outfit.
-		request.onSituationRemove = [handle, actorID, armors, offered, unloaded](Situations::Situation situation) {
-			const auto name = SituationStore::Name(situation);
-			const auto holders = Assignments::HoldersOf(situation).size();
+		request.onSituationRemove = [handle, actorID, armors, unloaded](Situations::Situation situation) {
+			const auto& offered = g_offered;
+			const auto  name = SituationStore::Name(situation);
+			const auto  holders = Assignments::HoldersOf(situation).size();
 			if (const auto error = SituationStore::Remove(situation)) {
 				CaptureWindow::SetError(*error);
 				return;
@@ -4073,6 +4082,25 @@ namespace
 		return moves;
 	}
 
+	// The player's armor among `armors` that Player's Inventory lists for `actor` now, as
+	// AddPlayerPieces listed it as the window opened: what the player offers (OfferedPlayerArmor)
+	// and `inventory`, the actor's armor (CollectArmor), lacks; none for the player.
+	// Contract: game thread; no preview on the player.
+	std::vector<RE::TESObjectARMO*> OfferedNow(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors, const std::vector<InventoryArmor>& inventory)
+	{
+		std::vector<RE::TESObjectARMO*> offered;
+		auto*                           player = RE::PlayerCharacter::GetSingleton();
+		if (!player || actor.IsPlayerRef()) {
+			return offered;
+		}
+		for (const auto& piece : OfferedPlayerArmor(*player)) {
+			if (std::ranges::find(armors, piece.armor) != armors.end() && std::ranges::find(inventory, piece.armor, &InventoryArmor::armor) == inventory.end()) {
+				offered.push_back(piece.armor);
+			}
+		}
+		return offered;
+	}
+
 	// A Take or a Store of the storage popups: what moves the items, the HUD message for those
 	// that moved ({0}: how many) and the window's error for those that did not ({0}: their names).
 	struct StorageMove
@@ -4088,10 +4116,11 @@ namespace
 	// actor in view, as after a dressing (DressCaptured). A Take of an item an NPC wears rebuilds
 	// their model itself (TakeFromBorrower).
 	// The window gets the lists (SetOutfits), with what did not move as its error and, after a
-	// move, the actor's pieces as they are now.
-	// Contract: game thread; `armors` and `offered` as DressCaptured's.
-	void RunStorageRequest(RE::ActorHandle handle, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const StorageMove* move)
+	// move, the actor's pieces as they are now, the player's armor listed under Player's Inventory
+	// read again (g_offered), with its ticks kept (OutfitList::keepTicks). The ticks handed over
+	// are dropped, their items' values and places as they were: the window hands them over again.
+	// Contract: game thread; `armors` as DressCaptured's.
+	void RunStorageRequest(RE::ActorHandle handle, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors, const StorageMove* move)
 	{
 		const auto actor = handle.get();
 		if (!actor) {
@@ -4111,8 +4140,11 @@ namespace
 		std::size_t substituted = 0;
 		const auto  inventory = CollectArmor(*actor, skipped, substituted);
 		g_capturedGaps = GapsOf(Assignments::ChoicesOf(actor->GetFormID()), inventory);  // before the preview begins again
-		// The same: it reads their inventory. The Dress page follows what they carry now.
-		auto pieces = moves.moved > 0 ? std::optional{ CurrentActorPieces(*actor, inventory, armors, offered) } : std::nullopt;
+		// The same: they read the inventories. The Dress page follows what they carry now.
+		if (moves.moved > 0) {
+			g_offered = OfferedNow(*actor, armors, inventory);
+		}
+		auto pieces = moves.moved > 0 ? std::optional{ CurrentActorPieces(*actor, inventory, armors, g_offered) } : std::nullopt;
 		if (previewing) {
 			const auto inView = g_inView.get();
 			const auto reason = inView ? OutfitPreview::Begin(*inView, WornArmors(inventory)) : std::string{ Strings::Get(Strings::Text::kPreviewCharacterGone) };
@@ -4126,8 +4158,9 @@ namespace
 			list.error = Strings::Format(move->failed, moves.failed);
 		}
 		if (pieces) {
-			g_dressTicks.reset();  // the Dress page follows what they carry now
+			g_dressTicks.reset();
 			list.actorPieces = std::move(*pieces);
+			list.keepTicks = true;
 		}
 		CaptureWindow::SetOutfits(std::move(list));
 	}
@@ -4136,27 +4169,24 @@ namespace
 	// its Take and Store Items' Store, for the rows the user ticked. Each moves the player's real
 	// items one at a time and creates, copies or deletes none (Storage); a move that did not take
 	// changes nothing else and is named to the user. No outfit, row or dressing changes.
-	// Contract: game thread; `armors` matches request.pieces index for index, `offered` are the
-	// player's armor among them. The window lists the player's armor as it opened (`offered`), so
-	// in an NPC's window the Dress page's Player's Inventory follows a move at the next opening.
-	void AttachStorage(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered)
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachStorage(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
 	{
 		ListStored(request.storage);  // for the link's count; the popup asks for both lists
-		request.onStorageList = [handle = actor.GetHandle(), name = request.actorName, armors, offered] { RunStorageRequest(handle, name, armors, offered, nullptr); };
-		request.onStore = [handle = actor.GetHandle(), name = request.actorName, armors, offered](const std::vector<std::size_t>& items) {
+		request.onStorageList = [handle = actor.GetHandle(), name = request.actorName, armors] { RunStorageRequest(handle, name, armors, nullptr); };
+		request.onStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& items) {
 			const StorageMove move{ [&items] { return StoreRows(items); }, Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
-			RunStorageRequest(handle, name, armors, offered, &move);
+			RunStorageRequest(handle, name, armors, &move);
 		};
-		request.onTake = [handle = actor.GetHandle(), name = request.actorName, armors, offered](const std::vector<std::size_t>& items) {
+		request.onTake = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& items) {
 			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
-			RunStorageRequest(handle, name, armors, offered, &move);
+			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The last save's stored items (docs/wardrobe-storage.md §6.2), kept across a switch.
 		request.storeLog = StoreLogNow();
-		request.onRetrieve = [handle = actor.GetHandle(), name = request.actorName, armors, offered](const std::vector<std::size_t>& rows) {
+		request.onRetrieve = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& rows) {
 			const StorageMove move{ [&rows] { return RetrieveRows(rows); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
-			RunStorageRequest(handle, name, armors, offered, &move);
+			RunStorageRequest(handle, name, armors, &move);
 		};
 	}
 
@@ -4293,6 +4323,24 @@ namespace
 		return added;
 	}
 
+	// The armor of the stored items and of those on loan (Storage::Stored, Loans) that `armors`
+	// lacks, listed as pieces nobody carries (PieceIndex): the Dress page's Stored Items rows show
+	// every one, and an item a Take or a Retrieve hands the player finds its armor listed.
+	// Contract: game thread; `armors` matches `pieces` index for index.
+	void AddStoredPieces(std::vector<RE::TESObjectARMO*>& armors, std::vector<CaptureWindow::Piece>& pieces)
+	{
+		for (const auto& stored : Storage::Stored()) {
+			if (stored.armor) {
+				PieceIndex(stored.armor, armors, pieces);
+			}
+		}
+		for (const auto& loan : Storage::Loans()) {
+			if (auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(loan.item.item)) {
+				PieceIndex(armor, armors, pieces);
+			}
+		}
+	}
+
 	// The actor the hotkey opened the window on, which the target dropdown offers second; kept
 	// while the window switches, cleared as it closes.
 	// Contract: game thread.
@@ -4321,6 +4369,7 @@ namespace
 		g_memberPreview.reset();
 		g_storedRows.clear();
 		g_storableRows.clear();
+		g_offered.clear();
 		OutfitPreview::End(gameHalts);
 		// The Dress page's ticks go on for real (Request::onDressTicks), for an NPC whose 3D is not
 		// loaded on their rows; for a game about to halt, an NPC's model is rebuilt, as End rebuilt it.
@@ -4476,6 +4525,7 @@ namespace
 			armors.push_back(piece.armor);
 		}
 		const auto offered = saveOnly ? std::vector<RE::TESObjectARMO*>{} : AddPlayerPieces(actor, armors, request.pieces, request.copiesLeftOut);
+		g_offered = offered;
 		// What a save does with the storage for each row, read before the preview begins
 		// (AttachPreview), which dresses through the inventory.
 		const auto storage = PieceStorageNow(actor, armors, offered);
@@ -4503,6 +4553,7 @@ namespace
 		// The Dress page's real items (docs/wardrobe-storage.md §8.3), once every piece is listed and
 		// before the preview begins; none for Save only or an actor whose 3D is not loaded.
 		if (!saveOnly && !opening.unloaded) {
+			AddStoredPieces(armors, request.pieces);
 			std::vector<CaptureWindow::PieceGroup> groups;
 			for (const auto& piece : request.pieces) {
 				groups.push_back(piece.group);
@@ -4514,17 +4565,17 @@ namespace
 		}
 		g_groupsOffered = !saveOnly && Settings::NpcGroups();
 		request.offersGroups = g_groupsOffered;
-		AttachSave(request, &actor, armors, offered, choices, opening.unloaded);
+		AttachSave(request, &actor, armors, choices, opening.unloaded);
 		if (saveOnly) {
 			request.saveOnly = true;
 			request.offersWardrobe = false;
 			request.actorSummary.lead = Strings::Format(Strings::Text::kSummarySaveOnly, request.actorName);
 			AttachSaveOnlyPreview(request, opening);
 		} else {
-			AttachAssignment(request, actor, armors, offered, listed, opening.unloaded);
+			AttachAssignment(request, actor, armors, listed, opening.unloaded);
 			AttachPreview(request, inView ? *inView : actor, armors, opening);
-			AttachManage(request, &actor, armors, offered, opening.unloaded);
-			AttachSituations(request, &actor, armors, offered, opening.unloaded);
+			AttachManage(request, &actor, armors, opening.unloaded);
+			AttachSituations(request, &actor, armors, opening.unloaded);
 			if (request.offersChests) {
 				AttachChests(request, actor, armors);
 			}
@@ -4535,7 +4586,7 @@ namespace
 			// loaded; a group's window never comes here.
 			request.offersStorage = !opening.unloaded;
 			if (request.offersStorage) {
-				AttachStorage(request, actor, armors, offered);
+				AttachStorage(request, actor, armors);
 			}
 		}
 		if (opening.away) {
@@ -4886,6 +4937,7 @@ namespace
 			armors.push_back(piece.armor);
 		}
 		const auto offered = AddPlayerPieces(shown, armors, request.pieces, request.copiesLeftOut);
+		g_offered = offered;
 		request.existingOutfits = ExistingOutfits(armors, request.pieces);
 		request.folders = FolderInfos();
 		g_chestsOffered = Settings::ItemChests();
@@ -4909,7 +4961,7 @@ namespace
 		request.wornLayerFor = view.pieces.wornLayerFor;
 		g_groupsOffered = true;  // the dropdown offers groups only then
 		request.offersGroups = true;
-		AttachSave(request, nullptr, armors, offered, std::nullopt, false, a_entry.key);
+		AttachSave(request, nullptr, armors, std::nullopt, false, a_entry.key);
 		request.assigned = GroupAssignedRows(a_entry.key);
 		request.movesFromPlayer = false;
 		request.protectsFavorites = Settings::ProtectFavorites();
@@ -4919,11 +4971,11 @@ namespace
 			request.actorSummary = *g_memberSummary;
 			g_memberPreview = MemberPreview{ .shown = shown.GetHandle(), .offered = offered, .wearing = wearing, .outfits = MemberOutfitsOf(wearing, rows) };
 		}
-		AttachManage(request, nullptr, armors, offered, false, a_entry.key);
+		AttachManage(request, nullptr, armors, false, a_entry.key);
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachGroupUpdate(request, armors);
 		AttachGroupTicks(request, a_entry.key, armors);
-		AttachSituations(request, nullptr, armors, offered, false);
+		AttachSituations(request, nullptr, armors, false);
 		AttachGroupRows(request, a_entry.key, armors);
 		AttachGroupChecks(request, shown, a_entry.key);
 		if (request.offersChests) {
