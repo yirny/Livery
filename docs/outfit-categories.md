@@ -50,8 +50,10 @@ Update tab) behave alike, but for `Edit`.
   empty (it is a drop target) and is never dragged, edited or removed.
 - A heading: chevron, the category's icon and name, and on the Wardrobe page `Edit` at its
   right end (as a Situation heading's). A click anywhere else on the row opens or closes it.
-  The icon is drawn in the name's colour, as a Situation heading's star.
-- An empty category shows its heading, its name and icon greyed (`Uncategorized` too).
+  The name and the icon are drawn in the palette's `Subheading` colour, as a Situation
+  heading's.
+- An empty category shows its heading, its name and icon at half that colour's opacity, its
+  chevron and rule at half theirs (`Uncategorized` too).
 - Open or closed is kept per page (§1). A new category starts open on every page.
 - The selected outfit's category is opened when the selection is made from elsewhere (the
   `New category` popup's Create, the Category field, a Duplicate, Open in Wardrobe), and

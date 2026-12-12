@@ -411,19 +411,26 @@ namespace CaptureWindow::Internal
 	}
 
 	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
-	// Uncategorized's name alone, in the name's colour as a situation's heading is, greyed with
-	// no outfit in it (`a_empty`); Edit at its right end with `a_editFolder`, but on
-	// Uncategorized. A click elsewhere on it opens or closes it, but while the search narrows the
-	// list (Toggle). With `a_movable` a category's heading drags from anywhere on it, a copy of it
-	// following the mouse. Returns whether it is open.
+	// Uncategorized's name alone, in the subheading colour (Theme::SubheadingColor), at half its
+	// opacity with no outfit in it (`a_empty`), its chevron and rule too, as a situation's heading
+	// wearing nothing; Edit at its right end with `a_editFolder`, but on Uncategorized. A click
+	// elsewhere on it opens or closes it, but while the search narrows the list (Toggle). With
+	// `a_movable` a category's heading drags from anywhere on it, a copy of it following the
+	// mouse. Returns whether it is open.
 	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, bool a_empty, std::uint32_t* a_editFolder, bool a_movable)
 	{
+		constexpr float kEmptyAlpha = 0.5f;  // of the subheading colour's opacity, an empty category's
+
 		const auto& folders = a_state.request.folders;
 		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
 		const bool  uncategorized = found == folders.end();
 		const bool  open = OutfitBrowser::IsOpen(a_browser, a_folder);
 		const char* name = uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str();
 		const bool  grip = a_movable && !uncategorized;
+		unsigned    nameColor = Theme::SubheadingColor();
+		if (a_empty) {
+			nameColor = (nameColor & ~IM_COL32_A_MASK) | (static_cast<unsigned>(std::lround((nameColor >> IM_COL32_A_SHIFT) * kEmptyAlpha)) << IM_COL32_A_SHIFT);
+		}
 		ImGui::PushID(static_cast<int>(a_folder));
 		const auto click = Theme::SituationHeading(name,
 			{ .open = open,
@@ -431,7 +438,9 @@ namespace CaptureWindow::Internal
 				.icon = Theme::HeadingIcon::kNone,
 				.iconKey = uncategorized ? std::string_view{} : std::string_view{ found->icon },
 				.edit = a_editFolder && !uncategorized,
-				.grip = grip });
+				.grip = grip,
+				.nameColor = nameColor,
+				.faint = a_empty ? kEmptyAlpha : 1.0f });
 		// Contract: SituationHeading left the part held as the last item (its `grip`).
 		if (grip && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 			const FolderPayload payload{ .folder = a_folder };

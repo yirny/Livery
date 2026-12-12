@@ -886,17 +886,21 @@ namespace CaptureWindow::Internal
 			const bool  grip = a_entry != 0 && a_state.request.customSituations;
 			const float top = ImGui::GetCursorScreenPos().y;
 			// The name's colour by what applies now (StateNow): worn, the positive colour; met but
-			// outranked, the same at kOutrankedAlpha of its opacity; a heading wearing nothing stays greyed.
+			// outranked, the same at kOutrankedAlpha of its opacity; otherwise the subheading colour,
+			// at kEmptyAlpha of its opacity on a heading wearing nothing, its count and rule too.
 			constexpr float kOutrankedAlpha = 0.5f;
-			unsigned        nameColor = 0;
+			constexpr float kEmptyAlpha = 0.5f;
+			const auto      faded = [](unsigned a_color, float a_alpha) {
+				return (a_color & ~IM_COL32_A_MASK) | (static_cast<unsigned>(std::lround((a_color >> IM_COL32_A_SHIFT) * a_alpha)) << IM_COL32_A_SHIFT);
+			};
+			unsigned nameColor = shows ? Theme::SubheadingColor() : faded(Theme::SubheadingColor(), kEmptyAlpha);
 			if (shows) {
 				switch (StateNow(a_state, a_worn, a_entry)) {
 				case NowState::kWorn:
 					nameColor = Theme::PositiveColor();
 					break;
 				case NowState::kOutranked:
-					nameColor = Theme::PositiveColor();
-					nameColor = (nameColor & ~IM_COL32_A_MASK) | (static_cast<unsigned>(std::lround((nameColor >> IM_COL32_A_SHIFT) * kOutrankedAlpha)) << IM_COL32_A_SHIFT);
+					nameColor = faded(Theme::PositiveColor(), kOutrankedAlpha);
 					break;
 				case NowState::kNone:
 					break;
@@ -917,6 +921,7 @@ namespace CaptureWindow::Internal
 					.grip = grip,
 					.alert = Overrides(form, editedNow, a_entry) || Overrides(form, form.warningHovered, a_entry),
 					.nameColor = nameColor,
+					.faint = shows ? 1.0f : kEmptyAlpha,
 					.warning = neverWornBy.has_value(),
 					.warningHovered = &warningHovered,
 					.nameHovered = &nameHovered });

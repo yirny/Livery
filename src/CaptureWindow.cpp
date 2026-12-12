@@ -2686,12 +2686,12 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// A group's heading inside the list: greyed, in the label font, left of the names, its icon
-	// first (GroupIcon); the Edit page's loaded pieces under `a_list`'s heading and icon. The
-	// player's group explains, on hover of its "(?)" or with the heading in the keyboard focus, what
-	// becomes of its pieces ticked and what it leaves out. The worn outfit's ends in Reset while
-	// `a_reset` (ResetTicks) offers it, which names the outfit on hover. Returns true when Reset
-	// is clicked.
+	// A group's heading inside the list: in the subheading colour and the label font, left of the
+	// names, its icon first (GroupIcon); the Edit page's loaded pieces under `a_list`'s heading and
+	// icon. The player's group explains, on hover of its "(?)" or with the heading in the keyboard
+	// focus, what becomes of its pieces ticked and what it leaves out. The worn outfit's ends in
+	// Reset while `a_reset` (ResetTicks) offers it, which names the outfit on hover. Returns true
+	// when Reset is clicked.
 	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset, HeadingFold* a_fold)
 	{
 		const bool  notCarried = a_group == CaptureWindow::PieceGroup::kNotCarried;

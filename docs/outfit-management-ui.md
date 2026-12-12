@@ -17,7 +17,7 @@ the columns' top and bottom. Tooltips sit (32, 20)px from the mouse at 1080p
 (`style.MouseCursorScale`), clear of the game's cursor. In Vanilla and Nordic the rule after
 a list heading's text (the piece list's group headings, the Situations page's situation
 headings; not its `Situation List` heading) is SkyUI's MCM header rule,
-knot at its left end, in the headings' grey; lists and dropdown
+knot at its left end, in the palette's `Subheading` colour (Modern's 1px rule too); lists and dropdown
 popups scroll with the game's journal scroll bar, 16px wide at 1080p with 2px clear on
 either side: its arrows are the game's art, its track and thumb drawn in code with 1px lines
 at any resolution, the thumb's rim and its fill while held in the track's light grey
@@ -267,8 +267,12 @@ makes that sort the one every page's list starts in when the window opens, writt
   `Skin` (`Modern`, `Vanilla` or `Nordic`; Modern when left out) and the skin's colours, each
   `#RRGGBB` or `#RRGGBBAA`. A skin reads only the colours it uses (Vanilla every one but
   `AccentLight`, Nordic every one but `AccentLight` and `Selected`), and the shipped files
-  hold only those. A colour left out or malformed keeps the skin's own; `Livery.log` names a
-  malformed one. The game's art (scroll bar, checkbox, equipped marks) keeps its colours.
+  hold only those. A colour left out or malformed keeps its original: the shipped palette's
+  of that file name (so a key added in an update takes each shipped palette's value in an
+  older file), else the skin's own; `Livery.log` names a malformed one. `Subheading` colours
+  the piece list's group headings with their `(?)`, the outfit lists' category headings, the
+  Situation List's situation names, and these headings' rules and fold chevrons (#8DA5AB, a
+  silvery grey; Edge: its `Label` grey). The game's art (scroll bar, checkbox, equipped marks) keeps its colours.
   Shipped: Modern, Edge, Vanilla, Nordic, each written only when missing. A `[UI] Palette` key
   Livery.ini lacks (a first start) is written with the palette that suits the UI mod a loose
   file shows (`DetectUiPalette`, first match): Edge for Edge UI or Vel'dun UI, Modern for
