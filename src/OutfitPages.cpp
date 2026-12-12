@@ -20,12 +20,13 @@
 //                  Situations page share (there each row also drags a copy of its outfit);
 //                  on the Load page and the Save page's Update tab the selected outfit is on
 //                  the preview, and a second click on it, or Back, shows the ticks again
-//   Load page    - library outfits and the selected one's details; Load ticks its
-//                  pieces and returns (greyed while none of them is loaded); opened from
-//                  the Edit page, it adds them to that page's ticks; opened by Add from
-//                  Chest..., it lists the chests instead (ChestPages.cpp) and Load lists
-//                  the selected one's items, ticking none; opened from the chest editor, Add
-//                  puts the selection's items in the chest
+//   Load page    - library outfits under Outfit List and the selected one's details; from the
+//                  Dress page Stored Items over them too, and Add lists the selection there
+//                  under a heading of its own, ticking none, and returns (greyed while none of
+//                  its items is loaded); opened from the Edit page, Load adds them to that page's
+//                  ticks; opened by Add from Chest..., it lists the chests instead
+//                  (ChestPages.cpp); opened from the chest editor, Add puts the selection's
+//                  items in the chest
 //   the Wardrobe page - the tab beside the Dress page: library outfits and the selected
 //                  one's icon (Choose icon popup), name and pieces (ticked as Apply would
 //                  dress the actor in them, from the row they wear it for or the Default),
@@ -1045,13 +1046,129 @@ namespace CaptureWindow::Internal
 		return a_state.loadSource == LoadSource::kChests;
 	}
 
-	// Load (Add from the chest editor) and Back. Load is greyed while nothing is selected or
-	// none of the selection's items is loaded.
+	// The page lists Stored Items over the outfits (docs/wardrobe-storage.md §8.4): opened from an
+	// actor's Dress page, whose list it adds to.
+	bool OffersStoredItems(const State& a_state)
+	{
+		const auto& request = a_state.request;
+		return a_state.loadTarget == LoadTarget::kInventory && !LoadsChests(a_state) && !request.groupTarget && !request.saveOnly;
+	}
+
+	// Stored Items is selected, so Add lists the stored items.
+	bool LoadsStored(const State& a_state)
+	{
+		return a_state.loadStored && OffersStoredItems(a_state);
+	}
+
+	// Why Stored Items cannot be selected or added, shown on hover: the actor's items are not read
+	// for an NPC whose 3D is not loaded (no Piece::items), or nothing is stored or on loan; nullptr
+	// when it can.
+	const char* StoredItemsRefusal(const State& a_state)
+	{
+		if (a_state.request.unloaded) {
+			return Strings::Get(Text::kStoredItemsFarAway);
+		}
+		return StoredRows(a_state).empty() ? Strings::Get(Text::kNoStoredItems) : nullptr;
+	}
+
+	// Stored Items over the outfit list, as an outfit row of its own with the Wardrobe tab's
+	// wardrobe and no grip, selected while `loadStored`, greyed with StoredItemsRefusal's reason.
+	// Returns true when it is clicked.
+	bool DrawStoredItemsEntry(const State& a_state)
+	{
+		const char* reason = StoredItemsRefusal(a_state);
+		// No gap under the row, as the outfit list has none (Theme::OutfitRow).
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+		const float rowHeight = Theme::OutfitRowHeight();
+		bool        clicked = false;
+		if (Theme::BeginList("storedItems", FittedListHeight(rowHeight, rowHeight))) {
+			const Theme::RowIcon icon{ .line = Theme::HeadingIcon::kWardrobe };
+			BeginItemDisabled(a_state, reason != nullptr);
+			clicked = Theme::OutfitRow(Strings::Get(Text::kStoredItems), LoadsStored(a_state), {}, false, Theme::Grip::kNone, &icon);
+			bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+			EndItemDisabled();
+			if (reason && FocusStandIn("##storedItems")) {
+				hovered = true;
+			}
+			// After EndDisabled, so the tooltip is not drawn faded.
+			if (reason && hovered) {
+				Theme::Tooltip(reason);
+			}
+		}
+		ImGui::PopStyleVar();
+		Theme::EndList();
+		return clicked && !reason;
+	}
+
+	// The right column with Stored Items selected, as an outfit's (DrawOutfitDetails): its name with
+	// the entry's icon, the count line and the rows Stored Items lists on the Dress page
+	// (StoredRows), read only, with their marks; a row the Dress page cannot tick greyed, with why on
+	// hover (PieceItem::unavailable).
+	void DrawStoredDetails(const State& a_state)
+	{
+		Theme::SectionGap();  // as the label beside it opens (Theme::LabelText)
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
+		const float nameHeight = Theme::OutfitRowHeight();
+		if (Theme::BeginList("storedName", FittedListHeight(nameHeight, nameHeight))) {
+			const Theme::RowIcon icon{ .line = Theme::HeadingIcon::kWardrobe };
+			Theme::OutfitRow(Strings::Get(Text::kStoredItems), false, {}, false, Theme::Grip::kNone, &icon);
+		}
+		ImGui::PopStyleVar();
+		Theme::EndList();
+		Theme::AfterFieldGap();
+		const auto rows = StoredRows(a_state);
+		DrawCountLine(Strings::Format(Text::kItemsCount, rows.size()).c_str(), {});
+		const std::array<float, 1> columnX{ Theme::RowIconRoom() };
+		PushListRowSpacing();                                                               // as the outfit list beside it
+		const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
+		if (Theme::BeginList("storedRows", ListHeight(rows.size(), rowHeight))) {
+			for (const auto& row : rows) {
+				const auto&                      piece = a_state.request.pieces[row.piece];
+				const auto&                      item = piece.items[static_cast<std::size_t>(row.item)];
+				const bool                       unavailable = !item.unavailable.empty();
+				const std::array<const char*, 1> cells{ item.name.c_str() };
+				bool                             ticked = false;
+				ImGui::PushID(static_cast<int>(row.piece));
+				ImGui::PushID(row.item);
+				// Read only: it takes no click and shows no hover, and greys only as the Dress page does (DisabledAlpha 1).
+				ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, unavailable ? ImGui::GetStyle().DisabledAlpha : 1.0f);
+				ImGui::BeginDisabled();
+				const auto marks = ItemMarksOf(item);
+				Theme::TickRow(cells, columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown());
+				if (const auto* hint = HoveredMarkText(marks)) {
+					Theme::Tooltip(hint->c_str());
+				} else if (unavailable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+					Theme::Tooltip(AfterClippedText(item.unavailable).c_str());
+				} else {
+					ShowClippedTip();
+				}
+				ImGui::EndDisabled();
+				ImGui::PopStyleVar();
+				// The keyboard still reaches the row, so the list scrolls.
+				if (FocusStandIn("##row")) {
+					if (unavailable) {
+						Theme::Tooltip(AfterClippedText(item.unavailable, true).c_str());
+					} else {
+						ShowClippedTip(true);
+					}
+				}
+				ImGui::PopID();
+				ImGui::PopID();
+			}
+		}
+		ImGui::PopStyleVar();
+		Theme::EndList();
+	}
+
+	// Load (Add from the Dress page and the chest editor) and Back. Load is greyed while nothing is
+	// selected or none of the selection's items is loaded.
 	LoadAction DrawLoadButtons(const State& a_state, bool a_escapeTaken)
 	{
-		const char* label = Strings::Get(a_state.loadTarget == LoadTarget::kChest ? Text::kAdd : Text::kLoad);
+		const char* label = Strings::Get(a_state.loadTarget == LoadTarget::kEdit ? Text::kLoad : Text::kAdd);
 		const char* noLoad = LoadsChests(a_state) ? kNeedChest : kNeedOutfit;
-		if (LoadsChests(a_state) && a_state.previewedChest >= 0) {
+		if (LoadsStored(a_state)) {
+			noLoad = StoredItemsRefusal(a_state);
+		} else if (LoadsChests(a_state) && a_state.previewedChest >= 0) {
 			noLoad = ReasonIf(ChestAt(a_state, a_state.previewedChest).pieces.empty(), kNoLoadedPiece);
 		} else if (!LoadsChests(a_state) && a_state.previewedOutfit >= 0) {
 			noLoad = ReasonIf(OutfitAt(a_state, a_state.previewedOutfit).pieces.empty(), kNoLoadedPiece);
@@ -1067,36 +1184,23 @@ namespace CaptureWindow::Internal
 		return back ? LoadAction::kBack : LoadAction::kNone;
 	}
 
-	// Ticks exactly the previewed outfit's pieces, which the preview already
-	// shows, each on the item its row stands for (DefaultItemOf); those nobody carries stay
-	// listed, under its heading, while it is loaded.
+	// Lists the previewed outfit's items on the Dress page under a heading of its own and ticks
+	// none (AddInventorySource): Wear on that heading ticks them. The preview goes back to the ticks.
 	void LoadOutfit(State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.previewedOutfit);
-		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
-			a_state.pieceTicked[i] = HasPiece(outfit, i);
-			a_state.pieceItem[i] = DefaultItemOf(a_state.request.pieces[i]);
-		}
 		a_state.loadedOutfit = a_state.previewedOutfit;
-		a_state.inventorySources = { { .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces } };
-		SetInventoryShown(a_state);
+		AddInventorySource(a_state, { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces });
+		a_state.previewedOutfit = -1;
+		PreviewOutfitOrTicks(a_state, -1);
 	}
 
-	// Lists the chest's items on the Dress page and ticks none: the ticks stay, so
-	// the listed pieces nobody carries that are ticked stay listed too (DrawPieceRows' contract)
-	// and the unticked ones go. The heading names what the list came from.
+	// Lists the chest's items on the Dress page under a heading of its own and ticks none
+	// (AddInventorySource).
 	void LoadChest(State& a_state, int a_chest)
 	{
 		const auto& chest = ChestAt(a_state, a_chest);
-		auto&       sources = a_state.inventorySources;
-		std::erase_if(sources, [&chest](const ShownSource& a_source) { return a_source.chest && a_source.id == chest.id; });  // loaded again, whole
-		for (auto& source : sources) {
-			std::erase_if(source.pieces, [&a_state](std::size_t a_piece) { return !a_state.pieceTicked[a_piece]; });
-			source.whole = false;
-		}
-		std::erase_if(sources, [](const ShownSource& a_source) { return a_source.pieces.empty(); });
-		sources.push_back({ .chest = true, .id = chest.id, .name = chest.name, .pieces = chest.pieces });
-		SetInventoryShown(a_state);
+		AddInventorySource(a_state, { .kind = ShownSource::Kind::kChest, .id = chest.id, .name = chest.name, .pieces = chest.pieces });
 	}
 
 	// A load opened from the Edit page adds to that page's ticks or list (Edit page section).
@@ -1127,6 +1231,8 @@ namespace CaptureWindow::Internal
 		case LoadTarget::kInventory:
 			if (LoadsChests(a_state)) {
 				LoadChest(a_state, a_state.previewedChest);
+			} else if (LoadsStored(a_state)) {
+				AddInventorySource(a_state, { .kind = ShownSource::Kind::kStorage });
 			} else {
 				LoadOutfit(a_state);
 			}
@@ -1145,15 +1251,18 @@ namespace CaptureWindow::Internal
 	}
 
 	// Selecting an outfit shows it on the preview; a second click on it, or Back,
-	// shows the ticks again. Nothing here changes the ticks until Load. Opened from the Edit
-	// page, Load adds to that page's ticks and both go back there; from the chest editor, Add
-	// puts the selection's items in the chest. With chests listed (Add from Chest...),
-	// selecting one shows its items in the right column, and Load lists them.
+	// shows the ticks again. Nothing here changes the ticks. Opened from the Dress page, Add lists
+	// the selection there under a heading of its own, Stored Items too (OffersStoredItems), which
+	// shows the stored items in the right column; from the Edit page, Load adds to that page's
+	// ticks and both go back there; from the chest editor, Add puts the selection's items in the
+	// chest. With chests listed (Add from Chest...), selecting one shows its items in the right
+	// column, and Add lists them.
 	void DrawLoadPage(State& a_state)
 	{
 		const bool      chests = LoadsChests(a_state);
 		BrowserControls controls;
 		int             clicked = -1;
+		bool            storedClicked = false;
 		if (BeginColumns("outfits")) {
 			NextColumn();
 			if (chests) {
@@ -1161,6 +1270,8 @@ namespace CaptureWindow::Internal
 				const int except = a_state.loadTarget == LoadTarget::kChest ? a_state.chest.chest : -1;
 				clicked = DrawChestList(a_state, a_state.previewedChest, except, 0.0f, Theme::Grip::kNone);
 			} else {
+				storedClicked = OffersStoredItems(a_state) && DrawStoredItemsEntry(a_state);
+				Theme::LabelText(Strings::Get(Text::kOutfitList));
 				controls = DrawBrowserControls(a_state, a_state.loadBrowser);
 				clicked = DrawOutfitList(a_state, a_state.loadBrowser, a_state.previewedOutfit);
 			}
@@ -1168,6 +1279,8 @@ namespace CaptureWindow::Internal
 			ResetCellBaseline();
 			if (chests) {
 				DrawChestDetails(a_state, a_state.previewedChest, Strings::Get(Text::kSelectChest));
+			} else if (LoadsStored(a_state)) {
+				DrawStoredDetails(a_state);
 			} else {
 				DrawOutfitDetails(a_state, a_state.previewedOutfit, Strings::Get(Text::kSelectOutfitToLoad));
 			}
@@ -1179,8 +1292,16 @@ namespace CaptureWindow::Internal
 		if (clicked >= 0 && chests) {
 			a_state.previewedChest = clicked == a_state.previewedChest ? -1 : clicked;
 		} else if (clicked >= 0) {
+			a_state.loadStored = false;
 			a_state.previewedOutfit = clicked == a_state.previewedOutfit ? -1 : clicked;
 			PreviewLoad(a_state);
+		} else if (storedClicked) {
+			QueueMenuSound(kFocusSound);  // as a click on an outfit row (DrawOutfitList)
+			a_state.loadStored = !a_state.loadStored;
+			if (a_state.previewedOutfit >= 0) {
+				a_state.previewedOutfit = -1;
+				PreviewLoad(a_state);  // the ticks, which Stored Items leaves as they are
+			}
 		}
 
 		const auto action = DrawLoadButtons(a_state, controls.escapeTaken);
@@ -1195,6 +1316,7 @@ namespace CaptureWindow::Internal
 		case LoadAction::kLoad:
 			QueueMenuSound(kOkSound);
 			LoadSelection(a_state);
+			a_state.loadStored = false;
 			GoToPage(a_state, from);
 			break;
 		case LoadAction::kBack:
@@ -1203,6 +1325,7 @@ namespace CaptureWindow::Internal
 				a_state.previewedOutfit = -1;
 				PreviewLoad(a_state);  // the ticks it goes back to
 			}
+			a_state.loadStored = false;
 			GoToPage(a_state, from);
 			break;
 		case LoadAction::kNone:

@@ -67,7 +67,7 @@ Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a tar
 - The target before is left as the window's close leaves it: the Situations page's edits are
   saved, the Wardrobe page's unsaved-changes alert asks first when it would at Exit (Back
   cancels the switch), Live Preview ends on them, the redresses queued for the close run
-  (`RedressAtClose`), and the Dress page's ticks and loaded outfit are let go. A pick on the
+  (`RedressAtClose`), and the Dress page's ticks and what it loaded are let go. A pick on the
   Dress page with ticks not applied asks first (docs/ui-redesign.md §1; Discard Changes
   switches, Back cancels).
 - The window stays open on the page it shows, where it stands on the screen, built again for

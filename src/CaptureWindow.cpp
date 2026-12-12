@@ -19,8 +19,10 @@
 //   Capture page - the Dress page: its title, the target dropdown (the Situations page's too),
 //                  which turns the window to another actor or a group once the page is left
 //                  (onListTargets, onSwitchTarget); the actor's pieces under a heading per
-//                  group (their Livery outfit, other worn, carried, the player's, the loaded
-//                  outfit's or chest's), in Name / Type / Slot (Settings) columns sorted by a click on a
+//                  group (their Livery outfit, other worn, carried, the player's), then each
+//                  outfit, chest and Stored Items loaded under its own until the target changes
+//                  (Wear on a loaded outfit's ticks it), in Name / Type / Slot (Settings)
+//                  columns sorted by a click on a
 //                  column label (the piece list the Edit page shows too, PieceList), each tick
 //                  handed to onPieceToggled; under the list the count line, ending in Add from
 //                  Wardrobe..., with Add from Chest... on the line below (the Load page; each
@@ -618,13 +620,11 @@ namespace CaptureWindow::Internal
 		return index >= 0 ? &OutfitAt(a_state, index) : nullptr;
 	}
 
-	// The Dress page's list: its ticks, the pieces nobody carries that a Load listed
-	// (State::inventoryShown) under the heading naming where they came from, with the chest
-	// icon while a chest was loaded last, and a row per real item (docs/wardrobe-storage.md §8.3).
+	// The Dress page's list: its ticks, a row per real item (docs/wardrobe-storage.md §8.3), and
+	// what its Load listed under headings of their own (State::inventorySources, §8.4).
 	PieceList InventoryPieces(const State& a_state)
 	{
-		return { a_state.pieceTicked.get(), &a_state.inventoryShown, &a_state.headings[GroupIndex(CaptureWindow::PieceGroup::kNotCarried)],
-			!a_state.inventorySources.empty() && a_state.inventorySources.back().chest ? Theme::HeadingIcon::kChest : Theme::HeadingIcon::kBareForm, true };
+		return { .ticked = a_state.pieceTicked.get(), .shown = nullptr, .heading = nullptr, .items = true };
 	}
 
 	int DefaultItemOf(const CaptureWindow::Piece& a_piece)
@@ -670,18 +670,24 @@ namespace CaptureWindow::Internal
 		return items;
 	}
 
-	void SetInventoryShown(State& a_state)
+	// A loaded source's heading: the outfit's or the chest's name in quotes, or Stored Items.
+	std::string SourceHeading(const ShownSource& a_source)
 	{
-		auto&                    shown = a_state.inventoryShown;
-		std::vector<std::string> names;
-		shown.clear();
-		for (const auto& source : a_state.inventorySources) {
-			shown.insert(shown.end(), source.pieces.begin(), source.pieces.end());
-			names.push_back(source.name);
+		return a_source.kind == ShownSource::Kind::kStorage ? std::string{ Strings::Get(Text::kStoredItems) } : Strings::Format(Text::kQuotedName, a_source.name);
+	}
+
+	void AddInventorySource(State& a_state, ShownSource a_source)
+	{
+		auto& sources = a_state.inventorySources;
+		a_source.heading = SourceHeading(a_source);
+		const auto same = std::ranges::find_if(sources, [&a_source](const ShownSource& a_listed) { return a_listed.kind == a_source.kind && a_listed.id == a_source.id; });
+		if (same != sources.end()) {
+			*same = std::move(a_source);
+			a_state.scrollToSource = static_cast<std::size_t>(same - sources.begin());
+			return;
 		}
-		std::ranges::sort(shown);
-		shown.erase(std::ranges::unique(shown).begin(), shown.end());
-		a_state.headings[GroupIndex(CaptureWindow::PieceGroup::kNotCarried)] = EditShownHeading(names);
+		sources.push_back(std::move(a_source));
+		a_state.scrollToSource = sources.size() - 1;
 	}
 
 	std::vector<std::size_t> Ticked(const State& a_state, const PieceList& a_list)
@@ -848,23 +854,22 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
-	// Pieces someone carries, and the list's other ones.
+	// Pieces someone carries, and the list's other ones: on the Dress page those of an outfit or
+	// a chest it loaded (State::inventorySources).
 	bool IsListed(const State& a_state, const PieceList& a_list, std::size_t a_piece)
 	{
-		return a_state.request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried ||
-		       (a_list.shown && std::ranges::binary_search(*a_list.shown, a_piece));
+		if (a_state.request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
+			return true;
+		}
+		if (a_list.items) {
+			return std::ranges::any_of(a_state.inventorySources, [a_piece](const ShownSource& a_source) { return std::ranges::binary_search(a_source.pieces, a_piece); });
+		}
+		return a_list.shown && std::ranges::binary_search(*a_list.shown, a_piece);
 	}
 
-	// A row of the Dress page's list (State::rowOrder): a piece's own row, or its primary item, as
-	// the piece is listed; any other item row always, as someone has it.
-	bool IsListed(const State& a_state, const PieceList& a_list, const PieceRow& a_row)
-	{
-		const auto& items = a_state.request.pieces[a_row.piece].items;
-		return (a_row.item > 0 || (a_row.item == 0 && !items.front().primary)) || IsListed(a_state, a_list, a_row.piece);
-	}
-
-	// The heading a row is listed under: the piece's, for its own row and its primary item; an
-	// item's place's for the other items.
+	// The heading a row is listed under among the actor's: the piece's, for its own row and its
+	// primary item; an item's place's for the other items. kStorage and kNotCarried are listed
+	// only by a Load (SourceLists).
 	CaptureWindow::PieceGroup GroupOf(const State& a_state, const PieceRow& a_row)
 	{
 		using Group = CaptureWindow::PieceGroup;
@@ -882,19 +887,133 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// The item row a loaded outfit or chest lists for piece `a_piece`: for an outfit the item it
+	// designates (ExistingOutfit::designated) while that can be ticked, else the one the piece's row
+	// stands for (DefaultItemOf), a dressing's pick.
+	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
+	{
+		const auto& piece = a_state.request.pieces[a_piece];
+		const int   outfit = a_source.kind == ShownSource::Kind::kOutfit ? IndexOfOutfit(a_state, a_source.id) : -1;
+		if (outfit < 0) {
+			return DefaultItemOf(piece);
+		}
+		const auto& designated = OutfitAt(a_state, outfit).designated;
+		const auto  named = std::ranges::find(designated, piece.armor, [](const CaptureWindow::DesignatedItem& a_item) { return a_item.item.item; });
+		if (named == designated.end()) {
+			return DefaultItemOf(piece);
+		}
+		const auto found = std::ranges::find_if(piece.items, [&named](const CaptureWindow::PieceItem& a_item) {
+			return a_item.unavailable.empty() && StorageRules::Designates(named->item, a_item.item);
+		});
+		return found != piece.items.end() ? static_cast<int>(found - piece.items.begin()) : DefaultItemOf(piece);
+	}
+
+	// Whether loaded source `a_source` lists row `a_row`: Stored Items every item row in the
+	// Wardrobe's storage or on loan from it; an outfit or a chest one row per piece (SourceItemOf),
+	// so an item under the actor's headings is listed under its heading too, ticked alike.
+	bool SourceLists(const State& a_state, const ShownSource& a_source, const PieceRow& a_row)
+	{
+		const auto& items = a_state.request.pieces[a_row.piece].items;
+		if (a_source.kind == ShownSource::Kind::kStorage) {
+			return a_row.item >= 0 && items[static_cast<std::size_t>(a_row.item)].place == CaptureWindow::ItemPlace::kStorage;
+		}
+		return std::ranges::binary_search(a_source.pieces, a_row.piece) && a_row.item == SourceItemOf(a_state, a_source, a_row.piece);
+	}
+
+	// Whether the Dress page lists row `a_row`, under one heading or more (DressSections).
+	bool IsDressListed(const State& a_state, const PieceRow& a_row)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto group = GroupOf(a_state, a_row);
+		return (group != Group::kStorage && group != Group::kNotCarried) ||
+		       std::ranges::any_of(a_state.inventorySources, [&](const ShownSource& a_source) { return SourceLists(a_state, a_source, a_row); });
+	}
+
+	std::vector<PieceRow> StoredRows(const State& a_state)
+	{
+		std::vector<PieceRow> rows;
+		const ShownSource     stored{ .kind = ShownSource::Kind::kStorage };
+		for (const auto& row : a_state.rowOrder) {
+			if (SourceLists(a_state, stored, row)) {
+				rows.push_back(row);
+			}
+		}
+		return rows;
+	}
+
+	// A heading of a piece list and the rows under it, in the list's order (ListSections): one
+	// of the actor's groups, or on the Dress page what a Load listed.
+	struct ListSection
+	{
+		CaptureWindow::PieceGroup group = CaptureWindow::PieceGroup::kNotCarried;
+		int                       source = -1;  // index into State::inventorySources; -1 for a group
+		std::vector<PieceRow>     rows;
+	};
+
+	// The Dress page's headings: the actor's groups in their order (GroupOf), then each source its
+	// Load listed in load order, an item listed under more than one; a heading with no row is left out.
+	std::vector<ListSection> DressSections(const State& a_state)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		std::array<std::vector<PieceRow>, kPieceGroupCount> groups;
+		for (const auto& row : a_state.rowOrder) {
+			if (const auto group = GroupOf(a_state, row); group != Group::kStorage && group != Group::kNotCarried) {
+				groups[GroupIndex(group)].push_back(row);
+			}
+		}
+		std::vector<ListSection> sections;
+		for (std::size_t i = 0; i < groups.size(); ++i) {
+			if (!groups[i].empty()) {
+				sections.push_back({ .group = static_cast<Group>(i), .rows = std::move(groups[i]) });
+			}
+		}
+		const auto& sources = a_state.inventorySources;
+		for (std::size_t i = 0; i < sources.size(); ++i) {
+			ListSection section{ .source = static_cast<int>(i) };
+			for (const auto& row : a_state.rowOrder) {
+				if (SourceLists(a_state, sources[i], row)) {
+					section.rows.push_back(row);
+				}
+			}
+			if (!section.rows.empty()) {
+				sections.push_back(std::move(section));
+			}
+		}
+		return sections;
+	}
+
+	// The headings of `a_list`: the Dress page's (DressSections), or the Edit page's, one per group
+	// of the pieces listed (IsListed) in their order (State::pieceOrder), a piece's own row each.
+	std::vector<ListSection> ListSections(const State& a_state, const PieceList& a_list)
+	{
+		if (a_list.items) {
+			return DressSections(a_state);
+		}
+		std::vector<ListSection> sections;
+		for (const auto i : a_state.pieceOrder) {
+			if (!IsListed(a_state, a_list, i)) {
+				continue;
+			}
+			const auto group = a_state.request.pieces[i].group;
+			if (sections.empty() || sections.back().group != group) {
+				sections.push_back({ .group = group });
+			}
+			sections.back().rows.push_back({ .piece = i });
+		}
+		return sections;
+	}
+
+	// The rows listed, each once however many headings list it.
 	std::size_t CountListedPieces(const State& a_state, const PieceList& a_list)
 	{
-		std::size_t listed = 0;
-		if (a_list.items) {
-			for (const auto& row : a_state.rowOrder) {
-				listed += IsListed(a_state, a_list, row) ? 1 : 0;
+		std::vector<std::pair<std::size_t, int>> rows;
+		for (const auto& section : ListSections(a_state, a_list)) {
+			for (const auto& row : section.rows) {
+				rows.emplace_back(row.piece, row.item);
 			}
-			return listed;
 		}
-		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
-			listed += IsListed(a_state, a_list, i) ? 1 : 0;
-		}
-		return listed;
+		std::ranges::sort(rows);
+		return static_cast<std::size_t>(std::ranges::unique(rows).begin() - rows.begin());
 	}
 
 	void QueuePreview(const State& a_state, std::vector<std::size_t> a_pieces)
@@ -1791,8 +1910,8 @@ namespace CaptureWindow::Internal
 		return static_cast<std::size_t>(a_group);
 	}
 
-	// The headings over the groups the actor's own pieces fall in; the loaded outfit's
-	// (PieceGroup::kNotCarried) follows each Load (LoadOutfit).
+	// The headings over the groups the actor's own pieces fall in; what the Dress page loaded has
+	// its own (ShownSource::heading), the Edit page's loaded pieces theirs (State::editShownHeading).
 	void SetGroupHeadings(State& a_state)
 	{
 		using Group = CaptureWindow::PieceGroup;
@@ -1807,8 +1926,6 @@ namespace CaptureWindow::Internal
 		// Theme::ListHeadingHelp adds its "(?)".
 		const std::string player = request.playerName.empty() ? Strings::Get(Text::kPlayer) : request.playerName;
 		headings[GroupIndex(Group::kPlayer)] = Strings::Format(Text::kGroupPlayerInventory, player);
-		headings[GroupIndex(Group::kStorage)] = Strings::Get(Text::kStoredItems);
-		headings[GroupIndex(Group::kNotCarried)].clear();
 	}
 
 	// The column's order of two pieces: negative, zero or positive.
@@ -1833,7 +1950,8 @@ namespace CaptureWindow::Internal
 
 	// Orders the pieces for the list: by group, as the headings go, then by the sorted
 	// column (Type in SkyUI's order, Slot by the lowest slot), the name breaking ties, all of it reversed
-	// while descending; the Dress page's rows (State::rowOrder), its item rows among them, alike.
+	// while descending; the Dress page's rows (State::rowOrder), its item rows among them, alike but
+	// for the group, as each heading takes its rows in this order (DressSections).
 	// Run at Open, on a click on a column label and as the Dress page follows a dressing, never per
 	// frame.
 	void SortPieces(State& a_state)
@@ -1871,11 +1989,6 @@ namespace CaptureWindow::Internal
 			}
 		}
 		std::ranges::sort(rows, [&](const PieceRow& a_left, const PieceRow& a_right) {
-			const auto leftGroup = GroupOf(a_state, a_left);
-			const auto rightGroup = GroupOf(a_state, a_right);
-			if (leftGroup != rightGroup) {
-				return leftGroup < rightGroup;
-			}
 			int compared = CompareColumn(pieces[a_left.piece], pieces[a_right.piece], a_state.sortColumn);
 			if (compared == 0) {
 				compared = _stricmp(PieceRowName(a_state, a_left).c_str(), PieceRowName(a_state, a_right).c_str());
@@ -1963,11 +2076,12 @@ namespace CaptureWindow::Internal
 	}
 
 	// SetOutfits after the captured actor was redressed with the window open:
-	// the Dress page lists their pieces as they are now, ticks the ones they wear and lets
-	// the loaded outfit go, as if the window had just opened. After a storage request that moved
-	// an item (`a_keepTicks`), which gives no new instruction on what they wear, the ticks the
-	// user changed stay over those (KeepTickChanges) and the loaded outfit stays; the ticks are
-	// handed over again from what they wear (HandOverTicks), since their items' rows changed.
+	// the Dress page lists their pieces as they are now and ticks the ones they wear, as if the
+	// window had just opened, but what it loaded stays listed (State::inventorySources); the Update
+	// tab no longer starts from the outfit last loaded. After a storage request that moved an item
+	// (`a_keepTicks`), which gives no new instruction on what they wear, the ticks the user changed
+	// stay over those (KeepTickChanges) and the loaded outfit stays; the ticks are handed over again
+	// from what they wear (HandOverTicks), since their items' rows changed.
 	// Contract: `a_pieces.groups` has one group per request.pieces.
 	void FollowActorPieces(State& a_state, const CaptureWindow::ActorPieces& a_pieces, bool a_keepTicks)
 	{
@@ -2009,34 +2123,60 @@ namespace CaptureWindow::Internal
 			KeepTickChanges(a_state, changes);
 		} else {
 			a_state.loadedOutfit = -1;
-			a_state.inventorySources.clear();
 		}
-		SetInventoryShown(a_state);
 		SortPieces(a_state);
 	}
 
-	// After SetOutfits: what the Dress page has loaded follows the library and the chests.
-	// A whole one brings its pieces as they are now, one a later Load narrowed those it still
-	// has; one that is gone or brings nothing leaves, its name with it.
+	// After SetOutfits: what the Dress page has loaded follows the library and the chests, each
+	// outfit and chest with its name and pieces as they are now; one that is gone leaves, its
+	// heading with it. Stored Items stays.
 	void FollowInventorySources(State& a_state)
 	{
 		auto& sources = a_state.inventorySources;
 		for (auto& source : sources) {
-			const int index = source.chest ? IndexOfChest(a_state, source.id) : IndexOfOutfit(a_state, source.id);
-			if (index < 0) {
-				source.pieces.clear();
+			const bool chest = source.kind == ShownSource::Kind::kChest;
+			const int  index = chest ? IndexOfChest(a_state, source.id) : IndexOfOutfit(a_state, source.id);
+			if (source.kind == ShownSource::Kind::kStorage || index < 0) {
 				continue;
 			}
-			const auto& pieces = source.chest ? ChestAt(a_state, index).pieces : OutfitAt(a_state, index).pieces;
-			source.name = source.chest ? ChestAt(a_state, index).name : OutfitAt(a_state, index).name;
-			if (source.whole) {
-				source.pieces = pieces;
-			} else {
-				std::erase_if(source.pieces, [&pieces](std::size_t a_piece) { return !std::ranges::binary_search(pieces, a_piece); });
+			source.name = chest ? ChestAt(a_state, index).name : OutfitAt(a_state, index).name;
+			source.pieces = chest ? ChestAt(a_state, index).pieces : OutfitAt(a_state, index).pieces;
+			source.heading = SourceHeading(source);
+		}
+		const auto gone = std::erase_if(sources, [&a_state](const ShownSource& a_source) {
+			switch (a_source.kind) {
+			case ShownSource::Kind::kChest:
+				return IndexOfChest(a_state, a_source.id) < 0;
+			case ShownSource::Kind::kOutfit:
+				return IndexOfOutfit(a_state, a_source.id) < 0;
+			default:
+				return false;
+			}
+		});
+		if (gone != 0) {
+			a_state.scrollToSource.reset();  // its index may name another now
+		}
+	}
+
+	// After a storage request kept the ticks (FollowActorPieces): a tick that followed its item into
+	// the Wardrobe's storage (a Store) stays listed, Stored Items listed for it last if it was not;
+	// the list does not scroll to it.
+	void ListStoredTicks(State& a_state)
+	{
+		auto& sources = a_state.inventorySources;
+		if (std::ranges::any_of(sources, [](const ShownSource& a_source) { return a_source.kind == ShownSource::Kind::kStorage; })) {
+			return;
+		}
+		const auto& pieces = a_state.request.pieces;
+		for (std::size_t i = 0; i < pieces.size(); ++i) {
+			const auto* item = a_state.pieceTicked[i] ? ChosenItem(a_state, i) : nullptr;
+			if (item && item->place == CaptureWindow::ItemPlace::kStorage) {
+				ShownSource stored{ .kind = ShownSource::Kind::kStorage };
+				stored.heading = SourceHeading(stored);
+				sources.push_back(std::move(stored));
+				return;
 			}
 		}
-		std::erase_if(sources, [](const ShownSource& a_source) { return a_source.pieces.empty(); });
-		SetInventoryShown(a_state);
 	}
 
 	// After SetOutfits: the pieces Livery put on from Request::wornOutfit keep their heading
@@ -2117,26 +2257,6 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The groups that have a listed piece, or a listed row of the Dress page, so their headings show.
-	std::size_t CountListedGroups(const State& a_state, const PieceList& a_list)
-	{
-		std::array<bool, kPieceGroupCount> listed{};
-		if (a_list.items) {
-			for (const auto& row : a_state.rowOrder) {
-				if (IsListed(a_state, a_list, row)) {
-					listed[GroupIndex(GroupOf(a_state, row))] = true;
-				}
-			}
-		} else {
-			for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
-				if (IsListed(a_state, a_list, i)) {
-					listed[GroupIndex(a_state.request.pieces[i].group)] = true;
-				}
-			}
-		}
-		return static_cast<std::size_t>(std::ranges::count(listed, true));
-	}
-
 	// A group's icon: a backpack over carried pieces, a dressed form over worn
 	// ones, the layer badge's diamonds over a worn layer's, a bare form over a loaded outfit's,
 	// the Wardrobe tab's wardrobe over the stored items.
@@ -2179,18 +2299,38 @@ namespace CaptureWindow::Internal
 		return worn == Ticked(a_state, a_list) ? std::nullopt : std::optional{ std::move(worn) };
 	}
 
-	// Reset: the list's ticks become `a_ticks`, each change to onPieceToggled (the live preview) in
-	// its own SKSE task, the unticks first, so no piece goes on over another in its slot; each
-	// ticked one on the item its row stands for (DefaultItemOf).
-	void ResetTicksTo(State& a_state, const PieceList& a_list, const std::vector<std::size_t>& a_ticks)
+	// The Dress page's ticks Wear on loaded outfit `a_source`'s heading gives: its pieces, each on
+	// the item its row there stands for (SourceItemOf); nullopt where Wear is not offered: on
+	// another source, with the outfit gone or Save only, or with those ticks already.
+	std::optional<std::vector<PieceRow>> WearRows(const State& a_state, const ShownSource& a_source)
 	{
-		const auto& onToggled = a_state.request.onPieceToggled;
-		for (const auto piece : a_ticks) {
-			a_state.pieceItem[piece] = DefaultItemOf(a_state.request.pieces[piece]);
+		if (a_source.kind != ShownSource::Kind::kOutfit || a_state.request.saveOnly || IndexOfOutfit(a_state, a_source.id) < 0) {
+			return std::nullopt;
 		}
+		std::vector<PieceRow> rows;
+		for (const auto piece : a_source.pieces) {
+			rows.push_back({ .piece = piece, .item = SourceItemOf(a_state, a_source, piece) });
+		}
+		const bool already = TickedPieces(a_state) == a_source.pieces &&
+		                     std::ranges::all_of(rows, [&a_state](const PieceRow& a_row) { return a_state.pieceItem[a_row.piece] == a_row.item; });
+		return already ? std::nullopt : std::optional{ std::move(rows) };
+	}
+
+	// Reset and Wear: the list's ticks become `a_rows`' pieces, each change to onPieceToggled (the
+	// live preview) in its own SKSE task, the unticks first, so no piece goes on over another in its
+	// slot; each ticked one on its row's item (State::pieceItem).
+	void ResetTicksTo(State& a_state, const PieceList& a_list, const std::vector<PieceRow>& a_rows)
+	{
+		const auto&              onToggled = a_state.request.onPieceToggled;
+		std::vector<std::size_t> ticks;
+		for (const auto& row : a_rows) {
+			a_state.pieceItem[row.piece] = row.item;
+			ticks.push_back(row.piece);
+		}
+		std::ranges::sort(ticks);
 		for (const bool on : { false, true }) {
 			for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
-				if (a_list.ticked[i] == on || std::ranges::binary_search(a_ticks, i) != on) {
+				if (a_list.ticked[i] == on || std::ranges::binary_search(ticks, i) != on) {
 					continue;
 				}
 				a_list.ticked[i] = on;
@@ -2201,34 +2341,59 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// A heading's Wear link (Reset on the worn outfit's), which names outfit `a_outfit` on hover.
+	// Returns true when it is clicked.
+	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit)
+	{
+		bool       hovered = false;
+		const bool wear = Theme::ListHeadingLink(a_heading.c_str(), a_icon, Strings::Get(Text::kReset), &hovered);
+		if (hovered) {
+			Theme::BeginTooltip();
+			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
+			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
+			Theme::EndTooltip();
+		}
+		return wear;
+	}
+
+	// A loaded source's heading (DressSections): an outfit's with the bare form, ending in Wear
+	// while `a_wear` (WearRows) offers it; a chest's with the chest; Stored Items with the
+	// Wardrobe tab's wardrobe and its "(?)", which tells when the stored items ticked go on and come
+	// back. Returns true when Wear is clicked.
+	bool DrawSourceHeading(const State& a_state, const ShownSource& a_source, bool a_wear)
+	{
+		switch (a_source.kind) {
+		case ShownSource::Kind::kStorage:
+			if (const bool hovered = Theme::ListHeadingHelp(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe); FocusStandIn("##storedHelp") || hovered) {
+				DrawHelpTooltip(Strings::Get(Text::kStoredItemsHelp));
+			}
+			return false;
+		case ShownSource::Kind::kChest:
+			Theme::ListHeading(a_source.heading.c_str(), Theme::HeadingIcon::kChest);
+			return false;
+		case ShownSource::Kind::kOutfit:
+			break;
+		}
+		if (!a_wear) {
+			Theme::ListHeading(a_source.heading.c_str(), Theme::HeadingIcon::kBareForm);
+			return false;
+		}
+		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id));
+	}
+
 	// A group's heading inside the list: greyed, in the label font, left of the names, its icon
-	// first (GroupIcon). The player's group explains, on hover of its "(?)" or with the heading
-	// in the keyboard focus, what becomes of its pieces ticked and what it leaves out, and the
-	// stored items' when theirs go on and come back. The worn outfit's ends in Reset while
+	// first (GroupIcon); the Edit page's loaded pieces under `a_list`'s heading and icon. The
+	// player's group explains, on hover of its "(?)" or with the heading in the keyboard focus, what
+	// becomes of its pieces ticked and what it leaves out. The worn outfit's ends in Reset while
 	// `a_reset` (ResetTicks) offers it, which names the outfit on hover. Returns true when Reset
 	// is clicked.
 	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset)
 	{
-		if (a_group == CaptureWindow::PieceGroup::kStorage) {
-			const bool hovered = Theme::ListHeadingHelp(a_state.headings[GroupIndex(a_group)].c_str(), GroupIcon(a_group));
-			if (FocusStandIn("##storedHelp") || hovered) {
-				DrawHelpTooltip(Strings::Get(Text::kStoredItemsHelp));
-			}
-			return false;
-		}
 		const bool  notCarried = a_group == CaptureWindow::PieceGroup::kNotCarried;
 		const auto& heading = notCarried ? *a_list.heading : a_state.headings[GroupIndex(a_group)];
 		const auto  icon = notCarried ? a_list.shownIcon : GroupIcon(a_group);
 		if (a_group == CaptureWindow::PieceGroup::kLiveryOutfit && a_reset) {
-			bool       hovered = false;
-			const bool reset = Theme::ListHeadingLink(heading.c_str(), icon, Strings::Get(Text::kReset), &hovered);
-			if (hovered) {
-				Theme::BeginTooltip();
-				RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, IndexOfOutfit(a_state, a_state.request.wornOutfit))) });
-				ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
-				Theme::EndTooltip();
-			}
-			return reset;
+			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit));
 		}
 		if (a_group != CaptureWindow::PieceGroup::kPlayer) {
 			Theme::ListHeading(heading.c_str(), icon);
@@ -2254,14 +2419,18 @@ namespace CaptureWindow::Internal
 	// ListHeight caps it with what the Dress and Edit pages have under it: the count line, the
 	// Add from Chest... line and the Live Preview line, a frame's height each at most.
 	// Contract: called with the list's row spacing pushed.
-	float PieceListHeight(const State& a_state, const PieceList& a_list)
+	float PieceListHeight(const State& a_state, const std::vector<ListSection>& a_sections)
 	{
 		// And on a far target the Preview on #{Name} line (DrawInViewToggle).
 		const float linesUnder = 3.0f + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
 
+		std::size_t rows = 0;
+		for (const auto& section : a_sections) {
+			rows += section.rows.size();
+		}
 		const float spacing = ImGui::GetStyle().ItemSpacing.y;
-		const float rowsHeight = static_cast<float>(CountListedPieces(a_state, a_list)) * (ImGui::GetFrameHeight() + spacing) +
-		                         static_cast<float>(CountListedGroups(a_state, a_list)) * (Theme::ListHeadingHeight() + spacing);
+		const float rowsHeight = static_cast<float>(rows) * (ImGui::GetFrameHeight() + spacing) +
+		                         static_cast<float>(a_sections.size()) * (Theme::ListHeadingHeight() + spacing);
 		return FittedListHeight(rowsHeight, ImGui::GetFrameHeightWithSpacing(), linesUnder * (ImGui::GetFrameHeight() + g_pageSpacingY));
 	}
 
@@ -2335,14 +2504,16 @@ namespace CaptureWindow::Internal
 	// The column labels, then the listed pieces under their groups' headings, a tick row
 	// each; unticked pieces are left out of the outfit. On the Dress page (PieceList::items) a
 	// piece's real items are rows of their own, under their places' headings (State::rowOrder;
-	// docs/wardrobe-storage.md §8.3). A click on a label sorts by its
+	// docs/wardrobe-storage.md §8.3), and what its Load listed follows under headings of its own,
+	// the same row under two headings ticked alike (§8.4). A click on a label sorts by its
 	// column, a second one reverses the order (both pages share the order). Each tick goes
 	// to onPieceToggled (the live preview) in its own SKSE task, queued in click order; so does
-	// each change of Reset on the worn outfit's heading (ResetTicks), which counts as a toggle.
-	// Contract: a piece that is not listed is never ticked: on the Dress page only Load
-	// ticks a piece nobody carries, and the next Load sets every tick again, or a tick on one of
-	// its item rows, which lists it (IsListed of a PieceRow); the Edit page
-	// lists every edited piece it opened with.
+	// each change of Reset on the worn outfit's heading (ResetTicks) and of Wear on a loaded
+	// outfit's (WearRows), which count as toggles.
+	// Contract: a piece that is not listed is never ticked: on the Dress page a piece nobody carries
+	// is ticked only on a row a Load listed, which stays listed until the window leaves the target
+	// or its outfit or chest is gone (SetOutfits then unticks it); the Edit page lists every edited
+	// piece it opened with.
 	bool DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece)
 	{
 		bool              anyToggled = false;
@@ -2359,48 +2530,58 @@ namespace CaptureWindow::Internal
 			SortPieces(a_state);
 			Settings::SetItemSort({ a_state.sortColumn, a_state.sortDescending });
 		}
-		const auto reset = ResetTicks(a_state, a_list);
-		bool       resetClicked = false;
-		PushListRowSpacing();  // popped before EndList, so the gap below the list is the normal one
-		if (Theme::BeginList("pieces", PieceListHeight(a_state, a_list))) {
-			std::size_t group = kPieceGroupCount;  // none drawn yet
-			const auto  drawRow = [&](const PieceRow& a_row) {
-				if (!IsListed(a_state, a_list, a_row)) {
-					return;
-				}
-				const auto rowGroup = a_list.items ? GroupOf(a_state, a_row) : a_state.request.pieces[a_row.piece].group;
-				if (GroupIndex(rowGroup) != group) {
-					group = GroupIndex(rowGroup);
-					resetClicked = DrawGroupHeading(a_state, a_list, rowGroup, reset.has_value()) || resetClicked;
-				}
-				ImGui::PushID(static_cast<int>(a_row.piece));
-				ImGui::PushID(a_row.item);
-				std::optional<bool> toggledOn;
-				if (DrawPieceRow(a_state, a_list, a_row, columnX, toggledOn)) {
-					QueueMenuSound(kFocusSound);
-					anyToggled = true;
-					if (toggledOn && onToggled && a_eachPiece) {
-						SKSE::GetTaskInterface()->AddTask([onToggled, i = a_row.piece, ticked = *toggledOn] { onToggled(i, ticked); });
+		const auto                           sections = ListSections(a_state, a_list);
+		const auto                           reset = ResetTicks(a_state, a_list);
+		bool                                 resetClicked = false;
+		std::optional<std::vector<PieceRow>> wear;  // the rows of the Wear clicked
+		PushListRowSpacing();                       // popped before EndList, so the gap below the list is the normal one
+		if (Theme::BeginList("pieces", PieceListHeight(a_state, sections))) {
+			for (const auto& section : sections) {
+				// Its own ID scope, as a row may be listed under two headings.
+				const auto source = section.source >= 0 ? std::optional{ static_cast<std::size_t>(section.source) } : std::nullopt;
+				ImGui::PushID(source ? static_cast<int>(kPieceGroupCount + *source) : static_cast<int>(GroupIndex(section.group)));
+				if (source) {
+					if (a_state.scrollToSource == source) {
+						ImGui::SetScrollHereY(0.0f);
 					}
+					auto sourceWear = WearRows(a_state, a_state.inventorySources[*source]);
+					if (DrawSourceHeading(a_state, a_state.inventorySources[*source], sourceWear.has_value())) {
+						wear = std::move(sourceWear);
+					}
+				} else {
+					resetClicked = DrawGroupHeading(a_state, a_list, section.group, reset.has_value()) || resetClicked;
+				}
+				for (const auto& row : section.rows) {
+					ImGui::PushID(static_cast<int>(row.piece));
+					ImGui::PushID(row.item);
+					std::optional<bool> toggledOn;
+					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn)) {
+						QueueMenuSound(kFocusSound);
+						anyToggled = true;
+						if (toggledOn && onToggled && a_eachPiece) {
+							SKSE::GetTaskInterface()->AddTask([onToggled, i = row.piece, ticked = *toggledOn] { onToggled(i, ticked); });
+						}
+					}
+					ImGui::PopID();
+					ImGui::PopID();
 				}
 				ImGui::PopID();
-				ImGui::PopID();
-			};
-			if (a_list.items) {
-				for (const auto& row : a_state.rowOrder) {
-					drawRow(row);
-				}
-			} else {
-				for (const auto i : a_state.pieceOrder) {
-					drawRow({ .piece = i });
-				}
 			}
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
+		if (a_list.items) {
+			a_state.scrollToSource.reset();
+		}
 		if (resetClicked && reset) {
+			wear = std::vector<PieceRow>{};
+			for (const auto piece : *reset) {
+				wear->push_back({ .piece = piece, .item = DefaultItemOf(a_state.request.pieces[piece]) });
+			}
+		}
+		if (wear) {
 			QueueMenuSound(kFocusSound);
-			ResetTicksTo(a_state, a_list, *reset);
+			ResetTicksTo(a_state, a_list, *wear);
 			anyToggled = true;
 		}
 		return anyToggled;
@@ -3140,6 +3321,7 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			a_state.previewedOutfit = -1;
 			a_state.previewedChest = -1;
+			a_state.loadStored = false;
 			a_state.loadTarget = LoadTarget::kInventory;
 			a_state.loadSource = links.chest ? LoadSource::kChests : LoadSource::kOutfits;
 			GoToPage(a_state, Page::kLoad);
@@ -4097,8 +4279,9 @@ namespace CaptureWindow
 			state.loadTarget = LoadTarget::kInventory;
 			state.loadSource = LoadSource::kOutfits;
 			state.loadedOutfit = -1;
+			state.loadStored = false;
 			state.inventorySources.clear();
-			state.inventoryShown.clear();
+			state.scrollToSource.reset();
 			state.chest = {};
 			state.storage = {};
 			state.storage.takeTicks.assign(state.request.storage.stored.size(), false);
@@ -4432,12 +4615,15 @@ namespace CaptureWindow
 		FollowWornOutfit(state);
 		SetGroupHeadings(state);
 		FollowInventorySources(state);
-		// DrawPieceRows' contract: a piece the Dress page does not list is never ticked; one ticked
-		// on an item row (a Stored Items row of armor nobody carries) is listed by that row.
+		if (a_list.keepTicks) {
+			ListStoredTicks(state);
+		}
+		// DrawPieceRows' contract: a piece the Dress page does not list is never ticked, on the row
+		// of the item ticked for it.
 		const auto inventory = InventoryPieces(state);
 		bool       dropped = false;
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
-			if (inventory.ticked[i] && !IsListed(state, inventory, PieceRow{ i, state.pieceItem[i] })) {
+			if (inventory.ticked[i] && !IsDressListed(state, PieceRow{ i, state.pieceItem[i] })) {
 				inventory.ticked[i] = false;
 				dropped = true;
 			}

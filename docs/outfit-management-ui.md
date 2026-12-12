@@ -181,16 +181,17 @@ makes that sort the one every page's list starts in when the window opens, writt
   `Inventory` and
   `#{Player}'s Inventory`, the dressed form of an outfit row's current-outfit mark over the
   three `Outfit (...)` headings, the layer badge's two diamonds, outlined (`kLayers`), over
-  `Layered Outfit ("<layer>")`, the bare form over the loaded outfit's, the chest over a
-  loaded chest's (docs/chest-ui.md).
+  `Layered Outfit ("<layer>")`, the bare form over a loaded outfit's, the chest over a
+  loaded chest's (docs/chest-ui.md), the wardrobe over Stored Items (docs/wardrobe-storage.md §8.4).
 - The count line ends in `Add from Wardrobe...` (`Theme::LabelLink`, its plus mark
   first), which opens the Load page; greyed while the library is empty, showing
   `kNoOutfits` on hover, else `Add items from an outfit in the Wardrobe.` (`Add from
   Collection...`: `Add items from a collection.`). Not shown for the player while they get no copies
-  (`Player equipment` other than Items and copies; `Request::offersWardrobe`). The Load page lists the outfits and the selected one's
-  details; `Load` ticks exactly its pieces and returns, listing those nobody carries under
-  `"#{Outfit}"`, greyed with `kNoLoadedPiece` for an outfit with no loaded piece; `Back`
-  returns with the ticks unchanged (its chest mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group), `Save to Wardrobe...` (wardrobe), `Exit`.
+  (`Player equipment` other than Items and copies; `Request::offersWardrobe`). The Load page lists Stored Items and the outfits and the selected one's
+  details; `Add` lists its items under `"#{Outfit}"`, ticking none, and returns, greyed with
+  `kNoLoadedPiece` for an outfit with no loaded piece; `Wear` on that heading ticks exactly its
+  pieces (docs/wardrobe-storage.md §8.4); `Back` returns with the ticks unchanged (its chest
+  mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group), `Save to Wardrobe...` (wardrobe), `Exit`.
 - Tooltips on hover while enabled; a greyed button shows its reason instead:
   - Update: `Update #{Outfit} with the equipped items.`, the outfit's icon and name in the emphasis colour; pressed, it asks `Update #{Outfit}?` over `Removed` / `Added` before any write; greyed: `No outfit to update.`, `Select at least one item.`, the NPC-only item's line, or `No changes to save.` (docs/realtime-dress.md).
   - Save to Wardrobe...: `Save the selected items as a new outfit, or into an existing one.`
@@ -505,7 +506,7 @@ Assignments run only with no preview on, since the preview restores what it foun
   (`Dressing::RefreshModel`; docs/design.md §6). Then the Dress page follows what they wear, as Open would list
   it now (`CaptureWindow::OutfitList::actorPieces`): each piece's heading, the worn pieces
   ticked (the user's ticks replaced), the heading of Livery's outfit named after the one now
-  on them, the loaded outfit let go. Armor the window did not list at Open cannot be listed,
+  on them, what the page loaded kept listed. Armor the window did not list at Open cannot be listed,
   since its indices are fixed: it shows on the preview but is not ticked.
 - any other actor, taken out of a removed outfit or situation: queued and run in `onClose`,
   after the preview ended.

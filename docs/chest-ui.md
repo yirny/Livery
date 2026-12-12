@@ -105,19 +105,16 @@ as a link at the row's right end, as the Wardrobe page's:
   player while they dress from their inventory only, as before. The chest link opens
   the Load page with the chests listed (`LoadSource::kChests`): a list by name, each after the
   chest icon, the selected one marked in the mark's column, on the
-  left, the selected chest's name and items on the right, no preview change, `Load` greyed while
-  none of its items is loaded.
-- On the Dress page, `Load` lists the chest's items under the heading over the pieces nobody
-  carries and ticks none: the ticks stay, so the listed pieces nobody carries that are ticked
-  stay listed and the unticked ones go (`DrawPieceRows`' contract: a piece that is not listed
-  is never ticked). The heading names what the list came from, `"Guard", "Visors"`
-  (`State::inventorySources`, found again by id at `SetOutfits`, so the list and the heading
-  follow a rename, an edit or a removal made with the window open, and a tick on an item that
-  leaves the list goes), and has the chest icon while a chest was loaded last, the bare
-  form after an outfit's Load. Loading an outfit still replaces every tick with its items
-  and lists them alone. Ticking a chest item unticks the ticked items on its body slots, as any
-  tick does, and the ticks dress the actor in it as in any ticked items (an NPC gets a copy of
-  an item they do not carry; the player gets one only with `[Player] Equipment=ItemsAndCopies`).
+  left, the selected chest's name and items on the right, no preview change, its button (`Add`
+  from the Dress page and the chest editor, `Load` from the Edit page) greyed while none of its
+  items is loaded.
+- On the Dress page, `Add` lists the chest's items under a heading of their own, `"Visors"` with
+  the chest icon, and ticks none, as an outfit's (docs/wardrobe-storage.md §8.4: kept until the
+  target changes, found again by id at `SetOutfits`, so it follows a rename, an edit or a removal
+  made with the window open, and a tick on an item that leaves the list goes). Ticking a chest
+  item unticks the ticked items on its body slots, as any tick does, and the ticks dress the
+  actor in it as in any ticked items (an NPC gets a copy of an item they do not carry; the player
+  gets one only with `[Player] Equipment=ItemsAndCopies`).
 - On the Edit page, `Load` of a chest lists its items unticked beside the page's ticks, under
   the heading naming the outfits and chests they came from, with the chest icon when a chest
   brought an item to it last.

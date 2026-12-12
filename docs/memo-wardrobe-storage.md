@@ -28,7 +28,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   stages yet; when it is built, decide whether its storing joins the last save's log and show
   the log's line in the editor too (docs/wardrobe-storage.md §6.2).
 - Taking an item another actor wears or holds from the Dress page's Stored Items rows (greyed
-  until then): moving it, and a confirmation.
+  until then): moving it, and a confirmation (stage 5E).
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
@@ -179,6 +179,15 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   item of theirs of that armor rather than a new copy, which `will wear a copy instead` does not
   tell apart.
 - The HUD line of a Take counts items taken from an NPC as taken from the Wardrobe.
+
+## Stage 5A limits
+
+- The Load page's right column shows Stored Items' name as an outfit row in a list of its own:
+  `Theme::OutfitNameText` draws no line icon (`RowIcon::line`). To match an outfit's name, give it
+  one in sarrai-common with 5C's bump.
+- `Add from Wardrobe...`'s tooltip (`Add items from an outfit in the Wardrobe.`) does not name the
+  stored items: for the wording pass.
+- No unit test: the rules live in CaptureWindow.cpp, which the test target does not build.
 
 ## Stage 4A limits
 

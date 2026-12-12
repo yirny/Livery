@@ -227,7 +227,7 @@ namespace CaptureWindow::Internal
 	// Where the Load page's Load goes, and what its list offers.
 	enum class LoadTarget
 	{
-		kInventory,  // the Dress page: an outfit's items replace the ticks, a chest's are listed
+		kInventory,  // the Dress page: what it loads is listed under a heading of its own (ShownSource)
 		kEdit,       // the Edit page: an outfit's items join the ticks, a chest's are listed
 		kChest       // the chest editor: the items join the chest's
 	};
@@ -492,15 +492,22 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        picks;
 	};
 
-	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
-	// list follows a rename, an edit or a removal made with the window open.
+	// What the Dress page's Load listed under a heading of its own (docs/wardrobe-storage.md §8.4):
+	// a library outfit or a chest, found again by id at SetOutfits, so the list follows a rename,
+	// an edit or a removal made with the window open; or the Wardrobe's stored items.
 	struct ShownSource
 	{
-		bool                     chest = false;  // `id` is a chest's; else a library outfit's
-		std::uint32_t            id = 0;
+		enum class Kind
+		{
+			kOutfit,
+			kChest,
+			kStorage  // the item rows in the Wardrobe's storage or on loan from it (PieceItem::place)
+		};
+		Kind                     kind = Kind::kOutfit;
+		std::uint32_t            id = 0;  // the outfit's or the chest's; 0 for the stored items
 		std::string              name;
-		std::vector<std::size_t> pieces;        // what it brings to the list: indices into request.pieces, ascending
-		bool                     whole = true;  // all its pieces; false once a later Load left only its ticked ones
+		std::string              heading;  // over its rows: "\"#{Name}\"", or Stored Items (AddInventorySource)
+		std::vector<std::size_t> pieces;   // an outfit's or a chest's: indices into request.pieces, ascending
 	};
 
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the
@@ -581,12 +588,11 @@ namespace CaptureWindow::Internal
 		int                      previewedChest = -1;                  // on the Load page with LoadSource::kChests: index into request.chests, -1 for none
 		LoadTarget               loadTarget = LoadTarget::kInventory;  // the page the Load page was opened from, which its Load returns to
 		LoadSource               loadSource = LoadSource::kOutfits;
-		int                      loadedOutfit = -1;  // the last one loaded: index into request.existingOutfits, -1 for none
-		// What the Dress page has loaded, in load order: an outfit's Load replaces them, a
-		// chest's joins those with a ticked piece. `inventoryShown` is every piece they bring,
-		// ascending, and the heading over those nobody carries names them (SetInventoryShown).
+		int                      loadedOutfit = -1;   // the last one loaded: index into request.existingOutfits, -1 for none
+		bool                     loadStored = false;  // the Load page's Stored Items entry is selected (LoadsStored)
+		// What the Dress page has loaded, in load order, each under a heading of its own after the
+		// actor's (ListSections) until the window leaves the target.
 		std::vector<ShownSource> inventorySources;
-		std::vector<std::size_t> inventoryShown;
 		OutfitBrowser::State     loadBrowser;    // search, filter and sort of the Load page's outfit list
 		OutfitBrowser::State     updateBrowser;  // the Save page's Update tab's
 		OutfitBrowser::State     manageBrowser;  // the Wardrobe page's
@@ -626,6 +632,7 @@ namespace CaptureWindow::Internal
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
+		std::optional<std::size_t>  scrollToSource;            // the Dress page's loaded source (inventorySources) whose heading its list scrolls to as it is drawn next (AddInventorySource)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page or the chest editor saves its edits; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
@@ -682,17 +689,17 @@ namespace CaptureWindow::Internal
 		bool                                     targetsOpen = false;
 	};
 
-	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with the
-	// pieces of the outfit last loaded, or the Edit page's own ticks with the edited pieces
-	// it opened with. Pieces someone carries are always listed.
+	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with what it loaded
+	// under headings of their own (State::inventorySources), or the Edit page's own ticks with the
+	// edited pieces it opened with. Pieces someone carries are always listed.
 	struct PieceList
 	{
 		bool*                           ticked;                                     // one per request.pieces (bool* for Theme::TickRow)
-		const std::vector<std::size_t>* shown;                                      // the other pieces listed: indices into request.pieces, ascending; null for none
+		const std::vector<std::size_t>* shown;                                      // the Edit page's other pieces listed: indices into request.pieces, ascending; null for none
 		const std::string*              heading;                                    // over those that nobody carries
 		Theme::HeadingIcon              shownIcon = Theme::HeadingIcon::kBareForm;  // that heading's: the chest's when a chest brought them last
-		// A row per real item (Piece::items, State::pieceItem; docs/wardrobe-storage.md §8.3): the
-		// Dress page's list.
+		// A row per real item (Piece::items, State::pieceItem; docs/wardrobe-storage.md §8.3) and
+		// what was loaded under headings of its own (§8.4): the Dress page's list.
 		bool items = false;
 	};
 
@@ -708,8 +715,14 @@ namespace CaptureWindow::Internal
 		bool unequipAll = false;
 	};
 
-	PieceList                InventoryPieces(const State& a_state);
-	void                     SetInventoryShown(State& a_state);  // State::inventoryShown and the heading over it, from State::inventorySources
+	PieceList InventoryPieces(const State& a_state);
+	// The Dress page's Load (OutfitPages.cpp, LoadChest): `a_source` listed under a heading of its
+	// own after the others, or in its own place when it is listed already, the list scrolling to
+	// that heading as it is drawn next (State::scrollToSource). Its heading is set here.
+	void AddInventorySource(State& a_state, ShownSource a_source);
+	// The Dress page's rows of the items in the Wardrobe's storage and on loan from it
+	// (PieceItem::place), in its order (State::rowOrder): what Stored Items lists.
+	std::vector<PieceRow>    StoredRows(const State& a_state);
 	std::vector<std::size_t> Ticked(const State& a_state, const PieceList& a_list);
 	// The item a piece's row stands for as the Dress page opens or follows a dressing: the one they
 	// wear, else the first when it is `primary`; -1 for the piece's own row (State::pieceItem).

@@ -280,7 +280,8 @@ ticks stay (`OutfitList::keepTicks`, `FollowActorPieces`): a piece whose tick an
 the actor wore follows what they wear now (an item on loan to them that a Take took: the copy in
 its place, or nothing); any other keeps its tick, on the item with its values
 (`StorageRules::SameItem`) that can be ticked, in its place first, else in another (a stored item
-taken: Player's Inventory; an item ticked and stored: Stored Items), and is unticked when none is
+taken: Player's Inventory; an item ticked and stored: Stored Items, listed last for it if it was
+not, §8.4, `ListStoredTicks`), and is unticked when none is
 left; an own row's tick goes to the piece's primary item now. The ticks handed over are dropped
 (`g_dressTicks`), their items' places as they were, and the window hands them over again.
 
@@ -489,14 +490,12 @@ Save only keep one row per armor.
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
-  one only with `ShowPlayerWornPieces` on); then under `Stored Items` (`PieceGroup::kStorage`,
-  the wardrobe icon, after Player's Inventory, its (?) `Selected items come out of the Wardrobe
-  when you close Livery, switch characters, or apply an outfit.` / `They go back when no longer
-  worn.`) the stored items, and those on loan to anyone else, greyed with `Worn by {0}.` or
-  `Held by {0}.`; the armor of every one is listed from the opening (`AddStoredPieces`), in an
-  outfit or not. The stored items are greyed for one who never borrows (§8.1): the player with
-  Inventory only (`Not available while Player equipment is set to Inventory only.`), a group's
-  member (`Members of a group don't take items from the Wardrobe.`).
+  one only with `ShowPlayerWornPieces` on); then the stored items, and those on loan to anyone
+  else, greyed with `Worn by {0}.` or `Held by {0}.` (`ItemPlace::kStorage`), listed only under
+  `Stored Items` once it is loaded (§8.4); the armor of every one is read from the opening
+  (`AddStoredPieces`), in an outfit or not. The stored items are greyed for one who never borrows
+  (§8.1): the player with Inventory only (`Not available while Player equipment is set to
+  Inventory only.`), a group's member (`Members of a group don't take items from the Wardrobe.`).
 - A piece's own row stands for its primary item (`PieceItem::primary`), under the piece's
   heading: the one the window's actor wears; else theirs a dressing in what they wear picks
   (§8's order, `Assignments::RulesNow`), or for other armor the best by player enchantment, then
@@ -505,7 +504,8 @@ Save only keep one row per armor.
   own row (an outfit's piece nobody carries: a copy).
 - Ticks: one row per piece at a time (`State::pieceItem`); ticking another item of a ticked piece
   changes only which one goes on, and the Live Preview, which shows the armor, is left as it is.
-  Load, Wear and the ticks given back after a save tick the primary item (`DefaultItemOf`). The
+  Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), Wear on a
+  loaded outfit the item its row stands for (§8.4). The
   Save page names the item ticked, and a save designates, stores or hands over that item
   (`SaveRequest::items`).
 - As the ticks go on (`DressTicks::items`, `Assignments::WearTicks`): a player's item moves to the
@@ -526,6 +526,41 @@ Save only keep one row per armor.
   Wardrobe page's Apply and the Situations page's save keep them. A save that changes a piece's
   designated item (§4.1) drops the saving target's row designations of that piece on every row
   (`Assignments::ForgetDesignations`); other actors keep theirs. No window shows them yet.
+
+### 8.4 The Dress page's loaded lists
+
+The Load page opened by the Dress page's `Add from Wardrobe...` or `Add from Collection...`
+lists the selection on the Dress page and ticks nothing; its button is `Add` (`Load` stays on
+the Edit page's Load page).
+
+- Headings (`State::inventorySources`, `ShownSource`, `DressSections`): after the actor's own
+  groups, one per outfit, collection and Stored Items added, in the order added, each kept until
+  the window leaves the target (Open, a switch); a dressing, an Apply and a save keep them. Adding
+  one already listed keeps its place, its heading and rows as they are now; the list scrolls to
+  the heading added (`State::scrollToSource`). An outfit or a collection removed from its file
+  takes its heading with it (`FollowInventorySources`); one renamed or edited follows. No heading
+  is taken off by hand. A heading with no row is not drawn. A Store of an item ticked here lists
+  Stored Items last, with no scroll, if it was not, so the tick that followed the item stays
+  listed (§6, `ListStoredTicks`).
+- Rows: an outfit's heading (`"#{Name}"`, the bare form) and a collection's (the chest) list one
+  row per armor (`SourceItemOf`): the outfit's designated item (§8.2) while it can be ticked, else
+  the piece's own row's item (`DefaultItemOf`). Stored Items (the wardrobe, its (?) `Selected items
+  come out of the Wardrobe when you close Livery, switch characters, or apply an outfit.` / `They
+  go back when no longer worn.`) lists every `ItemPlace::kStorage` row (`StoredRows`). Each list
+  keeps the column sort. The same row may stand under several headings: its tick is the piece's
+  on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
+  once. An item with the same armor but other values is another row, never ticked with it.
+- Wear on a loaded outfit's heading (`WearRows`; the worn outfit's Reset text and tooltip): the
+  ticks become exactly its pieces, each on its row's item, and the Live Preview follows as for
+  Reset. Not offered while those are the ticks, nor for Save only; a collection and Stored Items
+  have none.
+- The Load page from the Dress page, for an actor (not a group): `Stored Items` first in the left
+  column, an outfit row with the wardrobe and no grip, then the `Outfit List` label over the search
+  and the outfits (the label shows on every outfit Load page). Selected, the right column shows
+  its name as such a row, `N items` and its rows read only with their marks, those the Dress page
+  greys greyed with their reason; the preview keeps the ticks. Greyed with `Stored items are not
+  available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
+  whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
 
 ## 9. Stages
 
@@ -564,7 +599,15 @@ Save only keep one row per armor.
      worn one, a copy put on in place of Livery's piece (§6).
    - 4C (built): the Dress page's ticks kept across a Take, a Store and a Retrieve, and its
      Player's Inventory following them (§6).
-5. The Dress page's Recently Saved.
+5. The Dress page's lists and Recently Saved, in five parts, each with its own approval:
+   - 5A (built): what the Load page adds listed under headings of its own until the target
+     changes, Wear on a loaded outfit's, Stored Items on the Load page in place of its heading
+     always shown (§8.4).
+   - 5B: Recently Saved, the outfits last saved, with Clear.
+   - 5C: headings that fold, a mark on a folded one holding a ticked item, and the Load pages'
+     titles with their icon (sarrai-common).
+   - 5D: a designated item that cannot be found, with a warning.
+   - 5E: a designated item another actor wears or holds, taken after a word at the click.
 6. The Dress page's Variation.
 
 Each stage is specified here as it is built.
@@ -585,7 +628,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
 `kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
 `kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
-`kNotAvailableUntilNearby` (and `kTakeTip`, given a second line); in
+`kNotAvailableUntilNearby`, `kStoredItemsFarAway` (and `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
@@ -804,9 +847,9 @@ The Dress page's items (not run yet):
 72. On that follower, tick the Health ring (theirs, under Inventory) and close: the log has
     `wears what outfit N designates for armor ... on Default again`, and the next dressing
     wears Health.
-73. A tempered helmet stored: the player's Dress page lists it under Stored Items, with the
-    heading's (?). Tick it and close: `Storage: lent armor ...`, it is worn, Manage Stored Items
-    (N) drops by one.
+73. A tempered helmet stored: the player's Dress page lists it under Stored Items once added
+    (§8.4), with the heading's (?). Tick it and close: `Storage: lent armor ...`, it is worn,
+    Manage Stored Items (N) drops by one.
 74. An item lent to a follower: the player's Stored Items rows show it greyed, `Worn by
     {follower}.` on hover; once the follower carries it unworn, `Held by {follower}.`.
 75. With Player equipment at Inventory only: the player's Stored Items rows are greyed with

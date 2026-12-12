@@ -38,8 +38,9 @@ dressing itself.
      row, under 3.
   5. `#{Player}'s Inventory`, the player's name (`Player` when it has none; NPC target only): the player's armor, per the settings (§2);
      a form the NPC also carries is listed once, under 1–4.
-  6. `"#{Outfit}"`: pieces of the loaded outfit nobody carries, listed while
-     it is loaded (`owned == false` rows); a loaded chest's items too (docs/chest-ui.md).
+  6. What `Add from Wardrobe...` and `Add from Collection...` added, each under its own heading
+     (`"#{Outfit}"`, a collection's, Stored Items) with all its items, those listed above too,
+     until the target changes (docs/wardrobe-storage.md §8.4).
 - Listed: every playable armor from a plugin. Non-playable armor (body mods' physics objects)
   is left out, but for a worn outfit item: an NPC's outfit may be non-playable so it cannot be
   looted (the Thieves Guild's variant armor). Such a row (`Piece::npcOnly`) is the NPC's own
@@ -220,8 +221,7 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   does: it follows what they wear when they were dressed, else the ticks go back to what they
   wear (`State::ticksBackAfterSave`) and the preview shows them (`SetOutfits`). After a Create the Create tab starts again: its name the next free `New
   Outfit NNN` (`OutfitList::suggestedName`), its icon following the ticks; the new outfit
-  becomes the Dress page's loaded outfit (`OutfitList::created`), as Load makes one, so its
-  items nobody carries stay listed.
+  becomes the outfit last loaded (`OutfitList::created`), which the Update tab starts from.
 
 Checks: the Save page's ticks start as the Dress page's each time it opens, an untick changes
 neither the Dress page's ticks nor the preview, and Create (Apply Now on or off) and Update
