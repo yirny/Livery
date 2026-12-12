@@ -22,6 +22,7 @@
 #include "OutfitPreview.h"
 
 #include "Assignments.h"
+#include "BipedDump.h"
 #include "Dressing.h"
 
 #include <algorithm>
@@ -506,7 +507,11 @@ namespace
 	// keeps the preview on: docs/realtime-dress.md), as the halted game skips their actor update.
 	void Redress(RE::Actor& actor)
 	{
+		// The first, the state the last actor update left; the second, the same task's equips
+		// before an update shows them.
+		BipedDump::Log(actor, "before a preview change");
 		Dress(actor);
+		BipedDump::Log(actor, "right after a preview change");
 		if (g_isPlayer || Dressing::GameHalted()) {
 			RefreshModel(actor);
 		}
@@ -613,7 +618,9 @@ namespace OutfitPreview
 		g_active = false;
 		const auto actor = std::exchange(g_actor, {}).get();
 		if (actor) {
+			BipedDump::Log(*actor, "as the preview ends");
 			Restore(*actor);
+			BipedDump::Log(*actor, "right after the preview put back what they wore");
 			// Contract: an NPC's is rebuilt only for a game about to freeze; a running game's actor
 			// update shows the change, and a rebuild makes body-morph mods refit.
 			if (g_isPlayer || gameHalts) {

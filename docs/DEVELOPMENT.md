@@ -53,6 +53,8 @@ ctest --preset test-windows
 
 `[Debug] AllowConsole=1` in `Livery.ini` lets the console open over the window. The plugin never writes this key; add it by hand. The console's key opens the console while no text field in the window takes typing, and every input goes to the console until it closes. Never save from the console while the window is open: the window normally takes every input so that no save is made then, and such a save keeps the live preview's copies and the NPC's movement block.
 
+`[Debug] DumpBiped=1` makes the preview log, before and right after each change it makes and as it ends, which armor and addon each biped slot of the character holds (now and as last attached) and every skinned shape under their third-person 3D with its armor node and body-part partitions (`(off)` for a hidden one). The "before" lines show what the last actor update left, the first of them what the character wore as the window opened. Use it when armor that came off stays visible. The plugin never writes this key; add it by hand.
+
 `[Situations] DressInterval=0.25` sets the seconds between two redresses while a situation change has several people to dress (one per poll). Values outside 0.05 to 1 are brought into that range, and a missing or unreadable value keeps 0.25. The plugin never writes this key either; add it by hand. A lower value dresses a crowd faster at the cost of more redresses per second.
 
 ## Translations

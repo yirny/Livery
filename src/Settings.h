@@ -217,6 +217,11 @@ namespace Settings
 	// INI template: docs/DEVELOPMENT.md). Read once at Load, before the overlay is installed.
 	bool AllowConsole();
 
+	// Whether the preview logs the biped slots and shapes of the character it dresses ([Debug]
+	// DumpBiped, a testing aid not in the INI template: docs/DEVELOPMENT.md). Read once at Load.
+	// Safe from any thread.
+	bool DumpBiped();
+
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at
 	// Load. Safe from any thread.
