@@ -74,6 +74,8 @@ namespace CaptureWindow::Internal
 	// Manage Stored Items, and Store Items inside it (StoragePages.cpp, docs/wardrobe-storage.md).
 	constexpr const char* kStoredItemsPopup = "Stored items";
 	constexpr const char* kStoreItemsPopup = "Store items";
+	// Inside Manage Stored Items, before a Take of items NPCs wear (DrawTakeWornPopup).
+	constexpr const char* kTakeWornPopup = "Take worn items";
 	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
 	constexpr const char* kDesignationPopup = "Designated items";
 	// The last save's stored items (DrawStoreLog): Retrieve's popup, and the one that explains the
@@ -439,6 +441,8 @@ namespace CaptureWindow::Internal
 		std::vector<bool>     storeTicks;    // Store Items': one per request.storage.storable
 		StorageBrowser::State storedView;    // Manage Stored Items' search, filter and order
 		StorageBrowser::State storableView;  // Store Items'
+
+		std::vector<std::size_t> takeAsked;  // the rows of request.storage.stored the open kTakeWornPopup would take
 		// The lists or the request's outfits and collections changed (SetOutfits): both views are
 		// refreshed before they are drawn next.
 		bool refresh = true;

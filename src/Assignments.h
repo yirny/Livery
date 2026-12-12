@@ -390,13 +390,15 @@ namespace Assignments
 	std::vector<Dressing::InstanceKey> AddedCopiesOf(RE::FormID a_actor);
 
 	// Whether the item of `a_armor` they wear is a piece Livery put on them that was theirs, not
-	// a copy it added: one a copy may replace at a save (docs/wardrobe-storage.md §4.1).
+	// a copy it added: one a copy may replace at a save (docs/wardrobe-storage.md §4.1) or at
+	// Manage Stored Items' Take of an item on loan to them (§6).
 	// Contract: game thread.
 	bool WearsOwnPiece(RE::Actor& a_actor, RE::FormID a_armor);
 
-	// That piece (WearsOwnPiece) goes to `a_store` and a copy of its armor takes its place, picked
-	// by their outfits' order (Dressing::StoreAndReplace). False, with the item still on them, for
-	// none, for the player, while the preview has their locks off, or when `a_store` did not take.
+	// That piece (WearsOwnPiece) goes to `a_store`, which moves it away (into the storage, or to
+	// the player), and a copy of its armor takes its place, picked by their outfits' order
+	// (Dressing::StoreAndReplace). False, with the item still on them, for none, for the player,
+	// while the preview has their locks off, or when `a_store` did not take.
 	// Contract: game thread, no preview on.
 	bool StoreWornPiece(RE::Actor& a_actor, RE::FormID a_armor, const std::function<bool()>& a_store);
 

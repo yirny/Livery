@@ -386,7 +386,11 @@
 	X(kWornByYou, "Worn by you.")                                                                                                                                                                                                                                                                                               \
 	X(kInYourInventory, "In your inventory.")                                                                                                                                                                                                                                                                                   \
 	X(kEnchantedByYou, "Enchanted by you.")                                                                                                                                                                                                                                                                                     \
-	X(kNotUsedInOutfit, "Not used in any outfit.")
+	X(kNotUsedInOutfit, "Not used in any outfit.")                                                                                                                                                                                                                                                                              \
+	X(kTakeWornQuestion, "Take worn items?")                                                                                                                                                                                                                                                                                    \
+	X(kTakeWornCopy, "{0}: {1} will wear a copy instead.")                                                                                                                                                                                                                                                                      \
+	X(kTakeWornNoCopy, "{0}: {1} will no longer wear it.")                                                                                                                                                                                                                                                                      \
+	X(kNotAvailableUntilNearby, "Not available until they are nearby.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

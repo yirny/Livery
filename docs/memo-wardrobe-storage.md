@@ -171,6 +171,18 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   asked as any other NPC. A save's note counts the Save page's ticks under Player's Inventory,
   not the Dress page's ticks the save puts on with them.
 
+## Stage 4B limits
+
+- An NPC whose 3D is not loaded keeps their loans in Manage Stored Items (greyed), even an item
+  only carried; a Take from afar is not built.
+- A worn item that is not Livery's piece on them (kept on loan by a save, or worn beside their
+  outfit) leaves its slot to them: no copy, as an untracked copy would not be hidden in trade or
+  taken back at release.
+- The copy put on in place of a piece is the one their dressing would pick, so it may be another
+  item of theirs of that armor rather than a new copy, which `will wear a copy instead` does not
+  tell apart.
+- The HUD line of a Take counts items taken from an NPC as taken from the Wardrobe.
+
 ## Stage 4A limits
 
 - A ticked row takes one item, as Store stores one; several items alike need a Take each (the

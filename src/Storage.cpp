@@ -9,9 +9,9 @@
 //   Own items - the items of their own a save took: recorded, given up, taken back, given back
 //   Co-save   - an item's values and the lists, written and read
 //   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / TakeBack / Settle /
-//               Release / ForgetDead / IsLent / Designated / Designations / KeepDesignations /
-//               Undesignate / AddFirstDesignations / SavedItems / KeepSaved / StoreReplaced /
-//               Designate / Save / Load / Revert
+//               Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Designated /
+//               Designations / KeepDesignations / Undesignate / AddFirstDesignations /
+//               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
@@ -987,6 +987,43 @@ namespace Storage
 		g_loans.erase(found);
 		LogMove("ended the loan of", a_item, *player);
 		DisownGone(id, a_item);  // an item of their own on loan is theirs for good now
+		return true;
+	}
+
+	bool TakeLoan(RE::Actor& a_borrower, const Identity& a_item, bool a_worn)
+	{
+		auto*      player = RE::PlayerCharacter::GetSingleton();
+		auto*      equipManager = RE::ActorEquipManager::GetSingleton();
+		const auto id = a_borrower.GetFormID();
+		const auto lent = [&](const Loan& a_loan) { return a_loan.actor == id && StorageRules::SameItem(a_loan.item, a_item); };
+		if (!player || !equipManager || std::ranges::none_of(g_loans, lent)) {
+			return false;
+		}
+		const auto same = [&a_item](const Instance& a_instance) { return StorageRules::SameItem(IdentityOf(a_instance), a_item); };
+		const auto unworn = [&same](const Instance& a_instance) { return !IsWorn(a_instance) && same(a_instance); };
+		auto       instances = InstancesOf(a_borrower);
+		if (a_worn) {
+			const auto worn = std::ranges::find_if(instances, [&same](const Instance& a_instance) { return IsWorn(a_instance) && same(a_instance); });
+			if (worn == instances.end() || worn->extra->HasType<RE::ExtraCannotWear>()) {
+				return false;
+			}
+			const auto before = std::ranges::count_if(instances, unworn);
+			equipManager->UnequipObject(&a_borrower, worn->armor, worn->extra, 1, nullptr, false, false, false, true);
+			instances = InstancesOf(a_borrower);  // read again after the unequip
+			if (std::ranges::count_if(instances, unworn) != before + 1) {
+				return false;  // it would not come off
+			}
+		}
+		const auto found = std::ranges::find_if(instances, unworn);
+		if (found == instances.end() || !Move(a_borrower, *player, *found, RE::ITEM_REMOVE_REASON::kRemove)) {
+			if (a_worn) {
+				PutOn(a_borrower, a_item, false);
+			}
+			return false;
+		}
+		g_loans.erase(std::ranges::find_if(g_loans, lent));
+		LogMove("took from its borrower", a_item, a_borrower);
+		DisownGone(id, a_item);  // an item of their own is the player's now
 		return true;
 	}
 

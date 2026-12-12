@@ -3830,7 +3830,7 @@ namespace Assignments
 		}
 		const bool stored = Dressing::StoreAndReplace(a_actor, *piece, a_store, RulesFor(*assignment, WornDue(*assignment)));
 		if (stored) {
-			logger::info("Replaced the item of armor {:08X} stored from {:08X} with a {} copy", a_armor, id, piece->added ? "new" : "carried");
+			logger::info("Replaced the item of armor {:08X} moved from {:08X} with a {} copy", a_armor, id, piece->added ? "new" : "carried");
 		}
 		return stored;
 	}

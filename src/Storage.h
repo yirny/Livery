@@ -18,15 +18,16 @@
 // Livery never deletes, copies or creates a stored item: an item goes in by Store and comes out
 // by Take or ReturnAll, one at a time, each move checked by the counts on both sides. A dressing
 // borrows items (Lend), which stay the storage's while they are worn and go back as they come off
-// (Settle) or at a release (Release); a save of an outfit stores its items or keeps those worn
-// on loan (KeepSaved). The items of their own it took come back to them with their own clothes
-// (TakeBack), and an NPC's, and the player's worn ones, at their release. The loans (record
-// LOAN), everyone's own items (record OWND) and each outfit's designated items (record DSGN)
-// are kept in the co-save.
+// (Settle) or at a release (Release), or go to the player by Take (EndPlayerLoan, TakeLoan); a
+// save of an outfit stores its items or keeps those worn on loan (KeepSaved). The items of their
+// own it took come back to them with their own clothes (TakeBack), and an NPC's, and the
+// player's worn ones, at their release. The loans (record LOAN), everyone's own items (record
+// OWND) and each outfit's designated items (record DSGN) are kept in the co-save.
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store, Take, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's items.
+// Store, Take, TakeLoan, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's
+// items.
 namespace Storage
 {
 	using Identity = StorageRules::Identity;
@@ -127,6 +128,16 @@ namespace Storage
 	// one loan to them with these values ends, and the item stays where it is, a worn one on.
 	// False, with nothing changed, when none is on loan to them.
 	bool EndPlayerLoan(const Identity& a_item);
+
+	// Manage Stored Items' Take of an item on loan to an NPC (§6): one loan to them with these
+	// values ends and one such item they carry unworn moves to the player; with `a_worn`, one they
+	// wear instead, taken off first (refused while a lock keeps it on: Livery's piece goes through
+	// Assignments::StoreWornPiece, which takes it off and calls this without `a_worn`). One of their
+	// own is theirs no more. False, with nothing changed, when no such loan or item is found or the
+	// move did not take (a worn one goes on again).
+	// Contract: no preview on (it dresses through the inventory); the caller rebuilds their model
+	// while the game is halted.
+	bool TakeLoan(RE::Actor& a_borrower, const Identity& a_item, bool a_worn);
 
 	// An item on loan: to whom, and its values.
 	struct LoanedItem

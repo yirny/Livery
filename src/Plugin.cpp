@@ -3712,7 +3712,8 @@ namespace
 		RE::FormID        owner = 0;     // 0 for a stored item or one on loan
 		RE::FormID        borrower = 0;  // the actor it is on loan to (Manage Stored Items); 0 for none
 		Storage::Identity identity;
-		std::string       name;  // as its row shows it
+		std::string       name;          // as its row shows it
+		bool              worn = false;  // on loan and worn by them as listed
 	};
 
 	// Contract: game thread. The rows of CaptureWindow::StorageLists as the window has them, index
@@ -3830,7 +3831,9 @@ namespace
 
 	// Adds the items on loan to `shown` and `rows`, as ListStorageItems adds the stored ones: those
 	// alike lent to one actor and worn, or carried, by them alike on one row, with whose they are
-	// on the person mark (StorageItem::holder). Only the player's may be taken (Storage::EndPlayerLoan).
+	// on the person mark (StorageItem::holder). The player's may be taken (Storage::EndPlayerLoan),
+	// and an NPC's while their 3D is loaded (TakeFromBorrower), one they wear after Take asks
+	// (StorageItem::borrower).
 	// Contract: game thread.
 	void ListLoans(std::vector<CaptureWindow::StorageItem>& shown, std::vector<StorageRow>& rows, const WardrobeUses& uses)
 	{
@@ -3864,10 +3867,18 @@ namespace
 			if (toPlayer) {
 				row.holder = Strings::Get(entry.worn ? Strings::Text::kWornByYou : Strings::Text::kInYourInventory);
 			} else {
-				row.holder = Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, ActorLabel(entry.actor));
+				auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(entry.actor);
+				const auto label = ActorLabel(entry.actor);
+				row.holder = Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label);
+				row.takeable = borrower && borrower->Is3DLoaded();
+				if (!row.takeable) {
+					row.holder += "\n" + std::string{ Strings::Get(Strings::Text::kNotAvailableUntilNearby) };
+				} else if (entry.worn) {
+					row.borrower = label;
+					row.copyInstead = Assignments::WearsOwnPiece(*borrower, entry.armor->GetFormID());
+				}
 			}
-			row.takeable = toPlayer;
-			rows.push_back({ .borrower = entry.actor, .identity = entry.item, .name = row.name });
+			rows.push_back({ .borrower = entry.actor, .identity = entry.item, .name = row.name, .worn = entry.worn });
 			shown.push_back(std::move(row));
 		}
 	}
@@ -3955,9 +3966,35 @@ namespace
 		moves.failed += (moves.failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + name;
 	}
 
+	// Manage Stored Items' Take of an item on loan to an NPC (docs/wardrobe-storage.md §6): one
+	// they carry moves to the player; for a row of one they wear (as Take asked), the worn one,
+	// and a piece Livery put on them gets a copy in its place (Assignments::StoreWornPiece); any
+	// other worn item comes off and leaves its slot to them. Nothing while their 3D is not loaded.
+	// Contract: as StorageListsNow's.
+	bool TakeFromBorrower(const StorageRow& row)
+	{
+		auto* borrower = RE::TESForm::LookupByID<RE::Actor>(row.borrower);
+		auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(row.identity.item);
+		if (!borrower || !armor || !borrower->Is3DLoaded()) {
+			return false;
+		}
+		if (!row.worn || !WearsItem(*borrower, *armor, row.identity)) {
+			return Storage::TakeLoan(*borrower, row.identity, false);
+		}
+		if (Assignments::WearsOwnPiece(*borrower, armor->GetFormID())) {
+			return Assignments::StoreWornPiece(*borrower, armor->GetFormID(), [&] { return Storage::TakeLoan(*borrower, row.identity, false); });
+		}
+		const bool taken = Storage::TakeLoan(*borrower, row.identity, true);
+		// The window froze the game, which skips the actor update that would show it off.
+		if (taken && Dressing::GameHalted()) {
+			Dressing::RefreshModel(*borrower);
+		}
+		return taken;
+	}
+
 	// Manage Stored Items' Take: each ticked row's item goes to the player, one at a time; one on
-	// loan to the player stays where it is and is no longer on loan (Storage::EndPlayerLoan). One
-	// on loan to an NPC does not move (its row cannot be ticked).
+	// loan to the player stays where it is and is no longer on loan (Storage::EndPlayerLoan); one
+	// on loan to an NPC comes from them (TakeFromBorrower).
 	// Contract: as StorageListsNow's; `items` index g_storedRows.
 	StorageMoves TakeStoredRows(const std::vector<std::size_t>& items)
 	{
@@ -3968,7 +4005,14 @@ namespace
 				continue;
 			}
 			const auto& row = g_storedRows[index];
-			const bool  taken = row.borrower == 0 ? Storage::Take(row.identity) : player && row.borrower == player->GetFormID() && Storage::EndPlayerLoan(row.identity);
+			bool        taken = false;
+			if (row.borrower == 0) {
+				taken = Storage::Take(row.identity);
+			} else if (player && row.borrower == player->GetFormID()) {
+				taken = Storage::EndPlayerLoan(row.identity);
+			} else {
+				taken = TakeFromBorrower(row);
+			}
 			if (taken) {
 				++moves.moved;
 			} else {
@@ -4041,7 +4085,8 @@ namespace
 	// A request of the storage popups with the window open: `move` (none for the lists alone) runs
 	// with no preview on, as the preview dresses through the inventory and its copies are no real
 	// items; then the lists are read and the preview begins again on what the actor wears, on the
-	// actor in view, as after a dressing (DressCaptured). No model is rebuilt: nothing worn moves.
+	// actor in view, as after a dressing (DressCaptured). A Take of an item an NPC wears rebuilds
+	// their model itself (TakeFromBorrower).
 	// The window gets the lists (SetOutfits), with what did not move as its error and, after a
 	// move, the actor's pieces as they are now.
 	// Contract: game thread; `armors` and `offered` as DressCaptured's.

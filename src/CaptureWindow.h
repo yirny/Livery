@@ -233,9 +233,13 @@ namespace CaptureWindow
 		std::vector<std::uint32_t> outfits;
 		std::vector<std::uint32_t> collections;  // the collections holding its armor (ChestInfo::id)
 		// On loan (Manage Stored Items only): the hover text of its person mark, `Worn by {0}.` or
-		// `Held by {0}.`; "" for one in the storage.
+		// `Held by {0}.`, with why it cannot be taken on a line of its own; "" for one in the storage.
 		std::string holder;
-		bool        takeable = true;  // Take may move it: not one on loan to an NPC
+		bool        takeable = true;  // Take may move it: not one on loan to an NPC whose 3D is not loaded
+		// Worn by an NPC it is on loan to (`borrower`, their name): Take asks first, saying whether a
+		// copy goes on in its place (`copyInstead`, a piece Livery put on them) or they go without.
+		std::string borrower;
+		bool        copyInstead = false;
 	};
 
 	// The lists of those popups, as the game has them.

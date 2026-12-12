@@ -14,9 +14,12 @@
 //   Store Items         - inside Manage Stored Items: the items that may be stored, the player's
 //                         then the NPC's under a heading each; Store, greyed with none ticked,
 //                         closes it and asks for the move / Back
-//   Manage Stored Items - the stored items and those on loan (an NPC's greyed); Take, greyed with
-//                         none ticked, Store Items..., Back. It stays open over a request, greyed
-//                         while it waits, and shows what a request could not move.
+//   Take worn items     - inside Manage Stored Items: before a Take of items NPCs wear, who
+//                         wears each and whether a copy goes on in its place / Take, Back
+//   Manage Stored Items - the stored items and those on loan (an NPC's greyed while their 3D is
+//                         not loaded); Take, greyed with none ticked, Store Items..., Back. It
+//                         stays open over a request, greyed while it waits, and shows what a
+//                         request could not move.
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
 //   A save's storing    - the note of the items a save stores
 //   Designated items    - the popup that holds an update while a saved item differs from a piece's
@@ -710,7 +713,63 @@ namespace CaptureWindow::Internal
 			return store ? rows : std::vector<std::size_t>{};
 		}
 
+		// --- Take worn items ----------------------------------------------------
+
+		// Inside Manage Stored Items, before a Take of items NPCs wear (StorageItem::borrower):
+		// `Take worn items?` over a line for each, naming who wears it and whether a copy goes on
+		// in its place, then Take and Back (Escape). Returns the rows to take, the frame Take is
+		// pressed; empty otherwise.
+		// Contract: between Manage Stored Items' BeginModal and EndPopup, every frame.
+		std::vector<std::size_t> DrawTakeWornPopup(State& a_state)
+		{
+			SetPopupWidth();
+			if (!BeginModal(kTakeWornPopup)) {
+				return {};
+			}
+			auto&       form = a_state.storage;
+			const auto& items = a_state.request.storage.stored;
+			ImGui::TextUnformatted(Strings::Get(Text::kTakeWornQuestion));
+			for (const auto row : form.takeAsked) {
+				if (row < items.size() && !items[row].borrower.empty()) {
+					const auto& item = items[row];
+					RunLine(item.copyInstead ? Text::kTakeWornCopy : Text::kTakeWornNoCopy,
+						{ TextRun(item.piece.name.c_str()), Theme::SubtitleRun{ .text = item.borrower.c_str(), .isName = true } });
+				}
+			}
+			const char* takeLabel = Strings::Get(Text::kTake);
+			const char* backLabel = Strings::Get(Text::kBack);
+			BeginButtonRow({ takeLabel, backLabel });
+			const bool take = Theme::Button(takeLabel);
+			ImGui::SameLine();
+			const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			EndButtonRow();
+			std::vector<std::size_t> rows;
+			if (take || back) {
+				QueueMenuSound(take ? kOkSound : kCancelSound);
+				if (take) {
+					rows = std::move(form.takeAsked);
+				}
+				form.takeAsked.clear();
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+			return rows;
+		}
+
 		// --- Manage Stored Items ------------------------------------------------
+
+		// Take's rows: asked for first (kTakeWornPopup) when one is an item an NPC wears.
+		// Contract: inside Manage Stored Items' popup, so the one it opens is inside it.
+		void TakeOrAsk(State& a_state, std::vector<std::size_t> a_rows)
+		{
+			const auto& items = a_state.request.storage.stored;
+			if (std::ranges::any_of(a_rows, [&items](std::size_t a_row) { return a_row < items.size() && !items[a_row].borrower.empty(); })) {
+				a_state.storage.takeAsked = std::move(a_rows);
+				ImGui::OpenPopup(kTakeWornPopup);
+				return;
+			}
+			RequestMove(a_state, a_state.request.onTake, std::move(a_rows));
+		}
 
 		void DrawStoredItemsPopup(State& a_state)
 		{
@@ -758,10 +817,10 @@ namespace CaptureWindow::Internal
 
 			if (take) {
 				QueueMenuSound(kOkSound);
-				RequestMove(a_state, request.onTake, rows);
+				TakeOrAsk(a_state, rows);
 			} else if (doubleClicked) {
 				QueueMenuSound(kOkSound);
-				RequestMove(a_state, request.onTake, { *doubleClicked });  // that row alone, the ticks as they are
+				TakeOrAsk(a_state, { *doubleClicked });  // that row alone, the ticks as they are
 			} else if (store) {
 				QueueMenuSound(kOkSound);
 				form.storeTicks.assign(request.storage.storable.size(), false);
@@ -769,6 +828,9 @@ namespace CaptureWindow::Internal
 			}
 			if (auto toStore = DrawStoreItemsPopup(a_state); !toStore.empty()) {
 				RequestMove(a_state, request.onStore, std::move(toStore));
+			}
+			if (auto toTake = DrawTakeWornPopup(a_state); !toTake.empty()) {
+				RequestMove(a_state, request.onTake, std::move(toTake));
 			}
 			if (back) {
 				QueueMenuSound(kCancelSound);

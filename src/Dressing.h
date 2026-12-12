@@ -173,11 +173,12 @@ namespace Dressing
 	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces, const Rules& rules = {});
 
 	// Takes the worn copy `piece` names off, its lock first, and hands it to `store`, which moves
-	// it away (the Wardrobe's storage at a save, docs/wardrobe-storage.md §4.1). Once that took, a
-	// copy of its armor goes on in its place, locked, picked as Dress picks it by `rules` (one they
-	// carry, else a new plain copy, then `added`), and the piece names it; when it did not, the
-	// copy goes back on, locked. Their model is rebuilt while the game is halted. Returns whether
-	// `store` took. Nothing for a piece not worn or locked by another mod.
+	// it away (into the Wardrobe's storage at a save, docs/wardrobe-storage.md §4.1; to the player
+	// at Manage Stored Items' Take of an item on loan to them, §6). Once that took, a copy of its
+	// armor goes on in its place, locked, picked as Dress picks it by `rules` (one they carry, else
+	// a new plain copy, then `added`), and the piece names it; when it did not, the copy goes back
+	// on, locked. Their model is rebuilt while the game is halted. Returns whether `store` took.
+	// Nothing for a piece not worn or locked by another mod.
 	// Contract: an NPC Livery dresses, their locks not suspended (no preview on); `piece` was
 	// theirs (not `added`).
 	bool StoreAndReplace(RE::Actor& actor, Piece& piece, const std::function<bool()>& store, const Rules& rules = {});

@@ -215,12 +215,22 @@ stored items.
   `kStoredItemCount`); a tick per row, the count line `{0} selected`, or `{0} selected ({1}
   hidden)` while the search or the filter hides ticked rows; `Take` (greyed with none ticked),
   `Store Items...` (`Request::onStore`), `Back`. A ticked row moves one item, hidden or not; a
-  double-click moves the row's one item alone. A row on loan to an NPC is greyed (it cannot be
-  taken yet, §9). A failed move is named on the popup's error line. N in the link counts the
-  items, stored and on loan, not the rows.
+  double-click moves the row's one item alone. A row on loan to an NPC whose 3D is not loaded is
+  greyed, its person mark's hover adding `Not available until they are nearby.`. A failed move is
+  named on the popup's error line. N in the link counts the items, stored and on loan, not the
+  rows.
 - Take (`TakeStoredRows` in `Plugin.cpp`): a stored item goes to the player (`Storage::Take`); one
   on loan to the player stays where it is, a worn one on, and is no longer on loan
-  (`Storage::EndPlayerLoan`, log `Storage: ended the loan of armor ...`).
+  (`Storage::EndPlayerLoan`, log `Storage: ended the loan of armor ...`). One on loan to an NPC
+  (`TakeFromBorrower`) moves from them to the player and is no longer on loan, nor theirs if it was
+  (`Storage::TakeLoan`, log `Storage: took from its borrower armor ...`): a row of one they carry
+  unworn moves at once; a row of one they wear asks first (`kTakeWornPopup`, `Take worn items?`,
+  a line per such row: `{0}: {1} will wear a copy instead.` / `{0}: {1} will no longer wear it.`,
+  Take / Back), then the worn one moves: a piece Livery put on them through
+  `Assignments::StoreWornPiece` (taken off, moved, and a copy of its armor put on, locked, picked
+  as their dressing picks it: one they carry, else a new plain copy), any other worn item taken
+  off and moved with its slot left to them (refused while a lock keeps it on; it goes on again
+  when the move does not take). Their model is rebuilt while the game is halted.
 - Store Items (`kStoreItemsPopup`, opened inside it): what may be stored (§3), the player's items
   under their inventory heading, then the NPC's under theirs, rows and counts as above, each
   heading's rows in the table's order; `Store` (greyed with none ticked), a double-click, `Back`.
@@ -542,8 +552,8 @@ Save only keep one row per armor.
 4. The full Manage Stored Items, in three parts, each with its own approval:
    - 4A (built): the tables, the items on loan listed and counted, Take of the player's loans
      (§6).
-   - 4B: Take of an item on loan to an NPC, after a word that names who loses what, a copy put on
-     in its place.
+   - 4B (built): Take of an item on loan to an NPC, after a word that names who loses what for a
+     worn one, a copy put on in place of Livery's piece (§6).
    - 4C: the Dress page's ticks kept across a Take, a Store and a Retrieve, and its Player's
      Inventory following them.
 5. The Dress page's Recently Saved.
@@ -566,7 +576,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kColumnEnchantment`, `kColumnImprovement`, `kColumnClass`, `kColumnOutfits`, `kClassLight`,
 `kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
 `kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
-`kEnchantedByYou`, `kNotUsedInOutfit` (and `kTakeTip`, given a second line); in
+`kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
+`kNotAvailableUntilNearby` (and `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
@@ -842,8 +853,7 @@ Stage 4A, Manage Stored Items as tables (not run yet):
 93. Manage Stored Items opens wide, with Search, Filter and Columns over the header; the link's N
     counts the stored items and those on loan.
 94. An item on loan to a follower is listed with a person after its name: `Worn by {Follower}.`
-    while worn, `Held by {Follower}.` when carried unworn; its row is greyed and cannot be ticked
-    or double-clicked.
+    while worn, `Held by {Follower}.` when carried unworn.
 95. An item on loan to the player: `Worn by you.`; Take leaves it on, the log has `Storage: ended
     the loan of armor ...`, the row is gone, and at their next dressing it is not returned.
 96. A stored item of armor no outfit holds, and a player-enchanted item no outfit designates: a
