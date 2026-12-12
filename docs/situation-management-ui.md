@@ -196,18 +196,21 @@ outfit for Town any more`.
   which leaves the select mark its room; with
   random on, `(n)`, the length of `outfits`, in the small heading style, `ItemInnerSpacing.x`
   after the name; with random on and anything showing under it, a chevron, pointing
-  down while open and right while folded, grey, lit while hovered (white in Vanilla and
-  Nordic, the accent in Modern); then, 12px on, a rule in the list's rule colour; 12px on,
+  down while open and right while folded, in the palette's `Subheading` colour, lit while
+  hovered (white in Vanilla and Nordic, the accent in Modern); then, 12px on, a rule in the
+  `Subheading` colour; 12px on,
   with random on, a die (a hexagon split into three faces with one, three and two pips, a
   square 4px short of the name's line height, grey), its square ending 8px short of `Edit`;
   and `Edit` at the pane's right end, in the small heading style, lit as the chevron is. A heading
   without a chevron is never folded: random off shows its one outfit; a heading with nothing
-  under it wears nothing and its name is greyed. Every heading is open when the page opens.
+  under it wears nothing and its name and star are in the `Subheading` colour at half opacity.
+  Every heading is open when the page opens.
   The name and star of the situation worn now (the one the base is from: the lowest that
   applies and has a base, or the Default; and the one the layer is from, `EntriesWornNow`, by
   the rows as edited) are in the palette's `Positive` colour; those of a situation met now but outranked
-  by a lower one, in that colour at half opacity; a heading wearing nothing stays greyed; the
-  never-worn error colour wins (`SituationHeadingLook::nameColor`). While the page shows the
+  by a lower one, in that colour at half opacity; any other in the `Subheading` colour, a
+  heading wearing nothing at half its opacity; the never-worn error colour wins
+  (`SituationHeadingLook::nameColor`). While the page shows the
   list, the window asks `Request::onCheckSituations` what applies now, at once and every 0.5 s
   once answered (`Assignments::SituationsNow`, the poll's reading; `CaptureWindow::
   SetSituationsNow` takes the latest ask's answer); nothing is coloured before the first answer.
