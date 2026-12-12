@@ -22,6 +22,7 @@
 #include "OutfitPreview.h"
 
 #include "Assignments.h"
+#include "BipedDump.h"
 #include "Dressing.h"
 
 #include <algorithm>
@@ -417,6 +418,8 @@ namespace
 				logger::warn("Preview could not put armor {:08X} on {:08X}", form, actor.GetFormID());
 			}
 		}
+		// Before the copies go back: one of them may be the armor that clears it.
+		Dressing::ClearLeftover3D(actor);
 		std::vector<CopyKey> kept;
 		for (const auto& key : g_snapshot.added) {
 			if (Contains(chosen, key)) {
@@ -446,7 +449,9 @@ namespace
 				return;
 			}
 			listed += copy.extra->GetCount();
-			if (!spare && !IsLocked(*copy.extra)) {
+			// A copy the preview added goes back after this (Restore).
+			const auto key = KeyOf(copy);
+			if (!spare && !IsLocked(*copy.extra) && !(key && Contains(g_snapshot.added, *key))) {
 				spare = copy.extra;
 			}
 		}
@@ -465,13 +470,12 @@ namespace
 	// enchantments and names keep; when that copy is gone, as another copy of the same
 	// armor. The preview's locks go last: a piece worn at both ends stays on
 	// throughout. Livery's own locks on an assigned NPC are Assignments' to put back.
+	// The copies the preview added go back after the rest is on: one of them may be the armor
+	// that clears 3D left in a biped entry (Dressing::ClearLeftover3D).
 	void Restore(RE::Actor& actor)
 	{
 		for (const auto& key : g_snapshot.putOn) {
 			Unequip(actor, key);  // nothing for a copy already off or gone
-		}
-		for (const auto& key : g_snapshot.added) {
-			TakeBack(actor, key);
 		}
 		for (const auto& key : g_snapshot.worn) {
 			if (Find(actor, key).extra) {
@@ -479,6 +483,10 @@ namespace
 			} else {
 				PutOnSameArmor(actor, key.form);
 			}
+		}
+		Dressing::ClearLeftover3D(actor);
+		for (const auto& key : g_snapshot.added) {
+			TakeBack(actor, key);
 		}
 		UnlockAll(actor);
 		ReturnHand(actor, true, g_snapshot.hands[0]);
@@ -506,7 +514,11 @@ namespace
 	// keeps the preview on: docs/realtime-dress.md), as the halted game skips their actor update.
 	void Redress(RE::Actor& actor)
 	{
+		// The first, the state the last actor update left; the second, the same task's equips
+		// before an update shows them.
+		BipedDump::Log(actor, "before a preview change");
 		Dress(actor);
+		BipedDump::Log(actor, "right after a preview change");
 		if (g_isPlayer || Dressing::GameHalted()) {
 			RefreshModel(actor);
 		}
@@ -613,7 +625,9 @@ namespace OutfitPreview
 		g_active = false;
 		const auto actor = std::exchange(g_actor, {}).get();
 		if (actor) {
+			BipedDump::Log(*actor, "as the preview ends");
 			Restore(*actor);
+			BipedDump::Log(*actor, "right after the preview put back what they wore");
 			// Contract: an NPC's is rebuilt only for a game about to freeze; a running game's actor
 			// update shows the change, and a rebuild makes body-morph mods refit.
 			if (g_isPlayer || gameHalts) {

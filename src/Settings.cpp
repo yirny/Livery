@@ -107,6 +107,7 @@ namespace
 	constexpr auto kReleaseEveryoneKey = L"ReleaseEveryone";
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
 	constexpr auto kAllowConsoleKey = L"AllowConsole";
+	constexpr auto kDumpBipedKey = L"DumpBiped";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -402,6 +403,7 @@ namespace
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
+	std::atomic<bool>          g_dumpBiped{ false };
 	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
@@ -1940,6 +1942,11 @@ namespace Settings
 		if (g_allowConsole) {
 			logger::info("AllowConsole = true: the console opens over the window; never save there while it is open");
 		}
+		::GetPrivateProfileStringW(kDebugSection, kDumpBipedKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_dumpBiped = std::wstring_view{ value } == L"1";
+		if (g_dumpBiped) {
+			logger::info("DumpBiped = true: the preview logs the biped slots and shapes of the character it dresses");
+		}
 	}
 
 	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
@@ -2250,6 +2257,11 @@ namespace Settings
 	bool AllowConsole()
 	{
 		return g_allowConsole.load();
+	}
+
+	bool DumpBiped()
+	{
+		return g_dumpBiped.load();
 	}
 
 	float DressInterval()

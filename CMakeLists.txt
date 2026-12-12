@@ -109,6 +109,7 @@ else()
         "LocalDeveloper"
         SOURCES
         src/Assignments.cpp
+        src/BipedDump.cpp
         src/CaptureWindow.cpp
         src/ChestPages.cpp
         src/Chests.cpp
