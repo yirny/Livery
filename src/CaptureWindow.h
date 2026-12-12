@@ -481,6 +481,19 @@ namespace CaptureWindow
 		bool                     removeMissing = false;  // Clean Up, after the Missing items popup's Remove
 	};
 
+	// What Done on the Edit page hands over (Request::onEditDone; docs/wardrobe-edit.md §4).
+	struct EditDone
+	{
+		std::optional<EditSave> save;  // the edits not written yet; nullopt for none
+		// The real item the page chose for each of its ticked pieces that has one (Piece::items), as
+		// SaveRequest::items: the one Done designates or stores.
+		std::vector<TickedItem> items;
+		// The armor (FormIDs) of the pieces the outfit held as the page opened whose chosen item
+		// changed: what the outfit designates for them goes, and the item chosen is designated when
+		// it has a player enchantment.
+		std::vector<std::uint32_t> redesignate;
+	};
+
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
 	// line). With one: `lead`, the outfit's icon and name, `link`, the situation's mark and name,
 	// `tail`; the names and marks stand out of the grey.
@@ -705,17 +718,17 @@ namespace CaptureWindow
 		// SetError()); onEditSave with its edits, shortly after the last one, or Clean Up's after the
 		// Missing items popup's Remove; onEditRevert by Revert Changes after its popup, which writes
 		// the outfit back as it was as the session began; onEditDone by Done or Escape, with the
-		// edits not written yet, if any, then ends the session (§4). Each write comes first, and a
-		// refused or failed one changes nothing else; no row changes before Done, and nobody is
-		// dressed before it. onEditSave and onEditRevert must end by calling SetOutfits() (after
-		// onEditRevert with OutfitList::editReverted set) or SetError(); onEditDone by SetOutfits()
-		// with OutfitList::editDone set, or SetError() for a write refused, the session going on. A
-		// close the window did not ask for ends the session in the close's own handler
-		// (Request::onClose). Empty greys Edit....
-		std::function<void(std::uint32_t outfit)>                onEditBegin;
-		std::function<void(const EditSave& edit)>                onEditSave;
-		std::function<void(std::uint32_t outfit)>                onEditRevert;
-		std::function<void(const std::optional<EditSave>& edit)> onEditDone;
+		// edits not written yet, if any, and the items chosen, then ends the session (§4). Each write
+		// comes first, and a refused or failed one changes nothing else; no row and no designated item
+		// changes before Done, and nobody is dressed before it. onEditSave and onEditRevert must end
+		// by calling SetOutfits() (after onEditRevert with OutfitList::editReverted set) or
+		// SetError(); onEditDone by SetOutfits() with OutfitList::editDone set, or SetError() for a
+		// write refused, the session going on. A close the window did not ask for ends the session in
+		// the close's own handler (Request::onClose). Empty greys Edit....
+		std::function<void(std::uint32_t outfit)> onEditBegin;
+		std::function<void(const EditSave& edit)> onEditSave;
+		std::function<void(std::uint32_t outfit)> onEditRevert;
+		std::function<void(const EditDone& done)> onEditDone;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
 		// outfit `outfit`. The library write comes first; a refused or failed write assigns nothing.

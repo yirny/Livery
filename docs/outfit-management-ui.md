@@ -405,19 +405,23 @@ The outfit itself, for everyone who wears it (docs/wardrobe-edit.md §3, §4): a
   - `Category` (`DrawCategoryField`): `None`, the categories, `New Category...` (the New
     category popup, which moves the outfit into the new one); a choice writes at once
     (docs/outfit-categories.md §6).
-  - The pieces as the Dress page's piece list with the page's own ticks (`State::editTicked`),
-    the outfit's loaded pieces ticked as it opens: every piece someone carries, and those of the
-    outfit or of a Load that nobody carries under a heading naming where they come from. One row
-    per armor. The last ticked item cannot be unticked; an item no outfit holds
-    (`Piece::npcOnly`) shows red with the reason under the list and is not written.
+  - The items as the Dress page's item rows with the page's own ticks and item per piece
+    (`State::editTicked`, `editItem`; docs/wardrobe-edit.md §3.2): the outfit's heading first,
+    its loaded pieces as the page opened, ticked, each on the item it designates; then the
+    target's headings and what a Load listed, the same item ticked alike under each. One row per
+    armor for a group, an NPC whose 3D is not loaded or Save only. The last ticked item cannot be
+    unticked; an item no outfit holds (`Piece::npcOnly`) shows red with the reason under the list
+    and is not written.
   - The count line with `Add from Wardrobe...` (and `Add from Chest...`), which open the Load
-    page: an outfit's `Load` adds its items to the ticks, a chest's lists its items unticked.
+    page: an outfit's `Load` adds its items to the ticks and lists them under its heading, a
+    chest's lists its items unticked, Stored Items lists the stored items.
   - `Revert Changes` at the left end of the line under it (`Theme::LeftLineLink`, where the
     Dress page has Unequip All), tooltip `Undo every change made since you opened this page.`,
     greyed while there is nothing to undo. Its popup: `Revert changes?`, `#{Outfit} goes back to
     how it was when you opened this page.`, `Revert` / `Cancel` (Escape). Revert writes the
     outfit back as the session began (`Request::onEditRevert`, `Library::Restore`): its name,
-    every piece (those Clean Up took out included), icon, layer flags, category and place.
+    every piece (those Clean Up took out included), icon, layer flags, category and place; each
+    piece goes back to its item as the page opened (nothing is written for only that).
   - While the outfit holds pieces of plugins not loaded (`DrawUnloadedLine`;
     `Theme::WarningCountText`, then `Theme::InlineLink`): the warning mark and `N items are not
     loaded.` (`1 item is not loaded.`), hovered the pieces as a count line's tooltip lists them
@@ -431,9 +435,10 @@ The outfit itself, for everyone who wears it (docs/wardrobe-edit.md §3, §4): a
   (`quietSave`). A name that cannot be kept is written as the outfit's own and goes back into
   the field at Done. A change of the layer flags has the outfit's other wearers dressed anew by
   the poll after the close (`MarkPending`). No row changes and nobody is dressed before Done.
-- `Done` (`Request::onEditDone`): what waits is written, then the session ends
-  (docs/wardrobe-edit.md §4) and the window goes back to the Wardrobe page. A refused write
-  keeps the page with its reason; Done again with nothing edited since gives the edits up.
+- `Done` (`Request::onEditDone`, `EditDone`): what waits is written, then the session ends
+  with the items chosen (docs/wardrobe-edit.md §4: stored, a piece whose item changed designated
+  anew) and the window goes back to the Wardrobe page. A refused write keeps the page with its
+  reason; Done again with nothing edited since gives the edits up.
 - The preview shows the ticks; a layer over what they wear now (`EditPageShown`).
 
 ## 5. Remove
@@ -504,7 +509,7 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
 - `CaptureWindow`: `SetOutfits` (the rebuilt outfits and rows, the window's indices into
   them found again by id); a call that greys Live Preview with a reason;
   `onManageRemove` and each outfit's users for Remove's popup; the Edit page's session
-  (`onEditBegin`, `onEditSave`, `onEditRevert`, `onEditDone`, `EditSave`);
+  (`onEditBegin`, `onEditSave`, `onEditRevert`, `onEditDone`, `EditSave`, `EditDone`);
   `onManageApply` with one row (`Request::wornFor` tells the row of the outfit worn);
   `onSituationsSave` with one row for the Wardrobe page's ticks;
   Apply's popup body (`DrawApplyPopupBody`, `ApplySubject`), which the Save page's Create
@@ -537,7 +542,8 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
   clothes before Done; a taken name writes the old one and comes back at Done; the category at
   once; Revert Changes puts name, items, icon, layer flags, category and place back; Done on
   the outfit worn redresses them, on another changes nothing worn; a fight closing the window
-  keeps the edits.
+  keeps the edits. Another enchanted item of a piece ticked, then Done: the outfit designates
+  it (log `as designated by a save`), they wear it; a plain one leaves the piece with none.
 - Clean Up (Edit page): the line's count and tooltip; Remove takes the pieces out of
   `outfits.json` and the line goes, Cancel writes nothing; Edit... greyed for an outfit with
   none loaded; reached by keyboard and controller.

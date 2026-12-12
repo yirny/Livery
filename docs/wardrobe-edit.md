@@ -5,8 +5,8 @@ own settings for an outfit, the Edit page edits the outfit itself, and the Dress
 target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
 on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
 
-Built so far: steps 1, 2 and 3a (§7). Until step 3b the Edit page lists one row per armor, not
-per real item, and its Done designates nothing anew (§3.2, §4 point 3).
+Built so far: steps 1-3 (§7). Until step 4 the co-save load drops no entry for armor an outfit
+no longer holds (§5).
 
 ## 1. Roles
 
@@ -118,16 +118,21 @@ N items are not loaded.  Clean Up
 
 ### 3.2 Item list
 
-Step 3a keeps the list the page had: one row per armor, the outfit's loaded pieces ticked as it
-opens, those nobody carries under one heading naming the outfit and what a Load brought. Step 3b
-makes it the list below.
-
-- The rows are the Dress page's: one row per real item (docs/wardrobe-storage.md §8.3), with an
-  Edit-page choice of item per armor, not a tick per armor.
-- The outfit's own heading comes first, listing each piece by its designated item, else the item
-  the target would wear; one that cannot be ticked shows the stage 5D warning.
-- Duplicates are allowed: Inventory and the other headings list every item they hold, the outfit's
-  own included, and every row of the same item ticks together (`pieceItem`, as on the Dress page).
+- The rows are the Dress page's: one row per real item (docs/wardrobe-storage.md §8.3), with the
+  page's own choice of item per armor (`State::editItem`), not a tick per armor. A group, an NPC
+  whose 3D is not loaded, and Save only have no item rows: one row per armor (`ListsRealItems`).
+- The outfit's own heading (its quoted name) comes first, listing each of its loaded pieces as the
+  page opened by its designated item while a row of it can be ticked, one on loan to an NPC
+  included, else by the item the target would wear (`EditItemOf`); one whose designated item no
+  row can tick shows the stage 5D warning (`PieceRow::standIn`), its tick on the row's own item.
+- Then the target's headings (Inventory, Player's Inventory, ...) and what the page's Load listed:
+  an outfit loaded (its pieces ticked, each on the item its heading lists), a collection, or
+  Stored Items (the Load page offers it from the Edit page too). Duplicates are allowed: each
+  heading lists every item it holds, the outfit's own included, and every row of the same item
+  ticks together.
+- Ticking an item on loan to an NPC asks nothing (`kTakeLentPopup` is the Dress page's): the page
+  only chooses which item the outfit names. No heading has Reset or Wear, and there is no Recently
+  Saved. The headings fold as the Dress page's; the target's share their folds with it.
 - The order is set when the page opens and kept while it is open: a tick never moves a row. An item
   ticked during the session joins the outfit's heading the next time the page opens.
 
@@ -147,8 +152,10 @@ makes it the list below.
   Done.
 - `Revert Changes` writes the outfit back as it was when the page opened (`Request::onEditRevert`,
   `Library::Restore`): its name, every piece (those Clean Up took out included), icon, layer
-  flags, category and place in the order. Greyed while nothing changed. It asks first: `Revert
-  changes?` / `{outfit} goes back to how it was when you opened this page.`, `Revert` / `Cancel`.
+  flags, category and place in the order; each piece goes back to the item it had as the page
+  opened (with only an item chosen anew, nothing is written). Greyed while nothing changed. It
+  asks first: `Revert changes?` / `{outfit} goes back to how it was when you opened this page.`,
+  `Revert` / `Cancel`.
 - `Done` (was `Back`) ends the session (`Request::onEditDone`, with what still waits to be
   written) and returns to the Wardrobe page; Escape does the same. A refused write keeps the page
   with its reason; Done again with nothing edited since gives the edits up. `Use Selected Items`
@@ -163,14 +170,17 @@ item ticked and unticked again inside the session changes nothing.
 
 1. When the target wears the outfit, the Dress page's pending ticks go on first (as for the Save
    page's Update of the outfit they wear).
-2. Real items: the pieces added are stored as the Save page's Update stores them (`StoreAtSave`,
-   docs/wardrobe-storage.md §4.1), with its HUD line and Retrieve log line. Not for a group, an
-   NPC whose 3D is not loaded, or an NPC without Full management (as the Save page).
-3. Designated items (step 3b): a piece whose chosen item changed to another player-enchanted
-   item is designated anew, without the Update Outfit popup (the choice is explicit here), and
-   the target's own row designations of it are dropped (`Assignments::ForgetDesignations`).
-   Step 3a stores the added pieces' items as Update Existing does, which designates a piece only
-   where the outfit designates none.
+2. Real items: the pieces added and the pieces whose item changed to a real item are stored as
+   the Save page's Update stores them (`StoreAtSave`, docs/wardrobe-storage.md §4.1), each the
+   item the page chose (`EditDone::items`), with its HUD line and Retrieve log line. Not for a
+   group, an NPC whose 3D is not loaded, or an NPC without Full management (as the Save page).
+3. Designated items: a piece the outfit held as the page opened whose chosen item changed
+   (`EditDone::redesignate`) loses the item the outfit designated for it, without the Update
+   Outfit popup (the choice is explicit here), and the item chosen is designated when it has a
+   player enchantment; a plain item or the piece's own row leaves it with none. An added piece's
+   player-enchanted item is designated as Update Existing designates one. The target's own row
+   designations of every piece whose designated item changed are dropped
+   (`Assignments::ForgetDesignations`). Same rule as item 2 for who gets this.
 4. Recently Saved notes the outfit once when its armor or designations changed.
 5. `DSGN`, `EXCL` and `RDSG` entries for armor that left the outfit are dropped
    (`Storage::KeepDesignations`, `Assignments::ForgetArmor` on every actor's rows,

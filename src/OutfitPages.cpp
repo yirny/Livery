@@ -24,7 +24,8 @@
 //                  Dress page Stored Items over them too, and Add lists the selection there
 //                  under a heading of its own, ticking none, and returns (greyed while none of
 //                  its items is loaded); opened from the Edit page, Load adds them to that page's
-//                  ticks; opened by Add from Chest..., it lists the chests instead
+//                  ticks and lists them there, Stored Items too; opened by Add from Chest..., it
+//                  lists the chests instead
 //                  (ChestPages.cpp); opened from the chest editor, Add puts the selection's
 //                  items in the chest
 //   the Wardrobe page - the tab beside the Dress page (docs/wardrobe-edit.md §2): library
@@ -43,11 +44,12 @@
 //                  onManageApply (the popup's body is shared with the Save page's Create and Wear,
 //                  ApplySubject); Exit closes the window
 //   Edit page    - the outfit itself (docs/wardrobe-edit.md §3), a session from Edit... to Done
-//                  (onEditBegin, onEditDone): Name / Icon, Category (written at once), its pieces
-//                  as the Dress page's piece list with the page's own ticks, Add from Wardrobe...,
-//                  Revert Changes (Revert changes?, onEditRevert), the line of the items not loaded
-//                  ending in Clean Up (Missing items: Remove / Cancel), the layer flags and Live
-//                  Preview; each edit written shortly after the last one (onEditSave)
+//                  (onEditBegin, onEditDone): Name / Icon, Category (written at once), its items
+//                  as the Dress page's item rows with the page's own ticks and item choice, its
+//                  own heading first, Add from Wardrobe..., Revert Changes (Revert changes?,
+//                  onEditRevert), the line of the items not loaded ending in Clean Up (Missing
+//                  items: Remove / Cancel), the layer flags and Live Preview; each edit written
+//                  shortly after the last one (onEditSave); Done hands the items chosen over
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -1048,11 +1050,11 @@ namespace CaptureWindow::Internal
 	}
 
 	// The page lists Stored Items over the outfits (docs/wardrobe-storage.md §8.4): opened from an
-	// actor's Dress page, whose list it adds to.
+	// actor's Dress page or Edit page, whose list it adds to.
 	bool OffersStoredItems(const State& a_state)
 	{
 		const auto& request = a_state.request;
-		return a_state.loadTarget == LoadTarget::kInventory && !LoadsChests(a_state) && !request.groupTarget && !request.saveOnly;
+		return a_state.loadTarget != LoadTarget::kChest && !LoadsChests(a_state) && !request.groupTarget && !request.saveOnly;
 	}
 
 	// Stored Items is selected, so Add lists the stored items.
@@ -1179,26 +1181,27 @@ namespace CaptureWindow::Internal
 	}
 
 	// Lists the previewed outfit's items on the Dress page under a heading of its own and ticks
-	// none (AddInventorySource): Wear on that heading ticks them. The preview goes back to the ticks.
+	// none (AddListSource): Wear on that heading ticks them. The preview goes back to the ticks.
 	void LoadOutfit(State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.previewedOutfit);
 		a_state.loadedOutfit = a_state.previewedOutfit;
-		AddInventorySource(a_state, { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces });
+		AddListSource(a_state, InventoryPieces(a_state), { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces });
 		a_state.previewedOutfit = -1;
 		PreviewOutfitOrTicks(a_state, -1);
 	}
 
 	// Lists the chest's items on the Dress page under a heading of its own and ticks none
-	// (AddInventorySource).
+	// (AddListSource).
 	void LoadChest(State& a_state, int a_chest)
 	{
 		const auto& chest = ChestAt(a_state, a_chest);
-		AddInventorySource(a_state, { .kind = ShownSource::Kind::kChest, .id = chest.id, .name = chest.name, .pieces = chest.pieces });
+		AddListSource(a_state, InventoryPieces(a_state), { .kind = ShownSource::Kind::kChest, .id = chest.id, .name = chest.name, .pieces = chest.pieces });
 	}
 
 	// A load opened from the Edit page adds to that page's ticks or list (Edit page section).
 	std::vector<std::size_t> EditPreview(const State& a_state);
+	PieceList                EditPieces(const State& a_state);
 	void                     AddToEdit(State& a_state);
 	void                     AddChestToEdit(State& a_state);
 
@@ -1226,7 +1229,7 @@ namespace CaptureWindow::Internal
 			if (LoadsChests(a_state)) {
 				LoadChest(a_state, a_state.previewedChest);
 			} else if (LoadsStored(a_state)) {
-				AddInventorySource(a_state, { .kind = ShownSource::Kind::kStorage });
+				AddListSource(a_state, InventoryPieces(a_state), { .kind = ShownSource::Kind::kStorage });
 			} else {
 				LoadOutfit(a_state);
 			}
@@ -1234,6 +1237,8 @@ namespace CaptureWindow::Internal
 		case LoadTarget::kEdit:
 			if (LoadsChests(a_state)) {
 				AddChestToEdit(a_state);
+			} else if (LoadsStored(a_state)) {
+				AddListSource(a_state, EditPieces(a_state), { .kind = ShownSource::Kind::kStorage });
 			} else {
 				AddToEdit(a_state);
 			}
@@ -1247,10 +1252,11 @@ namespace CaptureWindow::Internal
 	// Selecting an outfit shows it on the preview; a second click on it, or Back,
 	// shows the ticks again. Nothing here changes the ticks. Opened from the Dress page, Add lists
 	// the selection there under a heading of its own, Stored Items too (OffersStoredItems), which
-	// shows the stored items in the right column; from the Edit page, Load adds to that page's
-	// ticks and both go back there; from the chest editor, Add puts the selection's items in the
-	// chest. With chests listed (Add from Chest...), selecting one shows its items in the right
-	// column, and Add lists them.
+	// shows the stored items in the right column; from the Edit page, Load ticks an outfit's items
+	// there and lists them under a heading of its own, or lists the stored items there, and Load and
+	// Back go back there; from the chest editor, Add puts the selection's items in the chest.
+	// With chests listed (Add from Chest...), selecting one shows its items in the right column,
+	// and Add lists them.
 	void DrawLoadPage(State& a_state)
 	{
 		const bool      chests = LoadsChests(a_state);
@@ -2675,21 +2681,12 @@ namespace CaptureWindow::Internal
 	// row changes until Done or Escape ends the session (onEditDone, §4). The Wardrobe page's
 	// selected outfit (ManageForm::outfit) is the one edited while the page is open.
 
+	// The page's list (docs/wardrobe-edit.md §3.2): its ticks and item rows (State::editTicked,
+	// editItem), the edited outfit's heading first, then the actor's and what its Load listed
+	// (State::editSources).
 	PieceList EditPieces(const State& a_state)
 	{
-		return { a_state.editTicked.get(), &a_state.editShown, &a_state.editShownHeading,
-			a_state.editShownFromChest ? Theme::HeadingIcon::kChest : Theme::HeadingIcon::kBareForm };
-	}
-
-	// "\"A\", \"B\"": over the pieces nobody carries, the outfits they come
-	// from (State::editOutfitNames).
-	std::string EditShownHeading(const std::vector<std::string>& a_names)
-	{
-		std::string names;
-		for (const auto& name : a_names) {
-			names += (names.empty() ? "" : Strings::Get(Text::kListSeparator)) + Strings::Format(Text::kQuotedName, name);
-		}
-		return names;
+		return { .ticked = a_state.editTicked.get(), .edit = true };
 	}
 
 	// Ticks `a_ticked` of the Edit page as the preview shows them: as they are, or for a layer
@@ -2744,9 +2741,10 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Load page's selected outfit added to the page's ticks (EditLoadTicks), which the
-	// preview already shows (EditPreview), and written shortly after as any edit is; its pieces
-	// stay listed, and the heading over those nobody carries names it when it brings one. The
-	// Dress page's ticks stay as they were.
+	// preview already shows (EditPreview), each of its pieces on the item its heading lists
+	// (EditItemOf), and written shortly after as any edit is; its items stay listed under a heading
+	// of its own (AddListSource), but the edited outfit's, which has its own. The Dress page's ticks
+	// stay as they were.
 	// Contract: an outfit is selected on the Load page.
 	void AddToEdit(State& a_state)
 	{
@@ -2755,40 +2753,22 @@ namespace CaptureWindow::Internal
 		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
 			a_state.editTicked[i] = std::ranges::binary_search(ticked, i);
 		}
+		for (const auto piece : outfit.pieces) {
+			a_state.editItem[piece] = EditItemOf(a_state, outfit.id, piece);
+		}
 		ScheduleAutosave(a_state);
-		const bool bringsUncarried = std::ranges::any_of(outfit.pieces, [&a_state](std::size_t a_piece) {
-			return a_state.request.pieces[a_piece].group == CaptureWindow::PieceGroup::kNotCarried && !std::ranges::binary_search(a_state.editShown, a_piece);
-		});
-
-		std::vector<std::size_t> shown;
-		std::ranges::set_union(a_state.editShown, outfit.pieces, std::back_inserter(shown));
-		a_state.editShown = std::move(shown);
-		auto& names = a_state.editOutfitNames;
-		if (bringsUncarried && std::ranges::find(names, outfit.name) == names.end()) {
-			names.push_back(outfit.name);
-			a_state.editShownHeading = EditShownHeading(names);
-			a_state.editShownFromChest = false;
+		if (outfit.id != a_state.edit.start.id) {
+			AddListSource(a_state, EditPieces(a_state), { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces });
 		}
 	}
 
-	// The Load page's selected chest's items listed on the page, none of them ticked; the
-	// heading over those nobody carries names the chest when it brings one.
+	// The Load page's selected chest's items listed on the page under a heading of its own, none
+	// of them ticked.
 	// Contract: a chest is selected on the Load page.
 	void AddChestToEdit(State& a_state)
 	{
-		const auto&              chest = ChestAt(a_state, a_state.previewedChest);
-		const bool               bringsUncarried = std::ranges::any_of(chest.pieces, [&a_state](std::size_t a_piece) {
-			return a_state.request.pieces[a_piece].group == CaptureWindow::PieceGroup::kNotCarried && !std::ranges::binary_search(a_state.editShown, a_piece);
-		});
-		std::vector<std::size_t> shown;
-		std::ranges::set_union(a_state.editShown, chest.pieces, std::back_inserter(shown));
-		a_state.editShown = std::move(shown);
-		auto& names = a_state.editOutfitNames;
-		if (bringsUncarried && std::ranges::find(names, chest.name) == names.end()) {
-			names.push_back(chest.name);
-			a_state.editShownHeading = EditShownHeading(names);
-			a_state.editShownFromChest = true;
-		}
+		const auto& chest = ChestAt(a_state, a_state.previewedChest);
+		AddListSource(a_state, EditPieces(a_state), { .kind = ShownSource::Kind::kChest, .id = chest.id, .name = chest.name, .pieces = chest.pieces });
 	}
 
 	void SetEditName(State& a_state, const std::string& a_name)
@@ -2843,7 +2823,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The page's fields and ticks as the edited outfit is written now: its name, icon, layer
-	// flags and loaded pieces.
+	// flags and loaded pieces, each on the item it had as the page opened (State::editItemStart).
 	void FillEditForm(State& a_state)
 	{
 		auto&       edit = a_state.edit;
@@ -2855,20 +2835,24 @@ namespace CaptureWindow::Internal
 		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
 			a_state.editTicked[i] = std::ranges::binary_search(outfit.pieces, i);
 		}
+		a_state.editItem = a_state.editItemStart;
 	}
 
-	void RefillEditForm(State& a_state)
+	// Whether a ticked piece is on another item than it had as the page opened
+	// (State::editItemStart): Done designates it anew (docs/wardrobe-edit.md §4 point 3).
+	bool EditItemsChanged(const State& a_state)
 	{
-		FillEditForm(a_state);
-		const auto&              pieces = OutfitAt(a_state, a_state.manage.outfit).pieces;
-		std::vector<std::size_t> shown;
-		std::ranges::set_union(a_state.editShown, pieces, std::back_inserter(shown));
-		a_state.editShown = std::move(shown);
+		for (std::size_t i = 0; i < a_state.request.pieces.size(); ++i) {
+			if (a_state.editTicked[i] && a_state.editItem[i] != a_state.editItemStart[i]) {
+				return true;
+			}
+		}
+		return false;
 	}
 
-	// Whether Revert Changes has anything to undo: edits waiting to be written, or the outfit as
-	// written not as the session began, its category and place in the order included.
-	bool HasEditChanges(const State& a_state)
+	// Whether the outfit has edits Revert Changes writes back: edits waiting to be written, or the
+	// outfit as written not as the session began, its category and place in the order included.
+	bool HasOutfitChanges(const State& a_state)
 	{
 		if (a_state.manage.outfit < 0) {
 			return false;
@@ -2880,21 +2864,31 @@ namespace CaptureWindow::Internal
 		       now.order != start.order;
 	}
 
+	// Whether Revert Changes has anything to undo: the outfit's edits (HasOutfitChanges), or an
+	// item chosen anew (EditItemsChanged).
+	bool HasEditChanges(const State& a_state)
+	{
+		return a_state.manage.outfit >= 0 && (HasOutfitChanges(a_state) || EditItemsChanged(a_state));
+	}
+
 	// Edit... on the Wardrobe page: the session begins on its selected outfit as written
-	// (Request::onEditBegin), the page's ticks its loaded pieces, which the preview shows; they
-	// stay listed while the page is open, those nobody carries under the outfit's heading. The
-	// Dress page's ticks stay as they were.
+	// (Request::onEditBegin), the page's ticks its loaded pieces, which the preview shows, each on
+	// the item its heading lists (EditItemOf); they stay listed under that heading while the page is
+	// open (State::editSources). The Dress page's ticks stay as they were.
 	void OpenEditPage(State& a_state)
 	{
 		auto&       edit = a_state.edit;
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
+		const auto& pieces = a_state.request.pieces;
 		edit.open = true;
 		edit.start = outfit;
+		for (std::size_t i = 0; i < pieces.size(); ++i) {
+			a_state.editItemStart[i] = HasPiece(outfit, i) ? EditItemOf(a_state, outfit.id, i) : DefaultItemOf(pieces[i]);
+		}
 		FillEditForm(a_state);
-		a_state.editShown = outfit.pieces;
-		a_state.editOutfitNames = { outfit.name };
-		a_state.editShownHeading = EditShownHeading(a_state.editOutfitNames);
-		a_state.editShownFromChest = false;
+		a_state.editSources.clear();
+		AddListSource(a_state, EditPieces(a_state), { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .name = outfit.name, .pieces = outfit.pieces });
+		a_state.scrollToSource.reset();  // the list opens at its top
 		if (auto onBegin = a_state.request.onEditBegin) {
 			SKSE::GetTaskInterface()->AddTask([onBegin, id = outfit.id] { onBegin(id); });
 		}
@@ -2946,9 +2940,15 @@ namespace CaptureWindow::Internal
 	}
 
 	// Revert Changes past its popup: the outfit goes back to how it was as the session began
-	// (onEditRevert); the edits waiting go with it.
+	// (onEditRevert); the edits waiting go with it, and each piece goes back to the item it had as
+	// the page opened (FillEditForm). With only an item chosen anew, nothing is written: the items
+	// go back here.
 	void RequestEditRevert(State& a_state)
 	{
+		if (!HasOutfitChanges(a_state)) {
+			a_state.editItem = a_state.editItemStart;
+			return;
+		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.autosaveAt = 0.0;
@@ -2956,19 +2956,49 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onRevert, outfit = a_state.edit.start.id] { onRevert(outfit); });
 	}
 
+	// The real items the page chose for the pieces it writes (State::editItem), as
+	// SaveRequest::items hands them over.
+	std::vector<CaptureWindow::TickedItem> EditTickedItems(const State& a_state)
+	{
+		std::vector<CaptureWindow::TickedItem> items;
+		const auto&                            pieces = a_state.request.pieces;
+		for (const auto piece : EditPiecesToWrite(a_state)) {
+			const int item = a_state.editItem[piece];
+			if (item >= 0 && static_cast<std::size_t>(item) < pieces[piece].items.size()) {
+				const auto& chosen = pieces[piece].items[static_cast<std::size_t>(item)];
+				items.push_back({ .piece = piece, .item = chosen.item, .place = chosen.place, .lentTo = chosen.lentTo });
+			}
+		}
+		return items;
+	}
+
+	// The armor (FormIDs) of the pieces the outfit held as the page opened, still ticked, whose
+	// item changed (EditItemsChanged): Done designates them anew (docs/wardrobe-edit.md §4 point 3).
+	std::vector<std::uint32_t> EditRedesignated(const State& a_state)
+	{
+		std::vector<std::uint32_t> armor;
+		for (const auto piece : a_state.edit.start.pieces) {
+			if (a_state.editTicked[piece] && a_state.editItem[piece] != a_state.editItemStart[piece]) {
+				armor.push_back(a_state.request.pieces[piece].armor);
+			}
+		}
+		return armor;
+	}
+
 	// Done or Escape: the edits not written yet go with the session's end (onEditDone), a name
-	// that cannot be kept giving way to the outfit's own first. After a refused write with nothing
-	// edited since they are given up, so a write that keeps failing cannot hold the page open.
+	// that cannot be kept giving way to the outfit's own first, with the items chosen. After a
+	// refused write with nothing edited since they are given up, so a write that keeps failing
+	// cannot hold the page open.
 	void RequestEditDone(State& a_state)
 	{
 		SetEditName(a_state, EditNameToWrite(a_state));
-		const bool gaveUp = !a_state.error.empty() && a_state.autosaveAt <= 0.0;
-		auto       save = gaveUp ? std::nullopt : EditSaveOf(a_state);
+		const bool              gaveUp = !a_state.error.empty() && a_state.autosaveAt <= 0.0;
+		CaptureWindow::EditDone done{ .save = gaveUp ? std::nullopt : EditSaveOf(a_state), .items = EditTickedItems(a_state), .redesignate = EditRedesignated(a_state) };
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.autosaveAt = 0.0;
 		auto onDone = a_state.request.onEditDone;
-		SKSE::GetTaskInterface()->AddTask([onDone, save = std::move(save)] { onDone(save); });
+		SKSE::GetTaskInterface()->AddTask([onDone, done = std::move(done)] { onDone(done); });
 	}
 
 	// Revert Changes at the left end of the line under the count line's, where the Dress page has

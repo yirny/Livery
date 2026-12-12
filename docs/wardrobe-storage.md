@@ -98,7 +98,8 @@ after every one.
 ### 4.1 A save
 
 The Save page's Create, Create and Wear and Update, and the Dress page's Update store the items of the outfit they save, and the Edit page's Done
-those of the pieces the session added (docs/wardrobe-edit.md §4), for the player or an NPC whose 3D
+those of the pieces the session added and of those whose item it changed, the items the page chose
+(`EditDone`, docs/wardrobe-edit.md §4), for the player or an NPC whose 3D
 is loaded, on whom the hotkey gives Full management and whom no group dresses (`StoresAtSave` in
 `Plugin.cpp`, judged before the save's dressing); never for a group target or a Save only window.
 With `Player equipment` at Inventory only (§6.1) the player's items stay out of it.
@@ -541,22 +542,29 @@ Save only keep one row per armor.
   picks by the row's before the outfit's (§8). They go with the outfit off the row
   (`OutfitRows::Take`, a `Place` that replaces it, `Assignments::ForgetOutfit`), with it on a
   Situations page drag, and are hidden with a gone outfit (`WithoutGone`, `KeepGone`). The
-  Wardrobe page's Wear Now and the Situations page's save keep them. A save that changes a piece's
-  designated item (§4.1) drops the saving target's row designations of that piece on every row
-  (`Assignments::ForgetDesignations`); other actors keep theirs. No window shows them yet.
+  Wardrobe page's Wear Now and the Situations page's save keep them. A save or the Edit page's
+  Done that changes a piece's designated item (§4.1, docs/wardrobe-edit.md §4) drops the target's
+  row designations of that piece on every row (`Assignments::ForgetDesignations`); other actors
+  keep theirs. No window shows them yet.
+- The Edit page lists the same item rows with its own ticks and its own item per piece
+  (`State::editItem`; docs/wardrobe-edit.md §3.2): its outfit's heading first, each piece on the
+  item it designates; a tick never asks before taking an item from an NPC, as it only chooses the
+  item the outfit names, which its Done designates (§4.1).
 
 ### 8.4 The Dress page's loaded lists
 
 The Load page opened by the Dress page's `Add from Wardrobe...` or `Add from Collection...`
 lists the selection on the Dress page and ticks nothing; its button is `Add` (`Load` stays on
-the Edit page's Load page).
+the Edit page's Load page, which ticks an outfit's pieces on that page and lists the outfit, a
+collection or Stored Items under its own headings, `State::editSources`; docs/wardrobe-edit.md
+§3.2).
 
-- Headings (`State::inventorySources`, `ShownSource`, `DressSections`): after the actor's own
+- Headings (`State::inventorySources`, `ShownSource`, `ListSections`): after the actor's own
   groups, one per outfit, collection and Stored Items added, in the order added, each kept until
   the window leaves the target (Open, a switch); a dressing, an Apply and a save keep them. Adding
   one already listed keeps its place, its heading and rows as they are now; the list scrolls to
   the heading added (`State::scrollToSource`). An outfit or a collection removed from its file
-  takes its heading with it (`FollowInventorySources`); one renamed or edited follows. No heading
+  takes its heading with it (`FollowSources`); one renamed or edited follows. No heading
   is taken off by hand. A heading with no row is not drawn. A Store of an item ticked here lists
   Stored Items last, with no scroll, if it was not, so the tick that followed the item stays
   listed (§6, `ListStoredTicks`).
@@ -611,7 +619,8 @@ the Edit page's Load page).
   mark; Modern: a dot in the accent's colour), the heading's text starting past that column in
   every skin. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
   game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
-  with its source, and a Load of it lists it open. The Edit page's headings do not fold.
+  with its source, and a Load of it lists it open. The Edit page's headings fold alike, the
+  actor's groups' sharing their folds with the Dress page's.
 
 ### 8.5 Recently Saved
 

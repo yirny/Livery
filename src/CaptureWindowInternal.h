@@ -495,7 +495,8 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        picks;
 	};
 
-	// What the Dress page's Load listed under a heading of its own (docs/wardrobe-storage.md §8.4):
+	// What the Dress page's or the Edit page's Load listed under a heading of its own
+	// (docs/wardrobe-storage.md §8.4; the Edit page's edited outfit too, docs/wardrobe-edit.md §3.2):
 	// a library outfit or a chest, found again by id at SetOutfits, so the list follows a rename,
 	// an edit or a removal made with the window open; or the Wardrobe's stored items.
 	struct ShownSource
@@ -509,7 +510,7 @@ namespace CaptureWindow::Internal
 		Kind                     kind = Kind::kOutfit;
 		std::uint32_t            id = 0;  // the outfit's or the chest's; 0 for the stored items
 		std::string              name;
-		std::string              heading;         // over its rows: "\"#{Name}\"", or Stored Items (AddInventorySource)
+		std::string              heading;         // over its rows: "\"#{Name}\"", or Stored Items (AddListSource)
 		std::vector<std::size_t> pieces;          // an outfit's or a chest's: indices into request.pieces, ascending
 		bool                     folded = false;  // its heading is closed (Theme::FoldListHeading); a Load of it lists it open
 	};
@@ -630,13 +631,18 @@ namespace CaptureWindow::Internal
 		std::string                               manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
 		EditForm                                  edit;                        // the Edit page's session
 		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces: the edited outfit's loaded pieces
-		std::vector<std::size_t>                  editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
-		std::vector<std::string>                  editOutfitNames;             // the outfits those come from: the edited one, then those loaded that brought one
-		bool                                      editShownFromChest = false;  // a chest brought one last, so that heading has the chest icon
-		std::unique_ptr<bool[]>                   saveTicked;                  // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
-		std::vector<std::size_t>                  saveShown;                   // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
-		std::string                               editShownHeading;            // over those nobody carries: "\"#{Outfit}\", \"#{Loaded}\""
-		OutfitBrowser::State                      situationBrowser;            // the Situations page's outfit list
+		// One per request.pieces: the Edit page's item row ticked for it (docs/wardrobe-edit.md
+		// §3.2), as State::pieceItem; read while it is ticked. `editItemStart`: each as the page
+		// opened, the edited outfit's pieces on the item it designates (EditItemOf), the others on
+		// DefaultItemOf's; Done designates anew the pieces whose item changed.
+		std::vector<int> editItem;
+		std::vector<int> editItemStart;
+		// The Edit page's headings of their own: the edited outfit with its loaded pieces as the page
+		// opened first, then what its Load listed, in load order (ListSections).
+		std::vector<ShownSource>                  editSources;
+		std::unique_ptr<bool[]>                   saveTicked;        // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
+		std::vector<std::size_t>                  saveShown;         // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
+		OutfitBrowser::State                      situationBrowser;  // the Situations page's outfit list
 		SituationForm                             situationForm;
 		std::string                               situationsTitle;  // "Situational Outfits for #{Name}"
 		std::string                               dressTitle;       // "Dress for #{Name}"
@@ -647,7 +653,7 @@ namespace CaptureWindow::Internal
 		std::optional<LentAsk>      lentAsk;                   // the click kTakeLentPopup asks about
 		bool                        openLentAsk = false;       // open kTakeLentPopup on the next frame, in the Dress page's ID scope
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
-		std::optional<std::size_t>  scrollToSource;            // the Dress page's loaded source (inventorySources) whose heading its list scrolls to as it is drawn next (AddInventorySource)
+		std::optional<std::size_t>  scrollToSource;            // the loaded source (inventorySources, or editSources) whose heading the list the Load returns to scrolls to as it is drawn next (AddListSource)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page, the chest editor, the category editor or the Wardrobe page's ticks save; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
@@ -711,22 +717,40 @@ namespace CaptureWindow::Internal
 		bool                               recentChosen = false;  // the user opened or closed Recently Saved since Open
 	};
 
-	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with what it loaded
-	// under headings of their own (State::inventorySources), or the Edit page's own ticks with the
-	// edited pieces it opened with. Pieces someone carries are always listed.
+	// The piece list a page shows (DrawPieceRows): the Dress page's, or the Edit page's (`edit`;
+	// docs/wardrobe-edit.md §3.2), each with its own ticks, item rows ticked (ItemChoices) and
+	// headings of what its Load listed (ListSources). A row per real item (Piece::items;
+	// docs/wardrobe-storage.md §8.3), a piece's own row where none stands for it. Pieces someone
+	// carries are always listed.
 	struct PieceList
 	{
-		bool*                           ticked;                                     // one per request.pieces (bool* for Theme::TickRow)
-		const std::vector<std::size_t>* shown;                                      // the Edit page's other pieces listed: indices into request.pieces, ascending; null for none
-		const std::string*              heading;                                    // over those that nobody carries
-		Theme::HeadingIcon              shownIcon = Theme::HeadingIcon::kBareForm;  // that heading's: the chest's when a chest brought them last
-		// A row per real item (Piece::items, State::pieceItem; docs/wardrobe-storage.md §8.3) and
-		// what was loaded under headings of its own (§8.4): the Dress page's list.
-		bool items = false;
+		bool* ticked;  // one per request.pieces (bool* for Theme::TickRow)
+		// The Edit page's: its edited outfit's heading first, and no Reset, Wear, Recently Saved or
+		// word before a tick takes an item from an NPC (the page only chooses the outfit's items).
+		bool edit = false;
 		// Lines the page draws under the list beyond the count line, the links' line and Live
 		// Preview's, in frame heights: the list leaves room for them (the Edit page's layer flags).
 		float extraLinesUnder = 0.0f;
 	};
+
+	// The item row ticked for each piece of `a_list`, one per request.pieces (State::pieceItem,
+	// editItem), and the sources its Load listed (State::inventorySources, editSources).
+	inline const std::vector<int>& ItemChoices(const State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editItem : a_state.pieceItem;
+	}
+	inline std::vector<int>& ItemChoices(State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editItem : a_state.pieceItem;
+	}
+	inline const std::vector<ShownSource>& ListSources(const State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editSources : a_state.inventorySources;
+	}
+	inline std::vector<ShownSource>& ListSources(State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editSources : a_state.inventorySources;
+	}
 
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
 
@@ -741,10 +765,15 @@ namespace CaptureWindow::Internal
 	};
 
 	PieceList InventoryPieces(const State& a_state);
-	// The Dress page's Load (OutfitPages.cpp, LoadChest): `a_source` listed under a heading of its
-	// own after the others, or in its own place when it is listed already, the list scrolling to
-	// that heading as it is drawn next (State::scrollToSource). Its heading is set here.
-	void AddInventorySource(State& a_state, ShownSource a_source);
+	// A Load (OutfitPages.cpp, LoadChest), or the Edit page as it opens: `a_source` listed in
+	// `a_list` under a heading of its own after the others, or in its own place when it is listed
+	// already, the list scrolling to that heading as it is drawn next (State::scrollToSource). Its
+	// heading is set here.
+	void AddListSource(State& a_state, const PieceList& a_list, ShownSource a_source);
+	// The item row the Edit page lists piece `a_piece` on under library outfit `a_outfit`'s heading
+	// (docs/wardrobe-edit.md §3.2; 0 for a chest's or none): the item it designates while that can
+	// be ticked, on loan to an NPC too, else DefaultItemOf's.
+	int EditItemOf(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece);
 	// The Dress page's rows of the items in the Wardrobe's storage and on loan from it
 	// (PieceItem::place), in its order (State::rowOrder): what Stored Items lists.
 	std::vector<PieceRow>    StoredRows(const State& a_state);
@@ -960,18 +989,15 @@ namespace CaptureWindow::Internal
 	void DrawManagePage(State& a_state);
 	void DrawEditPage(State& a_state);
 
-	// "\"A\", \"B\"": the outfits and chests the pieces nobody carries come from, for the heading
-	// over them.
-	std::string EditShownHeading(const std::vector<std::string>& a_names);
-
 	// The Edit page's ticks as the preview shows them: as they are, or a layer over what the actor
 	// wears now.
 	std::vector<std::size_t> EditPageShown(const State& a_state);
 
-	// After Revert Changes (OutfitList::editReverted): the Edit page's fields and ticks start again
-	// from its outfit as written, its pieces listed with those the page listed already.
+	// As the Edit page opens, and after Revert Changes (OutfitList::editReverted): its fields and
+	// ticks start again from its outfit as written, each piece on the item it had as the page
+	// opened; what the page listed stays listed.
 	// Contract: the edited outfit is in the library (ManageForm::outfit set).
-	void RefillEditForm(State& a_state);
+	void FillEditForm(State& a_state);
 
 	// --- Chest pages (ChestPages.cpp, docs/chest-ui.md) -----------------------
 

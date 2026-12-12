@@ -2297,16 +2297,41 @@ namespace
 		return failed.empty() ? std::string{} : Strings::Format(Strings::Text::kCouldNotStore, failed);
 	}
 
+	// What library outfit `outfit` designates for each of `armor` now (Storage::Designated).
+	std::vector<std::optional<StorageRules::Identity>> DesignatedItems(std::uint32_t outfit, std::span<const RE::FormID> armor)
+	{
+		std::vector<std::optional<StorageRules::Identity>> items;
+		for (const auto id : armor) {
+			items.push_back(Storage::Designated(outfit, id));
+		}
+		return items;
+	}
+
+	// The armor of `armor` whose designated item differs in `before` and `after` (DesignatedItems
+	// of it).
+	std::vector<RE::FormID> DesignationsChanged(std::span<const RE::FormID> armor, const std::vector<std::optional<StorageRules::Identity>>& before,
+		const std::vector<std::optional<StorageRules::Identity>>& after)
+	{
+		std::vector<RE::FormID> changed;
+		for (std::size_t i = 0; i < armor.size(); ++i) {
+			if (after[i].has_value() != before[i].has_value() || (after[i] && !StorageRules::Designates(*after[i], *before[i]))) {
+				changed.push_back(armor[i]);
+			}
+		}
+		return changed;
+	}
+
 	// A save's storing around the dressing it makes (`dress`; empty for none), with StoresAtSave as
-	// it is before that dressing: the designations the user gave up on the window's popup
-	// (`redesignate`, the armor; SaveRequest::redesignate) go first (Storage::Undesignate), then
-	// the player-enchanted items of `saved` (library outfit `outfit`'s pieces as saved) are
-	// designated for it where it has none (Storage::Designate), so the dressing wears them, and
-	// the actor's row designations of the pieces whose designated item that changed go
-	// (Assignments::ForgetDesignations; docs/wardrobe-storage.md §8.3); after it, each item goes
-	// into the storage or stays on loan (KeepSavedItems), but those KeptFromStorage keeps out
-	// (`given`: the armor the dressing hands from the player to the NPC). `items`: the real items
-	// the Dress page ticked (SaveRequest::items), which stand for their armor, a stored one too.
+	// it is before that dressing: the designations the user gave up on the window's popup or
+	// changed on the Edit page (`redesignate`, the armor; SaveRequest::redesignate,
+	// EditDone::redesignate) go first (Storage::Undesignate), then the player-enchanted items of
+	// `saved` (library outfit `outfit`'s pieces as saved) are designated for it where it has none
+	// (Storage::Designate), so the dressing wears them, and the actor's row designations of the
+	// pieces whose designated item that changed go (Assignments::ForgetDesignations;
+	// docs/wardrobe-storage.md §8.3); after it, each item goes into the storage or stays on loan
+	// (KeepSavedItems), but those KeptFromStorage keeps out (`given`: the armor the dressing hands
+	// from the player to the NPC). `items`: the real items the Dress page or the Edit page ticked
+	// (SaveRequest::items, EditDone::items), which stand for their armor, a stored one too.
 	// Returns the window's error for those that did not.
 	// Contract: game thread, no preview on (Storage's contract); `outfit` was written.
 	std::string StoreAtSave(RE::Actor& actor, std::uint32_t outfit, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered,
@@ -2322,10 +2347,17 @@ namespace
 		}
 		const bool stores = outfit != 0 && StoresAtSave(actor);
 		if (stores) {
-			std::vector<std::optional<StorageRules::Identity>> before;
+			// The armor whose designated item may change: the saved pieces' and that given up.
+			std::vector<RE::FormID> checked;
 			for (const auto* armor : saved) {
-				before.push_back(Storage::Designated(outfit, armor->GetFormID()));
+				checked.push_back(armor->GetFormID());
 			}
+			for (const auto armor : redesignate) {
+				if (std::ranges::find(checked, armor) == checked.end()) {
+					checked.push_back(armor);
+				}
+			}
+			const auto before = DesignatedItems(outfit, checked);
 			if (!redesignate.empty()) {
 				Storage::Undesignate(outfit, redesignate);
 			}
@@ -2338,14 +2370,7 @@ namespace
 				}
 			}
 			Storage::Designate(designations);
-			std::vector<RE::FormID> changed;
-			for (std::size_t i = 0; i < saved.size(); ++i) {
-				const auto now = Storage::Designated(outfit, saved[i]->GetFormID());
-				if (now.has_value() != before[i].has_value() || (now && !StorageRules::Designates(*now, *before[i]))) {
-					changed.push_back(saved[i]->GetFormID());
-				}
-			}
-			Assignments::ForgetDesignations(actor.GetFormID(), outfit, changed);
+			Assignments::ForgetDesignations(actor.GetFormID(), outfit, DesignationsChanged(checked, before, DesignatedItems(outfit, checked)));
 		}
 		if (dress) {
 			dress();
@@ -3379,17 +3404,20 @@ namespace
 	// Ends the Edit page's session on Done (docs/wardrobe-edit.md §4), from the outfit as it began
 	// and as it is now, an item ticked and unticked again inside it changing nothing: the outfit's
 	// designated items, the actors' and the groups' rows forget the armor it no longer holds
-	// (Storage::KeepDesignations, Assignments::ForgetArmor, GroupStore::ForgetPieces); Recently
-	// Saved notes it once when its armor changed; the window's actor wearing it is dressed in it as
-	// it is now, the Dress page's ticks not gone on yet first, the armor it gained stored as the Save
-	// page's Update Existing stores it (StoreAtSave), Live Preview on or off (DressCaptured); not
-	// wearing it, they are dressed in nothing, the armor gained still stored, and they are dressed
-	// anew by the poll after the close when its layer flags changed and they have it on a row. For a
-	// group, or an NPC whose 3D is not loaded, nothing is stored or dressed: their rows follow at
-	// their next dressing (MarkPending).
+	// (Storage::KeepDesignations, Assignments::ForgetArmor, GroupStore::ForgetPieces); the window's
+	// actor wearing it is dressed in it as it is now, the Dress page's ticks not gone on yet first,
+	// the armor it gained and the pieces whose item the page changed (`redesignate`, EditDone) stored
+	// as the Save page's Update Existing stores them, those pieces designated anew without its popup
+	// (StoreAtSave, the page's `items`), Live Preview on or off (DressCaptured); not wearing it, they
+	// are dressed in nothing, those items still stored and designated, and they are dressed anew by
+	// the poll after the close when its layer flags changed and they have it on a row. For a group,
+	// or an NPC whose 3D is not loaded, nothing is stored, designated or dressed: their rows follow
+	// at their next dressing (MarkPending). Recently Saved notes the outfit once when its armor or
+	// what it designates changed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; the
 	// edits are written.
-	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded)
+	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded,
+		std::span<const std::uint32_t> redesignate, const std::vector<StorageRules::Identity>& items)
 	{
 		EditEnd    end;
 		const auto session = std::exchange(g_editSession, std::nullopt);
@@ -3421,9 +3449,17 @@ namespace
 		if (const auto error = GroupStore::ForgetPieces(id, gone)) {
 			logger::warn("group-rows.json still leaves off items outfit {} no longer holds: {}", id, *error);
 		}
-		if (!added.empty() || !removed.empty()) {
-			NoteRecentOutfit(id);
+		// The pieces StoreAtSave stores and designates: the armor gained, and the pieces it still
+		// holds whose item the page changed to a real item.
+		auto saved = added;
+		for (auto* armor : after) {
+			const auto formID = armor->GetFormID();
+			if (std::ranges::find(redesignate, formID) != redesignate.end() && std::ranges::find(items, formID, &StorageRules::Identity::item) != items.end() &&
+				std::ranges::find(saved, armor) == saved.end()) {
+				saved.push_back(armor);
+			}
 		}
+		const auto designatedBefore = DesignatedItems(id, redesignate);
 
 		const auto target = handle.get();
 		const bool wears = target && WearsOutfit(Assignments::ChoicesOf(actorID), id);
@@ -3447,15 +3483,18 @@ namespace
 				}
 			};
 			end.redressed = DressCaptured(
-				*target, [&] { end.storeError = StoreAtSave(*target, id, added, g_offered, given, dress, {}, {}); }, armors, g_offered, nullptr);
+				*target, [&] { end.storeError = StoreAtSave(*target, id, saved, g_offered, given, dress, redesignate, items); }, armors, g_offered, nullptr);
 		} else if (target) {
-			if (!added.empty() && StoresAtSave(*target)) {
+			if ((!saved.empty() || !redesignate.empty()) && StoresAtSave(*target)) {
 				end.redressed = DressCaptured(
-					*target, [&] { end.storeError = StoreAtSave(*target, id, added, g_offered, {}, {}, {}, {}); }, armors, g_offered, nullptr, false);
+					*target, [&] { end.storeError = StoreAtSave(*target, id, saved, g_offered, {}, {}, redesignate, items); }, armors, g_offered, nullptr, false);
 			}
 			if (flagsChanged && holds) {
 				Assignments::MarkPending(actorID);
 			}
+		}
+		if (!added.empty() || !removed.empty() || !DesignationsChanged(redesignate, designatedBefore, DesignatedItems(id, redesignate)).empty()) {
+			NoteRecentOutfit(id);
 		}
 		return end;
 	}
@@ -3502,12 +3541,12 @@ namespace
 			list.editReverted = true;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
-		request.onEditDone = [handle, actorID, armors, unloaded](const std::optional<CaptureWindow::EditSave>& edit) {
-			if (const auto error = edit ? WriteEdit(*edit, armors, actorID) : std::nullopt) {
+		request.onEditDone = [handle, actorID, armors, unloaded](const CaptureWindow::EditDone& done) {
+			if (const auto error = done.save ? WriteEdit(*done.save, armors, actorID) : std::nullopt) {
 				CaptureWindow::SetError(*error);  // the session goes on
 				return;
 			}
-			auto end = EndEditSession(handle, actorID, armors, unloaded);
+			auto end = EndEditSession(handle, actorID, armors, unloaded, done.redesignate, ItemValues(done.items));
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			if (end.redressed) {
 				list.actorPieces = std::move(end.redressed);  // else a group's, as its preview follows
