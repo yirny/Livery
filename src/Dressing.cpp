@@ -5,7 +5,8 @@
 //               outfit-item mark for the trade-menu filter
 //   Equip     - choose an instance per piece, put it on, take off the rest; choose the
 //               player's copy to give away
-//   API       - GameHalted / RefreshModel / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
+//   Leftover 3D - find the 3D an armor no longer worn left in a biped entry, and clear it
+//   API       - GameHalted / RefreshModel / ClearLeftover3D / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade / Release /
 //               PutBack /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
@@ -463,6 +464,86 @@ namespace
 			piece.locked = true;
 		}
 	}
+
+	// --- Leftover 3D ----------------------------------------------------------
+
+	// Engine behavior seen with [Debug] DumpBiped (2026-12-12, docs/design.md §6): an armor gets
+	// 3D of its own for each body slot its ARMO lists. An armor put on over it that covers such a
+	// slot only through its addon takes that slot's biped entry over at once, item = its addon,
+	// and keeps the first armor's 3D in it; the actor update reuses it, and it stays after the
+	// first armor comes off. An addon entry gets no 3D otherwise.
+
+	// The body slots the ARMOs of the armor they wear list.
+	std::uint32_t WornSlots(RE::Actor& actor)
+	{
+		std::uint32_t slots = 0;
+		for (const auto& copy : Copies(actor)) {
+			if (copy.extra->GetWorn()) {
+				slots |= copy.armor->GetSlotMask().underlying();
+			}
+		}
+		return slots;
+	}
+
+	// The body slots, as slot-mask bits, whose entry holds 3D under an addon while no armor they
+	// wear lists the slot in its ARMO: 3D of an armor no longer worn.
+	std::uint32_t LeftoverSlots(RE::Actor& actor)
+	{
+		const auto& biped = actor.GetBiped(false);
+		if (!biped) {
+			return 0;
+		}
+		std::uint32_t slots = 0;
+		for (std::uint32_t i = 0; i < RE::BIPED_OBJECTS::kEditorTotal; ++i) {  // the body slots, slot 30 first
+			const auto& object = biped->objects[i];
+			if (object.partClone && object.item && object.item->Is(RE::FormType::Armature)) {
+				slots |= 1u << i;
+			}
+		}
+		return slots != 0 ? slots & ~WornSlots(actor) : 0;
+	}
+
+	// An unworn copy they carry that can go on, of an armor whose ARMO lists one of the slots and
+	// none that armor they wear lists: the engine would take that armor off for it.
+	Copy SpareListing(RE::Actor& actor, std::uint32_t slots)
+	{
+		const auto worn = WornSlots(actor);
+		for (const auto& copy : Copies(actor)) {
+			const auto mask = copy.armor->GetSlotMask().underlying();
+			if ((mask & slots) != 0 && (mask & worn) == 0 && !copy.extra->GetWorn() && !IsLocked(*copy.extra) && IsGear(copy)) {
+				return copy;
+			}
+		}
+		return {};
+	}
+
+	// Clears the entries by putting on and taking off again, in one task, an armor whose ARMO lists
+	// the slot: its claim on the slot takes the holder's 3D off at once (seen 2026-12-12), and an
+	// unequip changes the entries only at the actor update, so it never shows. One armor is tried
+	// per slot.
+	// Contract: game thread; after the dressing's own equip calls.
+	void ClearLeftovers(RE::Actor& actor, std::uint32_t slots, RE::ActorEquipManager& equipManager)
+	{
+		while (slots != 0) {
+			const auto spare = SpareListing(actor, slots);
+			if (!spare.armor) {
+				logger::info("Armor 3D stays on {:08X} (slot mask {:08X}) until their 3D loads again: they carry no armor to clear it",
+					actor.GetFormID(), slots);
+				return;
+			}
+			const auto tried = slots & spare.armor->GetSlotMask().underlying();
+			const auto key = Tag(actor, spare);
+			equipManager.EquipObject(&actor, spare.armor, spare.extra, 1, nullptr, false, false, false, true);
+			// Read again: the equip can rebuild the extra lists.
+			if (const auto worn = Find(actor, key); worn.extra && worn.extra->GetWorn()) {
+				equipManager.UnequipObject(&actor, worn.armor, worn.extra, 1, nullptr, false, false, false, true);
+			}
+			const auto stays = LeftoverSlots(actor) & tried;
+			logger::info("{} armor 3D left on {:08X} (slot mask {:08X}) by putting {:08X} on and off", stays ? "Could not clear" : "Cleared",
+				actor.GetFormID(), tried, spare.armor->GetFormID());
+			slots &= ~tried;
+		}
+	}
 }
 
 namespace Dressing
@@ -492,6 +573,19 @@ namespace Dressing
 	{
 		if (actor.IsPlayerRef() && GameHalted()) {
 			RefreshModel(actor);
+		}
+	}
+
+	// The player is left out: their model is rebuilt by another path, and their leftover was
+	// never seen (docs/design.md §6).
+	void ClearLeftover3D(RE::Actor& actor)
+	{
+		auto* equipManager = RE::ActorEquipManager::GetSingleton();
+		if (actor.IsPlayerRef() || !equipManager) {
+			return;
+		}
+		if (const auto slots = LeftoverSlots(actor); slots != 0) {
+			ClearLeftovers(actor, slots, *equipManager);
 		}
 	}
 
@@ -546,6 +640,7 @@ namespace Dressing
 				}
 			}
 		}
+		ClearLeftover3D(actor);
 		RefreshPlayerIfHalted(actor);
 		return result;
 	}

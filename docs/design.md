@@ -790,6 +790,25 @@ export and import: docs/export-import.md (not built).
   for an NPC when the game freezes next (`OutfitPreview::End` with `gameHalts`: Live Preview
   turned off, a switch to a target shown with it off): unticking the body armor, then switching
   to a group, left the torso empty (2026-12-01).
+- Armor 3D left on an NPC (2026-12-12, `[Debug] DumpBiped`, Kestrel Gloves: ARMO slots 33+34,
+  their wrist a shape of partition 34 alone; Farm Clothes 04: ARMO 32, addon 32+34+38):
+  - An armor gets a whole 3D clone for each body slot its ARMO lists (`BipedAnim::objects[33]`
+    and `[34]` each held one). An entry of a slot only the addon lists holds the addon as its
+    item and no 3D.
+  - `EquipObject` claims the entries at once (item and addon; the 3D comes at the actor
+    update); `UnequipObject` leaves them until the update. An incoming armor whose ARMO lists a
+    slot takes the holder's 3D off at once.
+  - Armor that covers a slot only through its addon, put on while another armor's own 3D is in
+    that slot's entry, takes the entry over with that 3D in it (item: the incoming addon). The
+    update keeps the 3D and shows only the partition of that slot: the wrist over the clothes.
+    When the gloves come off, only their own entries go, and the wrist stays, in normal play
+    too. It goes once the entry changes owner (the clothes off, a copy taken back and put on
+    again) or the 3D loads again. `bufferedObjects` was empty in every dump.
+  - `Dressing::ClearLeftover3D` runs after each dressing on an NPC (`Dressing::Dress`, the
+    preview's `Dress` and `Restore`, before preview copies go back). For an entry that has an
+    addon as its item and holds 3D while no worn armor's ARMO lists the slot, it puts on and
+    takes off again, in the same task, an unworn armor they carry whose ARMO lists that slot
+    and no slot their worn armor lists. Its claim takes the 3D off.
 - The player's model is rebuilt only while the game is halted (2026-11-21): the rebuild in a
   running game ended a concentration spell being cast (a situation on Healing's effect
   flipped back at once), and a running game shows the player's equip change without it,

@@ -168,6 +168,13 @@ namespace Dressing
 	// the player's then). Nothing while their 3D is not loaded.
 	void RefreshModel(RE::Actor& actor);
 
+	// Clears the 3D an armor no longer worn left on an NPC: a part of it the engine kept when
+	// another armor went on over it (docs/design.md §6), by putting on and off again, unseen, an
+	// armor they carry that clears it. Logs what it cleared, or what stays for lack of such armor.
+	// Contract: game thread; after the dressing's equip calls, and before a copy that came off
+	// leaves their inventory. Dress calls it itself.
+	void ClearLeftover3D(RE::Actor& actor);
+
 	// Puts on again, without a lock, the copies of `keys` they still carry: their own pieces
 	// Dress took off. A copy gone, already worn or locked is left alone. Returns how many
 	// went on.
