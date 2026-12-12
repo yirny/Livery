@@ -409,7 +409,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
-	// Uncategorized's name alone, in the name's colour as a situation's heading is, greyed with
+	// Uncategorized's name alone, in the subheading colour (Theme::SubheadingColor), greyed with
 	// no outfit in it (`a_empty`); Edit at its right end with `a_editFolder`, but on
 	// Uncategorized. A click elsewhere on it opens or closes it, but while the search narrows the
 	// list (Toggle). With `a_movable` a category's heading drags from anywhere on it, a copy of it
@@ -429,7 +429,8 @@ namespace CaptureWindow::Internal
 				.icon = Theme::HeadingIcon::kNone,
 				.iconKey = uncategorized ? std::string_view{} : std::string_view{ found->icon },
 				.edit = a_editFolder && !uncategorized,
-				.grip = grip });
+				.grip = grip,
+				.nameColor = a_empty ? 0u : Theme::SubheadingColor() });
 		// Contract: SituationHeading left the part held as the last item (its `grip`).
 		if (grip && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 			const FolderPayload payload{ .folder = a_folder };
