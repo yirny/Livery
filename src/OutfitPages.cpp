@@ -27,31 +27,24 @@
 //                  ticks; opened by Add from Chest..., it lists the chests instead
 //                  (ChestPages.cpp); opened from the chest editor, Add puts the selection's
 //                  items in the chest
-//   the Wardrobe page - the tab beside the Dress page: library outfits and the selected
-//                  one's icon (Choose icon popup), name and pieces (ticked as Apply would
-//                  dress the actor in them, from the row they wear it for or the Default),
-//                  edited in place and kept for one outfit at a time (Discard changes / Keep
-//                  editing before another is selected); the edited outfit, less its unticked
-//                  pieces, on the preview; Save, under the pieces, lists the changes
-//                  (Save changes?; Confirm / Cancel, or with unticked items it takes out,
-//                  Remove items from the outfit?; Save / Wear Now / Cancel) and hands
-//                  them to onManageUpdate, the ticked pieces becoming the outfit's; Remove at
-//                  Save's right names who has the outfit (Remove outfit?) and hands it to
-//                  onManageRemove, Duplicate at its left hands the outfit as saved to
-//                  onManageDuplicate (Discard changes / Keep editing first with unsaved edits);
-//                  Wear Now (on a group Apply to #{Name}) gives the outfit the row in effect:
-//                  the situation outfit they wear, when they agree in Apply outfit? (Yes), else
-//                  the one they wear it for or the Default (Apply outfit? first when it saves
-//                  edits or replaces a Default), through onManageApply or onManageUpdate (the
+//   the Wardrobe page - the tab beside the Dress page (docs/wardrobe-edit.md §2): library
+//                  outfits, Add Category... on the list's count line (New category, moving no
+//                  outfit), and the selected one's icon and name and its pieces under Items for
+//                  #{Name}, ticked as the row Wear Now uses (TickRow) leaves them; the outfit as
+//                  ticked on the preview; while that row holds the outfit the ticks are saved on
+//                  it shortly after the last one, and as another outfit is selected or the page
+//                  is left (onSituationsSave), else they are Wear Now's choice, dropped with the
+//                  selection; Duplicate hands the outfit as stored to onManageDuplicate, Edit...
+//                  waits for the Edit page's own edits, Remove names who has the outfit (Remove
+//                  outfit?) and hands it to onManageRemove; Wear Now (on a group Apply to #{Name})
+//                  gives the outfit the row in effect: the situation outfit they wear, when they
+//                  agree in Apply outfit? (Yes), else the one they wear it for or the Default
+//                  (Apply outfit? first when it replaces a Default), through onManageApply (the
 //                  popup's body is shared with the Save page's Create and Wear, ApplySubject);
-//                  Exit closes the window;
-//                  Exit, Escape or another tab with unsaved edits shows the unsaved-changes
-//                  alert, whose Save Changes goes through Save's popup; Save, Apply with unsaved
-//                  edits and Save Changes on an outfit holding items that are not loaded ask
-//                  about them first (Missing items: Remove takes them out, Keep, Back);
-//                  such an outfit's line under the count line ends in Clean Up, which with no
-//                  unsaved edits asks the same (Remove / Cancel) and writes the outfit as
-//                  stored less those items, or with no item loaded opens Remove outfit?
+//                  Exit closes the window; an outfit holding items that are not loaded has a line
+//                  under the count line ending in Clean Up, which asks about them (Missing items:
+//                  Remove / Cancel) and writes the outfit as stored less those items, or with no
+//                  item loaded opens Remove outfit?
 //   Edit page    - the edited pieces as the Dress page's piece list with its own ticks,
 //                  Add from Wardrobe... and Live Preview; Use Selected Items makes
 //                  them the edited pieces, Back leaves them; nothing is written
@@ -851,8 +844,7 @@ namespace CaptureWindow::Internal
 
 	// `a_pieces` in the order of State::outfitPieceOrder: by the sorted column (Type in SkyUI's
 	// order), the name breaking ties, all of it reversed while descending.
-	// Contract: sorts a copy; `a_pieces` keeps its order, which the library write and
-	// HasLibraryEdits read.
+	// Contract: sorts a copy; `a_pieces` keeps its order, which the library write reads.
 	void SortOutfitPieces(State& a_state, const std::vector<std::size_t>& a_pieces)
 	{
 		auto&       order = a_state.outfitPieceOrder;
@@ -922,8 +914,7 @@ namespace CaptureWindow::Internal
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
-				// A Piece::npcOnly one, which the Wardrobe page's edits alone can bring (an outfit never
-				// holds one), greys Save (ManageForm::itemProblem).
+				// A Piece::npcOnly one, which an outfit never holds, in red, should a list bring one.
 				const bool refused = pieces[i].npcOnly;
 				if (refused) {
 					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
@@ -1338,12 +1329,12 @@ namespace CaptureWindow::Internal
 
 	// --- Wardrobe page ------------------------------------------------------
 	//
-	// The tab beside the Dress page. The edits belong to the selected outfit and stay
-	// until another is selected or the window closes; the preview shows them, or the
-	// Dress page's ticks while none is selected. The actor's rows change only by Apply,
-	// which dresses them in the outfit now (DrawManageApplyPopup).
+	// The tab beside the Dress page (docs/wardrobe-edit.md §2): the target's own settings for the
+	// selected outfit, which never changes here. Its item ticks are saved on the row Wear Now uses
+	// while the outfit is on it (SaveManageTicks), else kept for Wear Now, which gives the outfit that
+	// row and dresses them (DrawManageApplyPopup). The preview shows the outfit as ticked, or the
+	// Dress page's ticks while none is selected.
 
-	// The selected outfit's library id. Contract: an outfit is selected.
 	bool DrawLayerTick(bool& a_layer, float& a_labelX)
 	{
 		const char* label = Strings::Get(Text::kLayerTick);
@@ -1406,6 +1397,7 @@ namespace CaptureWindow::Internal
 		return LayeredOver(a_state, base, a_worn, a_keepBeneath);
 	}
 
+	// The selected outfit's library id. Contract: an outfit is selected.
 	std::uint32_t ManagedOutfitId(const State& a_state)
 	{
 		return OutfitAt(a_state, a_state.manage.outfit).id;
@@ -1413,21 +1405,31 @@ namespace CaptureWindow::Internal
 
 	std::string ApplyTooltip(const State& a_state);
 
-	// The row whose left-off items the Wardrobe page's piece list starts from for library outfit
-	// `a_outfit`: the one the actor wears it for now, which Apply gives it again
-	// (DirectApplyRow), else the Default.
-	std::size_t SelectionRow(const State& a_state, std::uint32_t a_outfit)
+	// The row the Wardrobe page's ticks are for with library outfit `a_outfit`: the one Wear Now
+	// gives it (DirectApplyRow), the situation the target wears an outfit for now, else the Default.
+	std::size_t TickRow(const State& a_state, std::uint32_t a_outfit)
 	{
-		const bool layer = IsLayerOutfit(a_state, a_outfit);
-		return (layer ? a_state.request.wornLayer : a_state.request.wornOutfit) == a_outfit ? DirectApplyRow(a_state, layer) : 0;
+		return DirectApplyRow(a_state, IsLayerOutfit(a_state, a_outfit));
 	}
 
-	// The items that row has `a_outfit` leave off, among `a_pieces` (ExcludedAmong).
+	// The items that row has `a_outfit` leave off, among `a_pieces` (ExcludedAmong); none, every
+	// item ticked, for an outfit the row does not hold.
 	std::vector<std::uint32_t> StoredExcluded(const State& a_state, std::uint32_t a_outfit, const std::vector<std::size_t>& a_pieces)
 	{
 		const auto& assigned = a_state.request.assigned;
-		const auto  row = SelectionRow(a_state, a_outfit);
+		const auto  row = TickRow(a_state, a_outfit);
 		return row < assigned.size() ? ExcludedAmong(a_state, a_pieces, OutfitRows::ExcludedOf(assigned[row].row, a_outfit)) : std::vector<std::uint32_t>{};
+	}
+
+	// Whether the selected outfit's ticks are saved as they change: the row they are for holds it
+	// (OutfitRows::Holds), and the window can write rows (Request::onSituationsSave). Otherwise
+	// they are Wear Now's choice alone. Contract: an outfit is selected.
+	bool SavesManageTicks(const State& a_state)
+	{
+		const auto& assigned = a_state.request.assigned;
+		const auto  id = ManagedOutfitId(a_state);
+		const auto  row = TickRow(a_state, id);
+		return a_state.request.onSituationsSave && row < assigned.size() && OutfitRows::Holds(assigned[row].row, id);
 	}
 
 	// The selected outfit's pieces as edited, less those unticked: what Apply dresses them in.
@@ -1471,77 +1473,67 @@ namespace CaptureWindow::Internal
 		a_state.manageApplyTip = ApplyTooltip(a_state);
 	}
 
-	// Starts the edits of outfit `a_index` (-1 for none) and shows it on the preview, or
-	// the Dress page's ticks with none selected.
-	void SelectManaged(State& a_state, int a_index)
-	{
-		FillManageForm(a_state, a_index);
-		QueuePreview(a_state, a_index >= 0 ? ManagedPreview(a_state) : TickedPieces(a_state));
-	}
-
-	// The Keep items beneath flag as the edits would write it: off for no layer (Library::Update).
-	bool EditedKeepBeneath(const ManageForm& a_form)
-	{
-		return a_form.layer && a_form.keepBeneath;
-	}
-
-	// The selected outfit's edited icon, trimmed name or layer flags, or `a_pieces`, differ from
-	// the library's.
-	bool DiffersFromLibrary(const State& a_state, const std::vector<std::size_t>& a_pieces)
+	// The save of the selected outfit's ticks on the row they are for (SavesManageTicks), as the
+	// Situations page hands a row over: that row as the window has it, the outfit leaving the
+	// unticked items off there; nullopt with none selected, or nothing to save.
+	std::optional<CaptureWindow::SituationSave> ManageTicksSave(const State& a_state)
 	{
 		const auto& form = a_state.manage;
-		const auto& outfit = OutfitAt(a_state, form.outfit);
-		return form.icon != outfit.icon || Trimmed(form.name.data()) != outfit.name || form.layer != outfit.layer || EditedKeepBeneath(form) != outfit.keepBeneath ||
-		       a_pieces != outfit.pieces;
+		if (form.outfit < 0 || !SavesManageTicks(a_state)) {
+			return std::nullopt;
+		}
+		const auto id = ManagedOutfitId(a_state);
+		if (form.excluded == StoredExcluded(a_state, id, form.pieces)) {
+			return std::nullopt;
+		}
+		const auto row = TickRow(a_state, id);
+		auto       edited = a_state.request.assigned[row].row;
+		OutfitRows::SetExcluded(edited, id, form.excluded);  // Contract: the row holds it (SavesManageTicks)
+		CaptureWindow::SituationSave save;
+		save.rows.push_back({ .situation = a_state.request.situations[row].situation, .row = std::move(edited) });
+		return save;
 	}
 
-	// The selected outfit's edits differ from the library: its icon, trimmed name or loaded pieces.
-	// The ticks are no edit: Apply leaves the unticked pieces off on a row (Save and Apply).
-	bool HasLibraryEdits(const State& a_state)
+	// Hands `a_save` (ManageTicksSave) to onSituationsSave, the page keeping its look (quietSave);
+	// `a_preview` is what the preview shows after the redress. Until the handler ends with
+	// SetOutfits or SetError the page takes no input.
+	// Contract: the handler writes the row first (the actor's rows, or group-rows.json) and changes
+	// nothing for a refused or failed write; no other row and no library outfit changes (CLAUDE.md §2.1).
+	void HandTicksSave(State& a_state, CaptureWindow::SituationSave a_save, std::vector<std::size_t> a_preview)
 	{
-		return DiffersFromLibrary(a_state, a_state.manage.pieces);
+		a_save.previewPieces = std::move(a_preview);
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		a_state.autosaveAt = 0.0;
+		a_state.quietSave = true;
+		auto onSave = a_state.request.onSituationsSave;
+		SKSE::GetTaskInterface()->AddTask([onSave, save = std::move(a_save)] { onSave(save); });
 	}
 
-	// Unsaved edits the unsaved-changes alerts ask about: an outfit is selected and has library edits.
-	bool HasManageEdits(const State& a_state)
+	bool SaveManageTicks(State& a_state)
 	{
-		return a_state.manage.outfit >= 0 && HasLibraryEdits(a_state);
+		auto save = ManageTicksSave(a_state);
+		if (!save) {
+			return false;
+		}
+		HandTicksSave(a_state, std::move(*save), ManagedPreview(a_state));
+		return true;
 	}
 
-	// What Save alone writes differs from the library: the edits, or the ticked pieces
-	// (ManagedWorn), which become the outfit's pieces. Contract: an outfit is selected.
-	bool HasSaveChanges(const State& a_state)
+	// Selects outfit `a_index` (-1 for none), the ticks of the one selected before saved first
+	// (ManageTicksSave) and Wear Now's choice of it dropped, the preview then showing the new
+	// selection.
+	void SwitchManaged(State& a_state, int a_index)
 	{
-		return DiffersFromLibrary(a_state, ManagedWorn(a_state));
-	}
-
-	// The line the unsaved-changes alert starts with; none with no outfit selected.
-	void DrawUnsavedLine(const State& a_state)
-	{
-		if (a_state.manage.outfit < 0) {
-			return;
+		auto save = ManageTicksSave(a_state);
+		FillManageForm(a_state, a_index);
+		auto preview = a_index >= 0 ? ManagedPreview(a_state) : TickedPieces(a_state);
+		a_state.autosaveAt = 0.0;
+		if (save) {
+			HandTicksSave(a_state, std::move(*save), std::move(preview));
+		} else {
+			QueuePreview(a_state, std::move(preview));
 		}
-		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
-		RunLine(Text::kUnsavedChangesTo, { OutfitRun(outfit) });
-	}
-
-	// Why Save is greyed, or nullptr: it needs something to write (HasSaveChanges), items an outfit
-	// may hold and a name.
-	const char* SaveReason(const State& a_state)
-	{
-		if (a_state.manage.outfit < 0) {
-			return kNeedOutfit;
-		}
-		if (!HasSaveChanges(a_state)) {
-			return kNoChanges;
-		}
-		if (!a_state.manage.itemProblem.empty()) {
-			return a_state.manage.itemProblem.c_str();
-		}
-		if (!a_state.manage.nameProblem.empty()) {
-			return a_state.manage.nameProblem.c_str();
-		}
-		return ReasonIf(Trimmed(a_state.manage.name.data()).empty(), kNeedName);
 	}
 
 	// --- Wardrobe categories (docs/outfit-categories.md §6) ----------------------
@@ -1692,12 +1684,15 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onFolder, outfit = ManagedOutfitId(a_state), a_folder] { onFolder(outfit, a_folder); });
 	}
 
+	// The selected outfit goes into the new category only when the Category field's New Category...
+	// opened the popup (FolderForm::newMovesOutfit); Add Category... moves none.
 	void RequestFolderCreate(State& a_state)
 	{
+		const auto outfit = a_state.folderForm.newMovesOutfit && a_state.manage.outfit >= 0 ? ManagedOutfitId(a_state) : 0;
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onCreate = a_state.request.onFolderCreate;
-		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.folderForm.newName.data()), icon = a_state.folderForm.newIcon, outfit = ManagedOutfitId(a_state)] {
+		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.folderForm.newName.data()), icon = a_state.folderForm.newIcon, outfit] {
 			onCreate(name, icon, outfit);
 		});
 	}
@@ -1774,14 +1769,14 @@ namespace CaptureWindow::Internal
 
 	// New category: the icon (Choose icon, with no colour, over the popup) and the name, then
 	// Create (Enter with a name no category has) / Cancel (Escape). Returns true on Create; the
-	// name and the icon are FolderForm::newName and newIcon. Closes with no outfit selected, which
-	// the new category is for.
+	// name and the icon are FolderForm::newName and newIcon. Opened by the Category field's New
+	// Category..., it closes with no outfit selected, which the new category is for.
 	bool DrawNewFolderPopup(State& a_state)
 	{
 		if (!BeginModal(kNewFolderPopup)) {
 			return false;
 		}
-		if (a_state.manage.outfit < 0) {
+		if (a_state.folderForm.newMovesOutfit && a_state.manage.outfit < 0) {
 			ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 			return false;
@@ -1881,20 +1876,16 @@ namespace CaptureWindow::Internal
 	enum class ManageFormClick
 	{
 		kNone,
-		kIcon,  // the icon field
 		kEdit,
-		kSave,
 		kDuplicate,
 		kRemove,
-		kNewFolder,  // the Category field's New Category...
-		kCleanUp     // Clean Up on the line of the pieces not loaded
+		kCleanUp  // Clean Up on the line of the pieces not loaded
 	};
 
 	// The line under the Wardrobe page's count line while the outfit holds pieces that are not
 	// loaded: the warning mark and how many (hovered, the pieces under their plugin's name), then
-	// Clean Up, greyed while the outfit has unsaved edits, as it writes the outfit as stored, or
-	// without the Request handler it needs (onManageUpdate; onManageRemove with no piece loaded, as
-	// the outfit itself goes then). Returns true when Clean Up is clicked.
+	// Clean Up, greyed without the Request handler it needs (onManageUpdate; onManageRemove with
+	// no piece loaded, as the outfit itself goes then). Returns true when Clean Up is clicked.
 	bool DrawUnloadedLine(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		const auto count = a_outfit.unloadedPieces;
@@ -1903,124 +1894,113 @@ namespace CaptureWindow::Internal
 			DrawUnloadedPieces(a_outfit.unloaded);
 			Theme::EndTooltip();
 		}
-		const char* reason = HasLibraryEdits(a_state) ? Strings::Get(Text::kSaveOrDiscardFirst) : nullptr;
-		const bool  handled = a_outfit.pieces.empty() ? static_cast<bool>(a_state.request.onManageRemove) : static_cast<bool>(a_state.request.onManageUpdate);
-		const char* label = Strings::Get(Text::kCleanUp);
-		ImGui::BeginDisabled(reason != nullptr || !handled);
-		const bool clicked = Theme::InlineLink(label);
-		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		const bool handled = a_outfit.pieces.empty() ? static_cast<bool>(a_state.request.onManageRemove) : static_cast<bool>(a_state.request.onManageUpdate);
+		ImGui::BeginDisabled(!handled);
+		const bool clicked = Theme::InlineLink(Strings::Get(Text::kCleanUp));
 		ImGui::EndDisabled();
-		if (reason && FocusStandIn(label)) {
-			hovered = true;
-		}
-		// After EndDisabled, so the tooltip is not drawn faded.
-		if (reason && hovered) {
-			Theme::Tooltip(reason);
-		}
-		return clicked && !reason;
+		return clicked;
 	}
 
-	// Right column: the selected outfit's icon and name as edited, its Category field
-	// (DrawCategoryField), its Layer ticks under the Options label, then under the Items label
-	// its pieces as edited, ticked as Apply would dress the actor in them (a tick puts the preview
-	// right), over a count line ending in Edit and, while it holds pieces that are not loaded,
-	// DrawUnloadedLine, then Save centred, which needs Request::onManageUpdate
-	// (SaveReason), Duplicate at its line's left end and Remove at its right end, links as
-	// Restore is, which need their Request handler (onManageDuplicate, onManageRemove). With no
-	// outfit selected, a hint alone. Returns what was clicked; the page opens the icon picker and
-	// the popups in its own ID scope.
-	ManageFormClick DrawManageForm(State& a_state)
+	const char* ApplyReason(const State& a_state);
+	TextRuns    ManageApplyRuns(const State& a_state);
+
+	// The help of the Items for label: what the ticks choose, and whom they change, or while the
+	// row they are for does not hold the outfit (SavesManageTicks) that Wear Now (on a group Apply
+	// to #{Name}) sets them. Contract: an outfit is selected.
+	std::string ManageTicksHelp(const State& a_state)
 	{
-		auto& form = a_state.manage;
-		if (form.outfit < 0) {
-			Theme::LabelText(Strings::Get(Text::kSelectOutfitToEdit));
-			return ManageFormClick::kNone;
+		const auto& name = a_state.request.actorName;
+		if (SavesManageTicks(a_state)) {
+			return Strings::Format(Text::kItemsForHelp, name);
 		}
-		bool icon = false;
-		DrawNameField(a_state, form.name, &form.icon, &icon, Strings::Get(Text::kOutfitName), form.layer, form.nameProblem);
-		Theme::AfterFieldGap();
-		const bool newFolder = DrawCategoryField(a_state);
-		Theme::AfterFieldGap();
-		// The Layer tick is a library edit as a rename is; Apply then gives the outfit as what
-		// it is ticked, so its tooltip follows.
-		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
-		Theme::TickUnderLabelGap();
-		float layerLabelX = 0.0f;
-		if (DrawLayerTick(form.layer, layerLabelX)) {
-			a_state.manageApplyTip = ApplyTooltip(a_state);
-			QueuePreview(a_state, ManagedPreview(a_state));
-		}
-		if (DrawKeepBeneathTick(form.keepBeneath, form.layer, layerLabelX)) {
-			QueuePreview(a_state, ManagedPreview(a_state));
-		}
-		Theme::AfterFieldGap();
-		Theme::LabelText(Strings::Get(Text::kItemsLabel));
-		Theme::AfterFieldGap();
-		// Under the list, its count line, the line of the pieces not loaded while there are any,
-		// and Save's button row.
-		const auto& outfit = OutfitAt(a_state, form.outfit);
-		const bool  hasUnloaded = outfit.unloadedPieces > 0;
-		Theme::PushSmallFont();
-		const float lines = ImGui::GetTextLineHeightWithSpacing() * (hasUnloaded ? 2.0f : 1.0f);
-		Theme::PopSmallFont();
-		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
-		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
-			QueuePreview(a_state, ManagedPreview(a_state));
-		}
-		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
-		const bool edit = Theme::LabelLink(Strings::Get(Text::kEditItems));
-		if (ImGui::IsItemHovered()) {
-			Theme::Tooltip(Strings::Get(Text::kEditItemsTip));
-		}
-		const bool  cleanUp = hasUnloaded && DrawUnloadedLine(a_state, outfit);
-		const char* saveLabel = Strings::Get(Text::kSave);
-		BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe } });
-		ImGui::BeginDisabled(!a_state.request.onManageUpdate);
-		const bool save = ReasonButton(saveLabel, SaveReason(a_state), nullptr, Theme::HeadingIcon::kWardrobe);
-		ImGui::EndDisabled();
-		ImGui::BeginDisabled(!a_state.request.onManageRemove);
-		const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
-		ImGui::EndDisabled();
+		return Strings::Format(a_state.request.groupTarget ? Text::kItemsForHelpApply : Text::kItemsForHelpWearNow, name);
+	}
+
+	// Duplicate, Edit... and Remove a third of the column each, which need their Request handler
+	// (onManageDuplicate, onManageRemove); Edit... is greyed until the Edit page takes the outfit's
+	// own edits (docs/wardrobe-edit.md §3). Returns what was clicked.
+	ManageFormClick DrawManageFormButtons(const State& a_state)
+	{
+		const float width = ImGui::GetContentRegionAvail().x;
+		const float third = (width - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ButtonRowGap());
 		ImGui::BeginDisabled(!a_state.request.onManageDuplicate);
-		const bool duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateOutfit));
+		Theme::SetNextButtonWidth(third);
+		const bool duplicate = Theme::Button(Strings::Get(Text::kDuplicateOutfit));
 		ImGui::EndDisabled();
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kDuplicateOutfitTip));
 		}
-		if (icon) {
-			return ManageFormClick::kIcon;
-		}
-		if (save) {
-			return ManageFormClick::kSave;
-		}
+		ImGui::SameLine();
+		ImGui::BeginDisabled(true);
+		Theme::SetNextButtonWidth(third);
+		const bool edit = Theme::Button(Strings::Get(Text::kEditOutfit));
+		ImGui::EndDisabled();
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!a_state.request.onManageRemove);
+		Theme::SetNextButtonWidth(third);
+		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
+		ImGui::EndDisabled();
 		if (duplicate) {
 			return ManageFormClick::kDuplicate;
 		}
 		if (remove) {
 			return ManageFormClick::kRemove;
 		}
-		if (newFolder) {
-			return ManageFormClick::kNewFolder;
-		}
-		if (cleanUp) {
-			return ManageFormClick::kCleanUp;
-		}
 		return edit ? ManageFormClick::kEdit : ManageFormClick::kNone;
 	}
 
-	enum class ManageAction
+	// Right column (docs/wardrobe-edit.md §2.1): the selected outfit's icon and name, then under
+	// `Items for #{Name}` its pieces, ticked as the row they are for leaves them (a tick puts the
+	// preview right, and is saved shortly after the last one while that row holds the outfit,
+	// SaveManageTicks), over the count line and, while it holds pieces that are not loaded,
+	// DrawUnloadedLine; then DrawManageFormButtons, and Wear Now (on a group Apply to #{Name},
+	// ManageApplyRuns) as wide as the column, which needs Request::onManageApply (ApplyReason) and
+	// sets `*a_wear` when clicked. With no outfit selected, a hint alone. Returns what else was
+	// clicked; the page opens the popups in its own ID scope.
+	ManageFormClick DrawManageForm(State& a_state, bool* a_wear)
 	{
-		kNone,
-		kApply,
-		kCancel
-	};
+		auto& form = a_state.manage;
+		*a_wear = false;
+		if (!DrawSelectedName(a_state, form.outfit, kNeedOutfit)) {
+			return ManageFormClick::kNone;
+		}
+		Theme::AfterFieldGap();
+		Theme::LabelText(Strings::Format(Text::kItemsForLabel, a_state.request.actorName).c_str());
+		const bool helpHovered = Theme::LabelHelpMark();
+		if (FocusStandIn("##itemsHelp") || helpHovered) {
+			DrawHelpTooltip(ManageTicksHelp(a_state).c_str());
+		}
+		// Under the list, its count line, the line of the pieces not loaded while there are any,
+		// and the two button rows.
+		const auto& outfit = OutfitAt(a_state, form.outfit);
+		const bool  hasUnloaded = outfit.unloadedPieces > 0;
+		Theme::PushSmallFont();
+		const float lines = ImGui::GetTextLineHeightWithSpacing() * (hasUnloaded ? 2.0f : 1.0f);
+		Theme::PopSmallFont();
+		const float spacing = ImGui::GetStyle().ItemSpacing.y;
+		const float under = lines + ButtonRowGap() + (Theme::ButtonHeight() + spacing) * 2.0f;
+		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
+			QueuePreview(a_state, ManagedPreview(a_state));
+			if (SavesManageTicks(a_state)) {
+				ScheduleAutosave(a_state);
+			}
+		}
+		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
+		const bool  cleanUp = hasUnloaded && DrawUnloadedLine(a_state, outfit);
+		const auto  click = DrawManageFormButtons(a_state);
+		const char* label = a_state.manageApplyLabel.c_str();
+		const auto  runs = ManageApplyRuns(a_state);
+		ImGui::BeginDisabled(!a_state.request.onManageApply);
+		Theme::SetNextButtonWidth(ImGui::GetContentRegionAvail().x);
+		*a_wear = ReasonButton(label, ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
+		ImGui::EndDisabled();
+		return cleanUp ? ManageFormClick::kCleanUp : click;
+	}
 
-	// Discard changes / Keep editing before Duplicate copies the outfit as saved.
-	constexpr const char* kDiscardDuplicatePopup = "Discard changes?###discardDuplicate";
-
-	// Apply to #{Name} changes what the actor wears now (docs/outfit-management-ui.md §4): the
-	// outfit goes to one row, the situation outfit they wear when the user agrees, else the
-	// Default (row 0).
+	// Wear Now (on a group Apply to #{Name}) changes what the actor wears now
+	// (docs/wardrobe-edit.md §2.3): the outfit goes to one row, the situation outfit they wear when
+	// the user agrees, else the Default (row 0).
 
 	// The library outfit of one kind the actor wears now: their outfit (Request::wornOutfit), or
 	// with `a_layer` the layer over it (Request::wornLayer); 0 for none.
@@ -2084,18 +2064,17 @@ namespace CaptureWindow::Internal
 		return row != 0 ? Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row)) : std::string(Strings::Get(Text::kWardrobeApplyGroup));
 	}
 
-	// Whether Apply would change nothing: no library edits, and the actor wears the selected
-	// outfit now, every piece Livery put on still on them (a piece taken back in the trade menu
-	// is not: Apply puts a copy on) and nothing else worn (Apply takes it off), for the Default
-	// or a situation not removed, the row Apply would give it again, with the items that row
-	// leaves off unticked.
+	// Whether Apply would change nothing: the actor wears the selected outfit now, every piece
+	// Livery put on still on them (a piece taken back in the trade menu is not: Apply puts a copy
+	// on) and nothing else worn (Apply takes it off), for the Default or a situation not removed,
+	// the row Apply would give it again, with the items that row leaves off unticked.
 	// Contract: an outfit is selected.
 	bool WearsManagedAsIs(const State& a_state)
 	{
 		const auto& request = a_state.request;
 		const auto  id = ManagedOutfitId(a_state);
 		const bool  layer = a_state.manage.layer;
-		if (HasLibraryEdits(a_state) || WornOfKind(a_state, layer) != id || request.piecesNotWorn > 0 || request.extraWorn > 0) {
+		if (WornOfKind(a_state, layer) != id || request.piecesNotWorn > 0 || request.extraWorn > 0) {
 			return false;
 		}
 		if (a_state.manage.excluded != StoredExcluded(a_state, id, a_state.manage.pieces)) {
@@ -2105,9 +2084,8 @@ namespace CaptureWindow::Internal
 		return wornFor == Situations::Situation::kDefault || WornSituationRow(a_state, layer).has_value();
 	}
 
-	// Why Apply to #{Name} is greyed, or nullptr. It dresses the actor in the outfit as
-	// edited: unsaved library edits are saved first, so they need items an outfit may hold and
-	// a name no other outfit has.
+	// Why Wear Now (on a group Apply to #{Name}) is greyed, or nullptr: it needs an outfit with a
+	// piece loaded that the actor does not wear as ticked already.
 	const char* ApplyReason(const State& a_state)
 	{
 		const auto& form = a_state.manage;
@@ -2116,15 +2094,6 @@ namespace CaptureWindow::Internal
 		}
 		if (form.pieces.empty()) {
 			return kNoLoadedPiece;
-		}
-		if (HasLibraryEdits(a_state) && !form.itemProblem.empty()) {
-			return form.itemProblem.c_str();
-		}
-		if (HasLibraryEdits(a_state) && Trimmed(form.name.data()).empty()) {
-			return kNeedName;
-		}
-		if (HasLibraryEdits(a_state) && !form.nameProblem.empty()) {
-			return form.nameProblem.c_str();
 		}
 		return ReasonIf(WearsManagedAsIs(a_state), kWornAlready);
 	}
@@ -2144,212 +2113,26 @@ namespace CaptureWindow::Internal
 		return RunsOf(Text::kApplyToActor, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
 	}
 
-	// Wear Now (on a group Apply to #{Group}, ManageApplyRuns) / Exit centred below a gap. It
-	// needs Request::onManageApply (ApplyReason), and says what it does on hover.
+	// Exit centred below a gap; Escape too. Returns true when either is pressed.
 	// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
-	ManageAction DrawManageButtons(const State& a_state, bool a_escapeTaken)
+	bool DrawManageButtons(bool a_escapeTaken)
 	{
-		const char* apply = a_state.manageApplyLabel.c_str();
-		const auto  runs = ManageApplyRuns(a_state);
-		BeginButtonRow({ { apply, Theme::HeadingIcon::kDressedForm, runs.Parts() }, Strings::Get(Text::kExit) });
-		ImGui::BeginDisabled(!a_state.request.onManageApply);
-		const bool applied = ReasonButton(apply, ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
-		ImGui::EndDisabled();
-		ImGui::SameLine();
+		BeginButtonRow({ Strings::Get(Text::kExit) });
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-		const bool cancel = Theme::Button(Strings::Get(Text::kExit)) || escape;
-		if (applied) {
-			return ManageAction::kApply;
-		}
-		return cancel ? ManageAction::kCancel : ManageAction::kNone;
-	}
-
-	enum class UnsavedChoice
-	{
-		kNone,
-		kFirst,
-		kSecond
-	};
-
-	void DrawLibraryChangeLines(const State& a_state);
-
-	// A popup with `Changes to X will be lost.`, the library changes, and buttons `a_first` and
-	// `a_second`; Escape is the second.
-	UnsavedChoice DrawUnsavedPopup(const State& a_state, const char* a_id, const char* a_first, const char* a_second)
-	{
-		if (!BeginModal(a_id)) {
-			return UnsavedChoice::kNone;
-		}
-		if (a_state.manage.outfit < 0) {
-			ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
-			return UnsavedChoice::kNone;
-		}
-		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
-		RunLine(Text::kChangesLost, { OutfitRun(outfit) });
-		DrawLibraryChangeLines(a_state);
-		BeginButtonRow({ a_first, a_second });
-		const bool first = Theme::Button(a_first);
-		ImGui::SameLine();
-		const bool second = Theme::Button(a_second) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-		EndButtonRow();
-		if (first || second) {
-			QueueMenuSound(first ? kOkSound : kCancelSound);
-			ImGui::CloseCurrentPopup();
-		}
-		ImGui::EndPopup();
-		return first ? UnsavedChoice::kFirst : (second ? UnsavedChoice::kSecond : UnsavedChoice::kNone);
+		return Theme::Button(Strings::Get(Text::kExit)) || escape;
 	}
 
 	void OpenEditPage(State& a_state);
 
-	// What the library write changes when `a_pieces` become the outfit's pieces, one line each:
-	// the item count (`Items: 5 to 3`; left out without `a_piecesLine`), a rename, a new icon,
-	// the layer flags. The pieces that are not loaded were asked about first (Missing items).
-	void DrawChangeLines(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_piecesLine = true)
-	{
-		const auto& form = a_state.manage;
-		const auto& outfit = OutfitAt(a_state, form.outfit);
-		if (a_piecesLine && a_pieces != outfit.pieces) {
-			ImGui::TextUnformatted(Strings::Format(Text::kItemsChange, outfit.pieces.size(), a_pieces.size()).c_str());
-		}
-		if (const auto name = Trimmed(form.name.data()); name != outfit.name) {
-			RunLine(Text::kNewName, { OutfitRun(name, form.icon, form.layer) });
-		}
-		if (form.icon != outfit.icon) {
-			ImGui::TextUnformatted(Strings::Get(Text::kIconChanged));
-		}
-		if (form.layer != outfit.layer) {
-			ImGui::TextUnformatted(Strings::Get(form.layer ? Text::kLayerOn : Text::kLayerOff));
-		}
-		// Layered outfit: off says this one goes off too.
-		if (form.layer && EditedKeepBeneath(form) != outfit.keepBeneath) {
-			ImGui::TextUnformatted(Strings::Get(form.keepBeneath ? Text::kKeepBeneathOn : Text::kKeepBeneathOff));
-		}
-	}
-
-	// What the library edits change, which Save and Apply writes (all the edited pieces).
-	void DrawLibraryChangeLines(const State& a_state)
-	{
-		DrawChangeLines(a_state, a_state.manage.pieces);
-	}
-
-	// What Save alone changes: the ticked pieces become the outfit's.
-	void DrawSaveChangeLines(const State& a_state)
-	{
-		DrawChangeLines(a_state, ManagedWorn(a_state));
-	}
-
-	// The selected outfit's library pieces that Save takes out of it for being unticked; those
-	// the Edit page took out are not among them. Contract: an outfit is selected.
-	std::vector<std::size_t> UnselectedSavedPieces(const State& a_state)
-	{
-		const auto&              form = a_state.manage;
-		const auto               worn = ManagedWorn(a_state);
-		std::vector<std::size_t> unselected;
-		for (const auto i : OutfitAt(a_state, form.outfit).pieces) {
-			if (std::ranges::find(form.pieces, i) != form.pieces.end() && std::ranges::find(worn, i) == worn.end()) {
-				unselected.push_back(i);
-			}
-		}
-		return unselected;
-	}
-
-	// Save's popup body when it takes unticked items out of the outfit: a title, those items,
-	// the other library changes, then Apply to #{Name} as the way to keep them in the outfit
-	// (it leaves them off on one row, and saves the other edits with every item).
-	void DrawUnselectedSaveBody(const State& a_state, const std::vector<std::size_t>& a_unselected)
-	{
-		const auto& form = a_state.manage;
-		const auto& outfit = OutfitAt(a_state, form.outfit);
-		Theme::PopupTitle(Strings::Get(Text::kRemoveItemsTitle));
-		RunLine(Text::kUnselectedRemoved, { OutfitRun(outfit) });
-		for (const auto i : a_unselected) {
-			ImGui::BulletText("%s", a_state.request.pieces[i].name.c_str());
-		}
-		DrawChangeLines(a_state, ManagedWorn(a_state), form.pieces != outfit.pieces);
-		ImGui::TextUnformatted(Strings::Format(Text::kKeepItemsHint, a_state.manageApplyLabel).c_str());
-	}
-
-	enum class SaveChoice
-	{
-		kNone,
-		kSave,
-		kApply
-	};
-
-	// Save's popup. With unticked items it takes out of the outfit (UnselectedSavedPieces):
-	// DrawUnselectedSaveBody, then Save / Apply to #{Name} / Cancel, Apply greyed as the page's
-	// (ApplyReason); else `Save your changes to "X"?`, the library changes, Confirm / Cancel.
-	// Cancel and Apply also call off the leave the unsaved-changes alert's Save Changes opened
-	// it for. Nothing is written here.
-	SaveChoice DrawManageConfirmPopup(State& a_state)
-	{
-		if (!BeginModal(kManageConfirmPopup)) {
-			return SaveChoice::kNone;
-		}
-		const auto& form = a_state.manage;
-		if (form.outfit < 0) {
-			ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
-			return SaveChoice::kNone;
-		}
-		const auto unselected = UnselectedSavedPieces(a_state);
-		bool       save = false;
-		bool       apply = false;
-		if (unselected.empty()) {
-			const auto& outfit = OutfitAt(a_state, form.outfit);
-			RunLine(Text::kSaveChangesTo, { OutfitRun(outfit) });
-			DrawSaveChangeLines(a_state);
-			BeginButtonRow({ Strings::Get(Text::kConfirm), Strings::Get(Text::kCancel) });
-			save = Theme::Button(Strings::Get(Text::kConfirm));
-		} else {
-			DrawUnselectedSaveBody(a_state, unselected);
-			const char* applyLabel = a_state.manageApplyLabel.c_str();
-			const char* saveLabel = Strings::Get(Text::kSave);
-			const auto  runs = ManageApplyRuns(a_state);
-			BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe }, { applyLabel, Theme::HeadingIcon::kDressedForm, runs.Parts() }, Strings::Get(Text::kCancel) });
-			save = Theme::Button(Theme::HeadingIcon::kWardrobe, saveLabel);
-			ImGui::SameLine();
-			ImGui::BeginDisabled(!a_state.request.onManageApply);
-			apply = ReasonButton(applyLabel, ApplyReason(a_state), nullptr, Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
-			ImGui::EndDisabled();
-		}
-		ImGui::SameLine();
-		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-		EndButtonRow();
-		if (save || apply || cancel) {
-			QueueMenuSound(cancel ? kCancelSound : kOkSound);
-			ImGui::CloseCurrentPopup();
-		}
-		if (apply || cancel) {
-			a_state.leave.reset();
-		}
-		ImGui::EndPopup();
-		return save ? SaveChoice::kSave : (apply ? SaveChoice::kApply : SaveChoice::kNone);
-	}
-
-	// Whether Apply needs the popup: library edits (saved first), or ApplyAsksFirst.
-	// Contract: an outfit is selected.
-	bool ApplyNeedsConfirm(const State& a_state)
-	{
-		return HasLibraryEdits(a_state) || ApplyAsksFirst(a_state, ManagedOutfitId(a_state), a_state.manage.layer);
-	}
-
-	// the Wardrobe page's selected outfit as its Apply popup names it; unsaved library edits are
-	// saved first. Contract: an outfit is selected.
+	// the Wardrobe page's selected outfit as its Apply popup names it. Contract: an outfit is selected.
 	ApplySubject ManagedSubject(const State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
-		const bool  edits = HasLibraryEdits(a_state);
 		// On a group it gives a row and dresses nobody, so it keeps Apply.
-		const auto label = a_state.request.groupTarget ? (edits ? Text::kSaveAndApply : Text::kApply) : (edits ? Text::kSaveAndWear : Text::kWearNow);
 		return { .name = outfit.name,
 			.icon = outfit.icon,
 			.id = outfit.id,
-			.applyLabel = Strings::Get(label),
-			.saveFirst = edits ? ApplySubject::SaveFirst::kEdits : ApplySubject::SaveFirst::kNothing,
-			.drawSaveLines = edits ? &DrawLibraryChangeLines : nullptr,
+			.applyLabel = Strings::Get(a_state.request.groupTarget ? Text::kApply : Text::kWearNow),
 			.layer = a_state.manage.layer };
 	}
 
@@ -2423,11 +2206,11 @@ namespace CaptureWindow::Internal
 		return yes ? std::optional<std::size_t>(a_row) : std::nullopt;
 	}
 
-	// Apply's popup with no row offered: `Set A as #{Name}'s Default?` (`Apply A to #{Name} for
-	// Town?` when they wear it for that situation now), or with something saved first `Save
-	// changes and set A ...?` (`Create A, then set it ...?`) and its lines; `This replaces
-	// B.` when the Default holds one. Then `a_subject.applyLabel` and Cancel. Returns the row
-	// (DirectApplyRow) on the first.
+	// Apply's popup with no row offered: `Set A as #{Name}'s Default?`, or with something saved
+	// first `Save changes and set A ...?` (`Create A, then set it ...?`) and its lines; `This
+	// replaces B.` when the Default holds one. Then `a_subject.applyLabel` and Cancel. Returns the
+	// row (DirectApplyRow) on the first. Only a replaced Default opens it for a base
+	// (ApplyAsksFirst), so the row is the Default but for a layer.
 	// Contract: the replaced outfit is named here, before Apply (CLAUDE.md §2.1).
 	std::optional<std::size_t> DrawDirectApplyPopupBody(const State& a_state, const ApplySubject& a_subject)
 	{
@@ -2442,8 +2225,7 @@ namespace CaptureWindow::Internal
 			const auto texts = std::array{ Text::kApplyAsGroup, Text::kApplyAsGroupCreate, Text::kApplyAsGroupEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
 		} else {
-			const auto texts = row == 0 ? std::array{ Text::kApplyAs, Text::kApplyAsCreate, Text::kApplyAsEdits } :
-			                              std::array{ Text::kApplyFor, Text::kApplyForCreate, Text::kApplyForEdits };
+			const auto texts = std::array{ Text::kApplyAs, Text::kApplyAsCreate, Text::kApplyAsEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), TextRun(name.c_str()), RowRun(a_state, row) });
 		}
 		if (a_subject.drawSaveLines) {
@@ -2488,42 +2270,12 @@ namespace CaptureWindow::Internal
 		return row;
 	}
 
-	// Hands the edits to onManageUpdate, which writes the library, with `a_applyRow` (Save
-	// and Apply) dresses the actor for that row as Apply does, and ends with SetOutfits, or
-	// ends with SetError; until then the page is greyed. Save alone changes no row: the ticked
-	// pieces become the outfit's, for everyone who has it; Save and Apply writes every edited
-	// piece and leaves the unticked ones off on that row only.
-	// Contract: the handler writes nothing for a refused name or a failed write, and then
-	// assigns nothing (CLAUDE.md §2.1). An outfit with pieces that are not loaded was asked
-	// about first (OpenMissingItems), which set State::removeMissing.
-	void RequestManageUpdate(State& a_state, std::optional<std::size_t> a_applyRow)
-	{
-		const auto& form = a_state.manage;
-		a_state.status = Status::kSaving;
-		a_state.error.clear();
-		CaptureWindow::SaveRequest edit{ .outfit = ManagedOutfitId(a_state),
-			.name = Trimmed(form.name.data()),
-			.pieces = a_applyRow ? form.pieces : ManagedWorn(a_state),
-			.icon = form.icon,
-			.layer = form.layer,
-			.keepBeneath = EditedKeepBeneath(form) };
-		edit.applyRow = a_applyRow;
-		edit.removeMissing = std::exchange(a_state.removeMissing, false);
-		if (a_applyRow) {
-			edit.excluded = form.excluded;
-		}
-		const bool apply = a_applyRow.has_value();
-		auto       onUpdate = a_state.request.onManageUpdate;
-		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(edit), apply] { onUpdate(edit, apply); });
-	}
-
 	// Clean Up past the Missing items popup's Remove: hands onManageUpdate the selected outfit as
 	// stored, its name, icon, layer flags and loaded pieces, with its pieces that are not loaded
 	// leaving it (SaveRequest::removeMissing); no row changes. The page is greyed as for a save.
-	// Contract: Clean Up is greyed while the outfit has unsaved edits, and the popup listed those
-	// pieces under the outfit's name before Remove, the confirmation Library::Update needs
-	// (CLAUDE.md §2.1). Clean Up on an outfit with no piece loaded opens the Remove popup
-	// instead, so this never writes an empty outfit.
+	// Contract: the popup listed those pieces under the outfit's name before Remove, the
+	// confirmation Library::Update needs (CLAUDE.md §2.1). Clean Up on an outfit with no piece
+	// loaded opens the Remove popup instead, so this never writes an empty outfit.
 	void RequestCleanUp(State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
@@ -2642,9 +2394,9 @@ namespace CaptureWindow::Internal
 	// Hands the selected outfit and its copy's name (CopyName among the library's names, short
 	// enough for a name field) to onManageDuplicate; the page is greyed until the handler ends
 	// with SetOutfits or SetError.
-	// Contract: the outfit has no unsaved edits (they were given up first), so the copy is the
-	// outfit as saved; the handler writes the library first and changes nothing for a refused or
-	// failed write (CLAUDE.md §2.1).
+	// Contract: the copy is the outfit as the library has it (Library::Duplicate), the ticks no part
+	// of it; the handler writes the library first and changes nothing for a refused or failed write
+	// (CLAUDE.md §2.1).
 	void RequestManageDuplicate(State& a_state)
 	{
 		const auto& outfits = a_state.request.existingOutfits;
@@ -2659,35 +2411,32 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onDuplicate, outfit = ManagedOutfitId(a_state), name = std::move(name)] { onDuplicate(outfit, name); });
 	}
 
-	// Apply with no library edits: hands the outfit, row `a_row` and the unticked items to
-	// onManageApply, which dresses the actor and ends with SetOutfits, or ends with SetError;
-	// until then the page is greyed. With library edits RequestManageUpdate saves them first.
+	// Hands the outfit, row `a_row` and the unticked items to onManageApply, which dresses the
+	// actor and ends with SetOutfits, or ends with SetError; until then the page is greyed. The
+	// ticks' own save waiting is called off: this one writes them on the row.
 	void RequestManageApply(State& a_state, std::size_t a_row)
 	{
-		if (HasLibraryEdits(a_state)) {
-			RequestManageUpdate(a_state, a_row);
-			return;
-		}
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
+		a_state.autosaveAt = 0.0;
 		auto onApply = a_state.request.onManageApply;
 		SKSE::GetTaskInterface()->AddTask(
 			[onApply, id = ManagedOutfitId(a_state), a_row, excluded = a_state.manage.excluded] { onApply(id, a_row, excluded); });
 	}
 
-	// Apply past the items-not-carried alert: asks when it has anything to say
-	// (ApplyNeedsConfirm), else dresses at once.
+	// Wear Now past the items-not-carried alert: asks when it has anything to say
+	// (ApplyAsksFirst), else dresses at once.
 	void ContinueManageApply(State& a_state)
 	{
-		if (ApplyNeedsConfirm(a_state)) {
+		if (ApplyAsksFirst(a_state, ManagedOutfitId(a_state), a_state.manage.layer)) {
 			ImGui::OpenPopup(kManageApplyPopup);
 		} else {
 			RequestManageApply(a_state, DirectApplyRow(a_state, a_state.manage.layer));
 		}
 	}
 
-	// Apply to #{Name}, from the page or from Save's popup: first lists the ticked items the
-	// player does not carry (DrawNotCarriedPopup), else goes on as ContinueManageApply.
+	// Wear Now: first lists the ticked items the player does not carry (DrawNotCarriedPopup), else
+	// goes on as ContinueManageApply.
 	void StartManageApply(State& a_state)
 	{
 		if (!ManagedNotCarried(a_state).empty()) {
@@ -2788,59 +2537,15 @@ namespace CaptureWindow::Internal
 		return ok ? std::optional{ pick } : std::nullopt;
 	}
 
-	// The unsaved-changes alert's Save Changes, past the Missing items popup: saves at once, the
-	// leave following once the write took (FinishLeave), or goes through Save's popup when the
-	// save takes unticked items out of the outfit.
-	// Contract: the alert named the outfit and listed these changes (DrawSaveChangeLines),
-	// so Save Changes is the confirmation Library::Update needs (CLAUDE.md §2.1). Unticked
-	// items the save takes out of the outfit were not listed: Save's popup asks about them.
-	void SaveBeforeLeave(State& a_state)
-	{
-		if (UnselectedSavedPieces(a_state).empty()) {
-			RequestManageUpdate(a_state, std::nullopt);
-			a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
-		} else {
-			ImGui::OpenPopup(kManageConfirmPopup);
-		}
-	}
-
-	// The save the Missing items popup was opened for (State::missingThen), once Remove or Keep
-	// is chosen.
-	void ContinueAfterMissing(State& a_state)
-	{
-		switch (a_state.missingThen) {
-		case MissingThen::kSave:
-			ImGui::OpenPopup(kManageConfirmPopup);
-			break;
-		case MissingThen::kApply:
-			StartManageApply(a_state);
-			break;
-		case MissingThen::kSaveAndLeave:
-			SaveBeforeLeave(a_state);
-			break;
-		case MissingThen::kCleanUp:
-			RequestCleanUp(a_state);
-			break;
-		}
-	}
-
-	// The page's popups, each opened by the page in its own ID scope. Choose icon's OK makes
-	// the choice the edited outfit's icon, an edit as a rename is. The unsaved-changes
-	// alert's Save Changes saves, through Save's popup when the save takes unticked items out of
-	// the outfit, and the leave follows once the save took (Draw); Discard Changes starts the
-	// edits again from the library. A save of an outfit with pieces that are not loaded asks
-	// about them first (Missing items), whose Back calls off the alert's leave too.
+	// The page's popups, each opened by the page in its own ID scope. Choose icon is the category
+	// editor's, an edit it saves as any other. Clean Up's Missing items saves the ticks waiting
+	// first, as its write starts the page again from the library; Remove calls them off, as they go
+	// with the outfit.
 	void DrawManagePopups(State& a_state)
 	{
-		// Choose icon is the category editor's while it shows, an edit it saves as any other.
-		const bool editingFolder = a_state.folderForm.folder != 0;
-		if (const auto icon = DrawIconPopup(a_state, a_state.manage.outfit >= 0 || editingFolder, !editingFolder)) {
-			if (editingFolder) {
-				a_state.folderForm.icon = icon->key;
-				ScheduleAutosave(a_state);
-			} else {
-				a_state.manage.icon = *icon;
-			}
+		if (const auto icon = DrawIconPopup(a_state, a_state.folderForm.folder != 0, false)) {
+			a_state.folderForm.icon = icon->key;
+			ScheduleAutosave(a_state);
 		}
 		if (DrawNewFolderPopup(a_state)) {
 			RequestFolderCreate(a_state);
@@ -2848,26 +2553,9 @@ namespace CaptureWindow::Internal
 		if (DrawRemoveFolderPopup(a_state)) {
 			RequestFolderRemove(a_state);
 		}
-		switch (DrawMissingItemsPopup(a_state, a_state.manage.outfit, a_state.missingThen != MissingThen::kCleanUp)) {
-		case MissingChoice::kGoOn:
-			ContinueAfterMissing(a_state);
-			break;
-		case MissingChoice::kBack:
-			a_state.leave.reset();
-			break;
-		case MissingChoice::kNone:
-			break;
-		}
-		switch (DrawManageConfirmPopup(a_state)) {
-		case SaveChoice::kSave:
-			RequestManageUpdate(a_state, std::nullopt);
-			a_state.leaveAfterSave = a_state.leave.has_value();
-			break;
-		case SaveChoice::kApply:
-			StartManageApply(a_state);
-			break;
-		case SaveChoice::kNone:
-			break;
+		if (DrawMissingItemsPopup(a_state, a_state.manage.outfit, false) == MissingChoice::kGoOn) {
+			SaveManageTicks(a_state);
+			RequestCleanUp(a_state);
 		}
 		if (DrawNotCarriedPopup(a_state)) {
 			ContinueManageApply(a_state);
@@ -2876,61 +2564,24 @@ namespace CaptureWindow::Internal
 			RequestManageApply(a_state, *row);
 		}
 		if (DrawRemovePopup(a_state)) {
+			a_state.autosaveAt = 0.0;
 			RequestManageRemove(a_state);
-		}
-		// A heading's Edit waits for it too: the edits given up, the category editor opens.
-		switch (DrawUnsavedPopup(a_state, kDiscardPopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing))) {
-		case UnsavedChoice::kFirst:
-			SelectManaged(a_state, a_state.discardFor);
-			if (const auto folder = std::exchange(a_state.folderForm.editAfterDiscard, 0)) {
-				OpenFolderEditor(a_state, folder);
-			}
-			break;
-		case UnsavedChoice::kSecond:
-			a_state.folderForm.editAfterDiscard = 0;
-			break;
-		case UnsavedChoice::kNone:
-			break;
-		}
-		if (DrawUnsavedPopup(a_state, kDiscardDuplicatePopup, Strings::Get(Text::kDiscardEdits), Strings::Get(Text::kKeepEditing)) == UnsavedChoice::kFirst) {
-			SelectManaged(a_state, a_state.manage.outfit);  // the edits given up: the outfit as saved
-			RequestManageDuplicate(a_state);
-		}
-		switch (DrawLeavePopup(a_state, DrawUnsavedLine, SaveReason(a_state), DrawSaveChangeLines)) {
-		case LeaveChoice::kSave:
-			a_state.missingThen = MissingThen::kSaveAndLeave;
-			if (!OpenMissingItems(a_state, a_state.manage.outfit)) {
-				SaveBeforeLeave(a_state);
-			}
-			break;
-		case LeaveChoice::kDiscard:
-			FillManageForm(a_state, a_state.manage.outfit);
-			Leave(a_state, *std::exchange(a_state.leave, std::nullopt));
-			break;
-		case LeaveChoice::kBack:
-		case LeaveChoice::kNone:
-			break;
 		}
 	}
 
 	// A heading's Edit opens the category editor in the right column, the selected outfit let go
-	// first (asking first while it has unsaved edits); its edits are saved shortly after the last
+	// first, its ticks saved (SwitchManaged); the editor's edits are saved shortly after the last
 	// one (never while the name is typed or cannot be kept) and as it is left: an outfit selected,
-	// another Edit, the page left.
-	void TakeFolderClicks(State& a_state, std::uint32_t a_editFolder, const FolderEditorResult& a_editor, ManageFormClick a_formClick)
+	// another Edit, the page left. Add Category... (`a_addFolder`) opens the New category popup,
+	// which moves no outfit, its icon the icon list's first.
+	void TakeFolderClicks(State& a_state, std::uint32_t a_editFolder, const FolderEditorResult& a_editor, bool a_addFolder)
 	{
 		if (a_editFolder != 0) {
 			QueueMenuSound(kOkSound);
-			if (HasManageEdits(a_state)) {
-				a_state.discardFor = -1;
-				a_state.folderForm.editAfterDiscard = a_editFolder;
-				ImGui::OpenPopup(kDiscardPopup);
-			} else {
-				if (a_state.manage.outfit >= 0) {
-					SelectManaged(a_state, -1);
-				}
-				OpenFolderEditor(a_state, a_editFolder);
+			if (a_state.manage.outfit >= 0) {
+				SwitchManaged(a_state, -1);
 			}
+			OpenFolderEditor(a_state, a_editFolder);
 		}
 		if (a_editor.changed) {
 			ScheduleAutosave(a_state);
@@ -2944,33 +2595,65 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			ImGui::OpenPopup(kRemoveFolderPopup);
 		}
-		if (a_formClick == ManageFormClick::kNewFolder) {
+		if (a_addFolder) {
 			QueueMenuSound(kOkSound);
-			a_state.folderForm.newName.fill('\0');
-			a_state.folderForm.newIcon = OutfitAt(a_state, a_state.manage.outfit).icon.key;  // the outfit's icon, without its colour
+			auto& form = a_state.folderForm;
+			form.newName.fill('\0');
+			form.newIcon = std::string{ OutfitIcons::kKeys.front() };
+			form.newMovesOutfit = false;
 			a_state.error.clear();
 			a_state.focusNameField = true;
 			ImGui::OpenPopup(kNewFolderPopup);
 		}
 	}
 
-	// Selecting an outfit starts its edits and shows it on the preview; a second click on
-	// it deselects it. Either asks first while the selected one has unsaved edits. Apply first
-	// lists the ticked items the player does not carry (DrawNotCarriedPopup), then asks when it
-	// has anything to say (ApplyNeedsConfirm), else dresses at once. A category's Edit shows its
-	// editor in place of the outfit's form (TakeFolderClicks).
+	// What the right column's Duplicate, Edit..., Remove and Clean Up do. Duplicate and Clean Up
+	// write the library, after which the page starts again from it: the ticks waiting are saved
+	// first.
+	void TakeManageFormClick(State& a_state, ManageFormClick a_click)
+	{
+		switch (a_click) {
+		case ManageFormClick::kEdit:
+			QueueMenuSound(kOkSound);
+			OpenEditPage(a_state);
+			break;
+		case ManageFormClick::kDuplicate:
+			QueueMenuSound(kOkSound);
+			SaveManageTicks(a_state);
+			RequestManageDuplicate(a_state);
+			break;
+		case ManageFormClick::kRemove:
+			QueueMenuSound(kOkSound);
+			ImGui::OpenPopup(kRemovePopup);
+			break;
+		case ManageFormClick::kCleanUp:
+			QueueMenuSound(kOkSound);
+			// With no piece loaded nothing would be left: the outfit itself goes, after its popup.
+			if (OutfitAt(a_state, a_state.manage.outfit).pieces.empty()) {
+				ImGui::OpenPopup(kRemovePopup);
+			} else {
+				OpenMissingItems(a_state, a_state.manage.outfit);
+			}
+			break;
+		case ManageFormClick::kNone:
+			break;
+		}
+	}
+
+	// Selecting an outfit shows it on the preview, ticked as the row they are for leaves it; a
+	// second click on it deselects it; either saves the ticks of the one left first
+	// (SwitchManaged). Wear Now first lists the ticked items the player does not carry
+	// (DrawNotCarriedPopup), then asks when it has anything to say (ApplyAsksFirst), else dresses
+	// at once. A category's Edit shows its editor in place of the outfit's form (TakeFolderClicks).
+	// The ticks, or the category editor's edits, are saved shortly after the last change.
 	void DrawManagePage(State& a_state)
 	{
-		if (std::exchange(a_state.openLeave, false)) {
-			ImGui::OpenPopup(kLeavePopup);
-		}
-		auto& form = a_state.manage;
-		form.nameProblem = form.outfit >= 0 ? OutfitNameProblem(a_state, form.name, form.outfit) : std::string{};
-		form.itemProblem = NpcOnlyProblem(a_state, form.pieces);
 		BeginPageDisabled(a_state);
 		BrowserControls    controls;
 		int                clicked = -1;
 		std::uint32_t      editFolder = 0;
+		bool               addFolder = false;
+		bool               wear = false;
 		auto               formClick = ManageFormClick::kNone;
 		FolderEditorResult folderEditor;
 		if (BeginColumns("manage")) {
@@ -2978,19 +2661,23 @@ namespace CaptureWindow::Internal
 			Theme::LabelText(Strings::Get(Text::kOutfitList));
 			controls = DrawBrowserControls(a_state, a_state.manageBrowser, true);
 			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, nullptr, &editFolder);
+			// On the list's count line, so it stays put as the list scrolls.
+			ImGui::BeginDisabled(!a_state.request.onFolderCreate);
+			addFolder = Theme::LabelLink(Strings::Get(Text::kAddCategory));
+			ImGui::EndDisabled();
 			NextColumn();
 			ResetCellBaseline();
 			if (a_state.folderForm.folder != 0) {
 				folderEditor = DrawFolderEditor(a_state);
 			} else {
-				formClick = DrawManageForm(a_state);
+				formClick = DrawManageForm(a_state, &wear);
 			}
 			EndColumns();
 		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
-		const auto action = DrawManageButtons(a_state, controls.escapeTaken);
+		const bool exit = DrawManageButtons(controls.escapeTaken);
 		const bool storage = DrawStorageLink(a_state);
 		EndButtonRow();
 		EndPageDisabled();
@@ -2999,64 +2686,28 @@ namespace CaptureWindow::Internal
 			OpenStoredItems(a_state);
 		}
 		if (clicked >= 0) {
-			const int target = clicked == a_state.manage.outfit ? -1 : clicked;
-			if (HasManageEdits(a_state)) {
-				a_state.discardFor = target;
-				a_state.folderForm.editAfterDiscard = 0;
-				ImGui::OpenPopup(kDiscardPopup);
-			} else {
-				CloseFolderEditor(a_state);
-				SelectManaged(a_state, target);
-			}
+			CloseFolderEditor(a_state);
+			SwitchManaged(a_state, clicked == a_state.manage.outfit ? -1 : clicked);
 		}
-		TakeFolderClicks(a_state, editFolder, folderEditor, formClick);
-		if (formClick == ManageFormClick::kEdit) {
+		TakeFolderClicks(a_state, editFolder, folderEditor, addFolder);
+		TakeManageFormClick(a_state, formClick);
+		if (wear) {
 			QueueMenuSound(kOkSound);
-			OpenEditPage(a_state);
-		} else if (formClick == ManageFormClick::kIcon) {
-			QueueMenuSound(kOkSound);
-			a_state.iconPicker = { .pick = a_state.manage.icon };
-			ImGui::OpenPopup(kIconPopup);
-		} else if (formClick == ManageFormClick::kSave) {
-			QueueMenuSound(kOkSound);
-			a_state.missingThen = MissingThen::kSave;
-			if (!OpenMissingItems(a_state, a_state.manage.outfit)) {
-				ImGui::OpenPopup(kManageConfirmPopup);
-			}
-		} else if (formClick == ManageFormClick::kDuplicate) {
-			QueueMenuSound(kOkSound);
-			if (HasManageEdits(a_state)) {
-				ImGui::OpenPopup(kDiscardDuplicatePopup);
-			} else {
-				RequestManageDuplicate(a_state);
-			}
-		} else if (formClick == ManageFormClick::kRemove) {
-			QueueMenuSound(kOkSound);
-			ImGui::OpenPopup(kRemovePopup);
-		} else if (formClick == ManageFormClick::kCleanUp) {
-			QueueMenuSound(kOkSound);
-			// With no piece loaded nothing would be left: the outfit itself goes, after its popup.
-			if (OutfitAt(a_state, a_state.manage.outfit).pieces.empty()) {
-				ImGui::OpenPopup(kRemovePopup);
-			} else {
-				a_state.missingThen = MissingThen::kCleanUp;
-				OpenMissingItems(a_state, a_state.manage.outfit);
-			}
-		}
-		if (action == ManageAction::kApply) {
-			QueueMenuSound(kOkSound);
-			// Unsaved edits are saved first, which asks about the pieces that are not loaded.
-			a_state.missingThen = MissingThen::kApply;
-			if (!HasLibraryEdits(a_state) || !OpenMissingItems(a_state, a_state.manage.outfit)) {
-				StartManageApply(a_state);
-			}
-		} else if (action == ManageAction::kCancel) {
+			StartManageApply(a_state);
+		} else if (exit) {
 			RequestLeave(a_state, { .exit = true });
 		}
 		DrawManagePopups(a_state);
 		DrawStoragePopups(a_state);
-		if (a_state.page == Page::kManage && a_state.folderForm.folder != 0 && !folderEditor.holdsSave && TakeAutosaveDue(a_state)) {
-			SaveFolderEdits(a_state);
+		if (a_state.page != Page::kManage) {
+			return;
+		}
+		if (a_state.folderForm.folder != 0) {
+			if (!folderEditor.holdsSave && TakeAutosaveDue(a_state)) {
+				SaveFolderEdits(a_state);
+			}
+		} else if (TakeAutosaveDue(a_state)) {
+			SaveManageTicks(a_state);
 		}
 	}
 

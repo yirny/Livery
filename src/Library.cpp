@@ -553,14 +553,16 @@ namespace Library
 		if (auto problem = FolderNameProblem(a_name, 0)) {
 			return problem;
 		}
-		const auto index = OutfitIndex(a_outfit);
-		if (!index) {
+		const auto index = a_outfit != 0 ? OutfitIndex(a_outfit) : std::nullopt;
+		if (a_outfit != 0 && !index) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
 		auto folders = g_folders;
 		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name }, .icon = std::string{ a_icon } });  // a new one goes first
 		auto outfits = g_outfits;
-		MoveToFolder(outfits, *index, g_nextFolderId);
+		if (index) {
+			MoveToFolder(outfits, *index, g_nextFolderId);
+		}
 		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId + 1)) {
 			return problem;
 		}

@@ -1529,7 +1529,7 @@ namespace CaptureWindow::Internal
 	void RequestLeave(State& a_state, PendingLeave a_leave)
 	{
 		const bool unapplied = LeavesTicksUnapplied(a_state, a_leave);
-		if ((a_state.page == Page::kManage && HasManageEdits(a_state)) || (a_state.page == Page::kCapture && unapplied)) {
+		if (a_state.page == Page::kCapture && unapplied) {
 			a_state.leave = a_leave;
 			a_state.openLeave = true;  // the page opens the alert in its own ID scope
 			return;
@@ -1541,6 +1541,7 @@ namespace CaptureWindow::Internal
 		const bool chest = a_state.page == Page::kChestEdit;
 		const bool groups = a_state.page == Page::kGroups;
 		const bool folder = a_state.page == Page::kManage && a_state.folderForm.folder != 0;  // the category editor
+		const bool ticks = a_state.page == Page::kManage && a_state.manage.outfit >= 0;       // the Wardrobe page's ticks
 		if (!a_state.error.empty() && a_state.autosaveAt <= 0.0) {
 			// The last write was refused, and leaving again gives its edits up. An edit made
 			// since (a save still waiting) is saved first: the error may be another's (a refused
@@ -1553,9 +1554,11 @@ namespace CaptureWindow::Internal
 				FillGroupForm(a_state, {});
 			} else if (folder) {
 				FillFolderForm(a_state, a_state.folderForm.folder);
+			} else if (ticks) {
+				FillManageForm(a_state, a_state.manage.outfit);
 			}
 		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state)) || (groups && SaveGroupEdits(a_state)) ||
-				   (folder && SaveFolderEdits(a_state))) {
+				   (folder && SaveFolderEdits(a_state)) || (ticks && SaveManageTicks(a_state))) {
 			a_state.leave = a_leave;
 			a_state.leaveAfterSave = true;  // FinishLeave goes once the write took
 			return;
@@ -1608,6 +1611,11 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		const bool ownPreview = PagePreview(a_state, a_state.page).has_value();
+		// The Wardrobe page's ticks were saved as it was left (RequestLeave); Wear Now's choice of
+		// them goes.
+		if (a_state.page == Page::kManage && a_state.manage.outfit >= 0) {
+			FillManageForm(a_state, a_state.manage.outfit);
+		}
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
 		a_state.situationForm.detailsOpen = false;
@@ -1636,44 +1644,6 @@ namespace CaptureWindow::Internal
 			}
 		}
 		GoToPage(a_state, a_leave.page);
-	}
-
-	LeaveChoice DrawLeavePopup(State& a_state, void (*a_drawText)(const State&), const char* a_noSave, void (*a_drawDetails)(const State&))
-	{
-		if (!BeginModal(kLeavePopup)) {
-			return LeaveChoice::kNone;
-		}
-		if (!a_state.leave) {
-			ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
-			return LeaveChoice::kNone;
-		}
-		a_drawText(a_state);
-		if (a_drawDetails) {
-			a_drawDetails(a_state);
-		}
-		BeginButtonRow({ Strings::Get(Text::kSaveChanges), Strings::Get(Text::kDiscardChanges), Strings::Get(Text::kBack) });
-		const bool save = ReasonButton(Strings::Get(Text::kSaveChanges), a_noSave);
-		ImGui::SameLine();
-		const bool discard = Theme::Button(Strings::Get(Text::kDiscardChanges));
-		ImGui::SameLine();
-		const bool back = Theme::Button(Strings::Get(Text::kBack)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
-		EndButtonRow();
-		auto choice = LeaveChoice::kNone;
-		if (save) {
-			choice = LeaveChoice::kSave;
-		} else if (discard) {
-			choice = LeaveChoice::kDiscard;
-		} else if (back) {
-			choice = LeaveChoice::kBack;
-			a_state.leave.reset();
-		}
-		if (choice != LeaveChoice::kNone) {
-			QueueMenuSound(choice == LeaveChoice::kBack ? kCancelSound : kOkSound);
-			ImGui::CloseCurrentPopup();
-		}
-		ImGui::EndPopup();
-		return choice;
 	}
 
 	// A save a leave waits for: once it is over, the leave follows when it took; a refused save
@@ -4764,7 +4734,6 @@ namespace CaptureWindow
 			RememberCollapsed(state);
 			state.manage = {};
 			state.folderForm = {};
-			state.discardFor = -1;
 			state.leave.reset();
 			state.leaveAfterSave = false;
 			state.openLeave = false;
@@ -5137,7 +5106,6 @@ namespace CaptureWindow
 		if (storage) {
 			QueuePreview(state, PagePreview(state, state.page).value_or(TickedPieces(state)));
 		}
-		state.discardFor = -1;
 		state.status = Status::kEditing;
 		state.quietSave = false;
 	}

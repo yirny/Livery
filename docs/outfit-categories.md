@@ -111,23 +111,26 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
   (§6). Category order and the custom order are mouse only.
 - Each drop is one library write (§8), made at once, with no popup; while it runs the list
   takes no drop and the page does not grey (`State::quietSave`). It changes no page's edits:
-  the Wardrobe page's unsaved outfit, the Situations page's edits still to be saved and the
-  Save page's Update tab stay, and no heading opens or closes.
+  the Wardrobe page's ticks, the Situations page's edits still to be saved and the Save page's
+  Update tab stay, and no heading opens or closes.
 
 ## 6. The Wardrobe page
 
-- **Category field**: with the icon and the name, above the item list. A dropdown: `None`,
-  the categories in their order, then `New Category...`. Choosing one writes at once (§8); it
-  is no unsaved edit, and Save, the unsaved-changes alert and the Save popup never list it.
-- **`New Category...`** (the dropdown's last row, the only place a category is made): the
-  `New category` popup, as `New group`: `Name the new category and choose its icon.`, the
-  icon field and the name field, `Create`, `Cancel`. The icon starts as the selected outfit's,
-  without its colour; the icon field opens `Choose icon` over the popup. Create is refused
-  while the name is empty, taken or reserved (§7). The new category becomes the selected
-  outfit's and the outfit stays selected.
+- **Category field** (`DrawCategoryField`; on the Edit page from docs/wardrobe-edit.md step 3,
+  on no page until then): a dropdown, `None`, the categories in their order, then `New
+  Category...`. Choosing one writes at once (§8).
+- **`Add Category...`** (`Theme::LabelLink` at the right end of the outfit list's count line,
+  outside the scrolling list) and the Category field's **`New Category...`**: the `New
+  category` popup, as `New group`: `Name the new category and choose its icon.`, the icon field
+  and the name field, `Create`, `Cancel`. The icon field opens `Choose icon` over the popup.
+  Create is refused while the name is empty, taken or reserved (§7). From Add Category... the
+  icon starts as the icon list's first (`OutfitIcons::kKeys`, `armor_head`) and no outfit
+  moves (`FolderForm::newMovesOutfit` off, `onFolderCreate` with outfit 0); from New
+  Category... it starts as the selected outfit's, without its colour, and the new category
+  becomes that outfit's, which stays selected.
 - **Category editor**: the right column after `Edit` on a heading, in place of an outfit's
-  form; the selected outfit is deselected first (unsaved edits ask as for any other
-  selection). The icon field (`Choose icon`), the name, `N outfits` with `Remove` at its line's
+  form; the selected outfit is deselected first, its ticks saved (docs/wardrobe-edit.md §2.2).
+  The icon field (`Choose icon`), the name, `N outfits` with `Remove` at its line's
   right end. A category's `Choose icon` offers no colour and shows the icons in the text
   colour, as its icon fields do. Edits are
   saved shortly after the last one and as the editor is left; never while the name is empty,
@@ -143,11 +146,12 @@ A category's name: not empty, unused by any other category (ASCII case ignored),
 
 ## 8. Writes (to add to CLAUDE.md §2.1)
 
-- A category is created only by the `New category` popup's Create; its name and icon change
+- A category is created only by the `New category` popup's Create (moving the selected outfit
+  into it only when opened by New Category...); its name and icon change
   only through the category editor's save; it is removed only through the editor's Remove
   popup, which leaves its outfits in None. The categories' order changes only by a heading's
   drag.
-- An outfit's category changes only by the Wardrobe page's Category field, a drop of the
+- An outfit's category changes only by the Category field, New Category...'s Create, a drop of the
   outfit in an outfit list, or the removal of its category; its place in the custom order only
   by such a drop, a move to another category, a Create or a Duplicate. Duplicate keeps the
   source's category.
@@ -179,8 +183,8 @@ Both ship in one release; each needs its own approval.
    the version 3 file and leaves it unchanged.
 3. Headings: open and close, kept per page across a restart; `Uncategorized` last; an empty
    category shown; search hides, opens and restores.
-4. Category field: the change shows in all four lists; unsaved edits of the outfit stay
-   unsaved and Save does not list the category.
+4. Category field: the change shows in all four lists. Add Category...: the new category is
+   first, empty, with the head icon, and no outfit moves.
 5. Drag: an outfit under Custom, Icon and Name and during a search; onto a closed heading; a
    heading with its outfits; on the Situations page a drop on a row still assigns.
 6. Custom survives a sort by Name and back, a Duplicate, a Create, an Update and a restart.

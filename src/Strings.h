@@ -52,7 +52,6 @@
 	X(kRestore, "Restore")                                                                                                                                      \
 	X(kClear, "Clear")                                                                                                                                          \
 	X(kUpdate, "Update")                                                                                                                                        \
-	X(kSaveChanges, "Save Changes")                                                                                                                             \
 	X(kDiscardChanges, "Discard Changes")                                                                                                                       \
 	X(kApplying, "Applying...")                                                                                                                                 \
 	X(kSaving, "Saving...")                                                                                                                                     \
@@ -206,38 +205,26 @@
 // question's values: {0} the outfit, {1} the situation (Offer) or the character (ApplyAs,
 // ApplyFor), {2} the situation; "Create" and "Edits" forms save the outfit or the changes first.
 #define LIVERY_STRINGS_WARDROBE(X)                                                                                                                                                              \
-	X(kSelectOutfitToEdit, "Select an outfit to edit")                                                                                                                                          \
 	X(kNameIconLabel, "Name / Icon")                                                                                                                                                            \
 	X(kOptionsLabel, "Options")                                                                                                                                                                 \
 	X(kItemsLabel, "Items")                                                                                                                                                                     \
+	X(kItemsForLabel, "Items for {0}")                                                                                                                                                          \
+	X(kItemsForHelp, "Choose which items {0} wears from this outfit.\nChanges affect only {0}.")                                                                                                \
+	X(kItemsForHelpWearNow, "Choose which items {0} wears from this outfit.\nChanges apply when you press Wear Now.")                                                                           \
+	X(kItemsForHelpApply, "Choose which items {0} wears from this outfit.\nChanges apply when you press Apply to {0}.")                                                                         \
 	X(kItemNotLoadedOne, "{0} item is not loaded.")                                                                                                                                             \
 	X(kItemsNotLoadedMany, "{0} items are not loaded.")                                                                                                                                         \
 	X(kCleanUp, "Clean Up")                                                                                                                                                                     \
-	X(kSaveOrDiscardFirst, "Save or discard your changes first.")                                                                                                                               \
-	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
 	X(kWearNow, "Wear Now")                                                                                                                                                                     \
 	X(kWearNowTip, "Have {0} wear {1} now.")                                                                                                                                                    \
 	X(kWearNowAwayTip, "{0} is not nearby.\nThey change into {1} when you next meet.")                                                                                                          \
 	X(kWardrobeApplyFor, "Dress {0} in this outfit for {1}.")                                                                                                                                   \
 	X(kWardrobeApplyGroup, "Set this outfit as this group's default outfit.")                                                                                                                   \
-	X(kChangesLost, "Changes to {0} will be lost.")                                                                                                                                             \
-	X(kDiscardEdits, "Discard changes")                                                                                                                                                         \
-	X(kKeepEditing, "Keep editing")                                                                                                                                                             \
-	X(kItemsChange, "Items: {0} to {1}")                                                                                                                                                        \
-	X(kIconChanged, "Icon: changed")                                                                                                                                                            \
-	X(kLayerOn, "Layered outfit: on")                                                                                                                                                           \
-	X(kLayerOff, "Layered outfit: off")                                                                                                                                                         \
 	X(kLayerTick, "Layered outfit")                                                                                                                                                             \
 	X(kLayerTickHelp, "Wear this outfit over the current one instead of replacing it.\nFor example, a hood and cloak for the Cold situation.")                                                  \
 	X(kLayerIconTip, "Layered outfit")                                                                                                                                                          \
-	X(kKeepBeneathOn, "Keep items beneath: on")                                                                                                                                                 \
-	X(kKeepBeneathOff, "Keep items beneath: off")                                                                                                                                               \
 	X(kKeepBeneathTick, "Keep items beneath")                                                                                                                                                   \
 	X(kKeepBeneathTickHelp, "When items occupy the same body slots:\nOn: Keep the items beneath and skip those in this outfit.\nOff: Equip the items in this outfit, replacing those beneath.") \
-	X(kRemoveItemsTitle, "Remove items from the outfit?")                                                                                                                                       \
-	X(kUnselectedRemoved, "These unselected items will be removed from {0}:")                                                                                                                   \
-	X(kKeepItemsHint, "To keep these items in the outfit, choose {0} instead.")                                                                                                                 \
-	X(kSaveChangesTo, "Save your changes to {0}?")                                                                                                                                              \
 	X(kSaveAndApply, "Save and Apply")                                                                                                                                                          \
 	X(kSaveAndWear, "Save and Wear")                                                                                                                                                            \
 	X(kOfferMake, "Make {0} their new {1} outfit?")                                                                                                                                             \
@@ -261,16 +248,12 @@
 	X(kApplyAsGroup, "Apply {0} as this group's {1}?")                                                                                                                                          \
 	X(kApplyAsGroupCreate, "Create {0}, then apply it as this group's {1}?")                                                                                                                    \
 	X(kApplyAsGroupEdits, "Save changes and apply {0} as this group's {1}?")                                                                                                                    \
-	X(kApplyFor, "Apply {0} to {1} for {2}?")                                                                                                                                                   \
-	X(kApplyForCreate, "Create {0}, then apply it to {1} for {2}?")                                                                                                                             \
-	X(kApplyForEdits, "Save changes and apply {0} to {1} for {2}?")                                                                                                                             \
 	X(kWearingFor, "{0} is wearing {1} for {2}.")                                                                                                                                               \
 	X(kWearingOneOf, "{0} is wearing {1}, one of their {2} outfits.")                                                                                                                           \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
-	X(kEditItems, "Edit Items...")                                                                                                                                                              \
-	X(kEditItemsTip, "Add or remove items in this outfit.")                                                                                                                                     \
 	X(kDuplicateOutfit, "Duplicate")                                                                                                                                                            \
 	X(kDuplicateOutfitTip, "Create a copy of this outfit.")                                                                                                                                     \
+	X(kEditOutfit, "Edit...")                                                                                                                                                                   \
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
@@ -289,6 +272,7 @@
 	X(kCategoryLabel, "Category")                                         \
 	X(kCategoryNone, "None")                                              \
 	X(kNewCategory, "New Category...")                                    \
+	X(kAddCategory, "Add Category...")                                    \
 	X(kNameNewCategory, "Name the new category and choose its icon.")     \
 	X(kCategoryNameHint, "Category Name")                                 \
 	X(kCategoryIcon, "Category Icon")                                     \

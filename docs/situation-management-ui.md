@@ -490,8 +490,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   `test/OutfitRowsTests.cpp` reaches.
 - `src/SituationPage.cpp`: the page, its drag and drop, popups and buttons;
   `CaptureWindowInternal.h` holds the page and its state. `CaptureWindow.cpp` has the tab
-  column's tabs and what leaving a page does (`RequestLeave`, `FinishLeave`), with the
-  Wardrobe page's unsaved-changes alert (`DrawLeavePopup`).
+  column's tabs and what leaving a page does (`RequestLeave`, `FinishLeave`).
 - `src/OutfitRows.h`: `Place`, a drop at a place in a row's list (`Give` is a drop at the
   front); `src/Assignments.cpp`: `SetRows`, `HoldersOf`, `Refresh`'s pick, `PickAnother`.
 - `Theme`: the tab icon (the star of `OutfitMarks`), the Situation List heading

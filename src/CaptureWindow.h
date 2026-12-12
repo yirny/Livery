@@ -29,11 +29,11 @@ namespace RE
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
-// the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
-// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
-// and a row to onManageApply, its Category field, New category popup, category editor and that
-// editor's Remove to onOutfitFolder, onFolderCreate, onFolderUpdate and onFolderRemove, a drop
-// in an outfit list to onOutfitPlace or onFolderPlace,
+// the row it is worn for) to Request::onSave, the Wardrobe page's Clean Up, Duplicate and Remove the
+// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove, its Wear Now the outfit
+// and a row to onManageApply and its ticks one row to onSituationsSave, its New category popup,
+// category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
+// the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -683,13 +683,13 @@ namespace CaptureWindow
 		// Empty hides both. It must end by calling SetOutfits() or SetError().
 		std::function<void(const std::string& key)> onClearGroup;
 
-		// Runs on the game thread when the user confirms the Wardrobe page's Save: `edit` holds
-		// the outfit, its new name and pieces; no row changes. The library
-		// write comes first; a refused or failed write assigns nothing. The window stays open: it
-		// must end by calling SetOutfits() with the library as written, or SetError(). With
-		// `apply` (Save and Apply, from Apply to #{Name} with unsaved edits) it then dresses
-		// the actor as onManageApply does, for `edit.applyRow`, and hands
-		// SetOutfits() their pieces as they are dressed now. Empty greys Update.
+		// Runs on the game thread when the user confirms the Wardrobe page's Clean Up: `edit` holds
+		// the outfit as stored, its pieces that are not loaded leaving it (SaveRequest::removeMissing);
+		// no row changes. The library write comes first; a refused or failed write assigns nothing.
+		// The window stays open: it must end by calling SetOutfits() with the library as written,
+		// or SetError(). With `apply` it then dresses the actor as onManageApply does, for
+		// `edit.applyRow`, and hands SetOutfits() their pieces as they are dressed now (no page asks
+		// for it now). Empty greys Clean Up.
 		std::function<void(const SaveRequest& edit, bool apply)> onManageUpdate;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
@@ -704,8 +704,8 @@ namespace CaptureWindow
 		// naming the copy, or SetError(). Empty greys the link.
 		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
 
-		// Runs on the game thread when the user presses the Wardrobe page's "Apply to #{Name}"
-		// with no unsaved edits: library outfit `outfit`, as the library has it, goes to the
+		// Runs on the game thread when the user presses the Wardrobe page's Wear Now (on a group
+		// "Apply to #{Name}"): library outfit `outfit`, as the library has it, goes to the
 		// actor for row `row` of `assigned` (the situation they wear another outfit for now,
 		// when the user agreed in Apply's popup, the one they wear it for, or the Default),
 		// leaving `excluded` (armor FormIDs, the items unticked in its piece list) off there,
@@ -717,7 +717,8 @@ namespace CaptureWindow
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
 		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
 		// field chose, onFolderCreate with the New category popup's name and icon and the selected
-		// outfit, which goes into it, onFolderUpdate with the category editor's edits, shortly after the
+		// outfit, which goes into it (0 from Add Category..., which moves none), onFolderUpdate with
+		// the category editor's edits, shortly after the
 		// last one or as the editor is left, onFolderRemove with the category its Remove popup
 		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
 		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
@@ -742,7 +743,8 @@ namespace CaptureWindow
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after
 		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
-		// `refresh` as Refresh is,
+		// `refresh` as Refresh is; the Wardrobe page's ticks go through it too, as one row whose
+		// outfit leaves the unticked items off (docs/wardrobe-edit.md §2.2),
 		// onSituationCreate with the New situation popup's name (no conditions; OutfitList::
 		// createdSituation names it), onSituationDuplicate with the situation the Edit situation
 		// popup's Duplicate was pressed on and the copy's name (its conditions, right after it;

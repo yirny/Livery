@@ -97,8 +97,7 @@ after every one.
 
 ### 4.1 A save
 
-The Save page's Create, Create and Wear and Update, and the Dress page's Update (not the
-Wardrobe page's Save) store the items of the outfit they save, for the player or an NPC whose 3D
+The Save page's Create, Create and Wear and Update, and the Dress page's Update store the items of the outfit they save, for the player or an NPC whose 3D
 is loaded, on whom the hotkey gives Full management and whom no group dresses (`StoresAtSave` in
 `Plugin.cpp`, judged before the save's dressing); never for a group target or a Save only window.
 With `Player equipment` at Inventory only (§6.1) the player's items stay out of it.
@@ -623,9 +622,8 @@ one).
   last `StorageRules::kRecentOutfits` (3) different outfits saved, newest first; an outfit saved
   again moves first. It is the game's, not the save's: kept until the game closes, whatever save
   is loaded, and written nowhere. It takes an outfit at every save of the Save page (Create, Create
-  and Apply, Update Existing, its items alike or not) and of the Dress page's Update, and at the
-  Wardrobe page's Save of an outfit whose loaded items changed (not for a name, an icon, a layer
-  flag or a Clean Up alone). A Duplicate, a category change and an Apply add none. An outfit
+  and Apply, Update Existing, its items alike or not) and of the Dress page's Update. A Clean Up,
+  a Duplicate, a category change and an Apply add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
 - Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
   `SourceItemOf`, a designated item's warning too), the newest outfit's first, each outfit's in

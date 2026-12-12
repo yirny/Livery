@@ -852,7 +852,8 @@ outfit (`OutfitRows::Give`) with random on puts it at the front of the list; wit
 off it becomes `chosen` in the place of the outfit it replaces, which leaves the list, so
 the list keeps its length. The Save page changes no row but by Create and Wear, which gives
 the new outfit the row the Wardrobe page's Wear Now would (below) in one `Assignments::Change`, after
-the library write, with one forced redress. The Wardrobe page's Save changes no row; its `Wear Now` changes
+the library write, with one forced redress. The Wardrobe page's ticks change only the items the outfit leaves off on
+the row its `Wear Now` uses, while that row holds it (docs/wardrobe-edit.md §2.2); its `Wear Now` changes
 what the actor wears now: while they wear another outfit for a situation, its popup gives
 the outfit that row (Yes, `OutfitRows::Give`, worn now); else the outfit goes to the situation
 they wear it for, or the Default. The Default changes here only while it is in effect; the
@@ -1040,10 +1041,9 @@ layer comes off when its situation ends, and a layer never goes over a layer.
 - Remove of a layer: the actors wearing it are redressed as for a situation outfit; a Default
   that held it does not get its pieces. Update redresses the actor when they wear it as the
   layer too.
-- The window: the flags are ticked on the Save page's Create tab and the Wardrobe page
-  (`Layered outfit`, then `Keep items beneath` under its label, shown only while
-  the first is on; docs/ui-redesign.md §4, docs/outfit-management-ui.md §4) and written by Create and the
-  Wardrobe page's Save; a flag changed on an outfit the captured actor has redresses them at
+- The window: the flags are ticked on the Save page's Create tab (`Layered outfit`, then
+  `Keep items beneath` under its label, shown only while the first is on; docs/ui-redesign.md
+  §4) and written by Create; the Edit page changes them (docs/wardrobe-edit.md §3); a flag changed on an outfit the captured actor has redresses them at
   once when another outfit is due, the others at their next dressing. The `Keep items beneath`
   tooltip leaves the body armor rule above unsaid. A layer's icon carries a
   badge wherever an outfit's icon shows, its name is light blue there, and the icon

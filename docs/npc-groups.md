@@ -170,7 +170,8 @@ library outfits by id.
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto, or of
   the ticks of an outfit's details opened from a row, while a group is its target, Create and
-  Apply and the Wardrobe page's Apply (with the items unticked in its list left off)
+  Apply and the Wardrobe page's Apply (with the items unticked in its list left off) and ticks
+  (on the row that Apply uses, while it holds the outfit)
   while a group is its target (the group's Default, or the situation its preview wears another
   outfit for; docs/target-switching.md §7), the Dress page's ticks on that target as the page is
   left (the items of the outfit and the layer its preview shows left off on their rows), and
@@ -243,8 +244,8 @@ message tells of a member's dressings; the log does.
   is dressed again in it (`Assignments::DressMember`).
 - Outfit removed from the library (the Wardrobe page's Remove): `Assignments::ForgetOutfit`
   gives a member no pieces for their Default, and the members wearing it, as their Default
-  too, are redressed at the window's close. Then, and after an outfit's layer flag changed
-  (the Wardrobe page's Save popup), every member in reach has the rows merged anew, one per
+  too, are redressed at the window's close. Then, and after an outfit's layer flag changed,
+  every member in reach has the rows merged anew, one per
   pass, and one whose rows give nothing is released.
 - Group removed or no longer able to dress: its members who fit another group have the rows
   merged anew without it. The rest, and every member when the feature is turned off, are
@@ -404,7 +405,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   that apply to them now, there is no note on the Default's own items, and the texts that name the
   NPC name the group (the Apply popup's question for the Default says `this group`). The items
   an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
-  details opened from a row, by the Wardrobe page's Apply with its ticks, and by the Dress
+  details opened from a row, by the Wardrobe page's ticks and its Apply with them, and by the Dress
   page's ticks (docs/target-switching.md §7). Create and Apply
   and the Wardrobe page's Apply give the group's Default, or the situation its preview wears
   another outfit for (§4); the Dress page's ticks dress nobody, its Update updates the outfit

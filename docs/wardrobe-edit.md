@@ -5,7 +5,9 @@ own settings for an outfit, the Edit page edits the outfit itself, and the Dress
 target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
 on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
 
-Built so far: step 1 (§7).
+Built so far: steps 1 and 2 (§7). Until step 3, `Edit...` is greyed and the Category field,
+the outfit's name, icon and layer flags have no page; the Save page's Update tab still
+changes an outfit's items.
 
 ## 1. Roles
 
@@ -197,8 +199,6 @@ Wearing an outfit now says Wear; other acts keep their verbs. Internal names sta
 
 On a group these acts dress nobody, so they keep Apply: `Apply to {group}`, `Apply Now`,
 `Create and Apply`, `Apply` / `Save and Apply`, `Apply {0} as this group's {1}?`.
-`Apply {0} to {1} for {2}?` stays until step 2, whose removal of the Wardrobe page's Save leaves
-it unused.
 
 Each new or changed text is shown to the user for approval in the step that adds it.
 
