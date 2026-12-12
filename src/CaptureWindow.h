@@ -91,6 +91,8 @@ namespace CaptureWindow
 	struct PieceStorage
 	{
 		bool stores = false;  // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
+		// Which of those, kNone where it does not (StorageRules::GoesIntoStorage).
+		StorageRules::SaveMove move = StorageRules::SaveMove::kNone;
 		// The item's values (Storage::SavedItems); nullopt while nobody carries one. One with a
 		// player enchantment may be designated (Storage::Designate), and one that is not the
 		// outfit's designated item (DesignatedItem) is asked about before an update.

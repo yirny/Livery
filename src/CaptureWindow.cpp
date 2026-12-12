@@ -2861,7 +2861,7 @@ namespace CaptureWindow::Internal
 		DrawOutfitLine(Text::kUpdateWornQuestion, outfit);
 		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
-		DrawStoreNote(a_state, ticks);
+		DrawStoreNote(a_state, ticks, true);
 		DrawGiveNote(a_state, ticks, true);
 		const char* updateLabel = Strings::Get(Text::kUpdate);
 		const char* cancelLabel = Strings::Get(Text::kCancel);
@@ -3788,8 +3788,9 @@ namespace CaptureWindow::Internal
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
-		DrawStoreNote(a_state, SavePieces(a_state));
-		DrawGiveNote(a_state, SavePieces(a_state), CreateApplies(a_state) || UpdateApplies(a_state) || UpdatesWornOutfit(a_state));
+		const bool dresses = CreateApplies(a_state) || UpdateApplies(a_state) || UpdatesWornOutfit(a_state);
+		DrawStoreNote(a_state, SavePieces(a_state), dresses);
+		DrawGiveNote(a_state, SavePieces(a_state), dresses);
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
 		EndPageDisabled();

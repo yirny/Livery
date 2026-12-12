@@ -833,15 +833,20 @@ namespace CaptureWindow::Internal
 
 	namespace
 	{
-		std::size_t StoredCount(const State& a_state, const std::vector<std::size_t>& a_pieces)
+		// The items the save puts into the storage, as its HUD message will count them.
+		std::size_t StoredCount(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
 		{
-			return static_cast<std::size_t>(std::ranges::count_if(a_pieces, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; }));
+			const bool npc = !a_state.request.actorIsPlayer;
+			return static_cast<std::size_t>(std::ranges::count_if(a_pieces, [&](std::size_t a_piece) {
+				const auto& storage = ChosenStorage(a_state, a_piece);
+				return storage.item && StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc);
+			}));
 		}
 	}
 
-	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces)
+	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
 	{
-		const auto count = StoredCount(a_state, a_pieces);
+		const auto count = StoredCount(a_state, a_pieces, a_dresses);
 		if (count == 0) {
 			return;
 		}

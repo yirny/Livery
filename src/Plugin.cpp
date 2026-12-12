@@ -2021,7 +2021,7 @@ namespace
 		for (std::size_t i = 0; i < items.size(); ++i) {
 			const auto& item = items[i];
 			const bool  stores = item && item->saved.move != StorageRules::SaveMove::kNone && !KeptFromStorage(*item, armors[i], {});
-			storage.push_back({ .stores = stores, .item = item ? std::optional{ item->saved.item } : std::nullopt });
+			storage.push_back({ .stores = stores, .move = stores ? item->saved.move : StorageRules::SaveMove::kNone, .item = item ? std::optional{ item->saved.item } : std::nullopt });
 		}
 		return storage;
 	}
@@ -2445,7 +2445,7 @@ namespace
 			const auto saved = Storage::SavedItems(*owner, armor, place == Place::kPlayer, SavableFor(ownerID), replaceable, wanted);
 			for (std::size_t k = 0; k < rows.size(); ++k) {
 				const bool stores = saved[k] && saved[k]->move != StorageRules::SaveMove::kNone && !KeptFromStorage({ ownerID, *saved[k] }, armor[k], {});
-				rows[k]->storage = { .stores = stores, .item = rows[k]->item };
+				rows[k]->storage = { .stores = stores, .move = stores ? saved[k]->move : StorageRules::SaveMove::kNone, .item = rows[k]->item };
 			}
 		}
 	}

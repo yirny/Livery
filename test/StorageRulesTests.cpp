@@ -169,6 +169,25 @@ TEST_CASE("StorageRules: a save stores what is not worn and keeps what is worn o
 	CHECK(StorageRules::OnSave(tempered, true, true, false) == SaveMove::kKeepOnLoan);
 }
 
+TEST_CASE("StorageRules: a save counts what goes into the storage, not what stays on loan", "[storage-rules]")
+{
+	using StorageRules::SaveMove;
+	const Identity plain{ .item = kCuirass };
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+
+	// No dressing: what is stored or replaced now.
+	CHECK(StorageRules::GoesIntoStorage(enchanted, SaveMove::kStore, false, false));
+	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kReplace, false, true));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(enchanted, SaveMove::kKeepOnLoan, false, false));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kNone, false, false));
+	// A dressing puts the unworn items on: the player's stay on loan, an NPC's plain one is replaced.
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kStore, true, false));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(enchanted, SaveMove::kStore, true, true));
+	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kStore, true, true));
+	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kReplace, true, true));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kKeepOnLoan, true, true));
+}
+
 TEST_CASE("StorageRules: a save leaves an item on loan as it is", "[storage-rules]")
 {
 	using StorageRules::SaveMove;

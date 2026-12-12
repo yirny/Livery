@@ -212,6 +212,19 @@ namespace StorageRules
 		return a_replaceable && IsPlain(a_item) ? SaveMove::kReplace : SaveMove::kKeepOnLoan;
 	}
 
+	// Whether item `a_item`, whose move `a_move` was read before a save, goes into the storage at
+	// it: what the window counts before a save (§4.1). One stored or replaced does; but a save
+	// that dresses the outfit (`a_dresses`) reads the moves again after the dressing, which puts
+	// the unworn items on, so one stored now stays on, on loan, unless it is a plain one on an
+	// NPC (`a_npc`), which a copy replaces then.
+	inline bool GoesIntoStorage(const Identity& a_item, SaveMove a_move, bool a_dresses, bool a_npc)
+	{
+		if (a_move == SaveMove::kReplace) {
+			return true;
+		}
+		return a_move == SaveMove::kStore && (!a_dresses || (a_npc && IsPlain(a_item)));
+	}
+
 	// --- An NPC's release (§7) ---
 
 	// An item of an NPC's own that a save stored or kept on loan: it is theirs again at their
