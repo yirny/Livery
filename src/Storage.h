@@ -19,13 +19,14 @@
 // by Take or ReturnAll, one at a time, each move checked by the counts on both sides. A dressing
 // borrows items (Lend), which stay the storage's while they are worn and go back as they come off
 // (Settle) or at a release (Release); a save of an outfit stores its items or keeps those worn
-// on loan (KeepSaved), and an NPC's own items it took are theirs again at their release. The
-// loans (record LOAN), the NPCs' own items (record OWND) and each outfit's designated items
-// (record DSGN) are kept in the co-save.
+// on loan (KeepSaved). The items of their own it took come back to them with their own clothes
+// (TakeBack), and an NPC's, and the player's worn ones, at their release. The loans (record
+// LOAN), everyone's own items (record OWND) and each outfit's designated items (record DSGN)
+// are kept in the co-save.
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store, Take, Lend, Settle, Release, SavedItems or KeepSaved read an actor's items.
+// Store, Take, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's items.
 namespace Storage
 {
 	using Identity = StorageRules::Identity;
@@ -89,24 +90,30 @@ namespace Storage
 	// container. An item of an NPC's own lent to someone else is theirs no more.
 	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo);
 
-	// Which items on loan to them Settle leaves with them though they do not wear them; empty for
-	// none.
-	using Keep = std::function<bool(const Identity&)>;
+	// Which items of their own in the storage TakeBack gives back to them.
+	using Back = std::function<bool(const StorageRules::Owned&)>;
+
+	// Before a dressing (§8.1): each item of their own in the storage (one a save stored or kept
+	// on loan, not lent to anyone since) that `a_back` accepts comes back to them, goes on without
+	// a lock, and is on loan to them again. Nothing while there is no container. Returns how many
+	// came back.
+	std::size_t TakeBack(RE::Actor& a_actor, const Back& a_back);
 
 	// After a dressing: each item on loan to them that they carry unworn goes back into the
-	// storage, but one `a_keep` accepts; one they no longer carry (sold, given away) is no longer
-	// on loan, nor theirs if it was. A loan whose return did not take stays, and is tried again
-	// at the next dressing.
-	void Settle(RE::Actor& a_actor, const Keep& a_keep = {});
+	// storage, their own included; one they no longer carry (sold, given away) is no longer on
+	// loan, nor theirs if it was. A loan whose return did not take stays, and is tried again at
+	// the next dressing.
+	void Settle(RE::Actor& a_actor);
 
-	// At a release (§7). The player: no item is on loan to them any more, and every item stays
-	// where it is. An NPC: an item of their own on loan to them stays with them; any other item
-	// on loan that they carry, worn or not, goes back into the storage. Then each item of their
-	// own found in the storage by its values comes back to them, and one they wore at the save
-	// goes on; one lent to someone else, taken, or changed since does not. Their own items are
-	// forgotten. Returns how many items went back into the storage.
+	// At a release (§7). An item of their own on loan to them stays with them. The player: any
+	// other item on loan to them stays where it is too, and is no longer on loan. An NPC: any
+	// other item on loan that they carry, worn or not, goes back into the storage. Then each item
+	// of their own found in the storage by its values comes back to them, and one they wore at
+	// the save goes on while nothing they wear covers its body slots; one lent to someone else,
+	// taken, or changed since does not. Their own items are forgotten. Returns how many items went
+	// back into the storage.
 	// Contract: Livery's locks on them are off (Dressing::Release), or a worn one would stay, and
-	// their own pieces are back on (Dressing::PutBack) before an item of theirs goes on.
+	// an NPC's own pieces are back on (Dressing::PutBack) before an item of theirs goes on.
 	std::size_t Release(RE::Actor& a_actor);
 
 	// At a death: the items on loan to them stay on the corpse and are no longer on loan, and
@@ -131,9 +138,6 @@ namespace Storage
 	// Every item on loan now, one entry each: what the Dress page lists, greyed, under Stored
 	// Items for anyone else (docs/wardrobe-storage.md §8.3).
 	std::vector<LoanedItem> Loans();
-
-	// Whether an item with these values is one of their own a save stored or kept on loan.
-	bool WasTheirs(RE::FormID a_actor, const Identity& a_item);
 
 	// --- Designated items (§8) ---
 
@@ -186,11 +190,12 @@ namespace Storage
 	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan
 	// to them, the container placed first. False, with nothing changed, when that move is not
 	// due now or did not take, and for kReplace, which the caller does (StoreReplaced, once the
-	// item is off). An NPC's item is recorded as their own (Release).
+	// item is off). An NPC's item, and one the player wears, is recorded as their own (TakeBack,
+	// Release).
 	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed);
 
 	// A save's kReplace, once the worn item is off: Store, and an NPC's item is recorded as their
-	// own, worn at the save (Release).
+	// own, worn at the save (TakeBack, Release).
 	bool StoreReplaced(RE::Actor& a_owner, const Identity& a_item, const Allowed& a_allowed);
 
 	// A save's designations: StorageRules::FirstDesignations of `a_saved`, the player-enchanted
@@ -199,7 +204,7 @@ namespace Storage
 
 	// The co-save records STOR, LOAN, OWND and DSGN, written and read with Assignments' records
 	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only
-	// while an item is on loan, OWND only while an NPC has an item of their own recorded, DSGN
+	// while an item is on loan, OWND only while anyone has an item of their own recorded, DSGN
 	// once the first designations ran or a save designated an item. Load returns whether the
 	// record was this module's.
 	void Save(SKSE::SerializationInterface& a_intfc);

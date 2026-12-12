@@ -80,9 +80,23 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   back the other, and a Take of one of them ends the record of either.
 - Restore Outfit releases nothing for an NPC Livery does not dress (`Assignments::Unassign` needs
   their record): their items kept on loan and stored wait for Release everyone or their death.
-- The player's item kept on loan that a later dressing put on as a piece and then took off goes
-  into the storage even while their Default has no outfit, unless its armor is among the
-  Default's items; an NPC's is kept by its record as theirs.
+- An item of someone's own comes back by `Storage::TakeBack` only with their own clothes (those
+  worn at the save) or the Default's items (those of that armor). One that came back and was then
+  put on by Livery as a piece, and taken off by a later dressing, waits in the storage for one of
+  those dressings like the others; an item stored unworn never comes back with their own clothes.
+- The note before a save that dresses the outfit (Create and Apply on a situation's row they do
+  not wear now included) counts as if the outfit went on; one that does not go on (another
+  situation, a refused piece) may store more than the note says. The HUD message counts what
+  took.
+- A release gives an item of their own back on only where nothing they wear covers its body
+  slots (`Storage::Release`). An NPC's own outfit item the engine puts on after the release
+  (not PutBack's) is not seen, so the item may go on over a slot their outfit then wants; to
+  tell the item Livery put on in place of theirs from one they wore before Livery would need a
+  new field in `OWND`.
+- **To reconsider: "the player's Restore Outfit" as a concept.** It is hard to understand what
+  it does for the player (they keep what they wear, less the copies Livery added; their own
+  items a save kept come back; items on loan stay with them). It gives the cuirass back for now
+  (2026-12-12); what Restore should mean for the player is to be designed again.
 
 ## Stage 3B limits
 
@@ -143,7 +157,12 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 ## Last save's log limits
 
 - The log is the last save's alone and lasts until the window closes; its counts only go down,
-  so an item lent by a dressing and returned later is reached through Manage Stored Items only.
+  so an item lent by a dressing and returned later, or an item of someone's own a dressing took
+  off, is reached through Manage Stored Items only (the user's choice, 2026-12-12).
+- To do: the line's tooltip names each item with its icon, without the enchantment and tempering
+  marks Manage Stored Items shows. sarrai-common's Theme has no call for text with marks outside
+  a list (an `IconText` with marks would do; its own repo, then a bump). No favorite mark: a save
+  never stores a favorite.
 - An item stored by a save and one alike stored before are one to the storage: the log counts at
   most what the save stored, and Retrieve or Take may move either.
 - Retrieve on the Save page's Update tab shows the Dress page's ticks on the preview afterwards,

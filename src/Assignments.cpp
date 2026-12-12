@@ -849,36 +849,6 @@ namespace
 		return g_mayBorrow && g_mayBorrow(a_actor);
 	}
 
-	// The items on loan to them that Storage::Settle leaves with them though they do not wear them
-	// (docs/wardrobe-storage.md §8.1), while their Default has no outfit or Nothing (their own
-	// clothes, or the Default's items) to go back to: one of their own a save kept on loan
-	// (Storage::WasTheirs), one of their own pieces `a_takenOff` names (Livery's pieces of the
-	// last dressing aside: one the storage lent is not theirs), and one of an armor among the
-	// Default's items. Each goes on again with the Default; once it has an outfit or Nothing, the
-	// next dressing returns them to the storage.
-	// Contract: before the dressing records its pieces: `a_assignment.pieces` are the last one's.
-	Storage::Keep KeptLoans(const Assignment& a_assignment, RE::Actor& a_actor, const std::vector<Dressing::InstanceKey>& a_takenOff)
-	{
-		const auto  rows = LiveRows(a_assignment);
-		const auto& row = rows[RowOf(Situation::kDefault)];
-		if (row.pieces.empty() && OutfitRows::PicksBase(row, Library::IsLayer)) {
-			return {};
-		}
-		std::vector<StorageRules::Identity> own;
-		for (const auto& key : a_takenOff) {
-			if (std::ranges::any_of(a_assignment.pieces, [&key](const Dressing::Piece& a_piece) { return a_piece.key == key; })) {
-				continue;
-			}
-			if (const auto item = Dressing::IdentityOf(a_actor, key)) {
-				own.push_back(*item);
-			}
-		}
-		return [id = a_actor.GetFormID(), own = std::move(own), pieces = row.pieces](const StorageRules::Identity& a_item) {
-			return Storage::WasTheirs(id, a_item) || std::ranges::find(pieces, a_item.item) != pieces.end() ||
-			       std::ranges::any_of(own, [&a_item](const StorageRules::Identity& a_own) { return StorageRules::SameItem(a_own, a_item); });
-		};
-	}
-
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
 	// when a situation's base put nothing on.
 	struct Worn
@@ -901,9 +871,10 @@ namespace
 	// `chosenLayer`, which turning random off keeps on (OutfitRows::SetRandom). Their adjustment
 	// changes what goes on when it was made for `a_due`, and is erased otherwise (WithAdjustment).
 	// The pieces of library outfits are picked by the Wardrobe storage's order (RulesFor), with
-	// the storage's items it lends them (MayBorrow, Storage::Lend); those off afterwards go back,
-	// but those KeptLoans leaves with them. `a_items` (RedressOptions::items) go on first for
-	// their armor, lent from the storage when they carry none.
+	// the storage's items it lends them (MayBorrow, Storage::Lend); those off afterwards go back
+	// (Storage::Settle). Their own items the storage keeps come back first for their own clothes
+	// and the Default's items (Storage::TakeBack). `a_items` (RedressOptions::items) go on first
+	// for their armor, lent from the storage when they carry none.
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
 		std::span<const StorageRules::Identity> a_items = {})
 	{
@@ -922,7 +893,15 @@ namespace
 		// Nothing is a base with no armor: everything else comes off, a layer's pieces stay.
 		const bool nothing = a_due.outfit == OutfitRows::kNothing;
 		const bool overOwn = !nothing && base.empty() && !layer.empty();
-		auto       uncovered = base;
+		// First, so PutOnOutfitItems and Dress find them on (docs/wardrobe-storage.md §8.1): with
+		// their own clothes, those they wore when a save took them; with the Default's items, those
+		// of that armor, which an NPC would otherwise get a copy of.
+		if (!nothing && (base.empty() || a_due.outfit == 0)) {
+			Storage::TakeBack(a_actor, [&base](const StorageRules::Owned& a_owned) {
+				return base.empty() ? a_owned.worn : std::ranges::any_of(base, [&a_owned](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_owned.item.item; });
+			});
+		}
+		auto uncovered = base;
 		if (overOwn) {
 			// Their outfit items first, in the slots Release and PutBack left free, as their 3D
 			// load's PutOwnClothesOn would: a dressing that runs ahead of that task (the poll right
@@ -964,7 +943,7 @@ namespace
 			Storage::Lend(a_actor, lent, isPlayer);
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
-		Storage::Settle(a_actor, KeptLoans(a_assignment, a_actor, worn.result.takenOff));
+		Storage::Settle(a_actor);
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };
 		const auto baseWorn = [&uncovered](const Dressing::Piece& a_piece) {
 			return std::ranges::any_of(uncovered, [&a_piece](const RE::TESObjectARMO* a_armor) { return a_armor->GetFormID() == a_piece.key.armor; });
@@ -1443,7 +1422,8 @@ namespace
 		Dressing::UnlockOutfitCopies(actor, assignment.lockedCopies);  // before PutBack, which skips a locked copy
 		const auto putBackCount = putBack ? Dressing::PutBack(actor, assignment.takenOff) : 0;
 		// After Release, whose locks would keep a worn one on, and PutBack, so an item of theirs
-		// from the storage goes on over their own pieces. ReleaseDead forgot a corpse's first.
+		// from the storage goes on only in the slots their own pieces leave free. ReleaseDead
+		// forgot a corpse's first.
 		if (const auto returned = Storage::Release(actor); returned > 0) {
 			logger::info("Returned {} item(s) lent to {:08X} to the Wardrobe's storage", returned, actor.GetFormID());
 		}
@@ -1466,9 +1446,10 @@ namespace
 		const auto id = a_actor.GetFormID();
 		Dressing::UnlockOutfitCopies(a_actor, a_assignment.lockedCopies);  // before PutBack, which skips a locked copy
 		const auto putBack = Dressing::PutBack(a_actor, a_assignment.takenOff);
+		// Their own items the storage keeps that they wore go on with their own clothes, as Wear's.
+		Storage::TakeBack(a_actor, [](const StorageRules::Owned& a_owned) { return a_owned.worn; });
 		const auto outfitItems = Dressing::PutOnOutfitItems(a_actor);
-		// An item lent to them that they still carry is no piece of theirs, but one KeptLoans leaves.
-		Storage::Settle(a_actor, KeptLoans(a_assignment, a_actor, a_assignment.takenOff));
+		Storage::Settle(a_actor);  // an item lent to them that they still carry is no piece of theirs
 		a_assignment.pieces.clear();
 		a_assignment.takenOff.clear();
 		a_assignment.lockedCopies.clear();
@@ -3780,7 +3761,8 @@ namespace Assignments
 			return;
 		}
 		// The player keeps what they wear, less the copies Livery added: unlike an NPC's fixed
-		// outfit, what they wore before Livery is no look they would know to expect back.
+		// outfit, what they wore before Livery is no look they would know to expect back. Their
+		// own items a save kept from them still come back (Storage::Release).
 		if (a_actor.IsPlayerRef()) {
 			ReleaseActor(a_actor, true, false);
 			Notify(Strings::Get(Strings::Text::kHudNoLongerDressingYou));
