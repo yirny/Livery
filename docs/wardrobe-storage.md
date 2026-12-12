@@ -557,10 +557,22 @@ the Edit page's Load page).
 - The Load page from the Dress page, for an actor (not a group): `Stored Items` first in the left
   column, an outfit row with the wardrobe and no grip, then the `Outfit List` label over the search
   and the outfits (the label shows on every outfit Load page). Selected, the right column shows
-  its name as such a row, `N items` and its rows read only with their marks, those the Dress page
+  its name with the wardrobe as an outfit's name shows, `N items` and its rows read only with their marks, those the Dress page
   greys greyed with their reason; the preview keeps the ticks. Greyed with `Stored items are not
   available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
+- The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
+  `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
+  page and the collection editor it keeps the actor's name.
+- Folding (`Theme::FoldListHeading`, `IsFolded`): every heading of the Dress page folds, a click
+  anywhere left of its link (Reset, Wear, Clear) or of the list's right end; the "(?)" shows its
+  help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
+  and the list's height leaves them out; their ticks stay and go on as ever, so a closed heading
+  holding a ticked row is marked where a ticked row's mark goes (Vanilla and Nordic: the equipped
+  mark; Modern: a dot in the accent's colour), the heading's text starting past that column in
+  every skin. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
+  game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
+  with its source, and a Load of it lists it open. The Edit page's headings do not fold.
 
 ### 8.5 Recently Saved
 
@@ -585,7 +597,10 @@ one).
   tick on a row no other heading lists goes with it, the Live Preview following
   (`DropUnlistedTicks`). No outfit or item changes. An outfit pushed out of the history by a
   newer save unticks its rows alike.
-- Recently Saved has no Wear and no icon, never folds (stage 5C) and never scrolls the list.
+- The heading has the history's clock (`Theme::HeadingIcon::kHistory`) and no Wear, and never
+  scrolls the list. It folds (§8.4): closed as the window opens, opened by a save while it is open
+  (`ShowOutfitList`: its outfit goes first and the history keeps as many or more), until the user
+  opens or closes it (`State::recentChosen`), which a switch of the target keeps.
 
 ## 9. Stages
 
@@ -629,8 +644,8 @@ one).
      changes, Wear on a loaded outfit's, Stored Items on the Load page in place of its heading
      always shown (§8.4).
    - 5B (built): Recently Saved, the outfits last saved, with Clear (§8.5).
-   - 5C: headings that fold, a mark on a folded one holding a ticked item, and the Load pages'
-     titles with their icon (sarrai-common).
+   - 5C (built): headings that fold, a mark on a folded one holding a ticked item, and the Load
+     page's title with its icon (§8.4, §8.5).
    - 5D: a designated item that cannot be found, with a warning.
    - 5E: a designated item another actor wears or holds, taken after a word at the click.
 6. The Dress page's Variation.
@@ -656,7 +671,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
-`kGiveItemsSaveInstead`, `kGive`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
+`kGiveItemsSaveInstead`, `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
 `kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
 old Japanese line removed) and `kSetPlayerEquipmentTip`. In
 `LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, nor has

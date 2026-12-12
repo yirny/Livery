@@ -1101,20 +1101,13 @@ namespace CaptureWindow::Internal
 	}
 
 	// The right column with Stored Items selected, as an outfit's (DrawOutfitDetails): its name with
-	// the entry's icon, the count line and the rows Stored Items lists on the Dress page
+	// the entry's icon (DrawSelectedName), the count line and the rows Stored Items lists on the Dress page
 	// (StoredRows), read only, with their marks; a row the Dress page cannot tick greyed, with why on
 	// hover (PieceItem::unavailable).
 	void DrawStoredDetails(const State& a_state)
 	{
 		Theme::SectionGap();  // as the label beside it opens (Theme::LabelText)
-		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
-		const float nameHeight = Theme::OutfitRowHeight();
-		if (Theme::BeginList("storedName", FittedListHeight(nameHeight, nameHeight))) {
-			const Theme::RowIcon icon{ .line = Theme::HeadingIcon::kWardrobe };
-			Theme::OutfitRow(Strings::Get(Text::kStoredItems), false, {}, false, Theme::Grip::kNone, &icon);
-		}
-		ImGui::PopStyleVar();
-		Theme::EndList();
+		Theme::OutfitNameText(Strings::Get(Text::kStoredItems), { .line = Theme::HeadingIcon::kWardrobe });
 		Theme::AfterFieldGap();
 		const auto rows = StoredRows(a_state);
 		DrawCountLine(Strings::Format(Text::kItemsCount, rows.size()).c_str(), {});

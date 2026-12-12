@@ -1623,6 +1623,17 @@ namespace CaptureWindow::Internal
 		WithSummary(a_summary, [a_title](auto a_subtitle) { Theme::HeadingText(Theme::HeadingIcon::kBareForm, a_title, a_subtitle); });
 	}
 
+	// The Load page's title when it adds to the Dress page: "Add from" the Wardrobe or a
+	// collection, each with its tab's icon, over the actor's summary line.
+	void DrawAddFromHeading(const State& a_state)
+	{
+		const bool               chests = a_state.loadSource == LoadSource::kChests;
+		const Theme::SubtitleRun source{ .text = Strings::Get(chests ? Text::kCollection : Text::kPageWardrobe),
+			.icon = chests ? Theme::HeadingIcon::kChest : Theme::HeadingIcon::kWardrobe };
+		const auto               title = RunsOf(Text::kAddFromTitle, { source });
+		WithSummary(a_state.request.actorSummary, [&title](auto a_subtitle) { Theme::HeadingRunText(title.Parts(), a_subtitle); });
+	}
+
 	// The number of the last ask handed to Request::onListTargets, never reset, so an answer
 	// to an ask made before a switch or a close is never taken for a later one.
 	std::uint32_t g_targetAsks = 0;
@@ -1747,7 +1758,8 @@ namespace CaptureWindow::Internal
 
 	// The page's heading: the Dress page's own title over the summary line and the Situations
 	// page's, each the target dropdown (DrawTargetTitle); Manage Wardrobe's and the Edit page's
-	// with no summary line; the Load page's the actor's name over the summary line; Appearance's
+	// with no summary line; the Load page's what it adds from (DrawAddFromHeading), or from the
+	// Edit page and the chest editor the actor's name, over the summary line; Appearance's
 	// over where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
 	void DrawTitle(State& a_state)
 	{
@@ -1775,7 +1787,11 @@ namespace CaptureWindow::Internal
 			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { ChestRun(a_state.chest.titleName) }).Parts());
 			break;
 		case Page::kLoad:
-			DrawSummaryHeading(a_state.request.actorName.c_str(), a_state.request.actorSummary);
+			if (a_state.loadTarget == LoadTarget::kInventory) {
+				DrawAddFromHeading(a_state);
+			} else {
+				DrawSummaryHeading(a_state.request.actorName.c_str(), a_state.request.actorSummary);
+			}
 			break;
 		case Page::kAppearance:
 			Theme::HeadingText(Theme::HeadingIcon::kPalette, Strings::Get(Text::kPageAppearance), Strings::Get(Text::kAppearanceSubtitle));
@@ -2399,13 +2415,59 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	// A Dress page heading's fold (Theme::FoldListHeading): whether it is open, whether a row under
+	// it is ticked while it is closed, and whether its fold was clicked. The Edit page's headings
+	// have none: they do not fold.
+	struct HeadingFold
+	{
+		bool open = true;
+		bool marked = false;
+		bool clicked = false;
+	};
+
+	// What a piece list's heading showed under the mouse or the keyboard focus, and its link's click.
+	struct HeadingHover
+	{
+		bool help = false;
+		bool link = false;
+		bool linkClicked = false;
+	};
+
+	// A piece list's heading: with `a_fold` one that folds (Theme::FoldListHeading), else
+	// ListHeading, ListHeadingHelp with `a_help` (its "(?)" reached by the keyboard through
+	// FocusStandIn `a_standIn`) or ListHeadingLink with `a_link`.
+	HeadingHover DrawPieceHeading(const char* a_text, Theme::HeadingIcon a_icon, HeadingFold* a_fold, bool a_help = false, const char* a_link = nullptr,
+		const char* a_standIn = nullptr)
+	{
+		HeadingHover hover;
+		if (a_fold) {
+			const auto click = Theme::FoldListHeading(a_text, { .icon = a_icon,
+																  .open = a_fold->open,
+																  .marked = a_fold->marked,
+																  .help = a_help,
+																  .helpHovered = &hover.help,
+																  .link = a_link,
+																  .linkHovered = &hover.link });
+			a_fold->clicked = click == Theme::ListFoldClick::kFold;
+			hover.linkClicked = click == Theme::ListFoldClick::kLink;
+		} else if (a_link) {
+			hover.linkClicked = Theme::ListHeadingLink(a_text, a_icon, a_link, &hover.link);
+		} else if (a_help) {
+			const bool hovered = Theme::ListHeadingHelp(a_text, a_icon);
+			hover.help = FocusStandIn(a_standIn) || hovered;
+		} else {
+			Theme::ListHeading(a_text, a_icon);
+		}
+		return hover;
+	}
+
 	// A heading's Wear link (Reset on the worn outfit's), which names outfit `a_outfit` on hover.
 	// Returns true when it is clicked.
-	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit)
+	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit, HeadingFold* a_fold)
 	{
-		bool       hovered = false;
-		const bool wear = Theme::ListHeadingLink(a_heading.c_str(), a_icon, Strings::Get(Text::kReset), &hovered);
-		if (hovered) {
+		const auto hover = DrawPieceHeading(a_heading.c_str(), a_icon, a_fold, false, Strings::Get(Text::kReset));
+		const bool wear = hover.linkClicked;
+		if (hover.link) {
 			Theme::BeginTooltip();
 			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
 			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
@@ -2418,42 +2480,37 @@ namespace CaptureWindow::Internal
 	// while `a_wear` (WearRows) offers it; a chest's with the chest; Stored Items with the
 	// Wardrobe tab's wardrobe and its "(?)", which tells when the stored items ticked go on and come
 	// back. Returns true when Wear is clicked.
-	bool DrawSourceHeading(const State& a_state, const ShownSource& a_source, bool a_wear)
+	bool DrawSourceHeading(const State& a_state, const ShownSource& a_source, bool a_wear, HeadingFold* a_fold)
 	{
 		switch (a_source.kind) {
 		case ShownSource::Kind::kStorage:
-			if (const bool hovered = Theme::ListHeadingHelp(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe); FocusStandIn("##storedHelp") || hovered) {
+			if (DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe, a_fold, true, nullptr, "##storedHelp").help) {
 				DrawHelpTooltip(Strings::Get(Text::kStoredItemsHelp));
 			}
 			return false;
 		case ShownSource::Kind::kChest:
-			Theme::ListHeading(a_source.heading.c_str(), Theme::HeadingIcon::kChest);
+			DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kChest, a_fold);
 			return false;
 		case ShownSource::Kind::kOutfit:
 			break;
 		}
 		if (!a_wear) {
-			Theme::ListHeading(a_source.heading.c_str(), Theme::HeadingIcon::kBareForm);
+			DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kBareForm, a_fold);
 			return false;
 		}
-		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id));
+		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id), a_fold);
 	}
 
-	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), ending in Clear. Returns true when
-	// Clear is clicked.
-	bool DrawRecentHeading(const State& a_state)
+	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), with the history's clock and ending
+	// in Clear. Returns true when Clear is clicked.
+	bool DrawRecentHeading(const State& a_state, HeadingFold* a_fold)
 	{
 		const char* heading = Strings::Get(Text::kRecentlySaved);
-		if (!a_state.request.onClearRecent) {
-			Theme::ListHeading(heading);
-			return false;
-		}
-		bool       hovered = false;
-		const bool clicked = Theme::ListHeadingLink(heading, Theme::HeadingIcon::kNone, Strings::Get(Text::kClear), &hovered);
-		if (hovered) {
+		const auto  hover = DrawPieceHeading(heading, Theme::HeadingIcon::kHistory, a_fold, false, a_state.request.onClearRecent ? Strings::Get(Text::kClear) : nullptr);
+		if (hover.link) {
 			Theme::Tooltip(Strings::Get(Text::kClearRecentTip));
 		}
-		return clicked;
+		return hover.linkClicked;
 	}
 
 	// Recently Saved's Clear: the history goes, in the window and in the game
@@ -2474,20 +2531,19 @@ namespace CaptureWindow::Internal
 	// becomes of its pieces ticked and what it leaves out. The worn outfit's ends in Reset while
 	// `a_reset` (ResetTicks) offers it, which names the outfit on hover. Returns true when Reset
 	// is clicked.
-	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset)
+	bool DrawGroupHeading(const State& a_state, const PieceList& a_list, CaptureWindow::PieceGroup a_group, bool a_reset, HeadingFold* a_fold)
 	{
 		const bool  notCarried = a_group == CaptureWindow::PieceGroup::kNotCarried;
 		const auto& heading = notCarried ? *a_list.heading : a_state.headings[GroupIndex(a_group)];
 		const auto  icon = notCarried ? a_list.shownIcon : GroupIcon(a_group);
 		if (a_group == CaptureWindow::PieceGroup::kLiveryOutfit && a_reset) {
-			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit));
+			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit), a_fold);
 		}
 		if (a_group != CaptureWindow::PieceGroup::kPlayer) {
-			Theme::ListHeading(heading.c_str(), icon);
+			DrawPieceHeading(heading.c_str(), icon, a_fold);
 			return false;
 		}
-		const bool hovered = Theme::ListHeadingHelp(heading.c_str(), icon);
-		if (!FocusStandIn("##playerHelp") && !hovered) {
+		if (!DrawPieceHeading(heading.c_str(), icon, a_fold, true, nullptr, "##playerHelp").help) {
 			return false;
 		}
 		const auto& name = a_state.request.actorName;
@@ -2502,18 +2558,50 @@ namespace CaptureWindow::Internal
 		return false;
 	}
 
-	// Height of the piece list with every listed piece and heading in view, capped as
-	// ListHeight caps it with what the Dress and Edit pages have under it: the count line, the
-	// Add from Chest... line and the Live Preview line, a frame's height each at most.
+	// Whether the Dress page's heading `a_section` is closed (State::foldedGroups, ShownSource::folded,
+	// State::recentOpen).
+	bool IsFolded(const State& a_state, const ListSection& a_section)
+	{
+		if (a_section.recent) {
+			return !a_state.recentOpen;
+		}
+		if (a_section.source >= 0) {
+			return a_state.inventorySources[static_cast<std::size_t>(a_section.source)].folded;
+		}
+		return a_state.foldedGroups[GroupIndex(a_section.group)];
+	}
+
+	// The Dress page's heading `a_section` opened or closed by the user; Recently Saved then stays as
+	// they left it until the window closes (State::recentChosen).
+	void ToggleFold(State& a_state, const ListSection& a_section)
+	{
+		if (a_section.recent) {
+			a_state.recentOpen = !a_state.recentOpen;
+			a_state.recentChosen = true;
+		} else if (a_section.source >= 0) {
+			auto& folded = a_state.inventorySources[static_cast<std::size_t>(a_section.source)].folded;
+			folded = !folded;
+		} else {
+			auto& folded = a_state.foldedGroups[GroupIndex(a_section.group)];
+			folded = !folded;
+		}
+	}
+
+	// Height of the piece list with every listed piece and heading in view, the rows under a closed
+	// heading left out (only `a_list.items`, the Dress page's, fold), capped as ListHeight caps it
+	// with what the Dress and Edit pages have under it: the count line, the Add from Chest... line
+	// and the Live Preview line, a frame's height each at most.
 	// Contract: called with the list's row spacing pushed.
-	float PieceListHeight(const State& a_state, const std::vector<ListSection>& a_sections)
+	float PieceListHeight(const State& a_state, const PieceList& a_list, const std::vector<ListSection>& a_sections)
 	{
 		// And on a far target the Preview on #{Name} line (DrawInViewToggle).
 		const float linesUnder = 3.0f + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
 
 		std::size_t rows = 0;
 		for (const auto& section : a_sections) {
-			rows += section.rows.size();
+			if (!a_list.items || !IsFolded(a_state, section)) {
+				rows += section.rows.size();
+			}
 		}
 		const float spacing = ImGui::GetStyle().ItemSpacing.y;
 		const float rowsHeight = static_cast<float>(rows) * (ImGui::GetFrameHeight() + spacing) +
@@ -2592,7 +2680,8 @@ namespace CaptureWindow::Internal
 	// each; unticked pieces are left out of the outfit. On the Dress page (PieceList::items) a
 	// piece's real items are rows of their own, under their places' headings (State::rowOrder;
 	// docs/wardrobe-storage.md §8.3), and what its Load listed follows under headings of its own,
-	// then Recently Saved, the same row under two headings ticked alike (§8.4, §8.5). A click on a label sorts by its
+	// then Recently Saved, the same row under two headings ticked alike (§8.4, §8.5); each of its
+	// headings folds, its rows' ticks staying as they are (IsFolded). A click on a label sorts by its
 	// column, a second one reverses the order (both pages share the order). Each tick goes
 	// to onPieceToggled (the live preview) in its own SKSE task, queued in click order; so does
 	// each change of Reset on the worn outfit's heading (ResetTicks) and of Wear on a loaded
@@ -2624,24 +2713,41 @@ namespace CaptureWindow::Internal
 		bool                                 clearRecent = false;  // Recently Saved's Clear clicked
 		std::optional<std::vector<PieceRow>> wear;                 // the rows of the Wear clicked
 		PushListRowSpacing();                                      // popped before EndList, so the gap below the list is the normal one
-		if (Theme::BeginList("pieces", PieceListHeight(a_state, sections))) {
+		if (Theme::BeginList("pieces", PieceListHeight(a_state, a_list, sections))) {
 			for (const auto& section : sections) {
 				// Its own ID scope, as a row may be listed under two headings.
 				const auto source = section.source >= 0 ? std::optional{ static_cast<std::size_t>(section.source) } : std::nullopt;
 				ImGui::PushID(section.recent ? -1 : source ? static_cast<int>(kPieceGroupCount + *source) :
 															 static_cast<int>(GroupIndex(section.group)));
+				// A closed heading holding a ticked row is marked, as its ticks still go on.
+				std::optional<HeadingFold> fold;
+				if (a_list.items) {
+					const bool folded = IsFolded(a_state, section);
+					fold = HeadingFold{ .open = !folded, .marked = folded && std::ranges::any_of(section.rows, [&](const PieceRow& a_row) {
+										   return a_list.ticked[a_row.piece] && a_state.pieceItem[a_row.piece] == a_row.item;
+									   }) };
+				}
+				auto* const foldShown = fold ? &*fold : nullptr;
 				if (section.recent) {
-					clearRecent = DrawRecentHeading(a_state) || clearRecent;
+					clearRecent = DrawRecentHeading(a_state, foldShown) || clearRecent;
 				} else if (source) {
 					if (a_state.scrollToSource == source) {
 						ImGui::SetScrollHereY(0.0f);
 					}
 					auto sourceWear = WearRows(a_state, a_state.inventorySources[*source]);
-					if (DrawSourceHeading(a_state, a_state.inventorySources[*source], sourceWear.has_value())) {
+					if (DrawSourceHeading(a_state, a_state.inventorySources[*source], sourceWear.has_value(), foldShown)) {
 						wear = std::move(sourceWear);
 					}
 				} else {
-					resetClicked = DrawGroupHeading(a_state, a_list, section.group, reset.has_value()) || resetClicked;
+					resetClicked = DrawGroupHeading(a_state, a_list, section.group, reset.has_value(), foldShown) || resetClicked;
+				}
+				if (fold && fold->clicked) {
+					QueueMenuSound(kFocusSound);
+					ToggleFold(a_state, section);
+				}
+				if (fold && !fold->open) {
+					ImGui::PopID();
+					continue;
 				}
 				for (const auto& row : section.rows) {
 					ImGui::PushID(static_cast<int>(row.piece));
@@ -4441,6 +4547,8 @@ namespace CaptureWindow
 			state.page = Page::kCapture;
 			state.createApplyNow = true;  // a Switch keeps it
 			state.updateApplyNow = false;
+			state.recentOpen = false;  // a Switch keeps them
+			state.recentChosen = false;
 			state.recentreFrames = kRecentreFrames;
 			state.placeCentre.reset();  // the start place
 			state.movedByUser = false;
@@ -4623,7 +4731,13 @@ namespace CaptureWindow
 		const auto situationsBefore = std::exchange(request.situations, std::move(a_list.situations));
 		request.restoreChanges = std::move(a_list.restoreChanges);
 		request.existingOutfits = std::move(a_list.existingOutfits);
-		request.recentOutfits = std::move(a_list.recentOutfits);
+		const auto recentBefore = std::exchange(request.recentOutfits, std::move(a_list.recentOutfits));
+		// A save puts its outfit first and leaves as many or more, which no removal or Clear does: it
+		// opens Recently Saved unless the user opened or closed it since Open (docs/wardrobe-storage.md §8.5).
+		const auto& recent = request.recentOutfits;
+		if (!state.recentChosen && !recent.empty() && recent.size() >= recentBefore.size() && (recentBefore.empty() || recent.front() != recentBefore.front())) {
+			state.recentOpen = true;
+		}
 		const auto foldersBefore = std::exchange(request.folders, std::move(a_list.folders));
 		request.chests = std::move(a_list.chests);
 		const auto groupsBefore = std::exchange(request.groups, std::move(a_list.groups));

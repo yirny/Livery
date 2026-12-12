@@ -506,8 +506,9 @@ namespace CaptureWindow::Internal
 		Kind                     kind = Kind::kOutfit;
 		std::uint32_t            id = 0;  // the outfit's or the chest's; 0 for the stored items
 		std::string              name;
-		std::string              heading;  // over its rows: "\"#{Name}\"", or Stored Items (AddInventorySource)
-		std::vector<std::size_t> pieces;   // an outfit's or a chest's: indices into request.pieces, ascending
+		std::string              heading;         // over its rows: "\"#{Name}\"", or Stored Items (AddInventorySource)
+		std::vector<std::size_t> pieces;          // an outfit's or a chest's: indices into request.pieces, ascending
+		bool                     folded = false;  // its heading is closed (Theme::FoldListHeading); a Load of it lists it open
 	};
 
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the
@@ -687,6 +688,13 @@ namespace CaptureWindow::Internal
 		std::uint32_t                            targetsAsk = 0;
 		bool                                     targetsAnswered = false;
 		bool                                     targetsOpen = false;
+
+		// The Dress page's headings closed (Theme::FoldListHeading; docs/wardrobe-storage.md §8.4):
+		// the actor's groups', kept until the game closes; Recently Saved's, closed at Open and
+		// opened by a save while the window is open, until the user opens or closes it (§8.5).
+		std::array<bool, kPieceGroupCount> foldedGroups{};
+		bool                               recentOpen = false;
+		bool                               recentChosen = false;  // the user opened or closed Recently Saved since Open
 	};
 
 	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with what it loaded

@@ -182,23 +182,24 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Stage 5A limits
 
-- The Load page's right column shows Stored Items' name as an outfit row in a list of its own:
-  `Theme::OutfitNameText` draws no line icon (`RowIcon::line`). To match an outfit's name, give it
-  one in sarrai-common with 5C's bump.
 - `Add from Wardrobe...`'s tooltip (`Add items from an outfit in the Wardrobe.`) does not name the
   stored items: for the wording pass.
 - No unit test: the rules live in CaptureWindow.cpp, which the test target does not build.
 
 ## Stage 5B limits
 
-- Recently Saved stays open and shows up to three outfits' items under the others until 5C's
-  folding: closed when the window opens, opened by a save in the same session unless the user
-  closed it.
 - Right after a save, its rows repeat the rows the actor's headings list (the same items,
   ticked alike).
-- No heading icon (sarrai-common has none that fits); one can come with 5C's bump.
 - The history ends with the game; keeping it across a restart waits (docs/wardrobe-storage.md
   §8.5).
+
+## Stage 5C limits
+
+- A save of the outfit already first in Recently Saved leaves the history as it was, so it does
+  not open the heading (the window tells a save by the history's change).
+- A loaded heading's fold goes with its source: Stored Items, like an outfit's, opens again when
+  the target changes or it is added again; only the actor's groups' folds last until the game
+  closes.
 
 ## Stage 4A limits
 

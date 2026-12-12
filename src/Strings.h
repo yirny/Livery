@@ -111,6 +111,8 @@
 	X(kAddFrom, "Add from")                                                                                                                               \
 	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                    \
 	X(kAddFromChest, "Collection...")                                                                                                                     \
+	X(kAddFromTitle, "Add from {0}")                                                                                                                      \
+	X(kCollection, "Collection")                                                                                                                          \
 	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
 	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
 	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
