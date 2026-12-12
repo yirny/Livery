@@ -1,0 +1,207 @@
+# Wardrobe page and Edit page
+
+Each edit happens where its reach is plain. The Wardrobe page's details column holds the target's
+own settings for an outfit, the Edit page edits the outfit itself, and the Dress page dresses the
+target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
+on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
+
+Built so far: nothing (§7).
+
+## 1. Roles
+
+| Place | Edits | Reaches |
+|---|---|---|
+| Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`; later the target's own enchanted item, `RDSG`) | the target only |
+| Edit page | the outfit itself: name, icon, category, items, designated items, layer flags | everyone who wears it |
+| Dress page | what the target wears | the target only |
+
+- An act never changes meaning through a later act (today a tick is an `EXCL` with Apply and an
+  item removed with Save).
+- The reach of an edit is known before it is made (tooltips name it).
+- An outfit's definition, the target's settings for it and what they wear are kept apart.
+- Saving and wearing are separate acts: editing or saving never tells anyone to wear something.
+- New features go to the place whose reach they have.
+
+## 2. Wardrobe page
+
+### 2.1 Details column
+
+Top to bottom:
+
+```text
+[Outfit icon] Outfit name
+
+ITEMS FOR {target}            (help: tooltip)
+[x] Item A
+[ ] Item B
+...
+
+[ Duplicate ] [ Edit... ] [ Remove ]
+[             Wear Now             ]
+```
+
+- Name, icon, category and the layer flags move to the Edit page (§3); the column shows the name
+  and icon only.
+- `Duplicate` and `Remove` behave as before. `Edit...` replaces `Save` and opens the Edit page
+  (tooltip: it edits the outfit itself, for everyone who wears it). The `Edit Items...` link goes.
+- The `N items are not loaded.` line and Clean Up move to the Edit page.
+- `Save`, its popups, the unsaved-changes alert and `Save and Apply` go: the column has nothing
+  unsaved.
+
+### 2.2 Item ticks
+
+- The list chooses which of the outfit's items the target wears; the outfit never changes from
+  here. The last ticked item cannot be unticked (as today).
+- The row a tick writes is the row Wear Now uses (§2.3). While the outfit is on that row, each tick
+  saves the row's `EXCL` at once (the 0.5 s autosave, `kAutosaveDelay`), and a target who wears the
+  outfit now is redressed by it. No other row is ever touched: an outfit that leaves the helmet
+  off on Castle and is worn with Wear Now on the Default keeps the helmet off for Castle only.
+- While the outfit is not on that row, the ticks are Wear Now's choice: all ticked when the
+  outfit is selected, written with Wear Now, dropped when the outfit or the page is left. The
+  tooltip's second line says so.
+- On a group target the same rule holds for the group's rows in `group-rows.json` (`excluded`).
+- An NPC whose 3D is not loaded: written to their rows only (`ChangeAway`), as Wear Now.
+
+### 2.3 Wear Now
+
+Replaces `Apply to {target}` at the page's bottom; a full-width button under the column's buttons.
+
+- It gives the outfit to the row in effect now (the situation the target wears an outfit for, else
+  the Default) with the ticks, and dresses them (`Assignments::Change`). The popup naming the
+  outfit it replaces stays. `Apply as Default` goes: the Situations page sets the Default while
+  another situation is in effect.
+- Tooltip: `Have {target} wear {outfit} now.`
+- Greyed when worn as is (`WearsManagedAsIs`), as today.
+- Group target: label `Apply to {group}` with the group icon before the name; it writes the group's
+  row (`GiveGroupRow`) and dresses nobody.
+- NPC whose 3D is not loaded: rows only, dressed when next loaded with the window closed. Tooltip:
+  `{0} is not nearby.` / `They change into {1} when you next meet.`
+
+### 2.4 Add Category...
+
+`[+] Add Category...` in the outfit list's fixed footer, outside the scrolling list. It opens the
+New category popup without moving any outfit; the icon starts at the first key of the icon list
+(`armor_head`). The Category dropdown's `New Category...` stays as it is.
+
+## 3. Edit page
+
+### 3.1 Layout
+
+```text
+[Outfit icon] [ Outfit name ]
+Category [ dropdown ]
+
+OUTFIT heading: the outfit's items
+[x] Item A
+...
+Inventory / Player's Inventory / Stored Items / added outfits and collections ...
+[ ] Item D
+...
+N items are not loaded.  Clean Up
+Add from Wardrobe...  Add from Collection...
+
+[ ] Layered Outfit  [ ] Keep Items Beneath   (the latter only while Layered is on)
+[ ] Live Preview
+
+[                 Done                 ]
+```
+
+- `Revert Changes` (§3.3): its place is settled with step 3.
+- No section labels for now, to keep the height; judged in game.
+- Everything else the page has today stays (the Add from links, the Load page).
+
+### 3.2 Item list
+
+- The rows are the Dress page's: one row per real item (docs/wardrobe-storage.md §8.3), with an
+  Edit-page choice of item per armor, not a tick per armor.
+- The outfit's own heading comes first, listing each piece by its designated item, else the item
+  the target would wear; one that cannot be ticked shows the stage 5D warning.
+- Duplicates are allowed: Inventory and the other headings list every item they hold, the outfit's
+  own included, and every row of the same item ticks together (`pieceItem`, as on the Dress page).
+- The order is set when the page opens and kept while it is open: a tick never moves a row. An item
+  ticked during the session joins the outfit's heading the next time the page opens.
+
+### 3.3 Saving as it goes
+
+- Each edit of the name, icon, category, items, designated items or layer flags is written to
+  `outfits.json` after the 0.5 s autosave delay (`Library::Update`, the category by its own write).
+- Never written: a name that is empty or used by another outfit (the field gives way to the
+  outfit's own name on leaving, as the category editor does); an outfit with no item (the last
+  ticked item cannot be unticked); items of plugins not loaded are always kept (only Clean Up
+  removes them).
+- `Revert Changes` writes the outfit back as it was when the page opened, its category and place
+  in the order included. Greyed while nothing changed.
+- `Done` (was `Back`) ends the session and returns to the Wardrobe page; Escape does the same.
+  `Use Selected Items` goes.
+- Live Preview is the window's setting, not the outfit's; it keeps today's handling.
+
+## 4. End of an Edit session
+
+The writes above change the outfit only. Everything that moves items or touches rows happens once,
+at Done or Escape, from the difference between the outfit as the page opened and as it is now; an
+item ticked and unticked again inside the session changes nothing.
+
+1. When the target wears the outfit, the Dress page's pending ticks go on first (as for the Save
+   page's Update of the outfit they wear).
+2. Real items: the pieces added are stored as the Save page's Update stores them (`StoreAtSave`,
+   docs/wardrobe-storage.md §4.1), with its HUD line and Retrieve log line. Not for a group, an
+   NPC whose 3D is not loaded, or an NPC without Full management (as the Save page).
+3. Designated items: a piece whose chosen item changed to another player-enchanted item is
+   designated anew, without the Update Outfit popup (the choice is explicit here), and the
+   target's own row designations of it are dropped (`Assignments::ForgetDesignations`).
+4. Recently Saved notes the outfit once when its armor or designations changed.
+5. `EXCL` and `RDSG` entries for armor that left the outfit are dropped (§5).
+6. Dressing: a target who wore the outfit wears it as changed; anyone else wears again what they
+   wore before the page opened. Opening or leaving the Edit page is never a Wear Now. Others who
+   wear the outfit follow at their next dressing; a change of the layer flags queues them
+   (`MarkPending`) once.
+
+A close the window did not ask for (combat, a load, the game hiding the menu): the outfit stays as
+written; nothing is stored or designated, a target who wears the outfit is queued for a redress,
+and the cleanup is left to the next load (§5).
+
+## 5. The target's settings when an outfit changes
+
+- Settings for items the outfit still holds stay: an item added does not reset another item's
+  `EXCL`.
+- An `EXCL` or `RDSG` entry for armor no longer in the outfit is dropped, so the armor added back
+  later starts ticked: at the end of an Edit session (§4) for the rows in this game save and the
+  group rows, and at each co-save load for the rows read (other game saves). Entries for items of
+  plugins not loaded stay while the outfit still holds them.
+
+## 6. Wording
+
+Wearing an outfit now says Wear; other acts keep their verbs. Internal names stay.
+
+| Act | Verb |
+|---|---|
+| wear an outfit now | Wear |
+| make a new outfit | Create |
+| change an existing outfit | Update |
+| record | Save |
+| give an outfit to a situation | Assign |
+| make it the Default | Set |
+| apply settings or changes | Apply |
+| describe dressing someone | Dress / Have ... wear |
+
+| Today | New |
+|---|---|
+| `Apply to {0}` (Wardrobe page) | `Wear Now` (`Apply to {0}` with the group icon on a group) |
+| `Apply Now` (Save page's Create and Update tabs) | `Wear Now` |
+| `Create and Apply` | `Create and Wear` |
+| `Wear` (the Dress page's heading link) | unchanged |
+
+Each new or changed text is shown to the user for approval in the step that adds it.
+
+## 7. Steps
+
+Each step has its own approval and rewrites the CLAUDE.md §2.1 rules it changes.
+
+1. Wording (§6), `Apply as Default` removed, the group label, the far-away tooltip.
+2. The Wardrobe page's details column (§2.1, §2.2, §2.3) and Add Category... (§2.4).
+3. The Edit page (§3) and the end of a session (§4, §5's session part).
+4. The co-save load's cleanup (§5).
+
+Docs to update as the steps land: docs/outfit-management-ui.md §4 (Wardrobe page, Edit page),
+docs/wardrobe-storage.md §4.1 (the Wardrobe page's save), docs/realtime-dress.md (commit points),
+docs/outfit-categories.md (Add Category...).
