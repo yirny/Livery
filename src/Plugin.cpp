@@ -1048,6 +1048,34 @@ namespace
 		return unloaded;
 	}
 
+	// Marks each of `outfits`' designated items the player carries (DesignatedItem::withPlayer),
+	// their inventory read once. A plain item, which has no extra list, designates none.
+	// Contract: game thread.
+	void MarkWithPlayer(std::vector<CaptureWindow::ExistingOutfit>& outfits)
+	{
+		std::vector<RE::FormID> armors;
+		for (const auto& outfit : outfits) {
+			for (const auto& designated : outfit.designated) {
+				armors.push_back(designated.item.item);
+			}
+		}
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (armors.empty() || !player) {
+			return;
+		}
+		const auto inventory = player->GetInventory([&armors](RE::TESBoundObject& object) { return std::ranges::find(armors, object.GetFormID()) != armors.end(); });
+		for (auto& outfit : outfits) {
+			for (auto& designated : outfit.designated) {
+				auto*       armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(designated.item.item);
+				const auto  found = armor ? inventory.find(armor) : inventory.end();
+				const auto* entry = found != inventory.end() ? found->second.second.get() : nullptr;
+				designated.withPlayer = entry && entry->extraLists && std::ranges::any_of(*entry->extraLists, [&](const RE::ExtraDataList* extra) {
+					return extra && StorageRules::Designates(designated.item, Storage::IdentityOf(*armor, extra));
+				});
+			}
+		}
+	}
+
 	// The library's outfits in case-insensitive name order, each with who has it and its
 	// loaded pieces as indices from `indexOf`, which leaves out armor it returns nullopt for.
 	// Contract: game thread (resolves the library's pieces to armor forms).
@@ -1087,7 +1115,8 @@ namespace
 				if (!armor) {
 					continue;
 				}
-				auto piece = MakePiece(*armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment), 1.0f });
+				auto* enchantment = item.enchantment != 0 ? RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment) : armor->formEnchanting;
+				auto  piece = MakePiece(*armor, CaptureWindow::PieceGroup::kCarried, false, CopyMarks{ enchantment, 1.0f });
 				if (!item.name.empty()) {
 					piece.name = item.name;
 				}
@@ -1095,6 +1124,7 @@ namespace
 			}
 			outfits.push_back(std::move(outfit));
 		}
+		MarkWithPlayer(outfits);
 		return outfits;
 	}
 
@@ -3084,7 +3114,12 @@ namespace
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = DressesFromCarried(actor);
-		request.borrowsStored = Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
+		if (actor.IsPlayerRef()) {
+			request.borrowsStored = Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
+		} else {
+			const auto groups = Assignments::MemberGroups(actorID);
+			request.borrowsStored = (!groups || groups->empty()) && HasFullManagement(actor);
+		}
 		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
 		// dressed in for real as the window leaves them (LeaveTarget: a close or a switch) or with
 		// a save that dresses them (onSave, onUpdateWorn), never as a tab is left; for an NPC whose

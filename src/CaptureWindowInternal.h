@@ -155,6 +155,10 @@ namespace CaptureWindow::Internal
 	{
 		std::size_t piece = 0;
 		int         item = -1;
+		// Under a loaded outfit's heading or Recently Saved: the library id of the outfit whose
+		// designated item for the piece cannot be ticked, which the row shows with a warning in
+		// place of its own item (StandInFor, §8.4); 0 for none. The tick stays the row's own.
+		std::uint32_t standIn = 0;
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
@@ -1502,13 +1506,24 @@ namespace CaptureWindow::Internal
 		return RowIconOf(a_outfit.icon, a_outfit.layer);
 	}
 
+	// `a_color` as 0xRRGGBB, its alpha dropped.
+	inline std::uint32_t RgbOf(const ImVec4& a_color)
+	{
+		const auto channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
+		return channel(a_color.x) << 16 | channel(a_color.y) << 8 | channel(a_color.z);
+	}
+
 	// The text colour, 0xRRGGBB: a category's icon has no colour of its own and is drawn in it, as
 	// a situation's star is.
 	inline std::uint32_t TextRgb()
 	{
-		const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-		const auto   channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
-		return channel(text.x) << 16 | channel(text.y) << 8 | channel(text.z);
+		return RgbOf(ImGui::GetStyleColorVec4(ImGuiCol_Text));
+	}
+
+	// The red of error text (Theme::ErrorColor), 0xRRGGBB: a warning mark's.
+	inline std::uint32_t ErrorRgb()
+	{
+		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::ErrorColor()));
 	}
 
 	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.

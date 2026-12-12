@@ -550,6 +550,19 @@ the Edit page's Load page).
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
   on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
   once. An item with the same armor but other values is another row, never ticked with it.
+- A designated item that cannot be ticked (`StandInFor`, `PieceRow::standIn`): the outfit's row
+  for the piece keeps the item `DefaultItemOf` gives, its tick and its effect, but shows the
+  designated item's name and marks with a warning mark after them (`Theme::HeadingIcon::kWarning`
+  in the error colour), never silently another item. The mark's hover text (`StandInWarning`):
+  why, its greyed row's reason (`Worn by {0}.`, `Held by {0}.`, the refusals of §8.3), else `In
+  your inventory.` for an item the player carries that the list leaves out
+  (`DesignatedItem::withPlayer`, read with the outfits), else `The item saved with this outfit
+  could not be found.`; then what goes on when the row is ticked (`WornInsteadText`): `Another
+  item will be worn instead.` for a real item (the row's, or a stored one a dressing lends, §8.1,
+  `Request::borrowsStored` now for an NPC too), `A copy will be worn instead.`, or nothing for a
+  row faded as not carried. A save of that row designates or stores the item it wears, as for
+  any row; an update of that outfit asks as §4.1 says. None where the Dress page lists no real
+  items (a group, an NPC whose 3D is not loaded, Save only: `ListsRealItems`), which cannot tell.
 - Wear on a loaded outfit's heading (`WearRows`; the worn outfit's Reset text and tooltip): the
   ticks become exactly its pieces, each on its row's item, and the Live Preview follows as for
   Reset. Not offered while those are the ticks, nor for Save only; a collection and Stored Items
@@ -589,9 +602,11 @@ one).
   flag or a Clean Up alone). A Duplicate, a category change and an Apply add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
 - Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
-  `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
-  outfit lists is not listed again. The same row under another heading ticks with it. No row, no
-  heading.
+  `SourceItemOf`, a designated item's warning too), the newest outfit's first, each outfit's in
+  the column sort; a row a newer outfit lists as it is shown is not listed again
+  (`SameShownRow`: one in a designated item's place and the same item row without it are both
+  listed, two in the places of items alike once). The same row under another heading ticks with
+  it. No row, no heading.
 - `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
   confirmation; the history goes in the window and in the game (`Request::onClearRecent`), and a
   tick on a row no other heading lists goes with it, the Live Preview following
@@ -646,7 +661,8 @@ one).
    - 5B (built): Recently Saved, the outfits last saved, with Clear (§8.5).
    - 5C (built): headings that fold, a mark on a folded one holding a ticked item, and the Load
      page's title with its icon (§8.4, §8.5).
-   - 5D: a designated item that cannot be found, with a warning.
+   - 5D (built): a designated item that cannot be ticked shown with a warning in its place
+     (§8.4, §8.5).
    - 5E: a designated item another actor wears or holds, taken after a word at the click.
 6. The Dress page's Variation.
 
@@ -668,7 +684,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
 `kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
 `kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
-`kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip` (and
+`kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip`,
+`kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,

@@ -32,8 +32,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
-- Recently Saved: when a real item moves as an on-loan or missing one is picked; whether its
-  history survives a restart.
+- Recently Saved: whether its history survives a restart.
 - What is given when the real item would come from the player, or no copy may be given.
 - Group by Outfit in Manage Stored Items (plain sorts first).
 - From the user's spec 2026-12-08 §5.2, not in stage 4: the same column choice on the Dress page,
@@ -200,6 +199,12 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - A loaded heading's fold goes with its source: Stored Items, like an outfit's, opens again when
   the target changes or it is added again; only the actor's groups' folds last until the game
   closes.
+
+## Stage 5D limits
+
+- The warning shows on the Dress page's loaded outfits and Recently Saved only: not on the Load
+  page's right column, nor in the Wardrobe and Situations pages' outfit details.
+- A Create from a warning row saves the item it wears, not the designation it stood in for.
 
 ## Stage 4A limits
 

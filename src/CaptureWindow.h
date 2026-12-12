@@ -163,6 +163,9 @@ namespace CaptureWindow
 	{
 		StorageRules::Identity item;   // its values; the tempering is no part of a designation
 		Piece                  piece;  // its name, icon and marks; `selected`, `group` and `slots` are not read
+		// The player carries an item it names: the Dress page's warning on it, for an NPC whose list
+		// leaves it out, says so (docs/wardrobe-storage.md §8.4).
+		bool withPlayer = false;
 	};
 
 	// An outfit already in the library, listed on the outfit pages.
@@ -604,8 +607,10 @@ namespace CaptureWindow
 		// PieceGroup::kNotCarried rows and says why on hover. Their ticks stay as they are: not
 		// carrying an item now leaves nothing off the outfit for good.
 		bool carriedOnly = false;
-		// With `carriedOnly`, a stored item the player may borrow counts as carried
-		// (FadesNotCarried); off while they dress from their inventory only (Settings::PlayerEquipment).
+		// A dressing of the actor may borrow from the storage (docs/wardrobe-storage.md §8.1): the
+		// player but while they dress from their inventory only (Settings::PlayerEquipment), an NPC
+		// with Full management who is no group's member. With `carriedOnly`, a stored item the player
+		// may borrow counts as carried (FadesNotCarried).
 		bool borrowsStored = true;
 		// The window only saves what the actor wears as an outfit: `pieces` holds only that, its
 		// ticks stay as they are and dress nobody, and the Wardrobe and Situations tabs, Update and

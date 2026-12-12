@@ -396,7 +396,10 @@
 	X(kTakeWornNoCopy, "{0}: {1} will no longer wear it.")                                                                                                                                                                                                                                                                      \
 	X(kNotAvailableUntilNearby, "Not available until they are nearby.")                                                                                                                                                                                                                                                         \
 	X(kRecentlySaved, "Recently Saved")                                                                                                                                                                                                                                                                                         \
-	X(kClearRecentTip, "Clear the recently saved outfit history.")
+	X(kClearRecentTip, "Clear the recently saved outfit history.")                                                                                                                                                                                                                                                              \
+	X(kSavedItemNotFound, "The item saved with this outfit could not be found.")                                                                                                                                                                                                                                                \
+	X(kAnotherItemInstead, "Another item will be worn instead.")                                                                                                                                                                                                                                                                \
+	X(kCopyInstead, "A copy will be worn instead.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a
