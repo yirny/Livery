@@ -18,7 +18,8 @@
 // Livery never deletes, copies or creates a stored item: an item goes in by Store and comes out
 // by Take or ReturnAll, one at a time, each move checked by the counts on both sides. A dressing
 // borrows items (Lend), which stay the storage's while they are worn and go back as they come off
-// (Settle) or at a release (Release), or go to the player by Take (EndPlayerLoan, TakeLoan); a
+// (Settle) or at a release (Release), or go to the player by Take (EndPlayerLoan, TakeLoan), or
+// back to the storage for someone else (Recall); a
 // save of an outfit stores its items or keeps those worn on loan (KeepSaved). The items of their
 // own it took come back to them with their own clothes (TakeBack), and an NPC's, and the
 // player's worn ones, at their release. The loans (record LOAN), everyone's own items (record
@@ -26,7 +27,7 @@
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store, Take, TakeLoan, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's
+// Store, Take, TakeLoan, Recall, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's
 // items.
 namespace Storage
 {
@@ -138,6 +139,13 @@ namespace Storage
 	// Contract: no preview on (it dresses through the inventory); the caller rebuilds their model
 	// while the game is halted.
 	bool TakeLoan(RE::Actor& a_borrower, const Identity& a_item, bool a_worn);
+
+	// The Dress page's tick on an item on loan to someone else, as it goes on (§8.3): as TakeLoan,
+	// but the item goes back into the storage, where the dressing that follows lends it to the
+	// window's actor (Lend), which ends an NPC's own item's record then. False, with nothing
+	// changed, also while there is no container.
+	// Contract: as TakeLoan's.
+	bool Recall(RE::Actor& a_borrower, const Identity& a_item, bool a_worn);
 
 	// An item on loan: to whom, and its values.
 	struct LoanedItem

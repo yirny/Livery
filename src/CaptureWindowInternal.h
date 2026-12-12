@@ -85,6 +85,8 @@ namespace CaptureWindow::Internal
 	// The Dress page's alert when Exit or a switch of the target, from any page, would give the
 	// player's items to an NPC who is not their follower (GiftPieces).
 	constexpr const char* kGivePopup = "Give items?";
+	// The Dress page's word before a tick takes an item from an NPC it is on loan to (LentAsk).
+	constexpr const char* kTakeLentPopup = "Take item";
 	// Seconds from a line's lighting to its fill gone: a condition opened from the Applies text,
 	// the line of a save's stored items.
 	constexpr double kLightSeconds = 1.5;
@@ -162,11 +164,12 @@ namespace CaptureWindow::Internal
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
-	// hover text of each: enchanted, tempered, a favorite, on loan, an outfit's designated item.
+	// hover text of each: enchanted, tempered, a favorite, on loan, on loan to an NPC, an outfit's
+	// designated item.
 	struct PieceMarks
 	{
-		std::array<Theme::RowMark, 5>     marks{};
-		std::array<const std::string*, 5> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
+		std::array<Theme::RowMark, 6>     marks{};
+		std::array<const std::string*, 6> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
 		std::size_t                       count = 0;
 
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
@@ -541,6 +544,18 @@ namespace CaptureWindow::Internal
 		std::optional<std::size_t> applyRow;
 	};
 
+	// The Dress page's click that would tick an item on loan to an NPC (PieceItem::lentTo,
+	// docs/wardrobe-storage.md §8.3), held for kTakeLentPopup: its piece and its row's values and
+	// borrower, read again as the popup draws (a dressing may list the items anew); with `instead`,
+	// a stand-in row's (PieceRow::standIn), whose own item the popup offers too (DefaultItemOf).
+	struct LentAsk
+	{
+		std::size_t            piece = 0;
+		StorageRules::Identity item;
+		std::uint32_t          lentTo = 0;
+		bool                   instead = false;
+	};
+
 	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
 	// item differs from the outfit's designated one; `current` once the user chose the saved item
 	// over it.
@@ -636,6 +651,8 @@ namespace CaptureWindow::Internal
 		std::optional<PendingLeave> leave;
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
+		std::optional<LentAsk>      lentAsk;                   // the click kTakeLentPopup asks about
+		bool                        openLentAsk = false;       // open kTakeLentPopup on the next frame, in the Dress page's ID scope
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
 		std::optional<std::size_t>  scrollToSource;            // the Dress page's loaded source (inventorySources) whose heading its list scrolls to as it is drawn next (AddInventorySource)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page or the chest editor saves its edits; 0 for no save waiting

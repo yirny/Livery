@@ -1467,10 +1467,19 @@ namespace
 	RE::FormID            g_capturedActor = 0;
 	std::function<void()> g_refreshCapturedWorn;
 
+	// A real item the Dress page ticked that is on loan to an NPC (CaptureWindow::TickedItem::lentTo),
+	// taken from them as the ticks go on (RecallTicked).
+	struct LentItem
+	{
+		RE::FormID             borrower = 0;
+		StorageRules::Identity item;
+	};
+
 	// The Dress page's ticks on the window's actor as it last handed them over
 	// (Request::onDressTicks, docs/realtime-dress.md): the armor ticked, and those of it
 	// under Player's Inventory; the real items ticked (docs/wardrobe-storage.md §8.3), which go on
-	// first, and of the player's the one each of `fromPlayer` names (nullopt for its own row).
+	// first, of the player's the one each of `fromPlayer` names (nullopt for its own row), and those
+	// on loan to an NPC.
 	struct PendingTicks
 	{
 		RE::ActorHandle                                    actor;
@@ -1478,6 +1487,7 @@ namespace
 		std::vector<RE::TESObjectARMO*>                    fromPlayer;
 		std::vector<StorageRules::Identity>                items;
 		std::vector<std::optional<StorageRules::Identity>> playerItems;
+		std::vector<LentItem>                              lent;
 		// The window took them with their 3D not loaded (g_awayActor): the ticks go on their rows
 		// for their next dressing (Assignments::WearTicksAway), and nothing moves.
 		bool away = false;
@@ -1719,13 +1729,67 @@ namespace
 		return notMoved;
 	}
 
+	// Whether `actor` wears an item of `armor` with the values `item` names.
+	bool WearsItem(RE::Actor& actor, RE::TESObjectARMO& armor, const StorageRules::Identity& item)
+	{
+		const auto  inventory = actor.GetInventory([&armor](RE::TESBoundObject& object) { return &object == &armor; });
+		const auto  found = inventory.find(&armor);
+		const auto* entry = found != inventory.end() ? found->second.second.get() : nullptr;
+		return entry && entry->extraLists && std::ranges::any_of(*entry->extraLists, [&](const RE::ExtraDataList* extra) {
+			return extra && extra->GetWorn() && StorageRules::SameItem(Storage::IdentityOf(armor, extra), item);
+		});
+	}
+
+	// An item on loan to NPC `borrowerID` leaves them by `move` (Storage::TakeLoan to the player,
+	// Storage::Recall into the storage; docs/wardrobe-storage.md §6, §8.3): one they carry; with
+	// `worn` (a Take's row listed worn, or a tick's, which wears it whenever they do) one they wear,
+	// and a piece Livery put on them gets a copy in its place (Assignments::StoreWornPiece); any
+	// other worn item comes off and leaves its slot to them. Nothing while their 3D is not loaded.
+	// Contract: game thread; no preview on them (Storage's contract).
+	bool MoveFromBorrower(RE::FormID borrowerID, const StorageRules::Identity& item, bool worn, bool (*move)(RE::Actor&, const StorageRules::Identity&, bool))
+	{
+		auto* borrower = RE::TESForm::LookupByID<RE::Actor>(borrowerID);
+		auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
+		if (!borrower || !armor || !borrower->Is3DLoaded()) {
+			return false;
+		}
+		if (!worn || !WearsItem(*borrower, *armor, item)) {
+			return move(*borrower, item, false);
+		}
+		if (Assignments::WearsOwnPiece(*borrower, armor->GetFormID())) {
+			return Assignments::StoreWornPiece(*borrower, armor->GetFormID(), [&] { return move(*borrower, item, false); });
+		}
+		const bool moved = move(*borrower, item, true);
+		// The window froze the game, which skips the actor update that would show it off.
+		if (moved && Dressing::GameHalted()) {
+			Dressing::RefreshModel(*borrower);
+		}
+		return moved;
+	}
+
+	// The ticked items on loan to NPCs (PendingTicks::lent) go back into the storage from them
+	// (MoveFromBorrower, Storage::Recall), so the dressing that follows lends them to the window's
+	// actor (docs/wardrobe-storage.md §8.3). One that does not come back is logged; the dressing
+	// then picks as ever.
+	// Contract: game thread; no preview is on; right before the dressing of the ticks.
+	void RecallTicked(std::span<const LentItem> lent)
+	{
+		for (const auto& item : lent) {
+			if (!MoveFromBorrower(item.borrower, item.item, true, Storage::Recall)) {
+				logger::warn("Storage: armor {:08X} on loan to {:08X} could not be taken back for the Dress page's tick", item.item.item, item.borrower);
+			}
+		}
+	}
+
 	// Dresses `target` in the Dress page's ticks `ticks` (Assignments::WearTicks), those under
-	// Player's Inventory moved to them first (MovePlayerPieces), the real items ticked on first;
-	// those that did not move stay out.
+	// Player's Inventory moved to them first (MovePlayerPieces) and those on loan to an NPC taken
+	// back first (RecallTicked), the real items ticked on first; those that did not move stay out.
 	// Contract: game thread; no preview is on; their 3D is loaded.
 	void WearPendingTicks(RE::Actor& target, const PendingTicks& ticks)
 	{
-		Assignments::WearTicks(target, ticks.ticked, MovePlayerPieces(target, ticks.fromPlayer, ticks.playerItems), ticks.items);
+		const auto leaveOut = MovePlayerPieces(target, ticks.fromPlayer, ticks.playerItems);
+		RecallTicked(ticks.lent);
+		Assignments::WearTicks(target, ticks.ticked, leaveOut, ticks.items);
 	}
 
 	// The real items of `items` (CaptureWindow::TickedItem) as a dressing takes them, and of those
@@ -1752,6 +1816,19 @@ namespace
 		return values;
 	}
 
+	// Those of `items` on loan to an NPC (CaptureWindow::TickedItem::lentTo), as RecallTicked takes
+	// them.
+	std::vector<LentItem> LentItemsOf(const std::vector<CaptureWindow::TickedItem>& items)
+	{
+		std::vector<LentItem> lent;
+		for (const auto& ticked : items) {
+			if (ticked.lentTo != 0) {
+				lent.push_back({ .borrower = ticked.lentTo, .item = ticked.item });
+			}
+		}
+		return lent;
+	}
+
 	// The window's ticks as the close or a save dresses them in (PendingTicks).
 	PendingTicks PendingTicksOf(RE::ActorHandle actor, const std::vector<RE::TESObjectARMO*>& armors, const CaptureWindow::DressTicks& ticks, bool away)
 	{
@@ -1760,6 +1837,7 @@ namespace
 			.fromPlayer = PickPieces(armors, ticks.fromPlayer),
 			.items = ItemValues(ticks.items),
 			.playerItems = PlayerItemsOf(ticks.items, ticks.fromPlayer),
+			.lent = LentItemsOf(ticks.items),
 			.away = away };
 	}
 
@@ -2453,15 +2531,16 @@ namespace
 		return groups && !groups->empty() ? Strings::Get(Strings::Text::kNotForGroupMembers) : std::string{};
 	}
 
-	// Whether `actor` wears an item of `armor` with the values `item` names.
-	bool WearsItem(RE::Actor& actor, RE::TESObjectARMO& armor, const StorageRules::Identity& item)
+	// Whether a dressing of `actor` borrows from the storage (Assignments' MayBorrow, as the window
+	// reads it: CaptureWindow::Request::borrowsStored): the player unless they dress from their
+	// inventory only, an NPC in no group on whom the hotkey gives Full management.
+	bool BorrowsStored(RE::Actor& actor)
 	{
-		const auto  inventory = actor.GetInventory([&armor](RE::TESBoundObject& object) { return &object == &armor; });
-		const auto  found = inventory.find(&armor);
-		const auto* entry = found != inventory.end() ? found->second.second.get() : nullptr;
-		return entry && entry->extraLists && std::ranges::any_of(*entry->extraLists, [&](const RE::ExtraDataList* extra) {
-			return extra && extra->GetWorn() && StorageRules::SameItem(Storage::IdentityOf(armor, extra), item);
-		});
+		if (actor.IsPlayerRef()) {
+			return Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
+		}
+		const auto groups = Assignments::MemberGroups(actor.GetFormID());
+		return (!groups || groups->empty()) && HasFullManagement(actor);
 	}
 
 	// What a save does with each of `items`' rows of the window's actor's or the player's (their
@@ -2510,8 +2589,11 @@ namespace
 
 	// The Stored Items rows of each of `armors`, after `items`' others: the stored items
 	// (Storage::Stored), greyed with `refusal` while the window's actor never borrows (StorageRefusal),
-	// then those on loan to anyone else (Storage::Loans), greyed with who has them (`Worn by {0}.`,
-	// `Held by {0}.`), those alike with one borrower once.
+	// then those on loan to anyone else (Storage::Loans), those alike with one borrower once, with
+	// who has them (`Worn by {0}.`, `Held by {0}.`): an NPC's whose 3D is loaded may be ticked for
+	// a window's actor who borrows (BorrowsStored; docs/wardrobe-storage.md §8.3), taken from them
+	// as the ticks go on (RecallTicked); any other is greyed, with `Not available until they are
+	// nearby.` for an NPC whose 3D is not loaded.
 	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<SavedDesignation>& saved)
 	{
@@ -2532,8 +2614,9 @@ namespace
 		struct Lent
 		{
 			std::size_t            index = 0;
+			RE::FormID             actor = 0;
 			StorageRules::Identity item;
-			std::string            unavailable;
+			bool                   worn = false;
 			std::size_t            count = 1;
 		};
 		std::vector<Lent> lent;
@@ -2544,18 +2627,36 @@ namespace
 				continue;
 			}
 			auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(loan.actor);
-			const auto why = Strings::Format(borrower && WearsItem(*borrower, *armor, loan.item) ? Strings::Text::kWornBy : Strings::Text::kHeldBy, ActorLabel(loan.actor));
-			const auto same = std::ranges::find_if(lent, [&](const Lent& listed) { return listed.index == *index && listed.unavailable == why && StorageRules::SameItem(listed.item, loan.item); });
+			const bool worn = borrower && WearsItem(*borrower, *armor, loan.item);
+			const auto same = std::ranges::find_if(lent, [&](const Lent& listed) {
+				return listed.index == *index && listed.actor == loan.actor && listed.worn == worn && StorageRules::SameItem(listed.item, loan.item);
+			});
 			if (same != lent.end()) {
 				++same->count;
 			} else {
-				lent.push_back({ .index = *index, .item = loan.item, .unavailable = why });
+				lent.push_back({ .index = *index, .actor = loan.actor, .item = loan.item, .worn = worn });
 			}
 		}
+		const bool borrows = refusal.empty() && BorrowsStored(target);
 		for (const auto& entry : lent) {
-			auto row = MakePieceItem(*armors[entry.index], entry.item, entry.count, Place::kStorage, saved);
-			row.unavailable = entry.unavailable;
+			auto       row = MakePieceItem(*armors[entry.index], entry.item, entry.count, Place::kStorage, saved);
+			auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(entry.actor);
+			const bool npc = borrower && !borrower->IsPlayerRef();
+			const auto label = ActorLabel(entry.actor);
+			auto       why = Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label);
 			row.storage.item = entry.item;
+			if (npc && !borrower->Is3DLoaded()) {
+				why += "\n" + std::string{ Strings::Get(Strings::Text::kNotAvailableUntilNearby) };
+			}
+			if (borrows && npc && borrower->Is3DLoaded()) {
+				row.lentTo = entry.actor;
+				row.holder = std::move(why);
+				row.lentToName = label;
+				row.lentWorn = entry.worn;
+				row.copyInstead = entry.worn && Assignments::WearsOwnPiece(*borrower, entry.item.item);
+			} else {
+				row.unavailable = std::move(why);
+			}
 			items[entry.index].push_back(std::move(row));
 		}
 	}
@@ -3047,9 +3148,11 @@ namespace
 				const auto given = withTicks ? ticks->fromPlayer : PickPieces(armors, save.fromPlayer);
 				const auto givenItems = withTicks ? ticks->playerItems : PlayerItemsOf(save.items, save.fromPlayer);
 				const auto items = withTicks ? ticks->items : ItemValues(save.items);
+				const auto lent = withTicks ? ticks->lent : LentItemsOf(save.items);
 				const auto dress = [&] {
 					Assignments::Changes changes{ .outfit = outfit, .assign = { RowSituation(*save.applyRow) }, .items = items };
 					changes.leaveOut = MovePlayerPieces(*target, given, givenItems);
+					RecallTicked(lent);
 					if (withTicks) {
 						Assignments::WearTicks(*target, ticks->ticked, changes.leaveOut, ticks->items);
 					}
@@ -3114,12 +3217,7 @@ namespace
 		request.protectsFavorites = Settings::ProtectFavorites();
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = DressesFromCarried(actor);
-		if (actor.IsPlayerRef()) {
-			request.borrowsStored = Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
-		} else {
-			const auto groups = Assignments::MemberGroups(actorID);
-			request.borrowsStored = (!groups || groups->empty()) && HasFullManagement(actor);
-		}
+		request.borrowsStored = BorrowsStored(actor);
 		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
 		// dressed in for real as the window leaves them (LeaveTarget: a close or a switch) or with
 		// a save that dresses them (onSave, onUpdateWorn), never as a tab is left; for an NPC whose
@@ -3913,7 +4011,7 @@ namespace
 	// Adds the items on loan to `shown` and `rows`, as ListStorageItems adds the stored ones: those
 	// alike lent to one actor and worn, or carried, by them alike on one row, with whose they are
 	// on the person mark (StorageItem::holder). The player's may be taken (Storage::EndPlayerLoan),
-	// and an NPC's while their 3D is loaded (TakeFromBorrower), one they wear after Take asks
+	// and an NPC's while their 3D is loaded (MoveFromBorrower), one they wear after Take asks
 	// (StorageItem::borrower).
 	// Contract: game thread.
 	void ListLoans(std::vector<CaptureWindow::StorageItem>& shown, std::vector<StorageRow>& rows, const WardrobeUses& uses)
@@ -4047,35 +4145,10 @@ namespace
 		moves.failed += (moves.failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + name;
 	}
 
-	// Manage Stored Items' Take of an item on loan to an NPC (docs/wardrobe-storage.md §6): one
-	// they carry moves to the player; for a row of one they wear (as Take asked), the worn one,
-	// and a piece Livery put on them gets a copy in its place (Assignments::StoreWornPiece); any
-	// other worn item comes off and leaves its slot to them. Nothing while their 3D is not loaded.
-	// Contract: as StorageListsNow's.
-	bool TakeFromBorrower(const StorageRow& row)
-	{
-		auto* borrower = RE::TESForm::LookupByID<RE::Actor>(row.borrower);
-		auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(row.identity.item);
-		if (!borrower || !armor || !borrower->Is3DLoaded()) {
-			return false;
-		}
-		if (!row.worn || !WearsItem(*borrower, *armor, row.identity)) {
-			return Storage::TakeLoan(*borrower, row.identity, false);
-		}
-		if (Assignments::WearsOwnPiece(*borrower, armor->GetFormID())) {
-			return Assignments::StoreWornPiece(*borrower, armor->GetFormID(), [&] { return Storage::TakeLoan(*borrower, row.identity, false); });
-		}
-		const bool taken = Storage::TakeLoan(*borrower, row.identity, true);
-		// The window froze the game, which skips the actor update that would show it off.
-		if (taken && Dressing::GameHalted()) {
-			Dressing::RefreshModel(*borrower);
-		}
-		return taken;
-	}
-
 	// Manage Stored Items' Take: each ticked row's item goes to the player, one at a time; one on
 	// loan to the player stays where it is and is no longer on loan (Storage::EndPlayerLoan); one
-	// on loan to an NPC comes from them (TakeFromBorrower).
+	// on loan to an NPC comes from them (MoveFromBorrower; one they wear only for a row of one they
+	// wear, as Take asked).
 	// Contract: as StorageListsNow's; `items` index g_storedRows.
 	StorageMoves TakeStoredRows(const std::vector<std::size_t>& items)
 	{
@@ -4092,7 +4165,7 @@ namespace
 			} else if (player && row.borrower == player->GetFormID()) {
 				taken = Storage::EndPlayerLoan(row.identity);
 			} else {
-				taken = TakeFromBorrower(row);
+				taken = MoveFromBorrower(row.borrower, row.identity, row.worn, Storage::TakeLoan);
 			}
 			if (taken) {
 				++moves.moved;
@@ -4186,7 +4259,7 @@ namespace
 	// with no preview on, as the preview dresses through the inventory and its copies are no real
 	// items; then the lists are read and the preview begins again on what the actor wears, on the
 	// actor in view, as after a dressing (DressCaptured). A Take of an item an NPC wears rebuilds
-	// their model itself (TakeFromBorrower).
+	// their model itself (MoveFromBorrower).
 	// The window gets the lists (SetOutfits), with what did not move as its error and, after a
 	// move, the actor's pieces as they are now, the player's armor listed under Player's Inventory
 	// read again (g_offered), with its ticks kept (OutfitList::keepTicks). The ticks handed over

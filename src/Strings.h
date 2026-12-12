@@ -399,7 +399,11 @@
 	X(kClearRecentTip, "Clear the recently saved outfit history.")                                                                                                                                                                                                                                                              \
 	X(kSavedItemNotFound, "The item saved with this outfit could not be found.")                                                                                                                                                                                                                                                \
 	X(kAnotherItemInstead, "Another item will be worn instead.")                                                                                                                                                                                                                                                                \
-	X(kCopyInstead, "A copy will be worn instead.")
+	X(kCopyInstead, "A copy will be worn instead.")                                                                                                                                                                                                                                                                             \
+	X(kTakeLentQuestion, "Take item from {0}?")                                                                                                                                                                                                                                                                                 \
+	X(kTakeLentWhen, "The item moves when you close Livery, switch characters, or apply an outfit.")                                                                                                                                                                                                                            \
+	X(kWearAnotherItem, "Wear Another Item")                                                                                                                                                                                                                                                                                    \
+	X(kWearACopy, "Wear a Copy")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

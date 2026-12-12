@@ -119,6 +119,15 @@ namespace CaptureWindow
 		std::string  savedIn;           // the hover text of the mark of an item an outfit designates (`Saved in {0}.`); "" for none
 		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
 		PieceStorage storage;           // what a save does with it, as Piece::storage
+		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
+		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by
+		// {0}.`), their name, whether they wear it (a tick asks first), and whether a copy then goes
+		// on them in its place (a piece Livery put on them) or they go without.
+		std::uint32_t lentTo = 0;
+		std::string   holder;
+		std::string   lentToName;
+		bool          lentWorn = false;
+		bool          copyInstead = false;
 	};
 
 	struct Piece
@@ -374,12 +383,13 @@ namespace CaptureWindow
 	};
 
 	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
-	// its values and where it is.
+	// its values and where it is; for one on loan to an NPC, who (PieceItem::lentTo), 0 for none.
 	struct TickedItem
 	{
 		std::size_t            piece = 0;
 		StorageRules::Identity item;
 		ItemPlace              place = ItemPlace::kTarget;
+		std::uint32_t          lentTo = 0;
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into

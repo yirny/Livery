@@ -27,8 +27,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   the Wardrobe` tick where items are put into a collection, off at first, remembered. Not in the
   stages yet; when it is built, decide whether its storing joins the last save's log and show
   the log's line in the editor too (docs/wardrobe-storage.md §6.2).
-- Taking an item another actor wears or holds from the Dress page's Stored Items rows (greyed
-  until then): moving it, and a confirmation (stage 5E).
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
@@ -205,6 +203,18 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - The warning shows on the Dress page's loaded outfits and Recently Saved only: not on the Load
   page's right column, nor in the Wardrobe and Situations pages' outfit details.
 - A Create from a warning row saves the item it wears, not the designation it stood in for.
+
+## Stage 5E limits
+
+- An item on loan to the player stays greyed in an NPC's window (Player's Inventory still hands
+  it over); taking it off the player for an NPC is not built.
+- An item ticked on loan to an NPC moves only at the commit: one no longer with them then (or
+  whose 3D is no longer loaded) is let go with a log line, and the dressing picks by the order;
+  the window says nothing.
+- A stand-in row's word is asked for an item the NPC only carries too (to offer the row's own
+  item); a Stored Items row of one they carry is ticked at once.
+- The copy put on the NPC in place of their piece is the one their dressing would pick (as
+  Take's, stage 4B limits).
 
 ## Stage 4A limits
 
