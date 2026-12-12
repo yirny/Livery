@@ -427,7 +427,8 @@ makes that sort the one every page's list starts in when the window opens, writt
     `Cancel`. With nothing to say it dresses at once. Its tooltip: `Have #{Name} wear
     #{Outfit} now.`; for an NPC whose 3D is not loaded `#{Name} is not nearby.` / `They change
     into #{Outfit} when you next meet.` (docs/wardrobe-edit.md §2.3). On a group the button is
-    `Apply to #{Group}`, the popup's `Apply` / `Save and Apply`, and the tooltip names the row:
+    `Apply to #{Group}`, the group's name after the Groups tab's people in the label's colour
+    and no dressed form (`ManageApplyRuns`, `Theme::Button(id, parts)`), the popup's `Apply` / `Save and Apply`, and the tooltip names the row:
     `Dress #{Group} in this outfit for Town.` / `Set this outfit as this group's default
     outfit.` With library edits it goes through `onManageUpdate` with
     `apply` and the row: the library write first (CLAUDE.md §2.1), a refused or failed one

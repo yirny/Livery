@@ -138,17 +138,19 @@ namespace CaptureWindow::Internal
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
 	constexpr const char* kFolderPayload = "LiveryFolder";
 	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
-	// outfit's icon after it (`after`, Theme::Button(label, icon)).
+	// outfit's icon after it (`after`, Theme::Button(label, icon)); with `parts`, those drawn in
+	// place of both, the label its ID (Theme::Button(id, parts)).
 	struct RowButton
 	{
-		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone) :
-			label(a_label), icon(a_icon) {}
+		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, std::span<const Theme::SubtitleRun> a_parts = {}) :
+			label(a_label), icon(a_icon), parts(a_parts) {}
 		RowButton(const char* a_label, const Theme::RowIcon* a_after) :
 			label(a_label), after(a_after) {}
 
-		const char*           label;
-		Theme::HeadingIcon    icon = Theme::HeadingIcon::kNone;
-		const Theme::RowIcon* after = nullptr;
+		const char*                         label;
+		Theme::HeadingIcon                  icon = Theme::HeadingIcon::kNone;
+		const Theme::RowIcon*               after = nullptr;
+		std::span<const Theme::SubtitleRun> parts;
 	};
 
 	// A row of the Dress page's list: a piece's own row (`item` -1), or one of its real items
@@ -824,7 +826,8 @@ namespace CaptureWindow::Internal
 	void                                 ShowClippedTip(bool a_standIn = false);                              // the list row's text cut short, as a tooltip of its own
 	std::string                          AfterClippedText(const std::string& a_tip, bool a_standIn = false);  // `a_tip` after the row's text cut short
 	std::string                          AfterClippedText(const char* a_tip, bool a_standIn = false);         // for a text constant (Strings::Ref)
-	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr);
+	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr,
+		std::span<const Theme::SubtitleRun> a_parts = {});
 	float                                ButtonRowWidth(std::initializer_list<RowButton> a_buttons);
 	void                                 CentreButtonRow(std::initializer_list<RowButton> a_buttons);
 	float                                ButtonRowGap();

@@ -2133,15 +2133,27 @@ namespace CaptureWindow::Internal
 	// reason `a_reason` on hover (`a_hovered`, read before EndDisabled) or focus.
 	// Contract: right after the link's EndDisabled, before any other item, so the stand-in takes
 	// its place and the tooltip is not drawn faded.
-	// Apply to #{Name} / Exit centred below a gap. Apply needs Request::onManageApply
-	// (ApplyReason), and says what it dresses the actor for on hover.
+	// Apply to #{Group}'s label as a button draws it (Theme::Button(id, parts)): the group's name
+	// after the Groups tab's people, as the window names a group elsewhere, and no dressed form,
+	// since it dresses nobody; no parts for Wear Now, drawn as its label after the dressed form.
+	TextRuns ManageApplyRuns(const State& a_state)
+	{
+		if (!a_state.request.groupTarget) {
+			return {};
+		}
+		return RunsOf(Text::kApplyToActor, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+	}
+
+	// Wear Now (on a group Apply to #{Group}, ManageApplyRuns) / Exit centred below a gap. It
+	// needs Request::onManageApply (ApplyReason), and says what it does on hover.
 	// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
 	ManageAction DrawManageButtons(const State& a_state, bool a_escapeTaken)
 	{
 		const char* apply = a_state.manageApplyLabel.c_str();
-		BeginButtonRow({ { apply, Theme::HeadingIcon::kDressedForm }, Strings::Get(Text::kExit) });
+		const auto  runs = ManageApplyRuns(a_state);
+		BeginButtonRow({ { apply, Theme::HeadingIcon::kDressedForm, runs.Parts() }, Strings::Get(Text::kExit) });
 		ImGui::BeginDisabled(!a_state.request.onManageApply);
-		const bool applied = ReasonButton(apply, ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm);
+		const bool applied = ReasonButton(apply, ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
 		ImGui::EndDisabled();
 		ImGui::SameLine();
 		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
@@ -2295,11 +2307,12 @@ namespace CaptureWindow::Internal
 			DrawUnselectedSaveBody(a_state, unselected);
 			const char* applyLabel = a_state.manageApplyLabel.c_str();
 			const char* saveLabel = Strings::Get(Text::kSave);
-			BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe }, { applyLabel, Theme::HeadingIcon::kDressedForm }, Strings::Get(Text::kCancel) });
+			const auto  runs = ManageApplyRuns(a_state);
+			BeginButtonRow({ { saveLabel, Theme::HeadingIcon::kWardrobe }, { applyLabel, Theme::HeadingIcon::kDressedForm, runs.Parts() }, Strings::Get(Text::kCancel) });
 			save = Theme::Button(Theme::HeadingIcon::kWardrobe, saveLabel);
 			ImGui::SameLine();
 			ImGui::BeginDisabled(!a_state.request.onManageApply);
-			apply = ReasonButton(applyLabel, ApplyReason(a_state), nullptr, Theme::HeadingIcon::kDressedForm);
+			apply = ReasonButton(applyLabel, ApplyReason(a_state), nullptr, Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
 			ImGui::EndDisabled();
 		}
 		ImGui::SameLine();

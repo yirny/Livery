@@ -1274,13 +1274,20 @@ namespace CaptureWindow::Internal
 
 	// A button greyed out while `a_reason` is set, which shows on hover or keyboard focus
 	// (FocusStandIn); a plain Theme::Button otherwise, with `a_tooltip` (if any) on hover and
-	// `a_icon` (if any) before its label, or the outfit icon `a_after` (if any) after it.
+	// `a_icon` (if any) before its label, or the outfit icon `a_after` (if any) after it; with
+	// `a_parts`, those drawn in place of all that, `a_label` the ID (Theme::Button(id, parts)).
 	// Returns true when clicked while enabled.
-	bool ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip, Theme::HeadingIcon a_icon, const Theme::RowIcon* a_after)
+	bool ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip, Theme::HeadingIcon a_icon, const Theme::RowIcon* a_after,
+		std::span<const Theme::SubtitleRun> a_parts)
 	{
 		ImGui::BeginDisabled(a_reason != nullptr);
-		const bool clicked = a_after ? Theme::Button(a_label, *a_after) : Theme::Button(a_icon, a_label);
-		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+		bool clicked = false;
+		if (!a_parts.empty()) {
+			clicked = Theme::Button(a_label, a_parts);
+		} else {
+			clicked = a_after ? Theme::Button(a_label, *a_after) : Theme::Button(a_icon, a_label);
+		}
+		bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		ImGui::EndDisabled();
 		if (a_reason && FocusStandIn(a_label)) {
 			hovered = true;
@@ -1306,7 +1313,11 @@ namespace CaptureWindow::Internal
 	{
 		float width = ImGui::GetStyle().ItemSpacing.x * static_cast<float>(a_buttons.size() - 1);
 		for (const auto& button : a_buttons) {
-			width += button.after ? Theme::ButtonWidth(button.label, *button.after) : Theme::ButtonWidth(button.icon, button.label);
+			if (!button.parts.empty()) {
+				width += Theme::ButtonWidth(button.parts);
+			} else {
+				width += button.after ? Theme::ButtonWidth(button.label, *button.after) : Theme::ButtonWidth(button.icon, button.label);
+			}
 		}
 		return width;
 	}
