@@ -10,13 +10,14 @@ The Dress page has no Apply: a tick dresses the actor.
 - **When the ticks go on.** The preview shows them at once; they go on for real only as the
   window closes (Exit, Escape), turns to another target, or with a save that dresses the target:
   Create and Wear, Update with Wear Now, an Update (the Dress page's, or the Save page's
-  Update Existing Outfit) of the outfit they wear now as the base or the layer. Leaving the
-  Dress page for a tab keeps them as they are. Until then they can be changed back.
+  Update Existing Outfit) of the outfit they wear now as the base or the layer, the Edit page's
+  Done on that outfit (docs/wardrobe-edit.md §4). Leaving the Dress page for a tab keeps them as
+  they are. Until then they can be changed back.
   - A save that dresses nobody (Create, or Update of an outfit they do not wear, with Wear
     Now off) puts the ticks back to what they wear once it took.
   - Any other act that changes what they wear now drops them, and the Dress page follows what
-    they wear: the Wardrobe page's Wear Now (it gives the row in effect), its Save of an outfit
-    they wear, a Situations page save that dresses them, Restore Outfit. An edit of a row they
+    they wear: the Wardrobe page's Wear Now (it gives the row in effect), the save of its ticks
+    for the outfit they wear, a Situations page save that dresses them, Restore Outfit. An edit of a row they
     do not wear now, a rename, or a Wear Now after which they wear neither the outfit nor its
     row keeps them (`ApplyOutfit`).
   - A Take or Store of the Wardrobe page's storage popups, or a Retrieve, that moved an item

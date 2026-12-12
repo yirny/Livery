@@ -858,4 +858,27 @@ namespace GroupTable
 		std::erase_if(a_table.rows, [](const StoredRow& a_row) { return a_row.row.outfits.empty(); });
 		return held;
 	}
+
+	// `a_outfit` no longer holds `a_pieces` (docs/wardrobe-edit.md §5): the items it leaves off on
+	// every row forget them, those of plugins not loaded included, by plugin (ASCII case ignored)
+	// and local FormID. `row.excluded` is left as it is: GroupStore resolves it again from the refs.
+	// Returns whether a row changed.
+	inline bool ForgetPieces(Table& a_table, std::uint32_t a_outfit, std::span<const PieceFile::PieceRef> a_pieces)
+	{
+		const auto gone = [&a_pieces](const PieceFile::PieceRef& a_piece) {
+			return std::ranges::any_of(a_pieces, [&a_piece](const PieceFile::PieceRef& a_other) {
+				return a_other.localID == a_piece.localID && ExampleMod::CaseInsensitiveEqual(a_other.plugin, a_piece.plugin);
+			});
+		};
+		bool changed = false;
+		for (auto& stored : a_table.rows) {
+			for (auto& refs : stored.excludedRefs) {
+				if (refs.outfit == a_outfit) {
+					changed = std::erase_if(refs.pieces, gone) > 0 || changed;
+				}
+			}
+			std::erase_if(stored.excludedRefs, [](const ExcludedRefs& a_refs) { return a_refs.pieces.empty(); });
+		}
+		return changed;
+	}
 }

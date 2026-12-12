@@ -29,9 +29,10 @@ namespace RE
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
-// the row it is worn for) to Request::onSave, the Wardrobe page's Clean Up, Duplicate and Remove the
-// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove, its Wear Now the outfit
-// and a row to onManageApply and its ticks one row to onSituationsSave, its New category popup,
+// the row it is worn for) to Request::onSave, the Wardrobe page's Duplicate and Remove the
+// outfit to Request::onManageDuplicate and onManageRemove, its Wear Now the outfit
+// and a row to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
+// to onEditBegin, onEditSave, onEditRevert and onEditDone, its New category popup,
 // category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
 // the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
@@ -465,6 +466,21 @@ namespace CaptureWindow
 		std::vector<TickedItem> items;
 	};
 
+	// What the Edit page writes of the library outfit it edits (Request::onEditSave, onEditDone;
+	// docs/wardrobe-edit.md §3.3): the whole outfit as the page shows it.
+	struct EditSave
+	{
+		std::uint32_t outfit = 0;
+		std::string   name;  // trimmed, non-empty: the one typed, or the outfit's own while that cannot be kept
+		// Its loaded pieces: the page's ticked indices into Request::pieces, ascending, never empty,
+		// none Piece::npcOnly. Those whose plugin is not loaded stay, unless `removeMissing`.
+		std::vector<std::size_t> pieces;
+		OutfitIcons::Icon        icon;
+		bool                     layer = false;
+		bool                     keepBeneath = false;    // counts only with `layer`
+		bool                     removeMissing = false;  // Clean Up, after the Missing items popup's Remove
+	};
+
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
 	// line). With one: `lead`, the outfit's icon and name, `link`, the situation's mark and name,
 	// `tail`; the names and marks stand out of the grey.
@@ -683,25 +699,35 @@ namespace CaptureWindow
 		// Empty hides both. It must end by calling SetOutfits() or SetError().
 		std::function<void(const std::string& key)> onClearGroup;
 
-		// Runs on the game thread when the user confirms the Wardrobe page's Clean Up: `edit` holds
-		// the outfit as stored, its pieces that are not loaded leaving it (SaveRequest::removeMissing);
-		// no row changes. The library write comes first; a refused or failed write assigns nothing.
-		// The window stays open: it must end by calling SetOutfits() with the library as written,
-		// or SetError(). With `apply` it then dresses the actor as onManageApply does, for
-		// `edit.applyRow`, and hands SetOutfits() their pieces as they are dressed now (no page asks
-		// for it now). Empty greys Clean Up.
-		std::function<void(const SaveRequest& edit, bool apply)> onManageUpdate;
+		// Run on the game thread for the Edit page (docs/wardrobe-edit.md §3, §4), a session from its
+		// Edit... on the Wardrobe page to its Done: onEditBegin as it opens on library outfit
+		// `outfit`, which the handler keeps as stored then (it calls neither SetOutfits() nor
+		// SetError()); onEditSave with its edits, shortly after the last one, or Clean Up's after the
+		// Missing items popup's Remove; onEditRevert by Revert Changes after its popup, which writes
+		// the outfit back as it was as the session began; onEditDone by Done or Escape, with the
+		// edits not written yet, if any, then ends the session (§4). Each write comes first, and a
+		// refused or failed one changes nothing else; no row changes before Done, and nobody is
+		// dressed before it. onEditSave and onEditRevert must end by calling SetOutfits() (after
+		// onEditRevert with OutfitList::editReverted set) or SetError(); onEditDone by SetOutfits()
+		// with OutfitList::editDone set, or SetError() for a write refused, the session going on. A
+		// close the window did not ask for ends the session in the close's own handler
+		// (Request::onClose). Empty greys Edit....
+		std::function<void(std::uint32_t outfit)>                onEditBegin;
+		std::function<void(const EditSave& edit)>                onEditSave;
+		std::function<void(std::uint32_t outfit)>                onEditRevert;
+		std::function<void(const std::optional<EditSave>& edit)> onEditDone;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
-		// outfit `outfit`. As onManageUpdate, it must end by calling SetOutfits() or SetError().
-		// Empty greys Remove.
+		// outfit `outfit`. The library write comes first; a refused or failed write assigns nothing.
+		// The window stays open: it must end by calling SetOutfits() with the library as written,
+		// or SetError(). Empty greys Remove.
 		std::function<void(std::uint32_t outfit)> onManageRemove;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Duplicate:
-		// library outfit `outfit` as the library has it (its unsaved edits given up first) is
-		// copied under `name`, an unused one; no row changes. The library write comes first. As
-		// onManageUpdate, it must end by calling SetOutfits(), with OutfitList::duplicatedOutfit
-		// naming the copy, or SetError(). Empty greys the link.
+		// library outfit `outfit` as the library has it is copied under `name`, an unused one; no
+		// row changes. The library write comes first. As onManageRemove, it must end by calling
+		// SetOutfits(), with OutfitList::duplicatedOutfit naming the copy, or SetError(). Empty
+		// greys the link.
 		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Wear Now (on a group
@@ -938,6 +964,10 @@ namespace CaptureWindow
 		std::uint32_t created = 0;
 		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
 		std::uint32_t duplicatedOutfit = 0;
+		// After onEditDone: the Edit page's session ended, and the window goes back to the Wardrobe
+		// page. After onEditRevert: the Edit page's edits start again from the outfit as written.
+		bool editDone = false;
+		bool editReverted = false;
 		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
 		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits, and
 		// the Situations page its edits, which no category write changes either.

@@ -53,7 +53,7 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kNeedName | 名前欄のプレースホルダー（衣装・チェスト・グループ・シチュエーション） / Create・Save ボタン灰色化の理由 / 書き込み拒否の赤いエラー文 | Enter a name. | 名前を入力してください。 | 全文 |
-| kNeedPiece | Dress ページ Apply・Save to Wardrobe... / Save ページ Create / Edit ページ Use Selected Items 灰色化の理由 | Select at least one item. | アイテムを1つ以上選んでください。 | 全文 |
+| kNeedPiece | Dress ページ Apply・Save to Wardrobe... / Save ページ Create 灰色化の理由 | Select at least one item. | アイテムを1つ以上選んでください。 | 全文 |
 | kNeedOutfit | Load ページ Load / Save ページ Update タブ / Wardrobe ページ Save・Apply・Remove 灰色化の理由 | Select an outfit. | 衣装を選んでください。 | 全文 |
 | kNeedChest | Load ページ（チェスト一覧表示時）Load・Add 灰色化の理由 | Select a chest. | チェストを選んでください。 | 全文 |
 | kNoOutfits | Dress・Edit ページの Add from Wardrobe... リンク / チェストエディタの Wardrobe... リンク / Save ページ Update タブ 灰色化の理由 | No outfits in the Wardrobe. | ワードローブに衣装がありません。 | 全文。「Wardrobe」はタブ名 |
@@ -249,7 +249,6 @@
 | kAdd | Load ページ（チェストエディタから）の確定ボタン / Add Location・Add Spell ポップアップの確定ボタン | Add | 追加 | ボタン名 |
 | kSelectChest | Load ページ（チェスト一覧）右列、未選択時のラベル | Select a chest | チェストを選んでください |  |
 | kSelectOutfitToLoad | Load ページ右列、未選択時のラベル | Select an outfit to load | 読み込む衣装を選んでください |  |
-| kUseSelectedItems | Edit ページ下部の確定ボタン | Use Selected Items | 選んだアイテムを使う | ボタン名 |
 
 ### 衣装行のマーク
 

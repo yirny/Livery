@@ -51,6 +51,7 @@ namespace CaptureWindow::Internal
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";
+	constexpr const char* kRevertPopup = "Revert changes?";  // the Edit page's Revert Changes
 	// Clear Group Outfits, the Dress page's on a group target and the Groups page's
 	// (DrawClearGroupPopup).
 	constexpr const char* kClearGroupPopup = "Clear group outfits?";
@@ -264,12 +265,10 @@ namespace CaptureWindow::Internal
 	// §2.2); selecting another outfit, or SetOutfits, starts them again from the library and the rows.
 	struct ManageForm
 	{
-		int                             outfit = -1;  // index into request.existingOutfits; -1 for none selected
-		OutfitIcons::Icon               icon;
-		std::array<char, kNameCapacity> name{};
-		std::vector<std::size_t>        pieces;               // its loaded pieces: indices into request.pieces, ascending
-		bool                            layer = false;        // its layer flag
-		bool                            keepBeneath = false;  // its Keep items beneath flag, which counts only with `layer`
+		int                      outfit = -1;          // index into request.existingOutfits; -1 for none selected
+		std::vector<std::size_t> pieces;               // its loaded pieces: indices into request.pieces, ascending
+		bool                     layer = false;        // its layer flag
+		bool                     keepBeneath = false;  // its Keep items beneath flag, which counts only with `layer`
 		// The armor (FormIDs, ascending) of `pieces` unticked in its piece list, which the row the
 		// ticks are for (TickRow) has the outfit leave off; never every one of `pieces`. Saved there
 		// as they change while that row holds the outfit (SavesManageTicks), else Wear Now's choice.
@@ -287,6 +286,22 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};               // the New category popup's name field
 		std::string                     newIcon;                 // and its icon: as it opens, the selected outfit's, or from Add Category... the icon list's first
 		bool                            newMovesOutfit = false;  // the popup puts the selected outfit in the new category (the Category field's New Category...)
+	};
+
+	// The Edit page's session (docs/wardrobe-edit.md §3): the Wardrobe page's selected outfit
+	// (ManageForm::outfit, which stays it while the page is open) as edited, its items being the
+	// page's ticks (State::editTicked). Each edit is written shortly after the last one
+	// (ScheduleAutosave); the fields keep what the user left in them across the writes.
+	struct EditForm
+	{
+		bool                            open = false;  // from Edit... to the end of the session (Done, or a close)
+		std::array<char, kNameCapacity> name{};        // as typed; one that cannot be kept is written as the outfit's own
+		OutfitIcons::Icon               icon;
+		bool                            layer = false;
+		bool                            keepBeneath = false;  // kept while `layer` is off, written only with it
+		// The outfit as the session began, which Revert Changes writes back (Request::onEditRevert):
+		// greyed while the outfit is so and nothing waits to be written.
+		CaptureWindow::ExistingOutfit start;
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -613,9 +628,9 @@ namespace CaptureWindow::Internal
 		std::optional<std::vector<std::uint32_t>> redesignate;
 		std::string                               manageApplyLabel;            // "Wear Now", on a group "Apply to #{Name}"
 		std::string                               manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
-		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces
+		EditForm                                  edit;                        // the Edit page's session
+		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces: the edited outfit's loaded pieces
 		std::vector<std::size_t>                  editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
-		std::string                               editTitle;                   // the name in its title (OpenEditPage)
 		std::vector<std::string>                  editOutfitNames;             // the outfits those come from: the edited one, then those loaded that brought one
 		bool                                      editShownFromChest = false;  // a chest brought one last, so that heading has the chest icon
 		std::unique_ptr<bool[]>                   saveTicked;                  // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
@@ -708,6 +723,9 @@ namespace CaptureWindow::Internal
 		// A row per real item (Piece::items, State::pieceItem; docs/wardrobe-storage.md §8.3) and
 		// what was loaded under headings of its own (§8.4): the Dress page's list.
 		bool items = false;
+		// Lines the page draws under the list beyond the count line, the links' line and Live
+		// Preview's, in frame heights: the list leaves room for them (the Edit page's layer flags).
+		float extraLinesUnder = 0.0f;
 	};
 
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
@@ -945,6 +963,15 @@ namespace CaptureWindow::Internal
 	// "\"A\", \"B\"": the outfits and chests the pieces nobody carries come from, for the heading
 	// over them.
 	std::string EditShownHeading(const std::vector<std::string>& a_names);
+
+	// The Edit page's ticks as the preview shows them: as they are, or a layer over what the actor
+	// wears now.
+	std::vector<std::size_t> EditPageShown(const State& a_state);
+
+	// After Revert Changes (OutfitList::editReverted): the Edit page's fields and ticks start again
+	// from its outfit as written, its pieces listed with those the page listed already.
+	// Contract: the edited outfit is in the library (ManageForm::outfit set).
+	void RefillEditForm(State& a_state);
 
 	// --- Chest pages (ChestPages.cpp, docs/chest-ui.md) -----------------------
 

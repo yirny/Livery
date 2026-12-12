@@ -197,7 +197,6 @@
 	X(kAdd, "Add")                                                                \
 	X(kSelectChest, "Select a collection")                                        \
 	X(kSelectOutfitToLoad, "Select an outfit to load")                            \
-	X(kUseSelectedItems, "Use Selected Items")                                    \
 	X(kCurrentOutfit, "Current Outfit")                                           \
 	X(kDefaultOutfit, "Default Outfit")
 
@@ -211,7 +210,8 @@
 	X(kItemsForLabel, "Items for {0}")                                                                                                                                                          \
 	X(kItemsForHelp, "Choose which items {0} wears from this outfit.\nChanges affect only {0}.")                                                                                                \
 	X(kItemsForHelpWearNow, "Choose which items {0} wears from this outfit.\nChanges apply when you press Wear Now.")                                                                           \
-	X(kItemsForHelpApply, "Choose which items {0} wears from this outfit.\nChanges apply when you press Apply to {0}.")                                                                         \
+	X(kItemsForHelpGroup, "Choose which items this group wears from this outfit.\nChanges affect only this group.")                                                                             \
+	X(kItemsForHelpApply, "Choose which items this group wears from this outfit.\nChanges apply when you press Apply to {0}.")                                                                  \
 	X(kItemNotLoadedOne, "{0} item is not loaded.")                                                                                                                                             \
 	X(kItemsNotLoadedMany, "{0} items are not loaded.")                                                                                                                                         \
 	X(kCleanUp, "Clean Up")                                                                                                                                                                     \
@@ -254,6 +254,13 @@
 	X(kDuplicateOutfit, "Duplicate")                                                                                                                                                            \
 	X(kDuplicateOutfitTip, "Create a copy of this outfit.")                                                                                                                                     \
 	X(kEditOutfit, "Edit...")                                                                                                                                                                   \
+	X(kEditOutfitTip, "Edit the outfit itself.\nChanges affect everyone who uses it.")                                                                                                          \
+	X(kEditNoneLoaded, "None of this outfit's items are loaded.")                                                                                                                               \
+	X(kRevertChanges, "Revert Changes")                                                                                                                                                         \
+	X(kRevertChangesTip, "Undo every change made since you opened this page.")                                                                                                                  \
+	X(kRevertChangesTitle, "Revert changes?")                                                                                                                                                   \
+	X(kRevertChangesBody, "{0} goes back to how it was when you opened this page.")                                                                                                             \
+	X(kRevert, "Revert")                                                                                                                                                                        \
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \

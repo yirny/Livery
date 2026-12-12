@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -215,6 +216,24 @@ namespace OutfitRows
 		for (const auto& entry : a_entries) {
 			SetDesignation(a_row, a_outfit, entry.item.item, entry.item);
 		}
+	}
+
+	// `a_outfit` no longer holds armor `a_armor` (FormIDs, any order; docs/wardrobe-edit.md §5):
+	// the items it leaves off on the row and the items it wears there in place of those it
+	// designates forget them, so that armor, added back later, is worn as the outfit gives it.
+	// Returns whether the row changed.
+	inline bool ForgetArmor(Row& a_row, std::uint32_t a_outfit, std::span<const std::uint32_t> a_armor)
+	{
+		const auto gone = [&a_armor](std::uint32_t a_id) { return std::ranges::find(a_armor, a_id) != a_armor.end(); };
+		bool       changed = false;
+		if (const auto found = std::ranges::find(a_row.excluded, a_outfit, &Exclusion::outfit); found != a_row.excluded.end()) {
+			changed = std::erase_if(found->armor, gone) > 0;
+			if (found->armor.empty()) {
+				a_row.excluded.erase(found);
+			}
+		}
+		const auto designated = std::erase_if(a_row.designations, [&](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_outfit && gone(a_entry.item.item); });
+		return changed || designated > 0;
 	}
 
 	// The pieces worn of an outfit's `a_pieces`: those whose armor (`a_armorOf`) `a_excluded`

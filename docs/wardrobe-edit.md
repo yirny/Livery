@@ -5,9 +5,8 @@ own settings for an outfit, the Edit page edits the outfit itself, and the Dress
 target. Both editing places save as they go, so neither has a Save button. Ships with 1.4.0, built
 on `feat/wardrobe-storage` together with the Wardrobe storage (docs/wardrobe-storage.md).
 
-Built so far: steps 1 and 2 (§7). Until step 3, `Edit...` is greyed and the Category field,
-the outfit's name, icon and layer flags have no page; the Save page's Update tab still
-changes an outfit's items.
+Built so far: steps 1, 2 and 3a (§7). Until step 3b the Edit page lists one row per armor, not
+per real item, and its Done designates nothing anew (§3.2, §4 point 3).
 
 ## 1. Roles
 
@@ -101,20 +100,27 @@ OUTFIT heading: the outfit's items
 Inventory / Player's Inventory / Stored Items / added outfits and collections ...
 [ ] Item D
 ...
+x of y items selected                 [+] Add from Wardrobe...
+Revert Changes                        [+] Add from Collection...
 N items are not loaded.  Clean Up
-Add from Wardrobe...  Add from Collection...
 
-[ ] Layered Outfit  [ ] Keep Items Beneath   (the latter only while Layered is on)
-[ ] Live Preview
+[ ] Layered outfit (?)
+    [ ] Keep items beneath (?)   (only while Layered outfit is on)
+[ ] Live Preview (?)
 
-[                 Done                 ]
+               [ Done ]
 ```
 
-- `Revert Changes` (§3.3): its place is settled with step 3.
+- `Revert Changes` (§3.3) is a link at the left end of the line under the count line, where the
+  Dress page has Unequip All.
 - No section labels for now, to keep the height; judged in game.
-- Everything else the page has today stays (the Add from links, the Load page).
+- The Add from links and the Load page stay as they were.
 
 ### 3.2 Item list
+
+Step 3a keeps the list the page had: one row per armor, the outfit's loaded pieces ticked as it
+opens, those nobody carries under one heading naming the outfit and what a Load brought. Step 3b
+makes it the list below.
 
 - The rows are the Dress page's: one row per real item (docs/wardrobe-storage.md §8.3), with an
   Edit-page choice of item per armor, not a tick per armor.
@@ -127,16 +133,26 @@ Add from Wardrobe...  Add from Collection...
 
 ### 3.3 Saving as it goes
 
-- Each edit of the name, icon, category, items, designated items or layer flags is written to
-  `outfits.json` after the 0.5 s autosave delay (`Library::Update`, the category by its own write).
-- Never written: a name that is empty or used by another outfit (the field gives way to the
-  outfit's own name on leaving, as the category editor does); an outfit with no item (the last
-  ticked item cannot be unticked); items of plugins not loaded are always kept (only Clean Up
-  removes them).
-- `Revert Changes` writes the outfit back as it was when the page opened, its category and place
-  in the order included. Greyed while nothing changed.
-- `Done` (was `Back`) ends the session and returns to the Wardrobe page; Escape does the same.
-  `Use Selected Items` goes.
+- Each edit of the name, icon, items, designated items or layer flags is written to
+  `outfits.json` after the 0.5 s autosave delay, never while the name is typed: the whole outfit
+  as the page shows it (`Request::onEditSave`, `Library::Update`), with no HUD line. The category
+  is written at once by its own write, as the Wardrobe's categories are.
+- Never written: a name that is empty or used by another outfit (the outfit's own is written in
+  its place, and the field gives way to it at Done); an outfit with no item (the last ticked item
+  cannot be unticked); an item no outfit holds (`Piece::npcOnly`), named in red under the list.
+  Items of plugins not loaded are always kept; only Clean Up removes them, after its Missing items
+  popup, in the same write.
+- A write that changes the layer flags has the outfit's other wearers dressed anew by the poll
+  once the window is closed (`MarkPending`). The designated items (`DSGN`) are not touched before
+  Done.
+- `Revert Changes` writes the outfit back as it was when the page opened (`Request::onEditRevert`,
+  `Library::Restore`): its name, every piece (those Clean Up took out included), icon, layer
+  flags, category and place in the order. Greyed while nothing changed. It asks first: `Revert
+  changes?` / `{outfit} goes back to how it was when you opened this page.`, `Revert` / `Cancel`.
+- `Done` (was `Back`) ends the session (`Request::onEditDone`, with what still waits to be
+  written) and returns to the Wardrobe page; Escape does the same. A refused write keeps the page
+  with its reason; Done again with nothing edited since gives the edits up. `Use Selected Items`
+  goes.
 - Live Preview is the window's setting, not the outfit's; it keeps today's handling.
 
 ## 4. End of an Edit session
@@ -150,19 +166,26 @@ item ticked and unticked again inside the session changes nothing.
 2. Real items: the pieces added are stored as the Save page's Update stores them (`StoreAtSave`,
    docs/wardrobe-storage.md §4.1), with its HUD line and Retrieve log line. Not for a group, an
    NPC whose 3D is not loaded, or an NPC without Full management (as the Save page).
-3. Designated items: a piece whose chosen item changed to another player-enchanted item is
-   designated anew, without the Update Outfit popup (the choice is explicit here), and the
-   target's own row designations of it are dropped (`Assignments::ForgetDesignations`).
+3. Designated items (step 3b): a piece whose chosen item changed to another player-enchanted
+   item is designated anew, without the Update Outfit popup (the choice is explicit here), and
+   the target's own row designations of it are dropped (`Assignments::ForgetDesignations`).
+   Step 3a stores the added pieces' items as Update Existing does, which designates a piece only
+   where the outfit designates none.
 4. Recently Saved notes the outfit once when its armor or designations changed.
-5. `EXCL` and `RDSG` entries for armor that left the outfit are dropped (§5).
-6. Dressing: a target who wore the outfit wears it as changed; anyone else wears again what they
-   wore before the page opened. Opening or leaving the Edit page is never a Wear Now. Others who
-   wear the outfit follow at their next dressing; a change of the layer flags queues them
-   (`MarkPending`) once.
+5. `DSGN`, `EXCL` and `RDSG` entries for armor that left the outfit are dropped
+   (`Storage::KeepDesignations`, `Assignments::ForgetArmor` on every actor's rows,
+   `GroupStore::ForgetPieces` on the groups' rows; §5).
+6. Dressing: a target who wore the outfit wears it as changed (the pending ticks first, then
+   `RedressFor`, at once, Live Preview on or off); anyone else wears again what they wore before
+   the page opened. Opening or leaving the Edit page is never a Wear Now. Others who wear the
+   outfit follow at their next dressing; a change of the layer flags queues them (`MarkPending`)
+   as it is written, and the target too at Done when they hold it on a row without wearing it.
+   A target whose 3D is not loaded is queued (`MarkPending`) when they wear it.
 
 A close the window did not ask for (combat, a load, the game hiding the menu): the outfit stays as
-written; nothing is stored or designated, a target who wears the outfit is queued for a redress,
-and the cleanup is left to the next load (§5).
+written; nothing is stored or designated, a target who wears the outfit (or holds it on a row,
+its layer flags changed) is queued for a redress (`MarkPending`), and the cleanup of `DSGN`,
+`EXCL` and `RDSG` is left to the next load (§5).
 
 ## 5. The target's settings when an outfit changes
 
@@ -170,8 +193,9 @@ and the cleanup is left to the next load (§5).
   `EXCL`.
 - An `EXCL` or `RDSG` entry for armor no longer in the outfit is dropped, so the armor added back
   later starts ticked: at the end of an Edit session (§4) for the rows in this game save and the
-  group rows, and at each co-save load for the rows read (other game saves). Entries for items of
-  plugins not loaded stay while the outfit still holds them.
+  group rows, and at each co-save load for the rows read (other game saves), the outfit's `DSGN`
+  entries likewise. Entries for items of plugins not loaded stay while the outfit still holds
+  them; the group rows' go with Clean Up's removal of them (by plugin and FormID).
 
 ## 6. Wording
 
@@ -208,8 +232,10 @@ Each step has its own approval and rewrites the CLAUDE.md §2.1 rules it changes
 
 1. Wording (§6), `Apply as Default` removed, the group label, the far-away tooltip.
 2. The Wardrobe page's details column (§2.1, §2.2, §2.3) and Add Category... (§2.4).
-3. The Edit page (§3) and the end of a session (§4, §5's session part).
-4. The co-save load's cleanup (§5).
+3. The Edit page (§3) and the end of a session (§4, §5's session part): 3a the page, its writes
+   and Done with one row per armor; 3b the Dress page's real-item rows (§3.2) and Done's
+   designations (§4 point 3).
+4. The co-save load's cleanup (§5), `DSGN` included.
 
 Docs to update as the steps land: docs/outfit-management-ui.md §4 (Wardrobe page, Edit page),
 docs/wardrobe-storage.md §4.1 (the Wardrobe page's save), docs/realtime-dress.md (commit points),

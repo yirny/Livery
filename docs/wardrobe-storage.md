@@ -97,7 +97,8 @@ after every one.
 
 ### 4.1 A save
 
-The Save page's Create, Create and Wear and Update, and the Dress page's Update store the items of the outfit they save, for the player or an NPC whose 3D
+The Save page's Create, Create and Wear and Update, and the Dress page's Update store the items of the outfit they save, and the Edit page's Done
+those of the pieces the session added (docs/wardrobe-edit.md §4), for the player or an NPC whose 3D
 is loaded, on whom the hotkey gives Full management and whom no group dresses (`StoresAtSave` in
 `Plugin.cpp`, judged before the save's dressing); never for a group target or a Save only window.
 With `Player equipment` at Inventory only (§6.1) the player's items stay out of it.

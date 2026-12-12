@@ -196,12 +196,12 @@ namespace
 		return picked;
 	}
 
-	// Contract: game thread; the user confirmed this outfit's update in the Save page's or
-	// the Wardrobe page's popup.
+	// Contract: game thread; the user confirmed this outfit's update in the Save page's popup or
+	// with the Dress page's Update.
 	// Its pieces whose plugin is not loaded stay in it, the HUD message saying how many, unless
 	// `removeMissing` (the Missing items popup's Remove) takes them out; the message names its
 	// old name when it is renamed. Without `icon` it keeps its own, without `layer` its layer
-	// flags, which only the Wardrobe page's Save hands over (CLAUDE.md §2.1).
+	// flags, which only the Edit page changes (WriteEdit; CLAUDE.md §2.1).
 	// Returns an error message, or nullopt on success (HUD message shown).
 	std::optional<std::string> UpdateOutfit(std::uint32_t id, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing,
 		const std::optional<OutfitIcons::Icon>& icon = std::nullopt, std::optional<bool> layer = std::nullopt, std::optional<bool> keepBeneath = std::nullopt)
@@ -3306,96 +3306,232 @@ namespace
 		request.onFolderPlace = [show](std::uint32_t folder, std::uint32_t anchor, bool after) { show(Library::PlaceFolder(folder, anchor, after), true); };
 	}
 
-	// the Wardrobe page's Save, Duplicate, Remove and Apply. Save, Duplicate and Remove write the library first; a
-	// refused or failed write changes nothing, assigns nothing and redresses no one (CLAUDE.md
-	// §2.1). Then the actors are redressed (RedressCaptured, QueueRedress, ApplyOutfit), and
-	// the window, still open, shows the library as written. Apply writes nothing to the library.
-	// For an actor whose 3D is not loaded (`unloaded`) the changes to their rows are made without
-	// dressing them (docs/target-switching.md §7): Assignments::ChangeAway, MarkPending.
-	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
-	// dressed, Save and Apply gives the outfit to the group's row its popup named (GiveGroupRow), and
-	// AttachGroupApply sets Apply to #{Name}.
+	// --- The Edit page (docs/wardrobe-edit.md §3, §4) ----------------------------
+
+	// The Edit page's session: the outfit as stored as it began and its place in the file's order,
+	// which Revert Changes puts back (Library::Restore), until Done ends it (EndEditSession) or the
+	// window leaves the target without it (LeaveTarget).
+	// Contract: game thread.
+	struct EditSession
+	{
+		Library::Outfit start;
+		std::size_t     place = 0;
+	};
+	std::optional<EditSession> g_editSession;
+
+	// Whether outfit `start` and `now` differ in their layer flags (Library::Outfit::layer,
+	// keepBeneath).
+	bool LayerFlagsDiffer(const Library::Outfit& start, const Library::Outfit& now)
+	{
+		return start.layer != now.layer || start.keepBeneath != now.keepBeneath;
+	}
+
+	// The wearers but the window's actor `actorID` of outfit `id`, whose layer flags just changed,
+	// are dressed anew by the poll once the window is closed and their 3D is loaded
+	// (Assignments::MarkPending), and the groups' rows merge again per kind.
+	// Contract: game thread.
+	void FollowLayerFlags(std::uint32_t id, RE::FormID actorID)
+	{
+		for (const auto& use : Assignments::UsesOf(id)) {
+			if (use.actor != actorID) {
+				Assignments::MarkPending(use.actor);
+			}
+		}
+		GroupMembers::OnOutfitsChanged();
+	}
+
+	// Writes the Edit page's `edit` (Library::Update, no HUD line: the page writes as it is
+	// edited); its pieces whose plugin is not loaded stay unless Clean Up's `removeMissing`. No row
+	// changes and nobody is dressed (FollowLayerFlags aside). Returns why it refused or failed.
+	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
+	std::optional<std::string> WriteEdit(const CaptureWindow::EditSave& edit, const std::vector<RE::TESObjectARMO*>& armors, RE::FormID actorID)
+	{
+		const auto* stored = Library::Find(edit.outfit);
+		if (!stored) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		const auto before = *stored;  // the write leaves `stored` stale
+		if (auto error = Library::Update(edit.outfit, edit.name, PickPieces(armors, edit.pieces), edit.icon, edit.layer, edit.keepBeneath, edit.removeMissing)) {
+			return error;
+		}
+		if (const auto* after = Library::Find(edit.outfit); after && LayerFlagsDiffer(before, *after)) {
+			FollowLayerFlags(edit.outfit, actorID);
+		}
+		return std::nullopt;
+	}
+
+	// The armor of `from` that `to` lacks (forms, each once).
+	std::vector<RE::TESObjectARMO*> ArmorLeft(const std::vector<RE::TESObjectARMO*>& from, const std::vector<RE::TESObjectARMO*>& to)
+	{
+		auto left = from;
+		std::erase_if(left, [&to](RE::TESObjectARMO* armor) { return std::ranges::find(to, armor) != to.end(); });
+		return left;
+	}
+
+	// What Done on the Edit page leaves for the window: the actor's pieces after a dressing, and why
+	// a saved item did not go into the storage.
+	struct EditEnd
+	{
+		std::optional<CaptureWindow::ActorPieces> redressed;
+		std::string                               storeError;
+	};
+
+	// Ends the Edit page's session on Done (docs/wardrobe-edit.md §4), from the outfit as it began
+	// and as it is now, an item ticked and unticked again inside it changing nothing: the outfit's
+	// designated items, the actors' and the groups' rows forget the armor it no longer holds
+	// (Storage::KeepDesignations, Assignments::ForgetArmor, GroupStore::ForgetPieces); Recently
+	// Saved notes it once when its armor changed; the window's actor wearing it is dressed in it as
+	// it is now, the Dress page's ticks not gone on yet first, the armor it gained stored as the Save
+	// page's Update Existing stores it (StoreAtSave), Live Preview on or off (DressCaptured); not
+	// wearing it, they are dressed in nothing, the armor gained still stored, and they are dressed
+	// anew by the poll after the close when its layer flags changed and they have it on a row. For a
+	// group, or an NPC whose 3D is not loaded, nothing is stored or dressed: their rows follow at
+	// their next dressing (MarkPending).
+	// Contract: game thread; `armors` matches the window's Request::pieces index for index; the
+	// edits are written.
+	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded)
+	{
+		EditEnd    end;
+		const auto session = std::exchange(g_editSession, std::nullopt);
+		const auto now = session ? Library::Find(session->start.id) : nullptr;
+		if (!now) {
+			return end;
+		}
+		const auto& start = session->start;
+		const auto  id = start.id;
+		const auto  before = Library::LoadedPieces(start);
+		const auto  after = Library::LoadedPieces(*now);
+		const auto  added = ArmorLeft(after, before);
+		const auto  removed = ArmorLeft(before, after);
+		const bool  flagsChanged = LayerFlagsDiffer(start, *now);
+		// Every piece it no longer holds, those of plugins not loaded included, by plugin and local
+		// FormID: a write names a piece anew from its form.
+		std::vector<PieceFile::PieceRef> gone;
+		std::ranges::copy_if(start.pieces, std::back_inserter(gone), [now](const PieceFile::PieceRef& piece) {
+			return std::ranges::none_of(now->pieces, [&piece](const PieceFile::PieceRef& kept) {
+				return kept.localID == piece.localID && ExampleMod::CaseInsensitiveEqual(kept.plugin, piece.plugin);
+			});
+		});
+		std::vector<RE::FormID> removedIds;
+		for (const auto* armor : removed) {
+			removedIds.push_back(armor->GetFormID());
+		}
+		Storage::KeepDesignations(id, after);
+		Assignments::ForgetArmor(id, removedIds);
+		if (const auto error = GroupStore::ForgetPieces(id, gone)) {
+			logger::warn("group-rows.json still leaves off items outfit {} no longer holds: {}", id, *error);
+		}
+		if (!added.empty() || !removed.empty()) {
+			NoteRecentOutfit(id);
+		}
+
+		const auto target = handle.get();
+		const bool wears = target && WearsOutfit(Assignments::ChoicesOf(actorID), id);
+		const bool holds = std::ranges::any_of(Assignments::UsesOf(id), [actorID](const Assignments::Use& use) { return use.actor == actorID; });
+		if (target && unloaded) {
+			if (wears || (flagsChanged && holds)) {
+				Assignments::MarkPending(actorID);
+			}
+			if (WearsOutfit(ShownChoices(actorID), id)) {
+				end.redressed = AwayActorPieces(*target, armors, g_offered);  // the Dress page follows the outfit as written
+			}
+		} else if (target && wears) {
+			// Taken before DressCaptured, which drops them.
+			const auto ticks = std::exchange(g_dressTicks, std::nullopt);
+			const auto given = ticks && !ticks->away ? ticks->fromPlayer : std::vector<RE::TESObjectARMO*>{};
+			const auto dress = [&] {
+				if (ticks && !ticks->away) {
+					WearPendingTicks(*target, *ticks);
+				} else {
+					RunRedress(*target, { .updated = id });
+				}
+			};
+			end.redressed = DressCaptured(
+				*target, [&] { end.storeError = StoreAtSave(*target, id, added, g_offered, given, dress, {}, {}); }, armors, g_offered, nullptr);
+		} else if (target) {
+			if (!added.empty() && StoresAtSave(*target)) {
+				end.redressed = DressCaptured(
+					*target, [&] { end.storeError = StoreAtSave(*target, id, added, g_offered, {}, {}, {}, {}); }, armors, g_offered, nullptr, false);
+			}
+			if (flagsChanged && holds) {
+				Assignments::MarkPending(actorID);
+			}
+		}
+		return end;
+	}
+
+	// The Edit page's session (Request::onEditBegin, onEditSave, onEditRevert, onEditDone). Each
+	// write comes first, and a refused or failed one changes nothing else (CLAUDE.md §2.1); the
+	// window, still open, shows the library as written. `actor` is null while the window edits a
+	// group.
 	// Contract: game thread; `armors` matches request.pieces index for index.
-	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded, const std::string& group = {})
+	void AttachEdit(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded)
 	{
 		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
-		// When they wear the outfit, it is dressed again as RedressFor does, at once, Live
-		// Preview on or off (RedressCaptured keeps the preview in step, on the outfit as edited,
-		// a layer on what they wear, and the Dress page follows what they wear). Save and Apply instead dresses them
-		// as Apply does (ApplyOutfit).
-		request.onManageUpdate = [handle, actorID, armors, unloaded, group](const CaptureWindow::SaveRequest& edit, bool apply) {
-			const auto& offered = g_offered;
-			// A group's applyRow is its Default: the window offers it no other row (WornSituationRow).
-			const bool toGroup = apply && edit.applyRow && !group.empty();
-			if (toGroup) {
-				// Before the write, so nothing is saved for a Save and Apply the group cannot take.
-				if (const auto refusal = GroupStore::CheckRows(group)) {
-					CaptureWindow::SetError(*refusal);
-					return;
-				}
+		request.onEditBegin = [](std::uint32_t outfit) {
+			const auto& outfits = Library::Outfits();
+			const auto  found = std::ranges::find(outfits, outfit, &Library::Outfit::id);
+			g_editSession.reset();
+			if (found != outfits.end()) {
+				g_editSession = EditSession{ .start = *found, .place = static_cast<std::size_t>(found - outfits.begin()) };
 			}
-			const auto picked = PickPieces(armors, edit.pieces);
-			// Read before the write, which leaves the pointer stale.
-			const auto* before = Library::Find(edit.outfit);
-			const bool  wasLayer = before && before->layer;
-			const bool  keptBeneath = before && before->keepBeneath;
-			auto        itemsBefore = before ? Library::LoadedPieces(*before) : std::vector<RE::TESObjectARMO*>{};
-			if (const auto error = UpdateOutfit(edit.outfit, edit.name, picked, edit.removeMissing, edit.icon, edit.layer, edit.keepBeneath)) {
+		};
+		request.onEditSave = [actorID, armors](const CaptureWindow::EditSave& edit) {
+			if (const auto error = WriteEdit(edit, armors, actorID)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			// Recently Saved takes it only when its loaded items changed: not for a name, an icon, a
-			// layer flag or a Clean Up alone.
-			auto itemsAfter = picked;
-			std::ranges::sort(itemsBefore);
-			std::ranges::sort(itemsAfter);
-			if (itemsAfter != itemsBefore) {
-				NoteRecentOutfit(edit.outfit);
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onEditRevert = [actorID, armors](std::uint32_t outfit) {
+			const auto* stored = Library::Find(outfit);
+			if (!g_editSession || g_editSession->start.id != outfit || !stored) {
+				CaptureWindow::SetError(Strings::Get(Strings::Text::kOutfitNoLongerExists));
+				return;
 			}
-			// Its layer flags changed: the others with it on a row are dressed anew by the poll, once
-			// the window is closed and their 3D is loaded (Assignments::MarkPending).
-			if (const auto* after = Library::Find(edit.outfit); after && (after->layer != wasLayer || after->keepBeneath != keptBeneath)) {
-				for (const auto& use : Assignments::UsesOf(edit.outfit)) {
-					if (use.actor != actorID) {
-						Assignments::MarkPending(use.actor);
-					}
-				}
+			const bool flagsChanged = LayerFlagsDiffer(g_editSession->start, *stored);
+			if (const auto error = Library::Restore(g_editSession->start, g_editSession->place)) {
+				CaptureWindow::SetError(*error);
+				return;
 			}
-			// The edits are saved by then: a refusal here is shown with the lists as written.
-			std::string groupError;
-			if (toGroup) {
-				groupError = GiveGroupRow(group, edit.outfit, *edit.applyRow, edit.excluded).value_or(std::string{});
-			}
-			const auto                                target = handle.get();
-			std::optional<CaptureWindow::ActorPieces> redressed;
-			if (target && unloaded) {
-				const bool applied = apply && edit.applyRow;
-				if (applied) {
-					Assignments::ChangeAway(*target, { .outfit = edit.outfit, .assign = { RowSituation(*edit.applyRow) }, .excluded = edit.excluded });
-				} else if (!apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
-					Assignments::MarkPending(actorID);
-				}
-				// The Dress page follows the rows, or the outfit as saved when it shows it.
-				if (applied || WearsOutfit(ShownChoices(actorID), edit.outfit)) {
-					redressed = AwayActorPieces(*target, armors, offered);
-				}
-			} else if (target && apply && edit.applyRow) {
-				redressed = ApplyOutfit(*target, edit.outfit, *edit.applyRow, edit.excluded, armors, offered, picked);
-			} else if (target && !apply && WearsOutfit(Assignments::ChoicesOf(actorID), edit.outfit)) {
-				redressed = RedressCaptured(*target, { .updated = edit.outfit }, armors, offered, Library::IsLayer(edit.outfit) ? nullptr : &picked);
-			} else if (target && !apply && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
-				// Its layer flag changed on a row they do not wear it for: what is due for them now
-				// goes on, as the poll would put it on.
-				redressed = RedressCaptured(*target, {}, armors, offered, nullptr);
+			if (flagsChanged) {
+				FollowLayerFlags(outfit, actorID);
 			}
 			auto list = CurrentOutfitList(actorID, armors);
-			if (redressed) {
-				list.actorPieces = std::move(redressed);  // else a group's, as its preview follows the write
-			}
-			list.error = std::move(groupError);
+			list.editReverted = true;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
+		request.onEditDone = [handle, actorID, armors, unloaded](const std::optional<CaptureWindow::EditSave>& edit) {
+			if (const auto error = edit ? WriteEdit(*edit, armors, actorID) : std::nullopt) {
+				CaptureWindow::SetError(*error);  // the session goes on
+				return;
+			}
+			auto end = EndEditSession(handle, actorID, armors, unloaded);
+			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
+			if (end.redressed) {
+				list.actorPieces = std::move(end.redressed);  // else a group's, as its preview follows
+			}
+			list.error = std::move(end.storeError);
+			list.editDone = true;
+			CaptureWindow::SetOutfits(std::move(list));
+		};
+	}
+
+	// the Wardrobe page's Duplicate, Remove and Wear Now, and the Edit page (AttachEdit). Duplicate
+	// and Remove write the library first; a refused or failed write changes nothing, assigns nothing
+	// and redresses no one (CLAUDE.md §2.1). Then the actors are redressed (RedressCaptured,
+	// QueueRedress, ApplyOutfit), and the window, still open, shows the library as written. Wear Now
+	// writes nothing to the library. For an actor whose 3D is not loaded (`unloaded`) the changes to
+	// their rows are made without dressing them (docs/target-switching.md §7): Assignments::ChangeAway.
+	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
+	// dressed, and AttachGroupApply sets Apply to #{Name}.
+	// Contract: game thread; `armors` matches request.pieces index for index.
+	void AttachManage(CaptureWindow::Request& request, RE::Actor* actor, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded)
+	{
+		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
+		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
+		AttachEdit(request, actor, armors, unloaded);
 		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its
 		// pieces (Assignments::ForgetOutfit); one HUD message sums it up. The captured actor,
 		// redressed at once, is shown as they are now, and the Dress page follows.
@@ -4506,6 +4642,18 @@ namespace
 	// (docs/target-switching.md §4).
 	void LeaveTarget(bool gameHalts = false)
 	{
+		// An Edit page's session its Done did not end (docs/wardrobe-edit.md §4): the outfit stays as
+		// written, nothing is stored or designated, and the rows' settings for armor it no longer
+		// holds wait for the next load; the actor wearing it, or holding it on a row while its layer
+		// flags changed, is dressed anew by the poll.
+		const auto edited = g_capturedActor != 0 ? g_capturedActor : g_awayActor;  // the window's actor
+		if (const auto session = std::exchange(g_editSession, std::nullopt); session && edited != 0) {
+			const auto* now = Library::Find(session->start.id);
+			const bool  holds = std::ranges::any_of(Assignments::UsesOf(session->start.id), [edited](const Assignments::Use& use) { return use.actor == edited; });
+			if (WearsOutfit(Assignments::ChoicesOf(edited), session->start.id) || (now && LayerFlagsDiffer(session->start, *now) && holds)) {
+				Assignments::MarkPending(edited);
+			}
+		}
 		GroupMembers::Reconsider(std::exchange(g_capturedActor, 0));
 		g_refreshCapturedWorn = nullptr;
 		g_awayActor = 0;
@@ -5118,7 +5266,7 @@ namespace
 			request.actorSummary = *g_memberSummary;
 			g_memberPreview = MemberPreview{ .shown = shown.GetHandle(), .offered = offered, .wearing = wearing, .outfits = MemberOutfitsOf(wearing, rows) };
 		}
-		AttachManage(request, nullptr, armors, false, a_entry.key);
+		AttachManage(request, nullptr, armors, false);
 		AttachGroupApply(request, a_entry.key, armors);
 		AttachGroupUpdate(request, armors);
 		AttachGroupTicks(request, a_entry.key, armors);

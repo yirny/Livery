@@ -185,6 +185,13 @@ namespace Assignments
 	// Contract: game thread.
 	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
 
+	// Library outfit `a_outfit` no longer holds armor `a_armor` (the Edit page's session ended,
+	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, the items it leaves off
+	// and the row designations for that armor go (OutfitRows::ForgetArmor). Nobody is dressed
+	// here; returns how many rows changed.
+	// Contract: game thread.
+	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
+
 	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
 	// this session has (not those it keeps for situations it lacks): what Manage Stored Items
 	// counts as an outfit using an item with a player enchantment.

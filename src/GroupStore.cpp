@@ -7,7 +7,7 @@
 //               order, and the items the window leaves off as the file keeps them
 //   File      - the checked write of the two files that every change goes through, the rows' read
 //   API       - Load / WasLoaded / Table / HostileFactions; Create / Duplicate / Apply / Remove /
-//               RestorePresets / CheckRows / SetRows / ClearRows / ForgetOutfit
+//               RestorePresets / CheckRows / SetRows / ClearRows / ForgetOutfit / ForgetPieces
 //
 // The files' format and rules are in GroupTable.h.
 #include "PCH.h"
@@ -437,6 +437,19 @@ namespace GroupStore
 		auto problem = Commit(std::move(table));
 		if (!problem) {
 			logger::info("Took the removed outfit {} off the groups' rows in group-rows.json", a_outfit);
+		}
+		return problem;
+	}
+
+	std::optional<std::string> ForgetPieces(std::uint32_t a_outfit, std::span<const PieceFile::PieceRef> a_pieces)
+	{
+		auto table = g_table;
+		if (a_pieces.empty() || !GroupTable::ForgetPieces(table, a_outfit, a_pieces)) {
+			return std::nullopt;
+		}
+		auto problem = Commit(std::move(table));
+		if (!problem) {
+			logger::info("Outfit {} no longer holds {} item(s): the groups' rows no longer leave them off", a_outfit, a_pieces.size());
 		}
 		return problem;
 	}

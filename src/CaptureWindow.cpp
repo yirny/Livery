@@ -1566,14 +1566,17 @@ namespace CaptureWindow::Internal
 		Leave(a_state, a_leave);
 	}
 
-	// The pieces a tab page keeps on the preview in place of the Dress page's ticks:
-	// the Wardrobe page's selected outfit (ManagedPreview), the Situations page's selected outfit
-	// (ViewedOutfitPieces); nullopt while it shows the ticks. A page that gets a
-	// preview of its own adds it here.
+	// The pieces a page keeps on the preview in place of the Dress page's ticks:
+	// the Wardrobe page's selected outfit (ManagedPreview), the Edit page's ticks (EditPageShown),
+	// the Situations page's selected outfit (ViewedOutfitPieces); nullopt while it shows the ticks.
+	// A page that gets a preview of its own adds it here.
 	std::optional<std::vector<std::size_t>> PagePreview(const State& a_state, Page a_page)
 	{
 		if (a_page == Page::kManage && a_state.manage.outfit >= 0) {
 			return ManagedPreview(a_state);
+		}
+		if (a_page == Page::kEdit && a_state.edit.open) {
+			return EditPageShown(a_state);
 		}
 		if (a_page == Page::kSituations && IndexOfOutfit(a_state, a_state.situationForm.viewedOutfit) >= 0) {
 			return ViewedOutfitPieces(a_state);
@@ -1834,7 +1837,9 @@ namespace CaptureWindow::Internal
 			Theme::HeadingText(Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kPageWardrobe));
 			break;
 		case Page::kEdit:
-			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { OutfitRun(a_state.editTitle, a_state.manage.icon, a_state.manage.layer) }).Parts());
+			if (a_state.manage.outfit >= 0) {  // the outfit as written
+				Theme::HeadingRunText(RunsOf(Text::kEditHeading, { OutfitRun(OutfitAt(a_state, a_state.manage.outfit)) }).Parts());
+			}
 			break;
 		case Page::kGroups:
 			Theme::HeadingText(Theme::HeadingIcon::kPeople, Strings::Get(Text::kPageGroups), Strings::Get(Text::kGroupsSubtitle));
@@ -2736,8 +2741,8 @@ namespace CaptureWindow::Internal
 	// Contract: called with the list's row spacing pushed.
 	float PieceListHeight(const State& a_state, const PieceList& a_list, const std::vector<ListSection>& a_sections)
 	{
-		// And on a far target the Preview on #{Name} line (DrawInViewToggle).
-		const float linesUnder = 3.0f + (a_state.request.inViewName.empty() ? 0.0f : 1.0f);
+		// And on a far target the Preview on #{Name} line (DrawInViewToggle), and the page's own.
+		const float linesUnder = 3.0f + (a_state.request.inViewName.empty() ? 0.0f : 1.0f) + a_list.extraLinesUnder;
 
 		std::size_t rows = 0;
 		for (const auto& section : a_sections) {
@@ -4748,6 +4753,7 @@ namespace CaptureWindow
 			state.groupForm = {};
 			FillGroupForm(state, {});
 			state.manageApplyTip.clear();
+			state.edit = {};
 			state.editTicked = std::make_unique<bool[]>(state.request.pieces.size());
 			state.editShown.clear();
 			state.saveTicked = std::make_unique<bool[]>(state.request.pieces.size());
@@ -4875,6 +4881,7 @@ namespace CaptureWindow
 			state.createKeepBeneath = false;
 			state.updateName = {};
 			state.manage = {};
+			state.edit = {};  // the session ends in onClose (a close the window did not ask for)
 			state.storage = {};
 			state.heldSave.reset();
 			state.designationRows.clear();
@@ -5079,6 +5086,21 @@ namespace CaptureWindow
 			RememberCollapsed(state);
 		}
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it
+		// The Edit page keeps its edits across its own writes (docs/wardrobe-edit.md §3.3); Revert
+		// Changes starts them again from the outfit as written; Done, or the outfit gone, sends the
+		// window back to the Wardrobe page, the list's error shown there.
+		if (state.edit.open && (a_list.editDone || state.manage.outfit < 0)) {
+			state.edit.open = false;
+			if (state.page == Page::kEdit || (state.page == Page::kLoad && state.loadTarget == LoadTarget::kEdit)) {
+				auto error = std::move(state.error);
+				GoToPage(state, Page::kManage);
+				state.error = std::move(error);
+			}
+			QueuePreview(state, PagePreview(state, Page::kManage).value_or(TickedPieces(state)));
+		} else if (state.edit.open && a_list.editReverted) {
+			RefillEditForm(state);
+			QueuePreview(state, EditPageShown(state));
+		}
 		// A save ends here: the window goes back to the Dress page, as Back does.
 		const bool showedOutfit = saved && state.updateTab && state.chosenOutfit >= 0;  // the Update tab's outfit is on the preview
 		if (saved) {

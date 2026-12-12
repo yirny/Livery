@@ -97,4 +97,9 @@ namespace GroupStore
 	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
 	// is written when no row holds it.
 	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit);
+
+	// `a_outfit` no longer holds `a_pieces` (the Edit page's session ended,
+	// docs/wardrobe-edit.md §5): no group's row leaves them off any more (GroupTable::ForgetPieces).
+	// Nothing is written when no row did.
+	std::optional<std::string> ForgetPieces(std::uint32_t a_outfit, std::span<const PieceFile::PieceRef> a_pieces);
 }

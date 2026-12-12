@@ -382,6 +382,30 @@ TEST_CASE("WithoutGone hides a gone outfit's designations and KeepGone brings th
 	CHECK(OutfitRows::DesignationOf(kept, 1, 11));
 }
 
+TEST_CASE("ForgetArmor drops the outfit's items left off and designated for armor it no longer holds", "[rows][excluded][designations]")
+{
+	using StorageRules::Identity;
+	Row row{ .outfits = { 1, 2 }, .random = true };
+	OutfitRows::SetExcluded(row, 1, { 11, 12 });
+	OutfitRows::SetExcluded(row, 2, { 11 });
+	OutfitRows::SetDesignation(row, 1, 11, Identity{ .item = 11, .enchantment = 7 });
+	OutfitRows::SetDesignation(row, 1, 13, Identity{ .item = 13, .enchantment = 8 });
+	OutfitRows::SetDesignation(row, 2, 11, Identity{ .item = 11, .enchantment = 9 });
+
+	CHECK(OutfitRows::ForgetArmor(row, 1, Ids{ 11 }));
+	CHECK(OutfitRows::ExcludedOf(row, 1) == Ids{ 12 });
+	CHECK(OutfitRows::ExcludedOf(row, 2) == Ids{ 11 });  // another outfit keeps its own
+	CHECK_FALSE(OutfitRows::DesignationOf(row, 1, 11));
+	CHECK(OutfitRows::DesignationOf(row, 1, 13));
+	CHECK(OutfitRows::DesignationOf(row, 2, 11));
+
+	CHECK(OutfitRows::ForgetArmor(row, 1, Ids{ 12, 13 }));  // its last item left off: the entry goes
+	CHECK(OutfitRows::ExcludedOf(row, 1).empty());
+	CHECK(row.excluded.size() == 1);
+	CHECK_FALSE(OutfitRows::DesignationOf(row, 1, 13));
+	CHECK_FALSE(OutfitRows::ForgetArmor(row, 1, Ids{ 11 }));  // nothing left to forget
+}
+
 TEST_CASE("WornPieces leaves out the items left off, or none when that leaves nothing", "[rows][excluded]")
 {
 	const Ids  pieces{ 10, 20, 30 };

@@ -91,6 +91,13 @@ namespace Library
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
 		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
 
+	// Puts outfit `a_outfit.id` back as `a_outfit` holds it, a copy taken from Outfits() earlier
+	// (the Edit page's Revert Changes, docs/wardrobe-edit.md §3.3): its name, every piece (those
+	// whose plugin is not loaded included), its icon, layer flags and folder (none for a folder gone
+	// since), at place `a_place` in the file's order (its folder's custom order), then writes the
+	// file. Refuses as Update does, having changed nothing; nothing, with no write, when it is so.
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::size_t a_place);
+
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
 	// form is not loaded included), its icon, its layer flags and its folder, under a new id, right
 	// after it in its folder's order; then writes the file. Returns why it refused, having changed nothing: the outfit is gone, an empty

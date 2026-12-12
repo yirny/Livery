@@ -5,7 +5,7 @@
 //   State     - the outfits and the folders as read, the next ids, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
 //   API       - Load / Outfits / Find / FindByName / Folders / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown /
-//               Create / Update / Duplicate / Remove
+//               Create / Update / Restore / Duplicate / Remove
 //   Folders   - CreateFolder / UpdateFolder / RemoveFolder / SetOutfitFolder / PlaceOutfit / PlaceFolder
 //               (docs/outfit-categories.md)
 //
@@ -488,6 +488,47 @@ namespace Library
 
 		auto outfits = g_outfits;
 		outfits[static_cast<std::size_t>(found - g_outfits.begin())] = std::move(updated);
+		if (auto problem = WriteLibrary(outfits, g_nextId)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
+	// Contract: as Create; the name and the pieces are checked before anything changes.
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::size_t a_place)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto index = OutfitIndex(a_outfit.id);
+		if (!index) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_outfit.name.empty()) {
+			return Strings::Get(Strings::Text::kNeedName);
+		}
+		if (const auto* named = FindByName(a_outfit.name); named && named->id != a_outfit.id) {
+			return Strings::Format(Strings::Text::kOutfitNameTaken, a_outfit.name);
+		}
+		if (a_outfit.pieces.empty()) {
+			return Strings::Get(Strings::Text::kNeedPiece);
+		}
+		auto restored = a_outfit;
+		if (std::ranges::find(g_folders, restored.folder, &Folder::id) == g_folders.end()) {
+			restored.folder = 0;
+		}
+		auto outfits = g_outfits;
+		outfits.erase(outfits.begin() + static_cast<std::ptrdiff_t>(*index));
+		const auto place = (std::min)(a_place, outfits.size());
+		outfits.insert(outfits.begin() + static_cast<std::ptrdiff_t>(place), std::move(restored));
+		const auto same = [](const Outfit& a_left, const Outfit& a_right) {
+			return a_left.id == a_right.id && a_left.name == a_right.name && a_left.pieces == a_right.pieces && a_left.icon == a_right.icon &&
+			       a_left.folder == a_right.folder && a_left.layer == a_right.layer && a_left.keepBeneath == a_right.keepBeneath;
+		};
+		if (std::ranges::equal(outfits, g_outfits, same)) {
+			return std::nullopt;
+		}
 		if (auto problem = WriteLibrary(outfits, g_nextId)) {
 			return problem;
 		}

@@ -27,7 +27,7 @@
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
 //                 the window is open)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
-//                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / SetRows / Refresh / PickAnother /
+//                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / ForgetArmor / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AddedCopiesOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
@@ -3322,6 +3322,26 @@ namespace Assignments
 			logger::info("A save of outfit {} changed what it designates: {:08X} wears it for {} of its pieces again", a_outfit, a_actor, forgotten);
 		}
 		return forgotten;
+	}
+
+	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor)
+	{
+		if (a_outfit == 0 || a_armor.empty()) {
+			return 0;
+		}
+		std::size_t rows = 0;
+		for (auto& assignment : g_assignments) {
+			for (auto& row : assignment.rows) {
+				rows += OutfitRows::ForgetArmor(row, a_outfit, a_armor) ? 1 : 0;
+			}
+			for (auto& kept : assignment.kept) {
+				rows += OutfitRows::ForgetArmor(kept.row, a_outfit, a_armor) ? 1 : 0;
+			}
+		}
+		if (rows > 0) {
+			logger::info("Outfit {} no longer holds {} item(s): {} row(s) no longer leave them off or wear another item for them", a_outfit, a_armor.size(), rows);
+		}
+		return rows;
 	}
 
 	std::vector<StorageRules::Designation> RowDesignations()

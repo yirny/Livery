@@ -1043,8 +1043,8 @@ layer comes off when its situation ends, and a layer never goes over a layer.
   layer too.
 - The window: the flags are ticked on the Save page's Create tab (`Layered outfit`, then
   `Keep items beneath` under its label, shown only while the first is on; docs/ui-redesign.md
-  §4) and written by Create; the Edit page changes them (docs/wardrobe-edit.md §3); a flag changed on an outfit the captured actor has redresses them at
-  once when another outfit is due, the others at their next dressing. The `Keep items beneath`
+  §4) and written by Create; the Edit page changes them (docs/wardrobe-edit.md §3); a flag changed on an outfit the captured actor wears redresses them at
+  the Edit page's Done, on one they have on a row after the window's close (`MarkPending`), the others at their next dressing. The `Keep items beneath`
   tooltip leaves the body armor rule above unsaid. A layer's icon carries a
   badge wherever an outfit's icon shows, its name is light blue there, and the icon
   shows `Layered outfit` on hover (docs/outfit-management-ui.md §1). Apply gives a layer to a row as its layer (docs/outfit-management-ui.md §4); the Dress

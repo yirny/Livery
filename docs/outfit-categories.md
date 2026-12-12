@@ -116,9 +116,9 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
 
 ## 6. The Wardrobe page
 
-- **Category field** (`DrawCategoryField`; on the Edit page from docs/wardrobe-edit.md step 3,
-  on no page until then): a dropdown, `None`, the categories in their order, then `New
-  Category...`. Choosing one writes at once (§8).
+- **Category field** (`DrawCategoryField`, on the Edit page, docs/wardrobe-edit.md §3): a
+  dropdown, `None`, the categories in their order, then `New Category...`. Choosing one writes
+  at once (§8).
 - **`Add Category...`** (`Theme::LabelLink` at the right end of the outfit list's count line,
   outside the scrolling list) and the Category field's **`New Category...`**: the `New
   category` popup, as `New group`: `Name the new category and choose its icon.`, the icon field
@@ -126,8 +126,8 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
   Create is refused while the name is empty, taken or reserved (§7). From Add Category... the
   icon starts as the icon list's first (`OutfitIcons::kKeys`, `armor_head`) and no outfit
   moves (`FolderForm::newMovesOutfit` off, `onFolderCreate` with outfit 0); from New
-  Category... it starts as the selected outfit's, without its colour, and the new category
-  becomes that outfit's, which stays selected.
+  Category... it starts as the edited outfit's icon, without its colour, and the new category
+  becomes that outfit's.
 - **Category editor**: the right column after `Edit` on a heading, in place of an outfit's
   form; the selected outfit is deselected first, its ticks saved (docs/wardrobe-edit.md §2.2).
   The icon field (`Choose icon`), the name, `N outfits` with `Remove` at its line's
