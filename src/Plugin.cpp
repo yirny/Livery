@@ -90,6 +90,7 @@
 #include "TargetOrder.h"
 #include "TradeFilter.h"
 #include "Utils.h"
+#include "VariationTest.h"
 #include "sarrai/FreeCamera.h"
 #include "sarrai/Overlay.h"
 #include "sarrai/Theme.h"
@@ -4661,6 +4662,34 @@ namespace
 		}
 	}
 
+	// [Debug] VariationTest's armor (VariationTest::HeldArmor) that `armors` lacks, listed as pieces
+	// nobody carries, and the indices of every one of it in `armors`, ascending
+	// (CaptureWindow::Request::variationTest). Empty while it is off.
+	// Contract: game thread; `armors` matches `pieces` index for index.
+	std::vector<std::size_t> AddVariationTestPieces(std::vector<RE::TESObjectARMO*>& armors, std::vector<CaptureWindow::Piece>& pieces)
+	{
+		const auto& test = VariationTest::HeldArmor();
+		if (test.empty()) {
+			return {};
+		}
+		// A set, as PieceIndex's search through `armors` for each of thousands of armor would not do.
+		std::unordered_set<RE::TESObjectARMO*> listed(armors.begin(), armors.end());
+		for (auto* armor : test) {
+			if (listed.insert(armor).second) {
+				armors.push_back(armor);
+				pieces.push_back(MakePiece(*armor, CaptureWindow::PieceGroup::kNotCarried, false, CopyMarks{ armor->formEnchanting }));
+			}
+		}
+		const std::unordered_set<RE::TESObjectARMO*> wanted(test.begin(), test.end());
+		std::vector<std::size_t>                     indices;
+		for (std::size_t i = 0; i < armors.size(); ++i) {
+			if (wanted.contains(armors[i])) {
+				indices.push_back(i);
+			}
+		}
+		return indices;
+	}
+
 	// The actor the hotkey opened the window on, which the target dropdown offers second; kept
 	// while the window switches, cleared as it closes.
 	// Contract: game thread.
@@ -4882,6 +4911,9 @@ namespace
 		if (g_chestsOffered) {
 			request.offersChests = true;
 			request.chests = ExistingChests(armors, request.pieces);
+		}
+		if (!saveOnly) {
+			request.variationTest = AddVariationTestPieces(armors, request.pieces);
 		}
 		// The Dress page's real items (docs/wardrobe-storage.md §8.3), once every piece is listed and
 		// before the preview begins; none for Save only or an actor whose 3D is not loaded.
@@ -5279,6 +5311,7 @@ namespace
 			request.offersChests = true;
 			request.chests = ExistingChests(armors, request.pieces);
 		}
+		request.variationTest = AddVariationTestPieces(armors, request.pieces);
 		// The pieces as the preview shows them; read before AttachPreview begins it on the ticks.
 		const auto rows = MemberRows(a_entry.key);
 		const auto wearing = Assignments::WouldPick(shown, rows, nullptr);
@@ -5700,6 +5733,7 @@ namespace
 			GroupMembers::RegisterSinks();
 			Overlay::RegisterMenu();
 			OwnOutfitGuard::Install(RefreshAfterPass);  // not before this: it has to wrap the hook SPID makes at kPostLoad
+			VariationTest::Load();                      // a testing aid; after Strings, which names the list's Type
 			break;
 
 		case SKSE::MessagingInterface::kPreLoadGame:

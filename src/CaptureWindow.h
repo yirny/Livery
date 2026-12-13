@@ -607,6 +607,11 @@ namespace CaptureWindow
 		// a chest is loaded). Off, `chests` is empty.
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
+		// [Debug] VariationTest (docs/DEVELOPMENT.md): the pieces of the armor its plugins define
+		// (VariationTest::HeldArmor), in `pieces` as PieceGroup::kNotCarried, which Variations counts
+		// as held by an outfit; ascending, empty while it is off. Indices stay valid until the
+		// window closes, as SetOutfits replaces none of them.
+		std::vector<std::size_t> variationTest;
 		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
 		// page's Manage Stored Items (never with `saveOnly`, on a group or for an NPC whose 3D is
 		// not loaded), its Store Items only with `onStore`. At Open `storage.stored` alone is

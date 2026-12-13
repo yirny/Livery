@@ -108,6 +108,7 @@ namespace
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
 	constexpr auto kAllowConsoleKey = L"AllowConsole";
 	constexpr auto kDumpBipedKey = L"DumpBiped";
+	constexpr auto kVariationTestKey = L"VariationTest";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -404,6 +405,7 @@ namespace
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
 	std::atomic<bool>          g_dumpBiped{ false };
+	std::vector<std::string>   g_variationTestPlugins;  // set once by Load, read-only afterwards
 	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
@@ -834,6 +836,36 @@ namespace
 		}
 		g_corpseLoot = mode;
 		logger::info("CorpseLoot = {}", Strings::English(kCorpseLootOptions[static_cast<std::size_t>(mode)].label));
+	}
+
+	// [Debug] VariationTest: the plugin names it lists, split at commas, spaces trimmed, in the ANSI
+	// code page the game's plugin names are in (ToAnsi). A missing key lists none (off); logged only
+	// when on.
+	void LoadVariationTest()
+	{
+		constexpr std::size_t kListLength = 2048;  // room for a few dozen plugin names
+		std::wstring          list(kListLength, L'\0');
+		const auto            length = ::GetPrivateProfileStringW(kDebugSection, kVariationTestKey, L"", list.data(), static_cast<DWORD>(list.size()), g_iniPath.c_str());
+		list.resize(length);
+		const auto text = ToAnsi(list);
+		for (std::size_t at = 0; at <= text.size();) {
+			const auto end = (std::min)(text.find(',', at), text.size());
+			auto       name = std::string_view{ text }.substr(at, end - at);
+			while (!name.empty() && (name.front() == ' ' || name.front() == '\t')) {
+				name.remove_prefix(1);
+			}
+			while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) {
+				name.remove_suffix(1);
+			}
+			if (!name.empty()) {
+				g_variationTestPlugins.emplace_back(name);
+			}
+			at = end + 1;
+		}
+		if (!g_variationTestPlugins.empty()) {
+			logger::info("VariationTest = {} plugin(s): Variations counts their armor as held by an outfit and logs why it lists each row",
+				g_variationTestPlugins.size());
+		}
 	}
 
 	void SaveLivePreview(bool value)
@@ -1947,6 +1979,7 @@ namespace Settings
 		if (g_dumpBiped) {
 			logger::info("DumpBiped = true: the preview logs the biped slots and shapes of the character it dresses");
 		}
+		LoadVariationTest();
 	}
 
 	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
@@ -2262,6 +2295,11 @@ namespace Settings
 	bool DumpBiped()
 	{
 		return g_dumpBiped.load();
+	}
+
+	std::span<const std::string> VariationTestPlugins()
+	{
+		return g_variationTestPlugins;
 	}
 
 	float DressInterval()

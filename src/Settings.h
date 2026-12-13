@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -257,6 +258,11 @@ namespace Settings
 	// DumpBiped, a testing aid not in the INI template: docs/DEVELOPMENT.md). Read once at Load.
 	// Safe from any thread.
 	bool DumpBiped();
+
+	// The plugins whose armor Variations counts as held by an outfit, which then logs why it lists
+	// each row ([Debug] VariationTest, a testing aid not in the INI template: docs/DEVELOPMENT.md);
+	// empty for off. Read once at Load, unchanged afterwards. Safe from any thread.
+	std::span<const std::string> VariationTestPlugins();
 
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at

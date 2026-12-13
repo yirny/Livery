@@ -226,8 +226,11 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   a base unticked by a click on its rows is no longer listed after one.
 - A base listed for the rows related to it keeps its tick when the heading it came from goes (an
   outfit removed, Recently Saved cleared): Variations still lists it.
-- The log is at debug level, which the plugin's info level does not write until 6B gives it a
-  switch.
+
+## Stage 6B limits
+
+- The test mode lists every armor of its plugins in each window, so with a large plugin the
+  window may open slowly and the Dress page may lag (not measured); normal play is unaffected.
 
 ## Stage 4A limits
 

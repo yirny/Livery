@@ -2580,7 +2580,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// One per request.pieces: whether a library outfit or a collection holds it, which Variations
-	// may then list beside another armor.
+	// may then list beside another armor; with [Debug] VariationTest its plugins' armor too
+	// (Request::variationTest).
 	std::vector<bool> InOutfitsOrCollections(const State& a_state)
 	{
 		const auto&       request = a_state.request;
@@ -2594,6 +2595,9 @@ namespace CaptureWindow::Internal
 			for (const auto piece : chest.pieces) {
 				held[piece] = true;
 			}
+		}
+		for (const auto piece : request.variationTest) {
+			held[piece] = true;
 		}
 		return held;
 	}
@@ -2661,22 +2665,22 @@ namespace CaptureWindow::Internal
 		return candidates;
 	}
 
-	// Why Variations lists each row it relates to base row `a_base`, at debug level, to tune the
-	// rules on real plugins (docs/wardrobe-storage.md §8.6).
+	// Why Variations lists each row it relates to base row `a_base`, while [Debug] VariationTest is
+	// on, to tune the rules on real plugins (docs/wardrobe-storage.md §8.6).
 	void LogVariations(const State& a_state, const PieceRow& a_base, const std::vector<VariationCandidate>& a_candidates)
 	{
 		using VariationRules::Relation;
-		if (!spdlog::should_log(spdlog::level::debug)) {
+		if (Settings::VariationTestPlugins().empty()) {
 			return;
 		}
 		const auto& pieces = a_state.request.pieces;
-		logger::debug("Variations: from {} ({:08X}), base name \"{}\", {} related", PieceRowName(a_state, a_base), pieces[a_base.piece].armor,
+		logger::info("Variations: from {} ({:08X}), base name \"{}\", {} related", PieceRowName(a_state, a_base), pieces[a_base.piece].armor,
 			a_state.variations.baseNames[a_base.piece], a_candidates.size());
 		for (const auto& candidate : a_candidates) {
 			const char* rule = candidate.relation == Relation::kSameArmor  ? "same armor" :
 			                   candidate.relation == Relation::kCollection ? "same collection" :
 			                                                                 "same plugin and base name";
-			logger::debug("  {} ({:08X}): {}{}", PieceRowName(a_state, candidate.row), pieces[candidate.row.piece].armor, rule, candidate.sameSlots ? ", same slots" : "");
+			logger::info("  {} ({:08X}): {}{}", PieceRowName(a_state, candidate.row), pieces[candidate.row.piece].armor, rule, candidate.sameSlots ? ", same slots" : "");
 		}
 	}
 

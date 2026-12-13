@@ -691,7 +691,11 @@ but Save only; never on the Edit page.
 - Cost: made, or its rows found again, only when the ticks, the outfits, the collections, the
   items or the list's order changed (`RefreshVariations`, at each frame of the Dress page, which
   compares the ticks, and as SetOutfits ends).
-- Log: each base and why each row is related, at debug level (`LogVariations`).
+- Test mode (`[Debug] VariationTest`, docs/DEVELOPMENT.md; `VariationTest`): the listed plugins'
+  playable, named armor on a body slot is in each window but Save only as pieces nobody carries
+  (`Request::variationTest`, `AddVariationTestPieces`), held as if an outfit held it, and every
+  armor they define is written to `LiveryArmorList.tsv` at data load. Off, nothing of it runs.
+- Log: each base and why each row is related, while the test mode is on (`LogVariations`).
 
 ## 9. Stages
 
@@ -745,8 +749,8 @@ but Save only; never on the Edit page.
 6. The Dress page's Variations, in three parts, each with its own approval:
    - 6A (built): the rules by armor, collection and plugin with base name, the heading, its bases
      kept while its own rows are ticked, the debug log (§8.6).
-   - 6B: a test mode that counts every armor of chosen plugins as held by an outfit, and a list
-     of their armor written to a file, to tune the rules on real plugins.
+   - 6B (built): a test mode that counts every armor of chosen plugins as held by an outfit, and a
+     list of their armor written to a file, to tune the rules on real plugins (§8.6).
    - 6C: the name rules beyond the base name, the search by a shorter base form, the order and a
      limit, as 6B's data shows.
 
