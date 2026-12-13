@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1, 2 and 3, and part 4A of stage 4 (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 5, and part 6A of stage 6 (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -655,6 +655,44 @@ one).
   (`ShowOutfitList`: its outfit goes first and the history keeps as many or more), until the user
   opens or closes it (`State::recentChosen`), which a switch of the target keeps.
 
+### 8.6 Variations
+
+The Dress page lists the items related to what is ticked under `Variations`, its last heading,
+after Recently Saved, so another colour or make of a piece can be tried in turn. Every target
+but Save only; never on the Edit page.
+
+- Bases (`VariationList::bases`, `RebuildVariations`): each row ticked as it was made, in the
+  list's order. Made again when the ticks change other than by a click on its own rows (a row
+  under another heading, Reset, Wear, Unequip All, a dressing, a storage move, Clear), as the
+  request begins and as the items are read again (`FollowActorPieces`). A click on its rows, and
+  Take or Wear Another Item on the word such a click asks first (`LentAsk::variation`), keeps it:
+  a base unticked stays listed, so the user can go back to it.
+- Related (`VariationCandidates`, `VariationRules::Relate`, unit-tested): the base piece's other
+  items; armor a collection holds with it (`Request::chests`, so only with Item chests on);
+  armor defined by the same plugin (the FormID's index, a light plugin's FE and its own index)
+  whose base name is the same (`VariationRules::BaseName`: what follows the first ` - `, ` – `,
+  ` | `, `: ` or `：` dropped, then the parts in (), [], （）, ［］ or 【】, spaces trimmed and made
+  one, ASCII letters in lower case; an empty one matches nothing). Both by the armor's own name,
+  never one the player gave, and sharing a body slot with the base. Only armor a library outfit
+  or a collection holds is related (`InOutfitsOrCollections`); a base may be any.
+- Order: each base, then its related rows: its own items, then a collection's, then a name's,
+  in each the armor on the same body slots first, then the column sort. Each row once. A base
+  with nothing related is listed only when it stood `alone`: no other heading listed it as
+  Variations was made (a row ticked here), so a tick never goes unlisted.
+- One row per values (`ListsInVariations`, `VariationItemRank`): of an armor's items alike, the
+  one ticked, else the actor's, the player's, the storage's, one on loan to an NPC it may be
+  taken from, one greyed. An armor nobody has an item of has its own row (a copy), left out while
+  it fades as not carried (`FadesNotCarried`), as nothing would go on. A group and an NPC whose
+  3D is not loaded have one row per armor.
+- Ticks as on any heading (§8.3, §8.4): the same row under another heading ticks alike; a tick
+  that takes an item from an NPC asks first.
+- Heading: no icon; a "(?)" (`kVariationsHelp`); folds (`State::variationsFolded`), open at
+  first, as left until the game closes.
+- Cost: made, or its rows found again, only when the ticks, the outfits, the collections, the
+  items or the list's order changed (`RefreshVariations`, at each frame of the Dress page, which
+  compares the ticks, and as SetOutfits ends).
+- Log: each base and why each row is related, at debug level (`LogVariations`).
+
 ## 9. Stages
 
 1. Storage core, manual Store and Take (built).
@@ -704,7 +742,13 @@ one).
    - 5E (built): an item on loan to an NPC ticked on the Dress page, after a word at the click
      for one they wear or an outfit's stand-in row, and taken from them as the ticks go on
      (§8.3, §8.4).
-6. The Dress page's Variation.
+6. The Dress page's Variations, in three parts, each with its own approval:
+   - 6A (built): the rules by armor, collection and plugin with base name, the heading, its bases
+     kept while its own rows are ticked, the debug log (§8.6).
+   - 6B: a test mode that counts every armor of chosen plugins as held by an outfit, and a list
+     of their armor written to a file, to tune the rules on real plugins.
+   - 6C: the name rules beyond the base name, the search by a shorter base form, the order and a
+     limit, as 6B's data shows.
 
 Each stage is specified here as it is built.
 
@@ -726,7 +770,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
 `kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip`,
 `kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
-`kWearAnotherItem`, `kWearACopy` (and
+`kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGiveItemsSaveInstead`, `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,

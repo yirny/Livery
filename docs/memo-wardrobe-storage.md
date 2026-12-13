@@ -36,8 +36,8 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - From the user's spec 2026-12-08 §5.2, not in stage 4: the same column choice on the Dress page,
   the settings page's `Show Slot` removed with it; a Favorite column (a stored item is never a
   favorite). Manage Stored Items: Select All and Deselect All (wording not settled).
-- Variation's name rules beyond the settled part (other languages, EditorIDs, the base-form
-  search).
+- Variations' name rules beyond the base name (shared words, other languages, the search by a
+  shorter base form): part 6C (docs/wardrobe-storage.md §9).
 - A per-character Wardrobe together with this (the real items stay per save either way).
 - Which settings move from the SKSE Menu Framework page into the window.
 
@@ -215,6 +215,19 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   item); a Stored Items row of one they carry is ticked at once.
 - The copy put on the NPC in place of their piece is the one their dressing would pick (as
   Take's, stage 4B limits).
+
+## Stage 6A limits
+
+- EditorIDs cannot help the name rules: the game keeps none for armor at run time
+  (`TESObjectARMO` has no `GetFormEditorID`, `TESForm`'s returns ""), short of reading the
+  plugin files.
+- Collections relate armor only with Item chests on, which hands the window the collections.
+- A dressing or a storage move (Store, Take, Retrieve) makes Variations again from the ticks, so
+  a base unticked by a click on its rows is no longer listed after one.
+- A base listed for the rows related to it keeps its tick when the heading it came from goes (an
+  outfit removed, Recently Saved cleared): Variations still lists it.
+- The log is at debug level, which the plugin's info level does not write until 6B gives it a
+  switch.
 
 ## Stage 4A limits
 

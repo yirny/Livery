@@ -515,6 +515,25 @@ namespace CaptureWindow::Internal
 		bool                     folded = false;  // its heading is closed (Theme::FoldListHeading); a Load of it lists it open
 	};
 
+	// The Dress page's Variations (docs/wardrobe-storage.md §8.6): the rows related to what was
+	// ticked as it was made, kept while the user ticks its own rows (RefreshVariations).
+	struct VariationList
+	{
+		// A row ticked as it was made, its related rows listed after it.
+		struct Base
+		{
+			PieceRow row;
+			bool     alone = false;  // listed with nothing related to it: no other heading listed it then (a row ticked here)
+		};
+		std::vector<Base>        bases;
+		std::vector<PieceRow>    ticks;           // the Dress page's ticks it last saw, by piece: a change it did not make makes it again
+		std::vector<PieceRow>    rows;            // what it lists, in order (VariationRows)
+		std::vector<std::string> baseNames;       // VariationRules::BaseName of each request.pieces' name
+		bool                     stale = true;    // made again at the next refresh: the request began, or the items were read again
+		bool                     dirty = true;    // its rows found again at the next refresh: the outfits, the collections or the list's order changed
+		bool                     picked = false;  // the ticks changed by a click on its own rows since the last refresh
+	};
+
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the
 	// window's close (Exit, Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
@@ -551,6 +570,7 @@ namespace CaptureWindow::Internal
 		StorageRules::Identity item;
 		std::uint32_t          lentTo = 0;
 		bool                   instead = false;
+		bool                   variation = false;  // a click on a Variations row, whose tick keeps Variations as it is (VariationList::picked)
 	};
 
 	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
@@ -715,6 +735,9 @@ namespace CaptureWindow::Internal
 		std::array<bool, kPieceGroupCount> foldedGroups{};
 		bool                               recentOpen = false;
 		bool                               recentChosen = false;  // the user opened or closed Recently Saved since Open
+		// Variations (§8.6), made anew for each request; its heading's fold kept as the groups'.
+		VariationList variations;
+		bool          variationsFolded = false;
 	};
 
 	// The piece list a page shows (DrawPieceRows): the Dress page's, or the Edit page's (`edit`;

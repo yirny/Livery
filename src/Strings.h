@@ -317,7 +317,8 @@
 // the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the
 // NPC whose items they were) and the popup that explains the storage once; then Manage Stored
 // Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its
-// Clear (§8.5). An error's {0} is the names of the items that did not move.
+// Clear (§8.5); last the Dress page's Variations heading and its help (§8.6). An error's {0} is
+// the names of the items that did not move.
 #define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
 	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
 	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
@@ -391,7 +392,9 @@
 	X(kTakeLentQuestion, "Take item from {0}?")                                                                                                                                                                                                                                                                                 \
 	X(kTakeLentWhen, "The item moves when you close Livery, switch characters, or apply an outfit.")                                                                                                                                                                                                                            \
 	X(kWearAnotherItem, "Wear Another Item")                                                                                                                                                                                                                                                                                    \
-	X(kWearACopy, "Wear a Copy")
+	X(kWearACopy, "Wear a Copy")                                                                                                                                                                                                                                                                                                \
+	X(kVariations, "Variations")                                                                                                                                                                                                                                                                                                \
+	X(kVariationsHelp, "Items similar to the ones you selected.\nFound among the items in your outfits and collections.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a
