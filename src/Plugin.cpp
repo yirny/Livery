@@ -91,6 +91,7 @@
 #include "TradeFilter.h"
 #include "Utils.h"
 #include "VariationTest.h"
+#include "VariationWords.h"
 #include "sarrai/FreeCamera.h"
 #include "sarrai/Overlay.h"
 #include "sarrai/Theme.h"
@@ -899,6 +900,19 @@ namespace
 		auto       icon = PieceIcons::Resolve(armor);
 		// The player enchants only armor with none of its own (formEnchanting).
 		const bool byPlayer = marks.enchantment && marks.enchantment != armor.formEnchanting;
+
+		// Its look, for Variations.
+		auto                       lookName = VariationWords::LookName(armor);
+		auto                       frequentWords = VariationWords::FrequentIn(armor.GetFormID(), lookName);
+		std::vector<std::uint32_t> addons;
+		for (const auto* addon : armor.armorAddons) {
+			if (addon) {
+				addons.push_back(addon->GetFormID());
+			}
+		}
+		std::ranges::sort(addons);
+		const auto repeated = std::ranges::unique(addons);
+		addons.erase(repeated.begin(), repeated.end());
 		return { .name = DisplayName(armor),
 			.selected = selected,
 			.slots = slots,
@@ -913,7 +927,10 @@ namespace
 			.enchantment = EnchantmentText(marks.enchantment, byPlayer),
 			.playerEnchanted = byPlayer,
 			.temper = TemperText(armor, marks.health),
-			.npcOnly = (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0 };
+			.npcOnly = (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0,
+			.lookName = std::move(lookName),
+			.addons = std::move(addons),
+			.frequentWords = std::move(frequentWords) };
 	}
 
 	// The group of a piece the actor carries: worn and put on by Livery from the library

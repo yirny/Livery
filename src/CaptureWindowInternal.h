@@ -17,6 +17,7 @@
 #include "OutfitBrowser.h"
 #include "StorageBrowser.h"
 #include "Strings.h"
+#include "VariationRules.h"
 #include "sarrai/Theme.h"
 
 #include <imgui.h>
@@ -525,13 +526,13 @@ namespace CaptureWindow::Internal
 			PieceRow row;
 			bool     alone = false;  // listed with nothing related to it: no other heading listed it then (a row ticked here)
 		};
-		std::vector<Base>        bases;
-		std::vector<PieceRow>    ticks;           // the Dress page's ticks it last saw, by piece: a change it did not make makes it again
-		std::vector<PieceRow>    rows;            // what it lists, in order (VariationRows)
-		std::vector<std::string> baseNames;       // VariationRules::BaseName of each request.pieces' name
-		bool                     stale = true;    // made again at the next refresh: the request began, or the items were read again
-		bool                     dirty = true;    // its rows found again at the next refresh: the outfits, the collections or the list's order changed
-		bool                     picked = false;  // the ticks changed by a click on its own rows since the last refresh
+		std::vector<Base>                  bases;
+		std::vector<PieceRow>              ticks;           // the Dress page's ticks it last saw, by piece: a change it did not make makes it again
+		std::vector<PieceRow>              rows;            // what it lists, in order (VariationRows)
+		std::vector<VariationRules::Names> names;           // VariationRules::ReadNames of each request.pieces' look
+		bool                               stale = true;    // made again at the next refresh: the request began, or the items were read again
+		bool                               dirty = true;    // its rows found again at the next refresh: the outfits, the collections or the list's order changed
+		bool                               picked = false;  // the ticks changed by a click on its own rows since the last refresh
 	};
 
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the

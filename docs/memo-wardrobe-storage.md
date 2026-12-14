@@ -36,8 +36,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - From the user's spec 2026-12-08 §5.2, not in stage 4: the same column choice on the Dress page,
   the settings page's `Show Slot` removed with it; a Favorite column (a stored item is never a
   favorite). Manage Stored Items: Select All and Deselect All (wording not settled).
-- Variations' name rules beyond the base name (shared words, other languages, the search by a
-  shorter base form): part 6C (docs/wardrobe-storage.md §9).
 - A per-character Wardrobe together with this (the real items stay per save either way).
 - Which settings move from the SKSE Menu Framework page into the window.
 
@@ -231,6 +229,21 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 - The test mode lists every armor of its plugins in each window, so with a large plugin the
   window may open slowly and the Dress page may lag (not measured); normal play is unaffected.
+
+## Stage 6C limits
+
+- Tuned on the test mode's lists of Skyrim.esm, Cloaks of Skyrim, Winter Is Coming, Divine
+  Elegance Store, Tembtra Thief Armor, Immersive Armors, Armor Variants Expansion and Modular
+  Clothing System; Common Clothes and Armors is kept for the last check.
+- A variant whose name keeps none of its source's (Armor Variants Expansion's Nordic Vanguard
+  beside Nordic Carved) relates to it only through a collection.
+- A name without spaces (Japanese, Chinese) is one word: it relates by the same name or base
+  name only. The common words are English; elsewhere a plugin's frequent words stand in for
+  them, and only in a plugin with 20 or more armor.
+- Armor with the same name (Skyrim.esm's eight Clothes, Immersive Armors' painted shields) lists
+  rows with the same text; the Slot column and the preview tell them apart.
+- One word shared from the same plugin can relate unlike parts on one slot (Modular Clothing
+  System's Big Fur Neckpiece and Big Brown Scarf).
 
 ## Stage 4A limits
 

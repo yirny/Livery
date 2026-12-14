@@ -148,7 +148,13 @@ namespace CaptureWindow
 		bool          playerEnchanted = false;  // that enchantment is the player's (an item's own), its mark in its own colour
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
-		PieceStorage  storage;
+		// Its look, as Variations reads it (VariationRules, VariationWords): the name of the armor it
+		// takes its look from (its template), else its own; its ArmorAddons' FormIDs, ascending; and
+		// the words of that name its plugin uses often.
+		std::string                lookName;
+		std::vector<std::uint32_t> addons;
+		std::vector<std::string>   frequentWords;
+		PieceStorage               storage;
 		// Its real items, each a row of the Dress page in place of the piece's own, which it lists
 		// only while the first is not `primary`; empty lists the piece alone (a group, an NPC whose
 		// 3D is not loaded, Save only, or nobody has one).

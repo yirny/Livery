@@ -87,6 +87,7 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
 
 namespace CaptureWindow::Internal
@@ -2603,7 +2604,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// One per request.pieces: how it relates to piece `a_piece` (VariationRules::Relate); kNone
-	// for `a_piece` itself and for one no outfit or collection holds (`a_held`).
+	// for `a_piece` itself, for armor that looks like it and for one no outfit or collection holds
+	// (`a_held`).
 	std::vector<VariationRules::Relation> RelationsTo(const State& a_state, std::size_t a_piece, const std::vector<bool>& a_held)
 	{
 		const auto&       request = a_state.request;
@@ -2617,13 +2619,13 @@ namespace CaptureWindow::Internal
 		}
 		const auto armorOf = [&](std::size_t a_index) {
 			const auto& piece = request.pieces[a_index];
-			return VariationRules::Armor{ .formID = piece.armor, .slots = piece.slots, .baseName = a_state.variations.baseNames[a_index] };
+			return VariationRules::Armor{ .formID = piece.armor, .slots = piece.slots, .look = piece.addons, .names = &a_state.variations.names[a_index] };
 		};
-		const auto                            ticked = armorOf(a_piece);
+		const auto                            base = armorOf(a_piece);
 		std::vector<VariationRules::Relation> relations(request.pieces.size(), VariationRules::Relation::kNone);
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 			if (i != a_piece && a_held[i]) {
-				relations[i] = VariationRules::Relate(ticked, armorOf(i), sameChest[i]);
+				relations[i] = VariationRules::Relate(base, armorOf(i), sameChest[i]);
 			}
 		}
 		return relations;
@@ -2634,61 +2636,113 @@ namespace CaptureWindow::Internal
 	{
 		PieceRow                 row;
 		VariationRules::Relation relation = VariationRules::Relation::kNone;
-		bool                     sameSlots = false;  // its armor takes the base's body slots, no more, no fewer
+		bool                     samePlugin = false;  // its armor comes from the base's plugin (VariationRules::PluginOf)
+		bool                     sameSlots = false;   // its armor takes the base's body slots, no more, no fewer
+		std::size_t              order = 0;           // its place in the list's order (State::rowOrder)
 	};
 
+	// Whether candidate `a_one` stands for its look rather than `a_other`, which looks the same: by
+	// its item (VariationItemRank, a piece's own row with the greyed unless ticked), then armor with
+	// no enchantment of its own, then the one on the base's body slots, then the list's order.
+	bool StandsForLook(const State& a_state, const VariationCandidate& a_one, const VariationCandidate& a_other)
+	{
+		const auto key = [&a_state](const VariationCandidate& a_candidate) {
+			const auto& row = a_candidate.row;
+			const auto& piece = a_state.request.pieces[row.piece];
+			const bool  ticked = a_state.pieceTicked[row.piece] && a_state.pieceItem[row.piece] == row.item;
+			const int   rank = row.item >= 0 ? VariationItemRank(a_state, row.piece, row.item) : (ticked ? 0 : 5);
+			const bool  enchanted = !piece.enchantment.empty() && !piece.playerEnchanted;  // one not the player's is the armor's own (MakePiece)
+			return std::tuple{ rank, enchanted, !a_candidate.sameSlots, a_candidate.order };
+		};
+		return key(a_one) < key(a_other);
+	}
+
 	// The rows related to base row `a_base` (docs/wardrobe-storage.md §8.6) in the order Variations
-	// lists them: its piece's other items, one per values, then the armor a collection holds with
-	// it, then the armor its plugin defined with its base name (VariationRules::Relate); within each
-	// the armor on the same body slots first, then the list's order (State::rowOrder).
+	// lists them: by relation (VariationRules::Relation), then the armor of the base's plugin, then
+	// the armor on its body slots, then the list's order (State::rowOrder). One row per look
+	// (Piece::addons), at the place of the closest, the row StandsForLook picks; none for the base's.
 	std::vector<VariationCandidate> VariationCandidates(const State& a_state, const PieceRow& a_base, const std::vector<bool>& a_held)
 	{
 		using VariationRules::Relation;
 		const auto&                     pieces = a_state.request.pieces;
 		const auto&                     piece = pieces[a_base.piece];
-		const auto*                     own = a_base.item >= 0 ? &piece.items[static_cast<std::size_t>(a_base.item)].item : nullptr;
+		const auto                      plugin = VariationRules::PluginOf(piece.armor);
 		const auto                      relations = RelationsTo(a_state, a_base.piece, a_held);
 		std::vector<VariationCandidate> candidates;
-		for (const auto& row : a_state.rowOrder) {
-			if (row.piece == a_base.piece) {
-				const bool other = row.item >= 0 && row.item != a_base.item && !(own && StorageRules::SameItem(piece.items[static_cast<std::size_t>(row.item)].item, *own));
-				if (other && ListsInVariations(a_state, row)) {
-					candidates.push_back({ .row = row, .relation = Relation::kSameArmor, .sameSlots = true });
-				}
-			} else if (relations[row.piece] != Relation::kNone && ListsInVariations(a_state, row)) {
-				candidates.push_back({ .row = row, .relation = relations[row.piece], .sameSlots = pieces[row.piece].slots == piece.slots });
+		for (std::size_t i = 0; i < a_state.rowOrder.size(); ++i) {
+			const auto& row = a_state.rowOrder[i];
+			if (relations[row.piece] != Relation::kNone && ListsInVariations(a_state, row)) {
+				const auto& other = pieces[row.piece];
+				candidates.push_back({ .row = row,
+					.relation = relations[row.piece],
+					.samePlugin = VariationRules::PluginOf(other.armor) == plugin,
+					.sameSlots = other.slots == piece.slots,
+					.order = i });
 			}
 		}
 		std::ranges::stable_sort(candidates, [](const VariationCandidate& a_left, const VariationCandidate& a_right) {
-			return std::pair{ a_left.relation, !a_left.sameSlots } < std::pair{ a_right.relation, !a_right.sameSlots };
+			return std::tuple{ a_left.relation, !a_left.samePlugin, !a_left.sameSlots } < std::tuple{ a_right.relation, !a_right.samePlugin, !a_right.sameSlots };
 		});
-		return candidates;
+		std::vector<VariationCandidate> looks;
+		for (const auto& candidate : candidates) {
+			const auto& addons = pieces[candidate.row.piece].addons;
+			const auto  alike = std::ranges::find_if(looks, [&](const VariationCandidate& a_listed) {
+				const auto& listed = pieces[a_listed.row.piece].addons;
+				return addons.empty() || listed.empty() ? a_listed.row.piece == candidate.row.piece : listed == addons;
+			});
+			if (alike == looks.end()) {
+				looks.push_back(candidate);
+			} else if (StandsForLook(a_state, candidate, *alike)) {
+				alike->row = candidate.row;
+				alike->sameSlots = candidate.sameSlots;
+				alike->order = candidate.order;
+			}
+		}
+		return looks;
 	}
 
-	// Why Variations lists each row it relates to base row `a_base`, while [Debug] VariationTest is
-	// on, to tune the rules on real plugins (docs/wardrobe-storage.md §8.6).
-	void LogVariations(const State& a_state, const PieceRow& a_base, const std::vector<VariationCandidate>& a_candidates)
+	// Why Variations lists each row it relates to base row `a_base`, the first `a_most` of them,
+	// while [Debug] VariationTest is on, to tune the rules on real plugins (docs/wardrobe-storage.md
+	// §8.6).
+	void LogVariations(const State& a_state, const PieceRow& a_base, const std::vector<VariationCandidate>& a_candidates, std::size_t a_most)
 	{
 		using VariationRules::Relation;
 		if (Settings::VariationTestPlugins().empty()) {
 			return;
 		}
+		const auto ruleOf = [](Relation a_relation) {
+			switch (a_relation) {
+			case Relation::kCollection:
+				return "same collection";
+			case Relation::kSameName:
+				return "same name";
+			case Relation::kSameBaseName:
+				return "same base name";
+			case Relation::kWordsInOrder:
+				return "words in order";
+			case Relation::kSharedWords:
+				return "shared words";
+			default:
+				return "none";
+			}
+		};
 		const auto& pieces = a_state.request.pieces;
-		logger::info("Variations: from {} ({:08X}), base name \"{}\", {} related", PieceRowName(a_state, a_base), pieces[a_base.piece].armor,
-			a_state.variations.baseNames[a_base.piece], a_candidates.size());
-		for (const auto& candidate : a_candidates) {
-			const char* rule = candidate.relation == Relation::kSameArmor  ? "same armor" :
-			                   candidate.relation == Relation::kCollection ? "same collection" :
-			                                                                 "same plugin and base name";
-			logger::info("  {} ({:08X}): {}{}", PieceRowName(a_state, candidate.row), pieces[candidate.row.piece].armor, rule, candidate.sameSlots ? ", same slots" : "");
+		logger::info("Variations: from {} ({:08X}), look \"{}\", {} related", PieceRowName(a_state, a_base), pieces[a_base.piece].armor, pieces[a_base.piece].lookName,
+			a_candidates.size());
+		for (std::size_t i = 0; i < a_candidates.size(); ++i) {
+			const auto& candidate = a_candidates[i];
+			logger::info("  {} ({:08X}): {}{}{}{}", PieceRowName(a_state, candidate.row), pieces[candidate.row.piece].armor, ruleOf(candidate.relation),
+				candidate.samePlugin ? "" : ", other plugin", candidate.sameSlots ? ", same slots" : "", i < a_most ? "" : ", past the limit");
 		}
 	}
 
 	// Variations' rows (docs/wardrobe-storage.md §8.6): each base row with its related rows after it
-	// (VariationCandidates), a base row with none only while it stands `alone`; each row once. With
-	// `a_log`, why each is listed goes to the log (LogVariations).
+	// (VariationCandidates), the closest 20, a base row with none only while it stands `alone`; each
+	// row once. With `a_log`, why each is listed goes to the log (LogVariations).
 	std::vector<PieceRow> VariationRows(const State& a_state, bool a_log)
 	{
+		constexpr std::size_t kMostRelated = 20;  // rows listed after each base
+
 		std::vector<PieceRow> rows;
 		const auto            held = InOutfitsOrCollections(a_state);
 		const auto            add = [&rows](const PieceRow& a_row) {
@@ -2699,14 +2753,14 @@ namespace CaptureWindow::Internal
 		for (const auto& base : a_state.variations.bases) {
 			const auto candidates = VariationCandidates(a_state, base.row, held);
 			if (a_log) {
-				LogVariations(a_state, base.row, candidates);
+				LogVariations(a_state, base.row, candidates, kMostRelated);
 			}
 			if (candidates.empty() && !base.alone) {
 				continue;
 			}
 			add(base.row);
-			for (const auto& candidate : candidates) {
-				add(candidate.row);
+			for (std::size_t i = 0; i < candidates.size() && i < kMostRelated; ++i) {
+				add(candidates[i].row);
 			}
 		}
 		return rows;
@@ -2740,10 +2794,10 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		const auto& pieces = a_state.request.pieces;
-		if (variations.baseNames.size() != pieces.size()) {
-			variations.baseNames.clear();
+		if (variations.names.size() != pieces.size()) {
+			variations.names.clear();
 			for (const auto& piece : pieces) {
-				variations.baseNames.push_back(VariationRules::BaseName(piece.name));
+				variations.names.push_back(VariationRules::ReadNames(piece.lookName, piece.frequentWords));
 			}
 		}
 		const bool picked = std::exchange(variations.picked, false);

@@ -143,6 +143,7 @@ else()
         src/Strings.cpp
         src/TradeFilter.cpp
         src/VariationTest.cpp
+        src/VariationWords.cpp
         "${CMAKE_CURRENT_BINARY_DIR}/src/version.rc"
         USE_ADDRESS_LIBRARY)
 

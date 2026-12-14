@@ -667,23 +667,45 @@ but Save only; never on the Edit page.
   request begins and as the items are read again (`FollowActorPieces`). A click on its rows, and
   Take or Wear Another Item on the word such a click asks first (`LentAsk::variation`), keeps it:
   a base unticked stays listed, so the user can go back to it.
-- Related (`VariationCandidates`, `VariationRules::Relate`, unit-tested): the base piece's other
-  items; armor a collection holds with it (`Request::chests`, so only with Item chests on);
-  armor defined by the same plugin (the FormID's index, a light plugin's FE and its own index)
-  whose base name is the same (`VariationRules::BaseName`: what follows the first ` - `, ` – `,
-  ` | `, `: ` or `：` dropped, then the parts in (), [], （）, ［］ or 【】, spaces trimmed and made
-  one, ASCII letters in lower case; an empty one matches nothing). Both by the armor's own name,
-  never one the player gave, and sharing a body slot with the base. Only armor a library outfit
-  or a collection holds is related (`InOutfitsOrCollections`); a base may be any.
-- Order: each base, then its related rows: its own items, then a collection's, then a name's,
-  in each the armor on the same body slots first, then the column sort. Each row once. A base
-  with nothing related is listed only when it stood `alone`: no other heading listed it as
-  Variations was made (a row ticked here), so a tick never goes unlisted.
-- One row per values (`ListsInVariations`, `VariationItemRank`): of an armor's items alike, the
-  one ticked, else the actor's, the player's, the storage's, one on loan to an NPC it may be
-  taken from, one greyed. An armor nobody has an item of has its own row (a copy), left out while
-  it fades as not carried (`FadesNotCarried`), as nothing would go on. A group and an NPC whose
-  3D is not loaded have one row per armor.
+- Looks: Variations offers another look, never the base's: armor with the same ArmorAddons
+  (`Piece::addons`) looks the same, so the base's other items and armor of its look are not
+  listed (choosing an item of one armor belongs to its place's heading).
+- Related (`VariationCandidates`, `VariationRules::Relate`, unit-tested): armor sharing a body
+  slot with the base piece, of another look, that
+  - a collection holds with it (`Request::chests`, so only with Item chests on);
+  - has the same name (ASCII case ignored), from any plugin;
+  - has the same base name (`VariationRules::BaseName`: what follows the first ` - `, ` – `,
+    ` | `, `: ` or `：` dropped, then the parts in (), [], （）, ［］ or 【】, spaces trimmed and made
+    one, ASCII letters in lower case; an empty one matches nothing) with a strong word in it,
+    from any plugin;
+  - has words in order with it: the shorter base name's words in the longer's in order, the last
+    word the same, a strong word among them ("Orcish Helmet", "Orcish Crested Helmet"), from any
+    plugin;
+  - or, from the same plugin (the FormID's index, a light plugin's FE and its own index), shares
+    two thirds or more of the strong words of the one with fewer, or half with the same first
+    strong word ("Vagabond Crimson Armor", "Vagabond Leather Armor").
+
+  The names are those of the look (`Piece::lookName`: its template's, else the armor's own,
+  never one the player gave). Words (`VariationRules::Words`): the bracketed parts left out,
+  split at each byte that is no ASCII letter, digit or apostrophe and at an en dash, a full-width
+  colon or space, ASCII letters in lower case; a byte past ASCII is part of a word. A strong word
+  is neither a common one (the parts' names, the joining words, the colours:
+  `VariationRules::Detail::kCommonWords`) nor one in a fifth or more of the names of its
+  plugin's armor, for a plugin with 20 or more (`VariationRules::FrequentWords`; `VariationWords`
+  reads every armor's name once, at the first window, `Piece::frequentWords`); a name with none
+  takes its words not common. Only armor a library outfit or a collection holds is related
+  (`InOutfitsOrCollections`); a base may be any.
+- Order: each base, then its related rows: a collection's, the same name's, the same base
+  name's, words in order, shared words; in each the armor of the base's plugin first, then the
+  armor on the same body slots, then the column sort. The first 20 after each base
+  (`VariationRows`). Each row once. A base with nothing related is listed only when it stood
+  `alone`: no other heading listed it as Variations was made (a row ticked here), so a tick never
+  goes unlisted.
+- One row per look (`StandsForLook`, `ListsInVariations`, `VariationItemRank`), at the place of
+  the closest: the one ticked, else the actor's, the player's, the storage's, one on loan to an
+  NPC it may be taken from, one greyed or a copy; then armor with no enchantment of its own, the
+  one on the base's body slots, the column sort. An armor nobody has an item of has its own row
+  (a copy), left out while it fades as not carried (`FadesNotCarried`), as nothing would go on.
 - Ticks as on any heading (§8.3, §8.4): the same row under another heading ticks alike; a tick
   that takes an item from an NPC asks first.
 - Heading: no icon; a "(?)" (`kVariationsHelp`); folds (`State::variationsFolded`), open at
@@ -695,7 +717,8 @@ but Save only; never on the Edit page.
   playable, named armor on a body slot is in each window but Save only as pieces nobody carries
   (`Request::variationTest`, `AddVariationTestPieces`), held as if an outfit held it, and every
   armor they define is written to `LiveryArmorList.tsv` at data load. Off, nothing of it runs.
-- Log: each base and why each row is related, while the test mode is on (`LogVariations`).
+- Log: each base and why each row is related, those past the first 20 too, while the test mode
+  is on (`LogVariations`).
 
 ## 9. Stages
 
@@ -751,8 +774,8 @@ but Save only; never on the Edit page.
      kept while its own rows are ticked, the debug log (§8.6).
    - 6B (built): a test mode that counts every armor of chosen plugins as held by an outfit, and a
      list of their armor written to a file, to tune the rules on real plugins (§8.6).
-   - 6C: the name rules beyond the base name, the search by a shorter base form, the order and a
-     limit, as 6B's data shows.
+   - 6C (built): one row per look, none of the base's; the name rules by the look's name, its
+     strong words and other plugins; the order and a limit, as 6B's data showed (§8.6).
 
 Each stage is specified here as it is built.
 
