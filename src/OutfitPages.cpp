@@ -2779,10 +2779,15 @@ namespace CaptureWindow::Internal
 	}
 
 	// The name the page writes: the one typed, trimmed, or the outfit's own while that cannot be
-	// kept (empty, or another outfit's: OutfitNameProblem).
+	// kept (empty, or another outfit's: OutfitNameProblem) or the field holds it as SetEditName
+	// filled it (cut to the field's capacity, untrimmed), so an untouched name is never rewritten.
 	// Contract: the edited outfit is in the library (ManageForm::outfit set).
 	std::string EditNameToWrite(const State& a_state)
 	{
+		const auto& own = OutfitAt(a_state, a_state.manage.outfit).name;
+		if (std::string_view{ a_state.edit.name.data() } == std::string_view{ own }.substr(0, kNameCapacity - 1)) {
+			return own;
+		}
 		const auto typed = Trimmed(a_state.edit.name.data());
 		if (typed.empty() || !OutfitNameProblem(a_state, a_state.edit.name, a_state.manage.outfit).empty()) {
 			return OutfitAt(a_state, a_state.manage.outfit).name;
@@ -2817,7 +2822,12 @@ namespace CaptureWindow::Internal
 		if (save.pieces.empty()) {
 			return std::nullopt;
 		}
-		const bool same = save.name == outfit.name && save.pieces == outfit.pieces && save.icon == outfit.icon && save.layer == outfit.layer &&
+		// The outfit's items no outfit can hold (a hand edit, a plugin that made one non-playable)
+		// are never written (EditPiecesToWrite): they make no difference alone, so an untouched
+		// outfit is not written without them.
+		auto writable = outfit.pieces;
+		std::erase_if(writable, [&a_state](std::size_t a_piece) { return a_state.request.pieces[a_piece].npcOnly; });
+		const bool same = save.name == outfit.name && save.pieces == writable && save.icon == outfit.icon && save.layer == outfit.layer &&
 		                  save.keepBeneath == (outfit.layer && outfit.keepBeneath);
 		return same ? std::nullopt : std::optional{ std::move(save) };
 	}

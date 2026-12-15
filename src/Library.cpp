@@ -496,7 +496,7 @@ namespace Library
 	}
 
 	// Contract: as Create; the name and the pieces are checked before anything changes.
-	std::optional<std::string> Restore(const Outfit& a_outfit, std::size_t a_place)
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::span<const std::uint32_t> a_order)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -520,8 +520,15 @@ namespace Library
 		}
 		auto outfits = g_outfits;
 		outfits.erase(outfits.begin() + static_cast<std::ptrdiff_t>(*index));
-		const auto place = (std::min)(a_place, outfits.size());
-		outfits.insert(outfits.begin() + static_cast<std::ptrdiff_t>(place), std::move(restored));
+		// Its place among the others then, while they stand so now; else where it is.
+		std::vector<std::uint32_t> othersThen(a_order.begin(), a_order.end());
+		std::erase(othersThen, a_outfit.id);
+		const auto then = std::ranges::find(a_order, a_outfit.id);
+		auto       place = *index;
+		if (then != a_order.end() && std::ranges::equal(othersThen, outfits, {}, {}, &Outfit::id)) {
+			place = static_cast<std::size_t>(then - a_order.begin());
+		}
+		outfits.insert(outfits.begin() + static_cast<std::ptrdiff_t>((std::min)(place, outfits.size())), std::move(restored));
 		const auto same = [](const Outfit& a_left, const Outfit& a_right) {
 			return a_left.id == a_right.id && a_left.name == a_right.name && a_left.pieces == a_right.pieces && a_left.icon == a_right.icon &&
 			       a_left.folder == a_right.folder && a_left.layer == a_right.layer && a_left.keepBeneath == a_right.keepBeneath;

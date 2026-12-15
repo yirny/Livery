@@ -145,13 +145,18 @@ N items are not loaded.  Clean Up
   its place, and the field gives way to it at Done); an outfit with no item (the last ticked item
   cannot be unticked); an item no outfit holds (`Piece::npcOnly`), named in red under the list.
   Items of plugins not loaded are always kept; only Clean Up removes them, after its Missing items
-  popup, in the same write.
+  popup, in the same write. Nothing is written while the page differs from the outfit only by
+  what it cannot write: its own name as the field holds it untouched (cut to the field's 63
+  bytes, or with spaces around it), and an item no outfit holds that it already holds (a hand
+  edit, or a plugin that made the armor non-playable), which a write of another edit leaves out.
 - A write that changes the layer flags has the outfit's other wearers dressed anew by the poll
   once the window is closed (`MarkPending`). The designated items (`DSGN`) are not touched before
   Done.
 - `Revert Changes` writes the outfit back as it was when the page opened (`Request::onEditRevert`,
   `Library::Restore`): its name, every piece (those Clean Up took out included), icon, layer
-  flags, category and place in the order; each piece goes back to the item it had as the page
+  flags, category and place in the order (while the other outfits stand among themselves as they
+  did then; after a drop of another outfit it keeps its place, so no other moves); each piece goes
+  back to the item it had as the page
   opened (with only an item chosen anew, nothing is written). Greyed while nothing changed. It
   asks first: `Revert changes?` / `{outfit} goes back to how it was when you opened this page.`,
   `Revert` / `Cancel`.
@@ -198,16 +203,18 @@ item ticked and unticked again inside the session changes nothing.
 
 A close the window did not ask for (combat, a load, the game hiding the menu): the outfit stays as
 written; nothing is stored or designated, a target who wears the outfit (or holds it on a row,
-its layer flags changed) is queued for a redress (`MarkPending`), and the cleanup of `DSGN`,
-`EXCL` and `RDSG` is left to the next load (§5).
+its layer flags changed) is queued for a redress (`MarkPending`), and the `DSGN`, `EXCL`, `RDSG`
+and group rows' entries for armor that left the outfit are dropped as at Done (point 5).
 
 ## 5. The target's settings when an outfit changes
 
 - Settings for items the outfit still holds stay: an item added does not reset another item's
   `EXCL`.
 - An `EXCL` or `RDSG` entry for armor no longer in the outfit is dropped, so the armor added back
-  later starts ticked: at the end of an Edit session (§4) for the rows in this game save and the
-  group rows, and at each co-save load for the rows read, kept rows included (other game saves;
+  later starts ticked: at the end of an Edit session (§4, Done or a close) and at each other write
+  of the outfit's items (the Save page's Update Existing, the Dress page's Update;
+  `ForgetArmorLeft` in `Plugin.cpp`) for the rows in this game save and the group rows, and at
+  each co-save load for the rows read, kept rows included (other game saves;
   `Assignments::ForgetArmorGone`, `OutfitRows::KeepHeldArmor`), the outfit's `DSGN` entries
   likewise (`Storage::KeepHeldDesignations`), against the outfit's loaded pieces as the library
   has them; an outfit the library does not have keeps its entries. One log line counts what went.

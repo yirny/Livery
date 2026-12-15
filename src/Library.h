@@ -94,9 +94,12 @@ namespace Library
 	// Puts outfit `a_outfit.id` back as `a_outfit` holds it, a copy taken from Outfits() earlier
 	// (the Edit page's Revert Changes, docs/wardrobe-edit.md §3.3): its name, every piece (those
 	// whose plugin is not loaded included), its icon, layer flags and folder (none for a folder gone
-	// since), at place `a_place` in the file's order (its folder's custom order), then writes the
-	// file. Refuses as Update does, having changed nothing; nothing, with no write, when it is so.
-	std::optional<std::string> Restore(const Outfit& a_outfit, std::size_t a_place);
+	// since), at its place in `a_order` (the outfits' ids in the file's order, its folder's custom
+	// order, as that copy was taken) while the other outfits stand among themselves as there; when
+	// they do not (one moved, made or removed since), it keeps its place, so no other moves. Then
+	// writes the file. Refuses as Update does, having changed nothing; nothing, with no write, when
+	// it is so.
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::span<const std::uint32_t> a_order);
 
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
 	// form is not loaded included), its icon, its layer flags and its folder, under a new id, right
