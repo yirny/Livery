@@ -668,7 +668,7 @@ namespace CaptureWindow::Internal
 		std::vector<CaptureWindow::TickedItem> items;
 		for (const auto piece : a_pieces) {
 			if (const auto* item = ChosenItem(a_state, piece)) {
-				items.push_back({ .piece = piece, .item = item->item, .place = item->place, .lentTo = item->lentTo });
+				items.push_back({ .piece = piece, .item = item->item, .place = item->place, .lentTo = item->lentTo, .worn = item->worn });
 			}
 		}
 		return items;

@@ -249,21 +249,37 @@ namespace
 		return worn && (!a_giving || !best) ? worn : best;
 	}
 
-	// The item of `a_armor` among `a_instances` with the values `a_item` names (SameItem), the worn
-	// one first; nullptr for none.
-	const Instance* ItemWithValues(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, const Identity& a_item)
+	// The item of `a_armor` among `a_instances` with the values `a_item` names (SameItem), worn or
+	// not as it says first; nullptr for none.
+	const Instance* ItemWithValues(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, const Storage::WantedItem& a_item)
 	{
 		const Instance* found = nullptr;
 		for (const auto& instance : a_instances) {
-			if (instance.armor != &a_armor || !StorageRules::SameItem(IdentityOf(instance), a_item)) {
+			if (instance.armor != &a_armor || !StorageRules::SameItem(IdentityOf(instance), a_item.item)) {
 				continue;
 			}
-			if (IsWorn(instance)) {
+			if (IsWorn(instance) == a_item.worn) {
 				return &instance;
 			}
 			found = found ? found : &instance;
 		}
 		return found;
+	}
+
+	// How many of `a_owner`'s unworn items with these values (among `a_instances`, theirs) stand
+	// for loans to them: their loans with these values past the worn ones, which a loan stands
+	// for first. Candidates and Store leave them out: such an item goes back by Settle, its loan
+	// with it, and a Store would leave the loan with no item.
+	std::ptrdiff_t LentUnworn(RE::FormID a_owner, const std::vector<Instance>& a_instances, const Identity& a_item)
+	{
+		const auto loans = std::ranges::count_if(g_loans, [&](const Loan& a_loan) { return a_loan.actor == a_owner && StorageRules::SameItem(a_loan.item, a_item); });
+		if (loans == 0) {
+			return 0;
+		}
+		const auto worn = std::ranges::count_if(a_instances, [&a_item](const Instance& a_instance) {
+			return IsWorn(a_instance) && StorageRules::SameItem(IdentityOf(a_instance), a_item);
+		});
+		return (std::max)(loans - worn, std::ptrdiff_t{ 0 });
 	}
 
 	// --- Container ------------------------------------------------------------
@@ -346,8 +362,42 @@ namespace
 		return std::ranges::count_if(InstancesOf(a_ref), [&a_item](const Instance& a_instance) { return StorageRules::SameItem(IdentityOf(a_instance), a_item); });
 	}
 
+	// The values of each item of `a_armor` in `a_ref`.
+	std::vector<Identity> ItemsOfArmor(RE::TESObjectREFR& a_ref, const RE::TESObjectARMO& a_armor)
+	{
+		std::vector<Identity> items;
+		for (const auto& instance : InstancesOf(a_ref)) {
+			if (instance.armor == &a_armor) {
+				items.push_back(IdentityOf(instance));
+			}
+		}
+		return items;
+	}
+
+	// Of an item of `a_armor` that went from one side to `a_to` (`a_before` its items there before),
+	// the one there now whose values it holds more of; nullopt when none is found.
+	std::optional<Instance> ArrivedItem(RE::TESObjectREFR& a_to, const RE::TESObjectARMO& a_armor, const std::vector<Identity>& a_before)
+	{
+		const auto instances = InstancesOf(a_to);
+		for (const auto& instance : instances) {
+			if (instance.armor != &a_armor) {
+				continue;
+			}
+			const auto values = IdentityOf(instance);
+			const auto same = [&values](const Identity& a_item) { return StorageRules::SameItem(a_item, values); };
+			const auto now = std::ranges::count_if(instances, [&](const Instance& a_other) { return a_other.armor == &a_armor && same(IdentityOf(a_other)); });
+			if (now > std::ranges::count_if(a_before, same)) {
+				return instance;
+			}
+		}
+		return std::nullopt;
+	}
+
 	// Moves one item and tells whether it took: one item less of the armor on one side, one more
-	// on the other, and one more there with the item's values. Anything else is logged.
+	// on the other, and one more there with the item's values. Anything else is logged. An item
+	// with no extra list names none to the engine, which may move another of the armor (one on an
+	// extra list): that one goes back, by its own extra list, so a move that did not take changes
+	// nothing the records do not say.
 	// Contract: `a_instance` was read from `a_from` since its inventory last changed.
 	bool Move(RE::TESObjectREFR& a_from, RE::TESObjectREFR& a_to, const Instance& a_instance, RE::ITEM_REMOVE_REASON a_reason)
 	{
@@ -355,15 +405,23 @@ namespace
 		const auto item = IdentityOf(a_instance);
 		const auto fromBefore = CountOf(a_from, armor);
 		const auto toBefore = CountOf(a_to, armor);
-		const auto sameBefore = CountSame(a_to, item);
+		const auto itemsBefore = ItemsOfArmor(a_to, armor);
+		const auto sameBefore = std::ranges::count_if(itemsBefore, [&item](const Identity& a_item) { return StorageRules::SameItem(a_item, item); });
 		a_from.RemoveItem(&armor, 1, a_reason, a_instance.extra, &a_to);
 		const auto fromAfter = CountOf(a_from, armor);
 		const auto toAfter = CountOf(a_to, armor);
 		const auto sameAfter = CountSame(a_to, item);
-		const bool took = fromAfter == fromBefore - 1 && toAfter == toBefore + 1 && sameAfter == sameBefore + 1;
+		const bool moved = fromAfter == fromBefore - 1 && toAfter == toBefore + 1;
+		const bool took = moved && sameAfter == sameBefore + 1;
 		if (!took) {
 			logger::error("Storage: the move of armor {:08X} from {:08X} to {:08X} did not take: {} -> {} there, {} -> {} here, {} -> {} alike", armor.GetFormID(),
 				a_from.GetFormID(), a_to.GetFormID(), fromBefore, fromAfter, toBefore, toAfter, sameBefore, sameAfter);
+		}
+		if (moved && !took) {
+			if (const auto other = ArrivedItem(a_to, armor, itemsBefore); other && other->extra) {
+				a_to.RemoveItem(&armor, 1, RE::ITEM_REMOVE_REASON::kRemove, other->extra, &a_from);
+				logger::warn("Storage: the item of armor {:08X} that moved instead went back to {:08X}", armor.GetFormID(), a_from.GetFormID());
+			}
 		}
 		return took;
 	}
@@ -722,11 +780,21 @@ namespace Storage
 
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed)
 	{
-		std::vector<Item> items;
-		for (const auto& instance : InstancesOf(a_owner)) {
-			if (IsStorable(instance, a_allowed)) {
-				AddItem(items, ItemOf(instance));
+		std::vector<Item>     items;
+		std::vector<Identity> leftOut;  // one per item on loan left out (LentUnworn)
+		const auto            owner = a_owner.GetFormID();
+		const auto            instances = InstancesOf(a_owner);
+		for (const auto& instance : instances) {
+			if (!IsStorable(instance, a_allowed)) {
+				continue;
 			}
+			auto       item = ItemOf(instance);
+			const auto same = [&item](const Identity& a_left) { return StorageRules::SameItem(a_left, item.identity); };
+			if (std::ranges::count_if(leftOut, same) < LentUnworn(owner, instances, item.identity)) {
+				leftOut.push_back(item.identity);
+				continue;
+			}
+			AddItem(items, std::move(item));
 		}
 		return items;
 	}
@@ -737,9 +805,13 @@ namespace Storage
 			logger::error("Storage: container {:08X} was not found; nothing is stored", g_containerID);
 			return false;
 		}
+		// One that may be stored, while more of them may than are on loan to them unworn (LentUnworn).
 		const auto find = [&](const std::vector<Instance>& a_instances) {
-			return std::ranges::find_if(a_instances,
-				[&](const Instance& a_instance) { return IsStorable(a_instance, a_allowed) && StorageRules::SameItem(IdentityOf(a_instance), a_item); });
+			const auto storable = [&](const Instance& a_instance) { return IsStorable(a_instance, a_allowed) && StorageRules::SameItem(IdentityOf(a_instance), a_item); };
+			if (std::ranges::count_if(a_instances, storable) <= LentUnworn(a_owner.GetFormID(), a_instances, a_item)) {
+				return a_instances.end();
+			}
+			return std::ranges::find_if(a_instances, storable);
 		};
 		// Every refusal is ruled out before the container is placed, so a refused request leaves
 		// nothing in the save.
@@ -1108,7 +1180,7 @@ namespace Storage
 	}
 
 	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
-		const Allowed& a_replaceable, std::span<const std::optional<Identity>> a_items)
+		const Allowed& a_replaceable, std::span<const std::optional<WantedItem>> a_items)
 	{
 		const auto                            instances = InstancesOf(a_owner);
 		const auto                            owner = a_owner.GetFormID();

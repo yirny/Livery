@@ -2150,32 +2150,55 @@ namespace
 		return (player && item.owner == player->GetFormID()) || std::ranges::find(given, armor) != given.end();
 	}
 
+	// A real item the Dress page or the Edit page ticked, as a save takes it
+	// (CaptureWindow::TickedItem): its values, worn or not, and whether it is the player's in an
+	// NPC's window (ItemPlace::kPlayer) or the window's actor's. One in the storage is none: a save
+	// keeps it where it is (SaveTicksOf).
+	struct SaveTick
+	{
+		Storage::WantedItem wanted;
+		bool                player = false;
+	};
+
 	// The item each of `armors` stands for at a save from `actor`'s window (Storage::SavedItems):
 	// theirs for armor they carry, else in an NPC's window the one the player would hand over for
 	// armor of `offered`; nullopt for armor neither carries. `ticked`, one per armor or empty: the
-	// real item the Dress page ticked (docs/wardrobe-storage.md §8.3), theirs or the player's,
-	// in place of that choice (nullopt for one in the storage, which a save keeps where it is).
+	// real item the Dress page ticked (docs/wardrobe-storage.md §8.3), in place of that choice,
+	// looked for only where it was ticked (theirs, or the player's), never a twin with its values
+	// the other carries; nullopt when its owner no longer carries it.
 	// Contract: game thread, no preview on (Storage's contract).
 	std::vector<std::optional<SaveItem>> SaveItemsOf(RE::Actor& actor, std::span<RE::TESObjectARMO* const> armors, const std::vector<RE::TESObjectARMO*>& offered,
-		std::span<const std::optional<StorageRules::Identity>> ticked = {})
+		std::span<const std::optional<SaveTick>> ticked = {})
 	{
 		std::vector<std::optional<SaveItem>> items(armors.size());
 		const auto                           actorID = actor.GetFormID();
+		const auto                           tickOf = [&ticked](std::size_t i) { return i < ticked.size() ? ticked[i] : std::nullopt; };
 		// An NPC's own item Livery put on them as a piece: a copy may take its place (3B).
 		Storage::Allowed replaceable;
 		if (!actor.IsPlayerRef()) {
 			replaceable = [&actor](RE::TESObjectARMO& armor, const RE::ExtraDataList*) { return Assignments::WearsOwnPiece(actor, armor.GetFormID()); };
 		}
-		const auto                                         own = Storage::SavedItems(actor, armors, false, SavableFor(actorID), replaceable, ticked);
-		std::vector<RE::TESObjectARMO*>                    given;  // the player's, for the rows the NPC carries none of
-		std::vector<std::optional<StorageRules::Identity>> givenItems;
-		std::vector<std::size_t>                           givenAt;
+		// The armor whose tick is the player's is looked for in their inventory alone (none here).
+		std::vector<RE::TESObjectARMO*>                 ownArmors(armors.begin(), armors.end());
+		std::vector<std::optional<Storage::WantedItem>> ownItems(armors.size());
 		for (std::size_t i = 0; i < armors.size(); ++i) {
+			if (const auto tick = tickOf(i); tick && tick->player) {
+				ownArmors[i] = nullptr;
+			} else if (tick) {
+				ownItems[i] = tick->wanted;
+			}
+		}
+		const auto                                      own = Storage::SavedItems(actor, ownArmors, false, SavableFor(actorID), replaceable, ownItems);
+		std::vector<RE::TESObjectARMO*>                 given;  // the player's, for the rows the NPC carries none of
+		std::vector<std::optional<Storage::WantedItem>> givenItems;
+		std::vector<std::size_t>                        givenAt;
+		for (std::size_t i = 0; i < armors.size(); ++i) {
+			const auto tick = tickOf(i);
 			if (own[i]) {
 				items[i] = SaveItem{ actorID, *own[i] };
-			} else if (std::ranges::find(offered, armors[i]) != offered.end() || (i < ticked.size() && ticked[i])) {
+			} else if (tick ? tick->player : std::ranges::find(offered, armors[i]) != offered.end()) {
 				given.push_back(armors[i]);
-				givenItems.push_back(i < ticked.size() ? ticked[i] : std::nullopt);
+				givenItems.push_back(tick ? std::optional{ tick->wanted } : std::nullopt);
 				givenAt.push_back(i);
 			}
 		}
@@ -2324,7 +2347,7 @@ namespace
 	// message tells how many; returns the window's error for those that did not ("" for none).
 	// Contract: as SaveItemsOf's.
 	std::string KeepSavedItems(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered,
-		std::span<RE::TESObjectARMO* const> given, std::span<const std::optional<StorageRules::Identity>> ticked)
+		std::span<RE::TESObjectARMO* const> given, std::span<const std::optional<SaveTick>> ticked)
 	{
 		const auto              items = SaveItemsOf(actor, saved, offered, ticked);
 		std::vector<LoggedItem> stored;
@@ -2380,18 +2403,34 @@ namespace
 	// docs/wardrobe-storage.md §8.3); after it, each item goes into the storage or stays on loan
 	// (KeepSavedItems), but those KeptFromStorage keeps out (`given`: the armor the dressing hands
 	// from the player to the NPC). `items`: the real items the Dress page or the Edit page ticked
-	// (SaveRequest::items, EditDone::items), which stand for their armor, a stored one too.
-	// Returns the window's error for those that did not.
+	// (SaveRequest::items, EditDone::items, DressTicks::items), which stand for their armor: one
+	// carried is taken from its owner alone, worn or not as ticked; a stored one stays where it
+	// is (docs/wardrobe-storage.md §4.1). Returns the window's error for those that did not.
 	// Contract: game thread, no preview on (Storage's contract); `outfit` was written.
 	std::string StoreAtSave(RE::Actor& actor, std::uint32_t outfit, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered,
 		std::span<RE::TESObjectARMO* const> given, const std::function<void()>& dress, std::span<const std::uint32_t> redesignate,
-		const std::vector<StorageRules::Identity>& items)
+		const std::vector<CaptureWindow::TickedItem>& items)
 	{
-		std::vector<std::optional<StorageRules::Identity>> ticked(saved.size());
+		// The item ticked for each saved piece: its values, which it is designated by, and as a
+		// save takes it (SaveTick). One ticked in the storage (Stored Items, or on loan to an NPC)
+		// stays where it is: the piece stores and keeps on loan nothing (`kept` leaves it out).
+		std::vector<std::optional<StorageRules::Identity>> values(saved.size());
+		std::vector<std::optional<SaveTick>>               ticked(saved.size());
+		std::vector<RE::TESObjectARMO*>                    kept;
+		std::vector<std::optional<SaveTick>>               keptTicks;
 		for (std::size_t i = 0; i < saved.size(); ++i) {
-			const auto found = std::ranges::find(items, saved[i]->GetFormID(), &StorageRules::Identity::item);
+			const auto armor = saved[i]->GetFormID();
+			const auto found = std::ranges::find_if(items, [armor](const CaptureWindow::TickedItem& item) { return item.item.item == armor; });
+			const bool inStorage = found != items.end() && found->place == CaptureWindow::ItemPlace::kStorage;
 			if (found != items.end()) {
-				ticked[i] = *found;
+				values[i] = found->item;
+			}
+			if (found != items.end() && !inStorage) {
+				ticked[i] = SaveTick{ .wanted = { .item = found->item, .worn = found->worn }, .player = found->place == CaptureWindow::ItemPlace::kPlayer };
+			}
+			if (!inStorage) {
+				kept.push_back(saved[i]);
+				keptTicks.push_back(ticked[i]);
 			}
 		}
 		const bool stores = outfit != 0 && StoresAtSave(actor);
@@ -2413,7 +2452,7 @@ namespace
 			std::vector<StorageRules::Designation> designations;
 			const auto                             found = SaveItemsOf(actor, saved, offered, ticked);
 			for (std::size_t i = 0; i < saved.size(); ++i) {
-				const auto item = ticked[i] ? ticked[i] : (found[i] ? std::optional{ found[i]->saved.item } : std::nullopt);
+				const auto item = values[i] ? values[i] : (found[i] ? std::optional{ found[i]->saved.item } : std::nullopt);
 				if (item && item->enchantment != 0) {
 					designations.push_back({ outfit, *item });
 				}
@@ -2424,7 +2463,7 @@ namespace
 		if (dress) {
 			dress();
 		}
-		return stores ? KeepSavedItems(actor, saved, offered, given, ticked) : std::string{};
+		return stores ? KeepSavedItems(actor, kept, offered, given, keptTicks) : std::string{};
 	}
 
 	// --- The Dress page's items (docs/wardrobe-storage.md §8.3) ----------------
@@ -2633,14 +2672,14 @@ namespace
 			if (!owner) {
 				continue;
 			}
-			std::vector<RE::TESObjectARMO*>                    armor;
-			std::vector<std::optional<StorageRules::Identity>> wanted;
-			std::vector<CaptureWindow::PieceItem*>             rows;
+			std::vector<RE::TESObjectARMO*>                 armor;
+			std::vector<std::optional<Storage::WantedItem>> wanted;
+			std::vector<CaptureWindow::PieceItem*>          rows;
 			for (std::size_t i = 0; i < items.size(); ++i) {
 				for (auto& row : items[i]) {
 					if (row.place == place) {
 						armor.push_back(armors[i]);
-						wanted.emplace_back(row.item);
+						wanted.emplace_back(Storage::WantedItem{ .item = row.item, .worn = row.worn });
 						rows.push_back(&row);
 					}
 				}
@@ -3266,7 +3305,7 @@ namespace
 					Assignments::Change(*target, changes);
 				};
 				redressed = DressCaptured(
-					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, given, dress, save.redesignate, ItemValues(save.items)); }, armors, offered, nullptr);
+					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, given, dress, save.redesignate, save.items); }, armors, offered, nullptr);
 			} else if (target && save.outfit != 0 && WearsOutfit(Assignments::ChoicesOf(actorID), outfit)) {
 				// The ticks go on against the outfit as updated, as the Dress page's Update dresses
 				// them; with none, the outfit as updated goes on.
@@ -3280,13 +3319,13 @@ namespace
 					}
 				};
 				redressed = DressCaptured(
-					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, given, dress, save.redesignate, ItemValues(save.items)); }, armors, offered, nullptr);
+					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, given, dress, save.redesignate, save.items); }, armors, offered, nullptr);
 			} else if (outfit != 0 && target && !unloaded && save.keepsItems) {
 				// No dressing: the preview, which dresses through the inventory, is off only while
 				// the items are read and moved, and only when the window saw one to keep. The Dress
 				// page then follows what they wear and carry, as after Store Items.
 				redressed = DressCaptured(
-					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, {}, {}, save.redesignate, ItemValues(save.items)); }, armors, offered, nullptr, false);
+					*target, [&] { storeError = StoreAtSave(*target, outfit, picked, offered, {}, {}, save.redesignate, save.items); }, armors, offered, nullptr, false);
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			if (redressed) {
@@ -3361,7 +3400,7 @@ namespace
 			std::string storeError;
 			const auto  dress = [&] { WearPendingTicks(*target, dressIn); };
 			auto        dressed = DressCaptured(
-				*target, [&] { storeError = StoreAtSave(*target, outfit, saved, offered, dressIn.fromPlayer, dress, redesignate, dressIn.items); }, armors, offered, nullptr);
+				*target, [&] { storeError = StoreAtSave(*target, outfit, saved, offered, dressIn.fromPlayer, dress, redesignate, ticks.items); }, armors, offered, nullptr);
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			list.actorPieces = std::move(dressed);
 			list.error = std::move(storeError);
@@ -3514,7 +3553,7 @@ namespace
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; the
 	// edits are written.
 	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded,
-		std::span<const std::uint32_t> redesignate, const std::vector<StorageRules::Identity>& items)
+		std::span<const std::uint32_t> redesignate, const std::vector<CaptureWindow::TickedItem>& items)
 	{
 		EditEnd    end;
 		const auto session = std::exchange(g_editSession, std::nullopt);
@@ -3551,8 +3590,8 @@ namespace
 		auto saved = added;
 		for (auto* armor : after) {
 			const auto formID = armor->GetFormID();
-			if (std::ranges::find(redesignate, formID) != redesignate.end() && std::ranges::find(items, formID, &StorageRules::Identity::item) != items.end() &&
-				std::ranges::find(saved, armor) == saved.end()) {
+			const bool chosen = std::ranges::any_of(items, [formID](const CaptureWindow::TickedItem& item) { return item.item.item == formID; });
+			if (std::ranges::find(redesignate, formID) != redesignate.end() && chosen && std::ranges::find(saved, armor) == saved.end()) {
 				saved.push_back(armor);
 			}
 		}
@@ -3655,7 +3694,7 @@ namespace
 				CaptureWindow::SetError(*error);  // the session goes on
 				return;
 			}
-			auto end = EndEditSession(handle, actorID, armors, unloaded, done.redesignate, ItemValues(done.items));
+			auto end = EndEditSession(handle, actorID, armors, unloaded, done.redesignate, done.items);
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			if (end.redressed) {
 				list.actorPieces = std::move(end.redressed);  // else a group's, as its preview follows

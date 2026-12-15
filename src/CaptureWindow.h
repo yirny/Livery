@@ -399,6 +399,7 @@ namespace CaptureWindow
 		StorageRules::Identity item;
 		ItemPlace              place = ItemPlace::kTarget;
 		std::uint32_t          lentTo = 0;
+		bool                   worn = false;  // as PieceItem::worn: a save takes that one, not an unworn twin
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into

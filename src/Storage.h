@@ -64,8 +64,9 @@ namespace Storage
 	std::vector<Item> Stored();
 
 	// The items of `a_owner` that may be stored: items of a plugin's armor that `a_allowed` accepts,
-	// not worn, not a favorite, not a quest item, not an outfit item of theirs and not locked by
-	// Livery. Those with the same values are listed once, with their count.
+	// not worn, not a favorite, not a quest item, not an outfit item of theirs, not locked by
+	// Livery and not on loan to them (an unworn one goes back by Settle). Those with the same
+	// values are listed once, with their count.
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed);
 
 	// Moves one item of `a_owner` with these values into the container, which is placed at the
@@ -198,16 +199,24 @@ namespace Storage
 		StorageRules::SaveMove move = StorageRules::SaveMove::kNone;
 	};
 
+	// A real item a save takes for its armor (SavedItems): its values, and whether it is the one
+	// they wear, as a window's rows tell a worn item from an unworn one with its values.
+	struct WantedItem
+	{
+		Identity item;
+		bool     worn = false;
+	};
+
 	// One per armor of `a_armor`, nullopt for armor they carry no item of: the one they wear,
 	// else the best they carry (a player enchantment first, then the most tempered); with
 	// `a_giving` (the player's in an NPC's window) the best one not worn, the worn one only when
 	// they carry no other. `a_replaceable` names the worn items a copy may replace
 	// (StorageRules::OnSave); empty for none. `a_items`, one per armor or empty: the item with
-	// these values (StorageRules::SameItem), the worn one first, in place of that choice (the
-	// Dress page's ticked item, docs/wardrobe-storage.md §8.3), nullopt when they carry none of
-	// it; nullopt entries choose as above.
+	// these values (StorageRules::SameItem), worn or not as it says first, in place of that choice
+	// (the Dress page's ticked item, docs/wardrobe-storage.md §8.3), nullopt when they carry none
+	// of it; nullopt entries choose as above.
 	std::vector<std::optional<SavedItem>> SavedItems(RE::Actor& a_owner, std::span<RE::TESObjectARMO* const> a_armor, bool a_giving, const Allowed& a_allowed,
-		const Allowed& a_replaceable, std::span<const std::optional<Identity>> a_items = {});
+		const Allowed& a_replaceable, std::span<const std::optional<WantedItem>> a_items = {});
 
 	// Does what `a_saved.move` says for one item of `a_owner` with its values, asked again (OnSave):
 	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan

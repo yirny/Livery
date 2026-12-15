@@ -61,7 +61,9 @@ What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
   (below); their other items of that armor may be stored.
 - Not worn, not a favorite (`ExtraHotkey`), not a quest item (the entry's or the copy's alias),
   not an NPC's own outfit item (`ExtraOutfitItem`), not a copy Livery locked (`ExtraCannotWear`),
-  not armor made in game (`FF......`, which no outfit can name).
+  not armor made in game (`FF......`, which no outfit can name), not an item on loan to them
+  (§8; of items alike, as many unworn ones as their loans with those values past the worn ones:
+  `LentUnworn` in `Storage.cpp`), which goes back by `Storage::Settle`, its loan with it.
 - Any number of each: items with the same values are listed once, with their count
   (`Storage::Item::count`), and the storage lists them so too.
 
@@ -105,8 +107,11 @@ is loaded, on whom the hotkey gives Full management and whom no group dresses (`
 With `Player equipment` at Inventory only (§6.1) the player's items stay out of it.
 
 - The item a saved piece stands for (`Storage::SavedItems`): the real item the Dress page ticked
-  for it (§8.3, `SaveRequest::items`), theirs or the player's; one in the storage stays there and
-  is designated by its values. Else, as its row's marks: the one the actor
+  for it (§8.3, `SaveRequest::items`), looked for only in the inventory it was ticked in (theirs,
+  or the player's), the worn one or an unworn one as its row was (`Storage::WantedItem`), never a
+  twin with its values the other carries; one in the storage (or on loan to an NPC) stays there,
+  is designated by its values, and the save stores or keeps on loan nothing for its piece. Else,
+  as its row's marks: the one the actor
   wears, else the best they carry (a player enchantment first, then the most tempered; of two
   alike, one that may be stored). For a row under Player's Inventory in an NPC's window: the one
   the player would hand over, the best not worn, the worn one only when it is their only one.

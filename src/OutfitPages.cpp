@@ -2966,7 +2966,7 @@ namespace CaptureWindow::Internal
 			const int item = a_state.editItem[piece];
 			if (item >= 0 && static_cast<std::size_t>(item) < pieces[piece].items.size()) {
 				const auto& chosen = pieces[piece].items[static_cast<std::size_t>(item)];
-				items.push_back({ .piece = piece, .item = chosen.item, .place = chosen.place, .lentTo = chosen.lentTo });
+				items.push_back({ .piece = piece, .item = chosen.item, .place = chosen.place, .lentTo = chosen.lentTo, .worn = chosen.worn });
 			}
 		}
 		return items;
