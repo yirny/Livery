@@ -168,7 +168,12 @@ at Done or Escape, from the difference between the outfit as the page opened and
 item ticked and unticked again inside the session changes nothing.
 
 1. When the target wears the outfit, the Dress page's pending ticks go on first (as for the Save
-   page's Update of the outfit they wear).
+   page's Update of the outfit they wear), following the outfit as edited: the armor the session
+   added ticked, the armor it removed unticked with its items, an item the Dress page added too,
+   but armor the other outfit they wear (the layer or the base) holds (`TicksAfterEdit`). For an
+   NPC whose 3D is not loaded and whom the window shows wearing it, they go on their rows so
+   (`WearTicksAway`). When the target does not wear it and Done stores an item, the ticks stay,
+   each following its item wherever it went (`OutfitList::keepTicks`, as Store Items).
 2. Real items: the pieces added and the pieces whose item changed to a real item are stored as
    the Save page's Update stores them (`StoreAtSave`, docs/wardrobe-storage.md §4.1), each the
    item the page chose (`EditDone::items`), with its HUD line and Retrieve log line. Not for a

@@ -11,17 +11,21 @@ The Dress page has no Apply: a tick dresses the actor.
   window closes (Exit, Escape), turns to another target, or with a save that dresses the target:
   Create and Wear, Update with Wear Now, an Update (the Dress page's, or the Save page's
   Update Existing Outfit) of the outfit they wear now as the base or the layer, the Edit page's
-  Done on that outfit (docs/wardrobe-edit.md §4). Leaving the Dress page for a tab keeps them as
-  they are. Until then they can be changed back.
+  Done on that outfit (docs/wardrobe-edit.md §4: the armor the session added ticked, the armor it
+  removed unticked). Leaving the Dress page for a tab keeps them as they are. Until then they can
+  be changed back.
   - A save that dresses nobody (Create, or Update of an outfit they do not wear, with Wear
     Now off) puts the ticks back to what they wear once it took.
   - Any other act that changes what they wear now drops them, and the Dress page follows what
     they wear: the Wardrobe page's Wear Now (it gives the row in effect), the save of its ticks
-    for the outfit they wear, a Situations page save that dresses them, Restore Outfit. An edit of a row they
-    do not wear now, a rename, or a Wear Now after which they wear neither the outfit nor its
-    row keeps them (`ApplyOutfit`).
-  - A Take or Store of the Wardrobe page's storage popups, or a Retrieve, that moved an item
-    keeps them (docs/wardrobe-storage.md §6, `OutfitList::keepTicks`): the Dress page follows
+    for the outfit they wear, a Situations page save that changes what they wear, Restore
+    Outfit. A Situations page save that leaves what they wear as it was (the rows and outfits of
+    the base and the layer and the armor Livery has on them, as the window shows them;
+    `ShownWear`: a row they do not wear now), a rename, or a Wear Now after which they wear
+    neither the outfit nor its row keeps them (`ApplyOutfit`).
+  - A Take or Store of the Wardrobe page's storage popups, a Retrieve, or the Edit page's Done
+    on an outfit they do not wear, that moved an item keeps them (docs/wardrobe-storage.md §6,
+    `OutfitList::keepTicks`): the Dress page follows
     what they wear and carry now, each tick that differs from what they wore staying on the
     item with its values, wherever it went.
   - Exit, Escape or a switch, from any page, while the ticks would move the player's items

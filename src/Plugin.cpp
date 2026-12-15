@@ -1516,7 +1516,9 @@ namespace
 	// window leaves the actor (LeaveTarget: a close or a switch) or with a save that dresses them
 	// (Request::onSave, onUpdateWorn); a tab leaves them (docs/realtime-dress.md). Dropped by any
 	// other dressing of them with the window open that changes what they wear (DressCaptured;
-	// ApplyOutfit keeps them for a row not worn now), as the window then follows what they wear,
+	// ApplyOutfit keeps them for a row not worn now, a Situations page save one that leaves what
+	// they wear as it was, ShownWear; the Edit page's Done follows the outfit edited,
+	// TicksAfterEdit), as the window then follows what they wear,
 	// by Restore, by a close the window did not ask for (a fight, a death, the game closing the
 	// menu) and by a load.
 	std::optional<PendingTicks> g_dressTicks;
@@ -1858,6 +1860,34 @@ namespace
 			.playerItems = PlayerItemsOf(ticks.items, ticks.fromPlayer),
 			.lent = LentItemsOf(ticks.items),
 			.away = away };
+	}
+
+	// The Dress page's ticks not gone on yet as the Edit page's Done leaves the outfit they were
+	// made against (docs/wardrobe-edit.md §4 point 1): the armor it gained (`added`) ticked, that it
+	// lost (`removed`) unticked with its items, an item added there too, but armor `kept` (the
+	// other outfit they wear holds it).
+	void TicksAfterEdit(PendingTicks& ticks, const std::vector<RE::TESObjectARMO*>& added, std::vector<RE::TESObjectARMO*> removed,
+		const std::vector<RE::TESObjectARMO*>& kept)
+	{
+		std::erase_if(removed, [&kept](const RE::TESObjectARMO* armor) { return std::ranges::find(kept, armor) != kept.end(); });
+		const auto gone = [&removed](const RE::TESObjectARMO* armor) { return std::ranges::find(removed, armor) != removed.end(); };
+		const auto goneID = [&removed](RE::FormID id) {
+			return std::ranges::any_of(removed, [id](const RE::TESObjectARMO* armor) { return armor->GetFormID() == id; });
+		};
+		std::erase_if(ticks.ticked, gone);
+		for (std::size_t i = ticks.fromPlayer.size(); i-- > 0;) {
+			if (gone(ticks.fromPlayer[i])) {
+				ticks.fromPlayer.erase(ticks.fromPlayer.begin() + static_cast<std::ptrdiff_t>(i));
+				ticks.playerItems.erase(ticks.playerItems.begin() + static_cast<std::ptrdiff_t>(i));  // one per fromPlayer
+			}
+		}
+		std::erase_if(ticks.items, [&goneID](const StorageRules::Identity& item) { return goneID(item.item); });
+		std::erase_if(ticks.lent, [&goneID](const LentItem& item) { return goneID(item.item.item); });
+		for (auto* armor : added) {
+			if (std::ranges::find(ticks.ticked, armor) == ticks.ticked.end()) {
+				ticks.ticked.push_back(armor);
+			}
+		}
 	}
 
 	// A row of the window (Request::assigned) as Assignments names it: Default, then the
@@ -2906,6 +2936,39 @@ namespace
 		return at ? std::optional{ at->choices } : std::nullopt;
 	}
 
+	// What Livery has on them as the window shows it (ShownChoices): the rows and outfits of the
+	// base and the layer and the armor. A change that leaves it as it was keeps the Dress page's
+	// ticks not gone on yet (docs/realtime-dress.md).
+	struct ShownWear
+	{
+		bool                                 dressed = false;
+		Situations::Situation                worn = Situations::Situation::kDefault;
+		std::uint32_t                        wornOutfit = 0;
+		std::optional<Situations::Situation> layerRow;
+		std::uint32_t                        layer = 0;
+		std::vector<RE::FormID>              armor;  // sorted
+
+		bool operator==(const ShownWear&) const = default;
+	};
+
+	// One Livery does not dress (their own clothes) has the empty one, record or none.
+	// Contract: game thread.
+	ShownWear ShownWearOf(RE::FormID actorID)
+	{
+		const auto choices = ShownChoices(actorID);
+		if (!choices || !choices->dressed) {
+			return {};
+		}
+		ShownWear wear{ .dressed = true,
+			.worn = choices->worn,
+			.wornOutfit = choices->wornOutfit,
+			.layerRow = choices->layerRow,
+			.layer = choices->layer,
+			.armor = choices->wornArmor };
+		std::ranges::sort(wear.armor);
+		return wear;
+	}
+
 	// Runs `dress` on the captured actor with the window open. Assignments run only with no
 	// preview on, as the preview puts back what it found at Begin: with it on, it ends, `dress`
 	// runs and it begins again on `shown`, or with none on what they wear now, on the actor in
@@ -3412,27 +3475,42 @@ namespace
 		return left;
 	}
 
-	// What Done on the Edit page leaves for the window: the actor's pieces after a dressing, and why
-	// a saved item did not go into the storage.
+	// What Done on the Edit page leaves for the window: the actor's pieces after a dressing, why
+	// a saved item did not go into the storage, and whether the Dress page's ticks stay over
+	// those pieces (OutfitList::keepTicks: a storing that dressed nobody).
 	struct EditEnd
 	{
 		std::optional<CaptureWindow::ActorPieces> redressed;
 		std::string                               storeError;
+		bool                                      keepTicks = false;
 	};
+
+	// The loaded pieces of the other library outfit `choices` wears beside outfit `id` (the layer
+	// over it, or the base under it); empty for none.
+	std::vector<RE::TESObjectARMO*> OtherWornPieces(const std::optional<Assignments::Choices>& choices, std::uint32_t id)
+	{
+		const auto  other = !choices ? 0 : choices->wornOutfit == id ? choices->layer :
+		                                                               choices->wornOutfit;
+		const auto* outfit = other != 0 ? Library::Find(other) : nullptr;  // none for Nothing
+		return outfit ? Library::LoadedPieces(*outfit) : std::vector<RE::TESObjectARMO*>{};
+	}
 
 	// Ends the Edit page's session on Done (docs/wardrobe-edit.md §4), from the outfit as it began
 	// and as it is now, an item ticked and unticked again inside it changing nothing: the outfit's
 	// designated items, the actors' and the groups' rows forget the armor it no longer holds
 	// (Storage::KeepDesignations, Assignments::ForgetArmor, GroupStore::ForgetPieces); the window's
 	// actor wearing it is dressed in it as it is now, the Dress page's ticks not gone on yet first,
-	// the armor it gained and the pieces whose item the page changed (`redesignate`, EditDone) stored
-	// as the Save page's Update Existing stores them, those pieces designated anew without its popup
-	// (StoreAtSave, the page's `items`), Live Preview on or off (DressCaptured); not wearing it, they
-	// are dressed in nothing, those items still stored and designated, and they are dressed anew by
-	// the poll after the close when its layer flags changed and they have it on a row. For a group,
-	// or an NPC whose 3D is not loaded, nothing is stored, designated or dressed: their rows follow
-	// at their next dressing (MarkPending). Recently Saved notes the outfit once when its armor or
-	// what it designates changed.
+	// the armor it gained ticked and that it lost unticked (TicksAfterEdit), the armor it gained and
+	// the pieces whose item the page changed (`redesignate`, EditDone) stored as the Save page's
+	// Update Existing stores them, those pieces designated anew without its popup (StoreAtSave, the
+	// page's `items`), Live Preview on or off (DressCaptured); not wearing it, they are dressed in
+	// nothing, those items still stored and designated, the Dress page's ticks following the items
+	// (EditEnd::keepTicks), and they are dressed anew by the poll after the close when its layer
+	// flags changed and they have it on a row. For a group, or an NPC whose 3D is not loaded,
+	// nothing is stored, designated or dressed: their rows follow at their next dressing
+	// (MarkPending), the ticks of one the window shows wearing it going on their rows first
+	// (WearTicksAway), as at the close. Recently Saved notes the outfit once when its armor or what
+	// it designates changed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; the
 	// edits are written.
 	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded,
@@ -3484,15 +3562,26 @@ namespace
 		const bool wears = target && WearsOutfit(Assignments::ChoicesOf(actorID), id);
 		const bool holds = std::ranges::any_of(Assignments::UsesOf(id), [actorID](const Assignments::Use& use) { return use.actor == actorID; });
 		if (target && unloaded) {
+			const auto shown = ShownChoices(actorID);
+			const bool shownWears = WearsOutfit(shown, id);
+			// Their ticks go on their rows against the outfit as edited, as the Save page's Update
+			// of it does.
+			if (auto ticks = shownWears ? std::exchange(g_dressTicks, std::nullopt) : std::nullopt; ticks && ticks->away) {
+				TicksAfterEdit(*ticks, added, removed, OtherWornPieces(shown, id));
+				Assignments::WearTicksAway(*target, ticks->ticked);
+			}
 			if (wears || (flagsChanged && holds)) {
 				Assignments::MarkPending(actorID);
 			}
-			if (WearsOutfit(ShownChoices(actorID), id)) {
+			if (shownWears) {
 				end.redressed = AwayActorPieces(*target, armors, g_offered);  // the Dress page follows the outfit as written
 			}
 		} else if (target && wears) {
 			// Taken before DressCaptured, which drops them.
-			const auto ticks = std::exchange(g_dressTicks, std::nullopt);
+			auto ticks = std::exchange(g_dressTicks, std::nullopt);
+			if (ticks && !ticks->away) {
+				TicksAfterEdit(*ticks, added, removed, OtherWornPieces(Assignments::ChoicesOf(actorID), id));
+			}
 			const auto given = ticks && !ticks->away ? ticks->fromPlayer : std::vector<RE::TESObjectARMO*>{};
 			const auto dress = [&] {
 				if (ticks && !ticks->away) {
@@ -3507,6 +3596,7 @@ namespace
 			if ((!saved.empty() || !redesignate.empty()) && StoresAtSave(*target)) {
 				end.redressed = DressCaptured(
 					*target, [&] { end.storeError = StoreAtSave(*target, id, saved, g_offered, {}, {}, redesignate, items); }, armors, g_offered, nullptr, false);
+				end.keepTicks = true;  // nothing they wear changed: the ticks follow the items stored, as after Store Items
 			}
 			if (flagsChanged && holds) {
 				Assignments::MarkPending(actorID);
@@ -3569,6 +3659,7 @@ namespace
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			if (end.redressed) {
 				list.actorPieces = std::move(end.redressed);  // else a group's, as its preview follows
+				list.keepTicks = end.keepTicks;
 			}
 			list.error = std::move(end.storeError);
 			list.editDone = true;
@@ -3778,6 +3869,8 @@ namespace
 			const auto                                target = handle.get();
 			const auto                                shown = save.previewPieces ? PickPieces(armors, *save.previewPieces) : std::vector<RE::TESObjectARMO*>{};
 			std::optional<CaptureWindow::ActorPieces> redressed;
+			auto                                      pending = g_dressTicks;  // DressCaptured drops them
+			const auto                                wearBefore = pending ? std::optional{ ShownWearOf(actorID) } : std::nullopt;
 			if (target && unloaded) {
 				// No die is a button for them (Request::unloaded), so `reroll` is unset. The Dress page
 				// follows their Default as saved.
@@ -3801,6 +3894,13 @@ namespace
 			// runs, so the preview and the Dress page's ticks stay as they are.
 			if (written && !redressed && target && !unloaded && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				redressed = RedressCaptured(*target, {}, armors, offered, save.previewPieces ? &shown : nullptr);
+			}
+			// A save that left what they wear as it was (a row they do not wear now, or one whose
+			// outfit and items stay) keeps the Dress page's ticks not gone on yet, and the Dress
+			// page keeps them too; one that changed it is what they wear now (docs/realtime-dress.md).
+			if (redressed && pending && wearBefore && ShownWearOf(actorID) == wearBefore) {
+				g_dressTicks = std::move(pending);
+				redressed.reset();
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the rows changed
 			list.actorPieces = std::move(redressed);

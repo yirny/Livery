@@ -2321,6 +2321,23 @@ namespace CaptureWindow::Internal
 		return std::nullopt;
 	}
 
+	// A row of `a_before`, piece `a_piece`'s items as they were (`a_ownBefore` its own row then),
+	// among its items as they are now: the own row stays the own row (DefaultItemOf), another is
+	// found again by its values (ItemRowFor), else gives way to the own row; none (-1) stays none.
+	// The Edit page's rows (State::editItem, editItemStart) follow its items so after a redress.
+	int ItemRowAgain(const std::vector<CaptureWindow::PieceItem>& a_before, int a_row, int a_ownBefore, const CaptureWindow::Piece& a_piece)
+	{
+		if (a_row < 0) {
+			return a_row;
+		}
+		if (a_row == a_ownBefore || static_cast<std::size_t>(a_row) >= a_before.size()) {
+			return DefaultItemOf(a_piece);
+		}
+		const auto&      item = a_before[static_cast<std::size_t>(a_row)];
+		const TickChange change{ .ticked = true, .item = item.item, .place = item.place, .lentTo = item.lentTo };
+		return ItemRowFor(a_piece, change).value_or(DefaultItemOf(a_piece));
+	}
+
 	// `a_changes` (TickChangesOf) over the ticks of what the actor wears now: each piece ticked
 	// stays on its item found again (ItemRowFor), or is unticked when none is left, and takes off
 	// the ticked pieces sharing a body slot with it, as a tick does; each unticked stays so.
@@ -2370,8 +2387,14 @@ namespace CaptureWindow::Internal
 				request.pieces[i].temper = a_pieces.tempers[i];
 			}
 			request.pieces[i].storage = storage ? a_pieces.storage[i] : CaptureWindow::PieceStorage{};
-			request.pieces[i].items = items ? a_pieces.items[i] : std::vector<CaptureWindow::PieceItem>{};
+			const int  ownBefore = DefaultItemOf(request.pieces[i]);
+			const auto before = std::exchange(request.pieces[i].items, items ? a_pieces.items[i] : std::vector<CaptureWindow::PieceItem>{});
 			a_state.pieceItem[i] = DefaultItemOf(request.pieces[i]);
+			for (auto* rows : { &a_state.editItem, &a_state.editItemStart }) {
+				if (i < rows->size()) {
+					(*rows)[i] = ItemRowAgain(before, (*rows)[i], ownBefore, request.pieces[i]);
+				}
+			}
 		}
 		for (const auto index : a_pieces.ticked) {
 			a_state.pieceTicked[index] = true;
