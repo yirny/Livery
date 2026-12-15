@@ -930,7 +930,8 @@ namespace
 			.npcOnly = (armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) != 0,
 			.lookName = std::move(lookName),
 			.addons = std::move(addons),
-			.frequentWords = std::move(frequentWords) };
+			.frequentWords = std::move(frequentWords),
+			.armorClass = static_cast<std::uint32_t>(armor.GetArmorType()) };
 	}
 
 	// The group of a piece the actor carries: worn and put on by Livery from the library

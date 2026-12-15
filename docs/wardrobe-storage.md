@@ -675,14 +675,15 @@ but Save only; never on the Edit page.
   - a collection holds with it (`Request::chests`, so only with Item chests on);
   - has the same name (ASCII case ignored), from any plugin;
   - has the same base name (`VariationRules::BaseName`: what follows the first ` - `, ` – `,
-    ` | `, `: ` or `：` dropped, then the parts in (), [], （）, ［］ or 【】, spaces trimmed and made
-    one, ASCII letters in lower case; an empty one matches nothing) with a strong word in it,
-    from any plugin;
+    ` | `, `: `, `：` or ` with ` (ASCII case ignored) dropped, then the parts in (), [], （）, ［］
+    or 【】, spaces trimmed and made one, ASCII letters in lower case; an empty one matches
+    nothing) with a strong word in it, or, where each of its words is weak for both, one that is
+    no common word ("Common Robes", "Common Robes with Scarf"), from any plugin;
   - has words in order with it: the shorter base name's words in the longer's in order, the last
     word the same, a strong word among them ("Orcish Helmet", "Orcish Crested Helmet"), from any
     plugin;
-  - or, from the same plugin (the FormID's index, a light plugin's FE and its own index), shares
-    two thirds or more of the strong words of the one with fewer, or half with the same first
+  - or, from the same plugin (the FormID's index, a light plugin's FE and its own index) and of
+    the same armor class (light, heavy, clothing: `Piece::armorClass`), shares two thirds or more of the strong words of the one with fewer, or half with the same first
     strong word ("Vagabond Crimson Armor", "Vagabond Leather Armor").
 
   The names are those of the look (`Piece::lookName`: its template's, else the armor's own,

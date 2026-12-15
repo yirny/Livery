@@ -69,8 +69,23 @@ namespace
 		return text;
 	}
 
+	// The armor class of `a_armor`, in English.
+	std::string_view ClassText(const RE::TESObjectARMO& a_armor)
+	{
+		switch (a_armor.GetArmorType()) {
+		case RE::BIPED_MODEL::ArmorType::kLightArmor:
+			return "Light";
+		case RE::BIPED_MODEL::ArmorType::kHeavyArmor:
+			return "Heavy";
+		case RE::BIPED_MODEL::ArmorType::kClothing:
+			return "Clothing";
+		default:
+			return "";
+		}
+	}
+
 	// One line of the list: Plugin, FormID, Name, BaseName, Slots, Type, Playable, Enchantment,
-	// Template, ArmorAddons (the columns' header in Load).
+	// Template, ArmorAddons, ArmorClass (the columns' header in Load).
 	std::string ListLine(const RE::TESObjectARMO& a_armor, std::string_view a_plugin)
 	{
 		const auto* name = a_armor.GetName();
@@ -83,10 +98,10 @@ namespace
 				addons += std::format("{}{:08X}", addons.empty() ? "" : " ", addon->GetFormID());
 			}
 		}
-		return std::format("{}\t{:08X}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", Cell(a_plugin), a_armor.GetFormID(), Cell(shown), Cell(VariationRules::BaseName(shown)),
+		return std::format("{}\t{:08X}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", Cell(a_plugin), a_armor.GetFormID(), Cell(shown), Cell(VariationRules::BaseName(shown)),
 			SlotsText(a_armor), type.name ? Strings::English(*type.name) : "",
 			(a_armor.formFlags & RE::TESObjectARMO::RecordFlags::kNonPlayable) == 0 ? "yes" : "no", Cell(enchantment ? enchantment : ""),
-			a_armor.templateArmor ? std::format("{:08X}", a_armor.templateArmor->GetFormID()) : std::string{}, addons);
+			a_armor.templateArmor ? std::format("{:08X}", a_armor.templateArmor->GetFormID()) : std::string{}, addons, ClassText(a_armor));
 	}
 }
 
@@ -99,7 +114,7 @@ namespace VariationTest
 		if (plugins.empty() || !dataHandler) {
 			return;
 		}
-		std::string              list = "Plugin\tFormID\tName\tBaseName\tSlots\tType\tPlayable\tEnchantment\tTemplate\tArmorAddons\n";
+		std::string              list = "Plugin\tFormID\tName\tBaseName\tSlots\tType\tPlayable\tEnchantment\tTemplate\tArmorAddons\tArmorClass\n";
 		std::vector<std::size_t> listed(plugins.size(), 0);
 		std::vector<std::size_t> held(plugins.size(), 0);
 		for (auto* armor : dataHandler->GetFormArray<RE::TESObjectARMO>()) {

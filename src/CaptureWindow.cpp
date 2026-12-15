@@ -2619,7 +2619,7 @@ namespace CaptureWindow::Internal
 		}
 		const auto armorOf = [&](std::size_t a_index) {
 			const auto& piece = request.pieces[a_index];
-			return VariationRules::Armor{ .formID = piece.armor, .slots = piece.slots, .look = piece.addons, .names = &a_state.variations.names[a_index] };
+			return VariationRules::Armor{ .formID = piece.armor, .slots = piece.slots, .armorClass = piece.armorClass, .look = piece.addons, .names = &a_state.variations.names[a_index] };
 		};
 		const auto                            base = armorOf(a_piece);
 		std::vector<VariationRules::Relation> relations(request.pieces.size(), VariationRules::Relation::kNone);

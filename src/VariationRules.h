@@ -23,9 +23,9 @@ namespace VariationRules
 	{
 		kCollection,    // in a collection with it
 		kSameName,      // the same name, ASCII case ignored
-		kSameBaseName,  // the same base name (BaseName), a strong word in it
+		kSameBaseName,  // the same base name (BaseName), a word in it that tells (Detail::BaseNameTells)
 		kWordsInOrder,  // the shorter base name's words in the longer's in order, the last the same, a strong one among them
-		kSharedWords,   // from the same plugin, sharing most of their strong words (Detail::SharesWords)
+		kSharedWords,   // from the same plugin and of the same armor class, sharing most of their strong words (Detail::SharesWords)
 		kNone
 	};
 
@@ -47,6 +47,7 @@ namespace VariationRules
 	{
 		std::uint32_t                  formID = 0;
 		std::uint32_t                  slots = 0;        // its body slot mask
+		std::uint32_t                  armorClass = 0;   // light, heavy or clothing, as the game numbers them
 		std::span<const std::uint32_t> look;             // its ArmorAddons' FormIDs, ascending: armor with the same ones looks the same
 		const Names*                   names = nullptr;  // nullptr relates through a collection only
 	};
@@ -70,6 +71,10 @@ namespace VariationRules
 		// What a modifier follows: a hyphen, an en dash or a bar with a space on each side, a colon
 		// with one after it, or a full-width colon (U+FF1A). A hyphen inside a word (Fur-Lined) is none.
 		inline constexpr std::array<std::string_view, 5> kSeparators{ " - ", " \xE2\x80\x93 ", " | ", ": ", "\xEF\xBC\x9A" };
+
+		// The word a modifier follows too, a space on each side, ASCII case ignored ("Common Robes
+		// with Scarf").
+		inline constexpr std::string_view kWith = " with ";
 
 		inline constexpr std::string_view kWideSpace = "\xE3\x80\x80";  // U+3000
 
@@ -148,7 +153,7 @@ namespace VariationRules
 	}
 
 	// A name without what tells one variant from another: what follows the first separator
-	// (Detail::kSeparators), then the bracketed parts (Detail::kBrackets), spaces trimmed and each
+	// (Detail::kSeparators, Detail::kWith), then the bracketed parts (Detail::kBrackets), spaces trimmed and each
 	// run of them (U+3000 too) made one, ASCII letters in lower case. "Cloak (Green)" and "Cloak
 	// (Muted Yellow Green)" give "cloak", and a Japanese name with a colour in full-width brackets
 	// gives the name alone. Empty when nothing is left, which matches nothing.
@@ -158,6 +163,11 @@ namespace VariationRules
 		for (const auto separator : Detail::kSeparators) {
 			cut = (std::min)(cut, a_name.find(separator));
 		}
+		std::string lowered;
+		for (const char c : a_name) {
+			lowered += Detail::Lower(c);
+		}
+		cut = (std::min)(cut, lowered.find(Detail::kWith));
 		const auto  bare = Detail::WithoutBrackets(a_name.substr(0, cut));
 		std::string name;
 		bool        space = false;
@@ -292,6 +302,18 @@ namespace VariationRules
 			return std::ranges::any_of(a_words, [&](const std::string& a_word) { return !Weak(a_one, a_word) && !Weak(a_other, a_word); });
 		}
 
+		// Relation::kSameBaseName: whether the words of a base name two armors share tell enough: one
+		// weak for neither, or, where each is weak for both, one that is no common word ("Common
+		// Robes" in a plugin of common clothes, never "Cloak").
+		inline bool BaseNameTells(std::span<const std::string> a_words, const Names& a_one, const Names& a_other)
+		{
+			if (HasStrongWord(a_words, a_one, a_other)) {
+				return true;
+			}
+			const bool allWeak = std::ranges::all_of(a_words, [&](const std::string& a_word) { return Weak(a_one, a_word) && Weak(a_other, a_word); });
+			return allWeak && std::ranges::any_of(a_words, [](const std::string& a_word) { return !Common(a_word); });
+		}
+
 		// Relation::kWordsInOrder: "Orcish Helmet" and "Orcish Crested Helmet", never "Steel
 		// Helmet" and "Steel Wolf Skin Hood".
 		inline bool WordsInOrder(const Names& a_one, const Names& a_other)
@@ -328,7 +350,8 @@ namespace VariationRules
 
 	// How `a_other` relates to `a_base` (Relation); `a_sameCollection` tells whether a collection
 	// holds both. It must share a body slot with it and look different. From another plugin only a
-	// name, a base name or words in order relate it, as shared words there join unlike armor.
+	// name, a base name or words in order relate it, as shared words there join unlike armor; so
+	// they do across armor classes ("Leather Clothes" and "Leather Armor").
 	inline Relation Relate(const Armor& a_base, const Armor& a_other, bool a_sameCollection)
 	{
 		const bool sameLook = a_base.look.empty() || a_other.look.empty() ? a_base.formID == a_other.formID : std::ranges::equal(a_base.look, a_other.look);
@@ -348,13 +371,13 @@ namespace VariationRules
 		if (!base.name.empty() && base.name == other.name) {
 			return Relation::kSameName;
 		}
-		if (!base.baseName.empty() && base.baseName == other.baseName && Detail::HasStrongWord(base.baseWords, base, other)) {
+		if (!base.baseName.empty() && base.baseName == other.baseName && Detail::BaseNameTells(base.baseWords, base, other)) {
 			return Relation::kSameBaseName;
 		}
 		if (Detail::WordsInOrder(base, other)) {
 			return Relation::kWordsInOrder;
 		}
-		if (plugin == otherPlugin && Detail::SharesWords(base, other)) {
+		if (plugin == otherPlugin && a_base.armorClass == a_other.armorClass && Detail::SharesWords(base, other)) {
 			return Relation::kSharedWords;
 		}
 		return Relation::kNone;

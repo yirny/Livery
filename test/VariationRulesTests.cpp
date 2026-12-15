@@ -15,6 +15,11 @@ namespace
 	constexpr std::uint32_t kCloak = 1u << 14;  // slot 46
 	constexpr std::uint32_t kHead = 1u << 0;    // slot 30
 
+	// Armor classes, as the game numbers them.
+	constexpr std::uint32_t kLight = 0;
+	constexpr std::uint32_t kHeavy = 1;
+	constexpr std::uint32_t kClothing = 2;
+
 	// Japanese names in UTF-8, escaped so the source stays ASCII: "mantle", green, black, red, "fixed".
 	constexpr const char* kMantle = "\xE3\x83\x9E\xE3\x83\xB3\xE3\x83\x88";
 	const std::string     kMantleText{ kMantle };
@@ -123,21 +128,24 @@ TEST_CASE("VariationRules: a name's strong words leave out the common and the fr
 namespace
 {
 	// An armor for Relate: its plugin in its FormID's top byte, its names read with the words its
-	// plugin uses often, and a look of its own unless `a_addon` gives one it shares.
+	// plugin uses often, a look of its own unless `a_addon` gives one it shares, and an armor class
+	// (kLight unless given).
 	class TestArmor
 	{
 	public:
-		TestArmor(std::uint32_t a_formID, std::uint32_t a_slots, std::string_view a_name, const std::vector<std::string>& a_frequent = {}, std::uint32_t a_addon = 0) :
-			_formID(a_formID), _slots(a_slots), _addon(a_addon != 0 ? a_addon : a_formID ^ 0x00F00000u), _names(VariationRules::ReadNames(a_name, a_frequent))
+		TestArmor(std::uint32_t a_formID, std::uint32_t a_slots, std::string_view a_name, const std::vector<std::string>& a_frequent = {}, std::uint32_t a_addon = 0,
+			std::uint32_t a_class = kLight) :
+			_formID(a_formID), _slots(a_slots), _class(a_class), _addon(a_addon != 0 ? a_addon : a_formID ^ 0x00F00000u), _names(VariationRules::ReadNames(a_name, a_frequent))
 		{}
 		TestArmor(const TestArmor&) = delete;
 		TestArmor& operator=(const TestArmor&) = delete;
 
-		VariationRules::Armor operator*() const { return { .formID = _formID, .slots = _slots, .look = { &_addon, 1 }, .names = &_names }; }
+		VariationRules::Armor operator*() const { return { .formID = _formID, .slots = _slots, .armorClass = _class, .look = { &_addon, 1 }, .names = &_names }; }
 
 	private:
 		std::uint32_t         _formID;
 		std::uint32_t         _slots;
+		std::uint32_t         _class;
 		std::uint32_t         _addon;
 		VariationRules::Names _names;
 	};
@@ -240,4 +248,38 @@ TEST_CASE("VariationRules: shared strong words relate within one plugin", "[vari
 	const TestArmor armor(0x00013920, kBody, "Leather Armor");
 	const TestArmor shirt(0x10000800, kBody, "DE Leather Pants Shirt", { "de" });
 	CHECK(Relate(armor, shirt) == Relation::kNone);
+}
+
+TEST_CASE("VariationRules: a base name ends at with, whatever its case", "[variation-rules]")
+{
+	CHECK(VariationRules::BaseName("Common Robes with Scarf") == "common robes");
+	CHECK(VariationRules::BaseName("DE Lord Armor With Collar") == "de lord armor");
+	CHECK(VariationRules::BaseName("Withered Robes") == "withered robes");
+	CHECK(VariationRules::BaseName("Robes with") == "robes with");
+}
+
+TEST_CASE("VariationRules: the same base name of weak words relates by one that is not common", "[variation-rules]")
+{
+	const std::vector<std::string> commonWords{ "and", "armor", "clothes", "common", "robes" };
+	const TestArmor                robes(0x20000800, kBody, "Common Robes", commonWords, 0, kClothing);
+	const TestArmor                scarf(0x20000801, kBody, "Common Robes with Scarf", commonWords, 0, kClothing);
+	CHECK(Relate(robes, scarf) == Relation::kSameBaseName);
+	CHECK(Relate(scarf, robes) == Relation::kSameBaseName);
+
+	const TestArmor green(0x0A000800, kCloak, "Cloak (Green)", kCloaksWords);
+	const TestArmor red(0x0A000801, kCloak, "Cloak (Red)", kCloaksWords);
+	CHECK(Relate(green, red) == Relation::kNone);
+}
+
+TEST_CASE("VariationRules: shared words relate only armor of one armor class", "[variation-rules]")
+{
+	const TestArmor clothes(0x20000810, kBody, "Leather Clothes", {}, 0, kClothing);
+	const TestArmor rugged(0x20000811, kBody, "Rugged Leather Armor", {}, 0, kLight);
+	const TestArmor quilted(0x20000812, kBody, "Leather Tunic", {}, 0, kClothing);
+	CHECK(Relate(clothes, rugged) == Relation::kNone);
+	CHECK(Relate(clothes, quilted) == Relation::kSharedWords);
+
+	const TestArmor light(0x20000813, kBody, "Vagabond Armor", {}, 0, kLight);
+	const TestArmor heavy(0x20000814, kBody, "Vagabond Plate Armor", {}, 0, kHeavy);
+	CHECK(Relate(light, heavy) == Relation::kWordsInOrder);
 }
