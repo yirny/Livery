@@ -161,8 +161,14 @@ namespace
 	// The folders, which a file before version 3 has none of, and the next folder id past theirs.
 	std::optional<std::string> ParseFolders(const nlohmann::json& a_json, std::vector<Library::Folder>& a_folders, std::uint32_t& a_nextFolderId)
 	{
+		// The last id leaves none past it: the next folder would write a nextCategoryId of 0, which
+		// no later load reads, so a file holding it is refused as the outfits' nextId is for Nothing.
+		constexpr auto kLastId = (std::numeric_limits<std::uint32_t>::max)();
 		if (const auto* next = Field(a_json, "nextCategoryId"); next && !ReadId(next, a_nextFolderId)) {
 			return "its nextCategoryId is not an id from 1 up";
+		}
+		if (a_nextFolderId == kLastId) {
+			return "its nextCategoryId is the last id";
 		}
 		const auto* folders = Field(a_json, "categories");
 		if (!folders) {
@@ -178,6 +184,9 @@ namespace
 			}
 			if (std::ranges::find(a_folders, folder.id, &Library::Folder::id) != a_folders.end()) {
 				return std::format("category {} has the id of an earlier one", i + 1);
+			}
+			if (folder.id == kLastId) {
+				return std::format("category {} has the last id", i + 1);
 			}
 			a_nextFolderId = (std::max)(a_nextFolderId, folder.id + 1);  // as nextId, for an edited file
 			a_folders.push_back(std::move(folder));

@@ -3795,11 +3795,16 @@ namespace CaptureWindow
 		state.loadedOutfit = IndexOfOutfit(state, loaded);
 		// The chest editor's edits start again from the chest as written, its taken-out items
 		// staying listed, as each save ends here; a chest gone (Remove) sends the editor back to
-		// the Chests page.
-		auto takenOut = std::move(state.chest.takenOut);
-		FillChestForm(state, IndexOfChest(state, editedChest));
-		if (state.chest.chest >= 0) {
-			state.chest.takenOut = std::move(takenOut);
+		// the Chests page. A category write changes no chest, so its edits stay, a save of them
+		// still waiting (a drop in the Load page's list, opened by Add from Wardrobe...).
+		if (a_list.folderChange) {
+			state.chest.chest = IndexOfChest(state, editedChest);
+		} else {
+			auto takenOut = std::move(state.chest.takenOut);
+			FillChestForm(state, IndexOfChest(state, editedChest));
+			if (state.chest.chest >= 0) {
+				state.chest.takenOut = std::move(takenOut);
+			}
 		}
 		if (state.page == Page::kChestEdit && state.chest.chest < 0) {
 			GoToPage(state, Page::kChests);
