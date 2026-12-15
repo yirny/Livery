@@ -389,6 +389,28 @@ namespace CaptureWindow
 		// apply now, even in what they wear and with no edit to save (Assignments::Refresh). On a
 		// group the handler reads it as any save: the preview follows the rows (FollowMemberPreview).
 		bool refresh = false;
+		// The Wardrobe page's ticks of a group's member (Request::member), alone in the save: the
+		// library outfit they wear now and its items unticked (armor FormIDs), which dress them for
+		// now (Assignments::WearMemberTicks); no row changes.
+		struct MemberTicks
+		{
+			std::uint32_t              outfit = 0;
+			std::vector<std::uint32_t> excluded;
+		};
+		std::optional<MemberTicks> memberTicks;
+	};
+
+	// The actor is an NPC group's member (docs/npc-groups.md §6): the library outfits they wear now
+	// as the base and the layer (0 for none) and the items of those they leave off now, their rows'
+	// and their adjustment's (Assignments::MemberLeavesOff), which the Wardrobe page's ticks of
+	// those outfits read and change for now (SituationSave::memberTicks).
+	struct MemberWear
+	{
+		std::uint32_t              base = 0;
+		std::uint32_t              layer = 0;
+		std::vector<std::uint32_t> excluded;  // armor FormIDs
+
+		bool operator==(const MemberWear&) const = default;
 	};
 
 	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
@@ -656,6 +678,13 @@ namespace CaptureWindow
 		// The Dress page's count line ends in `Add from Wardrobe...`; off for the player while no
 		// copies are made for them (Settings::PlayerAddsMissingPieces).
 		bool offersWardrobe = true;
+		// In its place `Add Stored Items`, which lists the stored items at once
+		// (docs/wardrobe-storage.md §8.4): the player while they borrow but get no copies (`Player
+		// equipment` at Actual items); collections stay off for them.
+		bool offersStoredItems = false;
+		// A group's member's outfits worn now (docs/npc-groups.md §6); nullopt for one who is no
+		// member.
+		std::optional<MemberWear> member;
 		// The player gets no copies (Settings::PlayerAddsMissingPieces off): every piece list fades
 		// PieceGroup::kNotCarried rows and says why on hover. Their ticks stay as they are: not
 		// carrying an item now leaves nothing off the outfit for good.
@@ -961,6 +990,7 @@ namespace CaptureWindow
 		bool                        dressed = false;    // as Request::dressed
 		std::size_t                 piecesNotWorn = 0;  // as Request::piecesNotWorn
 		std::size_t                 extraWorn = 0;      // as Request::extraWorn
+		std::optional<MemberWear>   member;             // as Request::member
 		// Set when the change redressed the captured actor (with Live Preview on, the handler
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.

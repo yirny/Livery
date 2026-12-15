@@ -253,7 +253,15 @@ message tells of a member's dressings; the log does.
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. The Dress page's ticks keep
-  them a member, every change in their adjustment (docs/realtime-dress.md). There is no other way to
+  them a member, every change in their adjustment (docs/realtime-dress.md), and so do the
+  Wardrobe page's ticks of the outfit they wear now as the base or the layer
+  (`CaptureWindow::MemberWear`, `SituationSave::memberTicks`, `Assignments::WearMemberTicks`):
+  saved after the 0.5 s autosave delay into their adjustment, not a row, and they are dressed in
+  it at once (an NPC whose 3D is not loaded at their next dressing, `WearTicksAway`); the ticks
+  read what they leave off now, their rows' and their adjustment's (`MemberLeavesOff`). Those of
+  any other outfit are Wear Now's choice alone. The help says the change lasts while the
+  adjustment does: `Choose which items {0} wears from this outfit.` / `Changes last until the
+  situation changes or {0} leaves the area.` There is no other way to
   leave someone out. Until then the Dress and Situations pages name the group under the title
   (docs/ui-redesign.md §1).
 - Release everyone releases members as it releases anyone, and groups dress no one from then

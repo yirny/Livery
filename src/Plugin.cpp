@@ -3018,6 +3018,33 @@ namespace
 		return at ? std::optional{ at->choices } : std::nullopt;
 	}
 
+	// A group's member's outfits worn now as the window shows them, with the items of those they
+	// leave off now (CaptureWindow::MemberWear, Assignments::MemberLeavesOff): none worn for one in
+	// their own clothes. nullopt for one who is no member.
+	// Contract: game thread.
+	std::optional<CaptureWindow::MemberWear> MemberWearOf(RE::FormID actorID)
+	{
+		auto*      actor = RE::TESForm::LookupByID<RE::Actor>(actorID);
+		const auto groups = actor ? Assignments::MemberGroups(actorID) : std::nullopt;
+		if (!groups || groups->empty()) {
+			return std::nullopt;
+		}
+		CaptureWindow::MemberWear wear;
+		const auto                choices = ShownChoices(actorID);
+		if (!choices || !choices->dressed) {
+			return wear;
+		}
+		const bool away = actorID == g_awayActor;
+		for (const bool layer : { false, true }) {
+			const auto outfit = layer ? choices->layer : choices->wornOutfit;
+			if (const auto leftOff = outfit != 0 ? Assignments::MemberLeavesOff(*actor, outfit, away) : std::nullopt) {
+				(layer ? wear.layer : wear.base) = outfit;
+				wear.excluded.insert(wear.excluded.end(), leftOff->begin(), leftOff->end());
+			}
+		}
+		return wear;
+	}
+
 	// What Livery has on them as the window shows it (ShownChoices): the rows and outfits of the
 	// base and the layer and the armor. A change that leaves it as it was keeps the Dress page's
 	// ticks not gone on yet (docs/realtime-dress.md).
@@ -3208,6 +3235,7 @@ namespace
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
 		}
+		list.member = MemberWearOf(actorID);
 		if (actorID != g_awayActor) {  // the window shows them with Request::offersStorage
 			CaptureWindow::StorageLists lists;
 			ListStored(lists);
@@ -3407,6 +3435,8 @@ namespace
 		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
 		request.carriedOnly = DressesFromCarried(actor);
 		request.borrowsStored = BorrowsStored(actor);
+		request.offersStoredItems = !request.offersWardrobe && request.borrowsStored;  // the player at Actual items
+		request.member = MemberWearOf(actorID);
 		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
 		// dressed in for real as the window leaves them (LeaveTarget: a close or a switch) or with
 		// a save that dresses them (onSave, onUpdateWorn), never as a tab is left; for an NPC whose
@@ -3790,6 +3820,15 @@ namespace
 				return;
 			}
 			const auto* copy = Library::FindByName(name);
+			// The copy wears the items its source designates (DSGN, this game save's only); no
+			// row designation goes with it, as the copy is on no row.
+			if (copy) {
+				std::vector<StorageRules::Designation> designations;
+				for (const auto& item : Storage::Designations(outfit)) {
+					designations.push_back({ .outfit = copy->id, .item = item });
+				}
+				Storage::Designate(designations);
+			}
 			Notify(Strings::Format(Strings::Text::kHudSaved, name, copy ? copy->pieces.size() : 0));
 			auto list = CurrentOutfitList(actorID, armors);
 			list.duplicatedOutfit = copy ? copy->id : 0;
@@ -3912,7 +3951,28 @@ namespace
 		// random. `refresh` (the page's Refresh) dresses them so with no row changed.
 		request.onSituationsSave = [handle, actorID, armors, unloaded](const CaptureWindow::SituationSave& save) {
 			const auto& offered = g_offered;
-			const bool  written = !save.edits.empty() || !save.order.empty();
+			// A group's member's Wardrobe ticks of an outfit they wear now: they wear it so for now,
+			// a member still, and no row changes (docs/npc-groups.md §6); at once, Live Preview on or
+			// off, or for one whose 3D is not loaded at their next dressing.
+			if (save.memberTicks) {
+				const auto                                target = handle.get();
+				const auto&                               ticks = *save.memberTicks;
+				std::optional<CaptureWindow::ActorPieces> redressed;
+				if (target && unloaded) {
+					Assignments::WearMemberTicks(*target, ticks.outfit, ticks.excluded, true);
+					redressed = AwayActorPieces(*target, armors, offered);
+				} else if (target) {
+					const auto shown = save.previewPieces ? PickPieces(armors, *save.previewPieces) : std::vector<RE::TESObjectARMO*>{};
+					redressed = DressCaptured(
+						*target, [&] { Assignments::WearMemberTicks(*target, ticks.outfit, ticks.excluded, false); }, armors, offered,
+						save.previewPieces ? &shown : nullptr);
+				}
+				auto list = CurrentOutfitList(actorID, armors);
+				list.actorPieces = std::move(redressed);
+				CaptureWindow::SetOutfits(std::move(list));
+				return;
+			}
+			const bool written = !save.edits.empty() || !save.order.empty();
 			if (written) {
 				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);

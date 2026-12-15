@@ -1121,6 +1121,15 @@ namespace CaptureWindow::Internal
 		return rows;
 	}
 
+	// Whether StoredRows would list any, without making the list (the Dress page's count line asks
+	// each frame).
+	bool HasStoredRows(const State& a_state)
+	{
+		const auto        list = InventoryPieces(a_state);
+		const ShownSource stored{ .kind = ShownSource::Kind::kStorage };
+		return std::ranges::any_of(a_state.rowOrder, [&](const PieceRow& a_row) { return SourceLists(a_state, list, stored, a_row); });
+	}
+
 	// A heading of a piece list and the rows under it, in the list's order (ListSections): one
 	// of the actor's groups, what a Load listed (on the Edit page the edited outfit too),
 	// Recently Saved or Variations.
@@ -3372,10 +3381,11 @@ namespace CaptureWindow::Internal
 
 	// A link of the count line, greyed with `a_reason` (shown on hover or keyboard focus), else
 	// with `a_tip` on hover. Returns true when clicked.
-	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon, Theme::LinkLine a_line)
+	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon, Theme::LinkLine a_line,
+		const char* a_label)
 	{
 		BeginItemDisabled(a_state, a_reason != nullptr);
-		const bool clicked = Theme::LabelLink(kAddFrom, a_line, a_icon, a_name);
+		const bool clicked = Theme::LabelLink(a_label ? a_label : static_cast<const char*>(kAddFrom), a_line, a_icon, a_name);
 		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		EndItemDisabled();
 		if (a_reason && FocusStandIn(a_name)) {
@@ -3409,6 +3419,10 @@ namespace CaptureWindow::Internal
 					Theme::LinkLine::kNext);
 				chestLine = true;
 			}
+		} else if (a_state.request.offersStoredItems && !a_list.edit) {
+			const auto* noStored = ReasonIf(!HasStoredRows(a_state), Strings::Get(Text::kNoStoredItems));
+			links.stored = DrawCountLink(a_state, Strings::Get(Text::kStoredItems), noStored, Strings::Get(Text::kAddStoredItemsTip), Theme::HeadingIcon::kWardrobe,
+				Theme::LinkLine::kSame, Strings::Get(Text::kAdd));
 		}
 		if (a_unequipAll) {
 			if (!chestLine) {
@@ -4140,6 +4154,11 @@ namespace CaptureWindow::Internal
 		if (links.unequipAll) {
 			QueueMenuSound(kFocusSound);
 			UntickAll(a_state, list);
+		}
+		// Add Stored Items lists them as the Load page's Add would, with no page between.
+		if (links.stored) {
+			QueueMenuSound(kFocusSound);
+			AddListSource(a_state, list, { .kind = ShownSource::Kind::kStorage });
 		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
@@ -5415,6 +5434,7 @@ namespace CaptureWindow
 		request.dressed = a_list.dressed;
 		request.piecesNotWorn = a_list.piecesNotWorn;
 		request.extraWorn = a_list.extraWorn;
+		request.member = std::move(a_list.member);
 		// The storage lists as they are now, nothing ticked, before the Dress page follows the
 		// actor's pieces: a stored item counts as carried (FadesNotCarried).
 		const bool storage = a_list.storage.has_value();

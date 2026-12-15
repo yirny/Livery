@@ -785,6 +785,7 @@ namespace CaptureWindow::Internal
 	{
 		bool wardrobe = false;
 		bool chest = false;
+		bool stored = false;  // Add Stored Items (Request::offersStoredItems), which opens no page
 		bool unequipAll = false;
 	};
 
@@ -816,9 +817,9 @@ namespace CaptureWindow::Internal
 	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false, bool a_unequipAll = false);
 	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text), else with
 	// `a_tip` on hover: "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the
-	// Chests tab's chest.
+	// Chests tab's chest; `a_label` in place of "Add from" (nullptr keeps it).
 	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon,
-		Theme::LinkLine a_line = Theme::LinkLine::kSame);
+		Theme::LinkLine a_line = Theme::LinkLine::kSame, const char* a_label = nullptr);
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
 	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),

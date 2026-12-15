@@ -114,6 +114,7 @@
 	X(kCollection, "Collection")                                                                                                                          \
 	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
 	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
+	X(kAddStoredItemsTip, "Add items stored in the Wardrobe.")                                                                                            \
 	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
 	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                      \
 	X(kUnequipAll, "Unequip All")                                                                                                                         \
@@ -212,6 +213,7 @@
 	X(kItemsForHelpWearNow, "Choose which items {0} wears from this outfit.\nChanges apply when you press Wear Now.")                                                                           \
 	X(kItemsForHelpGroup, "Choose which items this group wears from this outfit.\nChanges affect only this group.")                                                                             \
 	X(kItemsForHelpApply, "Choose which items this group wears from this outfit.\nChanges apply when you press Apply to {0}.")                                                                  \
+	X(kItemsForHelpMember, "Choose which items {0} wears from this outfit.\nChanges last until the situation changes or {0} leaves the area.")                                                  \
 	X(kItemNotLoadedOne, "{0} item is not loaded.")                                                                                                                                             \
 	X(kItemsNotLoadedMany, "{0} items are not loaded.")                                                                                                                                         \
 	X(kCleanUp, "Clean Up")                                                                                                                                                                     \

@@ -313,7 +313,9 @@ part:
 
 - Copies: `Settings::PlayerAddsMissingPieces`. Without them (`Request::carriedOnly`) the piece
   lists fade what the player would not get; a stored item they may borrow counts as carried
-  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`).
+  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`). With no copies the Dress
+  page offers no outfit or collection to add from; at Actual items it offers `Add Stored Items`
+  (§8.4).
 - InventoryOnly (`KeptFromStorage` in `Plugin.cpp`): a save neither stores nor keeps on loan an
   item of the player's, in their window or an NPC's, nor one it hands to an NPC from Player's
   Inventory (Create and Wear, an update that dresses them: the armor of those ticks), which
@@ -475,6 +477,9 @@ only by the user's choice on the Update Outfit popup (§4.1); no window shows th
 - When an update takes the armor out of the outfit, the piece loses its designation; when the
   outfit is removed, all of its designations go (`Storage::KeepDesignations`). Those another save
   holds for a removed outfit stay unused: an outfit's id is never given again.
+- The Wardrobe page's Duplicate gives the copy its source's designations (`Storage::Designate`),
+  in this save only: another save has none for it. No row designation goes with them, as the
+  copy is on no row.
 - The first designations (`Assignments::DesignateWornOnce`): once per save, as it loads, or before
   the first dressing by this order when that comes first. Each player-enchanted item Livery has on an
   actor in memory as a piece of the library outfit it wears that holds the armor (the layer
@@ -617,6 +622,12 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   greys greyed with their reason; the preview keeps the ticks. Greyed with `Stored items are not
   available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
+- The player at Actual items (§6.1), who borrows but gets no copies, has no Add from Wardrobe... or
+  Add from Collection... (`Request::offersWardrobe`); the count line ends in `Add Stored Items`
+  instead (`Request::offersStoredItems`: the plus mark, `Add`, the wardrobe, `Stored Items`,
+  as the Add from links draw it), which lists Stored Items at once with no Load page, as its Add
+  would; tooltip `Add items stored in the Wardrobe.`, greyed with `No items are stored.` while
+  Stored Items would list no row. At Inventory only it is not shown.
 - The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
   page and the collection editor it keeps the actor's name.

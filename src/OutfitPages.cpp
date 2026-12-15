@@ -1418,23 +1418,39 @@ namespace CaptureWindow::Internal
 		return DirectApplyRow(a_state, IsLayerOutfit(a_state, a_outfit));
 	}
 
+	// Whether the target is a group's member who wears library outfit `a_outfit` now as the base
+	// or the layer (Request::member): its ticks dress them for now (docs/npc-groups.md §6).
+	bool MemberWears(const State& a_state, std::uint32_t a_outfit)
+	{
+		const auto& member = a_state.request.member;
+		return member && a_outfit != 0 && (member->base == a_outfit || member->layer == a_outfit);
+	}
+
 	// The items that row has `a_outfit` leave off, among `a_pieces` (ExcludedAmong); none, every
-	// item ticked, for an outfit the row does not hold.
+	// item ticked, for an outfit the row does not hold. For a group's member who wears it, those
+	// they leave off now (MemberWears).
 	std::vector<std::uint32_t> StoredExcluded(const State& a_state, std::uint32_t a_outfit, const std::vector<std::size_t>& a_pieces)
 	{
+		if (MemberWears(a_state, a_outfit)) {
+			return ExcludedAmong(a_state, a_pieces, a_state.request.member->excluded);
+		}
 		const auto& assigned = a_state.request.assigned;
 		const auto  row = TickRow(a_state, a_outfit);
 		return row < assigned.size() ? ExcludedAmong(a_state, a_pieces, OutfitRows::ExcludedOf(assigned[row].row, a_outfit)) : std::vector<std::uint32_t>{};
 	}
 
 	// Whether the selected outfit's ticks are saved as they change: the row they are for holds it
-	// (OutfitRows::Holds), and the window can write rows (Request::onSituationsSave). Otherwise
-	// they are Wear Now's choice alone. Contract: an outfit is selected.
+	// (OutfitRows::Holds), and the window can write rows (Request::onSituationsSave); for a
+	// group's member, only those of an outfit they wear now (MemberWears), which dress them for now
+	// and write no row. Otherwise they are Wear Now's choice alone. Contract: an outfit is selected.
 	bool SavesManageTicks(const State& a_state)
 	{
 		const auto& assigned = a_state.request.assigned;
 		const auto  id = ManagedOutfitId(a_state);
-		const auto  row = TickRow(a_state, id);
+		if (a_state.request.member) {
+			return a_state.request.onSituationsSave && MemberWears(a_state, id);
+		}
+		const auto row = TickRow(a_state, id);
 		return a_state.request.onSituationsSave && row < assigned.size() && OutfitRows::Holds(assigned[row].row, id);
 	}
 
@@ -1488,6 +1504,11 @@ namespace CaptureWindow::Internal
 		const auto id = ManagedOutfitId(a_state);
 		if (form.excluded == StoredExcluded(a_state, id, form.pieces)) {
 			return std::nullopt;
+		}
+		if (a_state.request.member) {
+			CaptureWindow::SituationSave save;
+			save.memberTicks = CaptureWindow::SituationSave::MemberTicks{ .outfit = id, .excluded = form.excluded };
+			return save;
 		}
 		const auto row = TickRow(a_state, id);
 		auto       edited = a_state.request.assigned[row].row;
@@ -1912,6 +1933,9 @@ namespace CaptureWindow::Internal
 		const auto& name = a_state.request.actorName;
 		const bool  group = a_state.request.groupTarget;
 		if (SavesManageTicks(a_state)) {
+			if (a_state.request.member) {
+				return Strings::Format(Text::kItemsForHelpMember, name);  // for now: they stay the group's
+			}
 			return group ? std::string{ Strings::Get(Text::kItemsForHelpGroup) } : Strings::Format(Text::kItemsForHelp, name);
 		}
 		return Strings::Format(group ? Text::kItemsForHelpApply : Text::kItemsForHelpWearNow, name);

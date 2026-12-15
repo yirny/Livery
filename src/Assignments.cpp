@@ -3036,6 +3036,49 @@ namespace
 			return sink;
 		}
 	};
+
+	// --- A group's member's Wardrobe ticks (docs/npc-groups.md §6) ---------------
+
+	// What a group's member wears now as the Dress page's ticks would list it, before the body
+	// slots are settled: what the rows put on (WornRowsArmor; with `a_away` the Default's,
+	// DefaultDueOf) less what their adjustment made for that dressing leaves off, then what it
+	// adds. nullopt for one who is no member, or does not wear library outfit `a_outfit` as the
+	// base or the layer.
+	// Contract: game thread.
+	std::optional<std::vector<RE::TESObjectARMO*>> MemberWornNow(const Assignment& a_assignment, RE::Actor& a_actor, std::uint32_t a_outfit, bool a_away)
+	{
+		if (a_assignment.groups.empty() || a_outfit == 0) {
+			return std::nullopt;
+		}
+		std::vector<RE::TESObjectARMO*> worn;
+		bool                            adjusted = false;
+		const auto&                     adjustment = a_assignment.adjustment;
+		if (a_away) {
+			auto due = DefaultDueOf(a_assignment, a_actor);
+			if (due.outfit != a_outfit && due.layer != a_outfit) {
+				return std::nullopt;
+			}
+			adjusted = OutfitRows::IsFor(adjustment, Situation::kDefault, due.outfit, due.layerRow, due.layer);
+			worn = std::move(due.worn);
+		} else {
+			if (!IsDressed(a_assignment) || (a_assignment.wornOutfit != a_outfit && a_assignment.layer != a_outfit)) {
+				return std::nullopt;
+			}
+			adjusted = OutfitRows::IsFor(adjustment, a_assignment.worn, a_assignment.wornOutfit, a_assignment.layerRow, a_assignment.layer);
+			worn = WornRowsArmor(a_assignment, a_actor);
+		}
+		if (!adjusted) {
+			return worn;
+		}
+		std::erase_if(worn, [&adjustment](const RE::TESObjectARMO* a_armor) { return std::ranges::find(adjustment.leftOff, a_armor->GetFormID()) != adjustment.leftOff.end(); });
+		for (const auto id : adjustment.added) {
+			auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(id);
+			if (armor && std::ranges::find(worn, armor) == worn.end()) {
+				worn.push_back(armor);
+			}
+		}
+		return worn;
+	}
 }
 
 namespace Assignments
@@ -3332,6 +3375,45 @@ namespace Assignments
 		OutfitRows::SetTicks(adjustment, due.worn, a_ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		SetAdjustmentAway(id, adjustment);
 		Notify(Strings::Format(Strings::Text::kHudWillWearDefaultAway, NameOf(a_actor)));
+	}
+
+	std::optional<std::vector<RE::FormID>> MemberLeavesOff(RE::Actor& a_actor, std::uint32_t a_outfit, bool a_away)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		const auto* outfit = Library::Find(a_outfit);
+		const auto  worn = assignment && outfit ? MemberWornNow(*assignment, a_actor, a_outfit, a_away) : std::nullopt;
+		if (!worn) {
+			return std::nullopt;
+		}
+		std::vector<RE::FormID> leftOff;
+		for (const auto* armor : Library::LoadedPieces(*outfit)) {
+			if (std::ranges::find(*worn, armor) == worn->end()) {
+				leftOff.push_back(armor->GetFormID());
+			}
+		}
+		return leftOff;
+	}
+
+	void WearMemberTicks(RE::Actor& a_actor, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded, bool a_away)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		const auto* outfit = Library::Find(a_outfit);
+		auto        ticked = assignment && outfit ? MemberWornNow(*assignment, a_actor, a_outfit, a_away) : std::nullopt;
+		if (!ticked) {
+			return;
+		}
+		const auto excluded = [&a_excluded](const RE::TESObjectARMO* a_armor) { return std::ranges::find(a_excluded, a_armor->GetFormID()) != a_excluded.end(); };
+		std::erase_if(*ticked, excluded);
+		for (auto* armor : Library::LoadedPieces(*outfit)) {
+			if (!excluded(armor) && std::ranges::find(*ticked, armor) == ticked->end()) {
+				ticked->push_back(armor);
+			}
+		}
+		if (a_away) {
+			WearTicksAway(a_actor, *ticked);
+		} else {
+			WearTicks(a_actor, std::move(*ticked), {});
+		}
 	}
 
 	Dressing::Rules RulesNow(RE::FormID a_actor)

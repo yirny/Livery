@@ -184,7 +184,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   first), which opens the Load page; greyed while the library is empty, showing
   `kNoOutfits` on hover, else `Add items from an outfit in the Wardrobe.` (`Add from
   Collection...`: `Add items from a collection.`). Not shown for the player while they get no copies
-  (`Player equipment` other than Items and copies; `Request::offersWardrobe`). The Load page lists Stored Items and the outfits and the selected one's
+  (`Player equipment` other than Items and copies; `Request::offersWardrobe`); at Actual items
+  `Add Stored Items` stands in its place (docs/wardrobe-storage.md §8.4). The Load page lists Stored Items and the outfits and the selected one's
   details; `Add` lists its items under `"#{Outfit}"`, ticking none, and returns, greyed with
   `kNoLoadedPiece` for an outfit with no loaded piece; `Wear` on that heading ticks exactly its
   pieces (docs/wardrobe-storage.md §8.4); `Back` returns with the ticks unchanged (its chest

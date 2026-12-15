@@ -61,6 +61,9 @@ ITEMS FOR {target}            (help: tooltip)
   tooltip's second line says so.
 - On a group target the same rule holds for the group's rows in `group-rows.json` (`excluded`).
 - An NPC whose 3D is not loaded: written to their rows only (`ChangeAway`), as Wear Now.
+- A group's member: no row is written. The ticks of the outfit they wear now as the base or the
+  layer go to their adjustment, as the Dress page's do, and they stay a member
+  (docs/npc-groups.md §6); those of any other outfit are Wear Now's choice.
 
 ### 2.3 Wear Now
 

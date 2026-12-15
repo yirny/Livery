@@ -149,6 +149,21 @@ namespace Assignments
 	// Contract: game thread; their 3D is not loaded.
 	void WearTicksAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_ticked);
 
+	// A group's member's items of library outfit `a_outfit`, one they wear now as the base or the
+	// layer, that their rows and their adjustment leave off now, as armor FormIDs (the Wardrobe
+	// page's ticks of it, docs/npc-groups.md §6); with `a_away` (their 3D not loaded) of the
+	// Default as a dressing for it alone would leave them (AtDefaultOf). nullopt for one who is no
+	// member or does not wear it.
+	// Contract: game thread.
+	std::optional<std::vector<RE::FormID>> MemberLeavesOff(RE::Actor& a_actor, std::uint32_t a_outfit, bool a_away);
+
+	// The Wardrobe page's ticks of a group's member (MemberLeavesOff's outfit): they wear it less
+	// `a_excluded` for now, the rest of what they wear as it is, by WearTicks (`a_away`:
+	// WearTicksAway) as the Dress page's ticks would dress them: their adjustment, their rows kept,
+	// a member still. Nothing for one who is no member or does not wear it.
+	// Contract: game thread; no preview is on; `a_away` as their 3D is loaded or not.
+	void WearMemberTicks(RE::Actor& a_actor, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded, bool a_away);
+
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
 	// of none). 0 and nullopt leave a row's pick as it is, or drawn as the row goes on.
