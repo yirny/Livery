@@ -2196,11 +2196,13 @@ namespace
 	// A real item the Dress page or the Edit page ticked, as a save takes it
 	// (CaptureWindow::TickedItem): its values, worn or not, and whether it is the player's in an
 	// NPC's window (ItemPlace::kPlayer) or the window's actor's. One in the storage is none: a save
-	// keeps it where it is (SaveTicksOf).
+	// keeps it where it is (SaveTicksOf). `handed`: the save's dressing moved the player's to the
+	// window's actor (StoreAtSave's `given`), so it is looked for on them first, as worn.
 	struct SaveTick
 	{
 		Storage::WantedItem wanted;
 		bool                player = false;
+		bool                handed = false;
 	};
 
 	// The item each of `armors` stands for at a save from `actor`'s window (Storage::SavedItems):
@@ -2208,7 +2210,9 @@ namespace
 	// armor of `offered`; nullopt for armor neither carries. `ticked`, one per armor or empty: the
 	// real item the Dress page ticked (docs/wardrobe-storage.md §8.3), in place of that choice,
 	// looked for only where it was ticked (theirs, or the player's), never a twin with its values
-	// the other carries; nullopt when its owner no longer carries it.
+	// the other carries; nullopt when its owner no longer carries it. The player's that the save's
+	// dressing handed to the actor (SaveTick::handed) is looked for on them, the one they wear
+	// first, then in the player's, where it stays when the move did not take.
 	// Contract: game thread, no preview on (Storage's contract).
 	std::vector<std::optional<SaveItem>> SaveItemsOf(RE::Actor& actor, std::span<RE::TESObjectARMO* const> armors, const std::vector<RE::TESObjectARMO*>& offered,
 		std::span<const std::optional<SaveTick>> ticked = {})
@@ -2225,7 +2229,9 @@ namespace
 		std::vector<RE::TESObjectARMO*>                 ownArmors(armors.begin(), armors.end());
 		std::vector<std::optional<Storage::WantedItem>> ownItems(armors.size());
 		for (std::size_t i = 0; i < armors.size(); ++i) {
-			if (const auto tick = tickOf(i); tick && tick->player) {
+			if (const auto tick = tickOf(i); tick && tick->handed) {
+				ownItems[i] = Storage::WantedItem{ .item = tick->wanted.item, .worn = true };
+			} else if (tick && tick->player) {
 				ownArmors[i] = nullptr;
 			} else if (tick) {
 				ownItems[i] = tick->wanted;
@@ -2474,6 +2480,10 @@ namespace
 			if (!inStorage) {
 				kept.push_back(saved[i]);
 				keptTicks.push_back(ticked[i]);
+				// Read after the dressing, which hands the player's item to the actor.
+				if (auto& tick = keptTicks.back(); tick && tick->player && dress && std::ranges::find(given, saved[i]) != given.end()) {
+					tick->handed = true;
+				}
 			}
 		}
 		const bool stores = outfit != 0 && StoresAtSave(actor);
@@ -4419,9 +4429,29 @@ namespace
 		}
 	}
 
+	// Whether the Dress page's ticks not gone on yet (g_dressTicks) leave off the item `item` of
+	// `armor` that the window's actor `actorID` wears: its armor unticked, or another item of it
+	// ticked. Never for one whose 3D is not loaded, whose ticks move nothing.
+	// Contract: game thread.
+	bool UntickedOnDressPage(RE::FormID actorID, const RE::TESObjectARMO& armor, const StorageRules::Identity& item)
+	{
+		const auto actor = g_dressTicks && !g_dressTicks->away ? g_dressTicks->actor.get() : nullptr;
+		if (!actor || actor->GetFormID() != actorID) {
+			return false;
+		}
+		if (std::ranges::find(g_dressTicks->ticked, &armor) == g_dressTicks->ticked.end()) {
+			return true;
+		}
+		const auto ofArmor = [&armor](const StorageRules::Identity& ticked) { return ticked.item == armor.GetFormID(); };
+		return std::ranges::any_of(g_dressTicks->items, ofArmor) &&
+		       std::ranges::none_of(g_dressTicks->items, [&item](const StorageRules::Identity& ticked) { return StorageRules::SameItem(ticked, item); });
+	}
+
 	// Adds the items on loan to `shown` and `rows`, as ListStorageItems adds the stored ones: those
 	// alike lent to one actor and worn, or carried, by them alike on one row, with whose they are
-	// on the person mark (StorageItem::holder). The player's may be taken (Storage::EndPlayerLoan),
+	// on the person mark (StorageItem::holder); one the window's actor wears that the Dress page's
+	// ticks leave off (UntickedOnDressPage) reads as held, though it comes off only as the ticks
+	// go on, and Take still takes it as worn. The player's may be taken (Storage::EndPlayerLoan),
 	// and an NPC's while their 3D is loaded (MoveFromBorrower), one they wear after Take asks
 	// (StorageItem::borrower).
 	// Contract: game thread.
@@ -4453,13 +4483,14 @@ namespace
 		const auto* player = RE::PlayerCharacter::GetSingleton();
 		for (const auto& entry : lent) {
 			const bool toPlayer = player && entry.actor == player->GetFormID();
+			const bool shownWorn = entry.worn && !UntickedOnDressPage(entry.actor, *entry.armor, entry.item);
 			auto       row = MakeStorageItem(*entry.armor, entry.item, entry.count, uses);
 			if (toPlayer) {
-				row.holder = Strings::Get(entry.worn ? Strings::Text::kWornByYou : Strings::Text::kInYourInventory);
+				row.holder = Strings::Get(shownWorn ? Strings::Text::kWornByYou : Strings::Text::kInYourInventory);
 			} else {
 				auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(entry.actor);
 				const auto label = ActorLabel(entry.actor);
-				row.holder = Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label);
+				row.holder = Strings::Format(shownWorn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label);
 				row.takeable = borrower && borrower->Is3DLoaded();
 				if (!row.takeable) {
 					row.holder += "\n" + std::string{ Strings::Get(Strings::Text::kNotAvailableUntilNearby) };

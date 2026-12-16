@@ -9,7 +9,7 @@
 //   Own items - the items of their own a save took: recorded, given up, taken back, given back;
 //               a loan ended by moving the item away from its borrower
 //   Co-save   - an item's values and the lists, written and read
-//   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / TakeBack / Settle /
+//   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / TakeBack / Settle / EndLoansGone /
 //               Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
 //               Designations / KeepDesignations / KeepHeldDesignations / Undesignate / AddFirstDesignations /
 //               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
@@ -997,6 +997,36 @@ namespace Storage
 				g_loans.push_back(std::move(loan));  // tried again at the next dressing
 			}
 		}
+	}
+
+	std::size_t EndLoansGone(RE::Actor& a_actor)
+	{
+		const auto id = a_actor.GetFormID();
+		if (std::ranges::none_of(g_loans, [id](const Loan& a_loan) { return a_loan.actor == id; })) {
+			return 0;
+		}
+		// Each item they carry, worn or not, answers one loan with its values.
+		const auto            instances = InstancesOf(a_actor);
+		std::vector<bool>     claimed(instances.size(), false);
+		std::vector<Identity> gone;
+		std::erase_if(g_loans, [&](const Loan& a_loan) {
+			if (a_loan.actor != id) {
+				return false;
+			}
+			for (std::size_t i = 0; i < instances.size(); ++i) {
+				if (!claimed[i] && StorageRules::SameItem(IdentityOf(instances[i]), a_loan.item)) {
+					claimed[i] = true;
+					return false;
+				}
+			}
+			gone.push_back(a_loan.item);
+			return true;
+		});
+		for (const auto& item : gone) {
+			logger::info("Storage: {:08X} no longer carries armor {:08X} lent to them; it is no longer on loan", id, item.item);
+			DisownGone(id, item);
+		}
+		return gone.size();
 	}
 
 	std::size_t Release(RE::Actor& a_actor)

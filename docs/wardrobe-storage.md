@@ -109,7 +109,10 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
 - The item a saved piece stands for (`Storage::SavedItems`): the real item the Dress page ticked
   for it (§8.3, `SaveRequest::items`), looked for only in the inventory it was ticked in (theirs,
   or the player's), the worn one or an unworn one as its row was (`Storage::WantedItem`), never a
-  twin with its values the other carries; one in the storage (or on loan to an NPC) stays there,
+  twin with its values the other carries, but the player's that the save's dressing handed to
+  the NPC (Create and Apply, an update that dresses), looked for on the NPC, the worn one first,
+  so it is kept on loan as one saved without a dressing is, and in the player's only when the
+  move did not take (`SaveTick::handed`); one in the storage (or on loan to an NPC) stays there,
   is designated by its values, and the save stores or keeps on loan nothing for its piece. Else,
   as its row's marks: the one the actor
   wears, else the best they carry (a player enchantment first, then the most tempered; of two
@@ -261,7 +264,9 @@ stored items.
   player enchantment only when the outfit also designates it, for everyone (§8.2) or on someone's
   row (§8.3, `Assignments::RowDesignations`). Marks after the name, in the text colour: a person
   on an item on loan (`Worn by {0}.` / `Held by {0}.`; the player's `Worn by you.` / `In your
-  inventory.`), a broken link on one no outfit uses (`Not used in any outfit.`).
+  inventory.`), a broken link on one no outfit uses (`Not used in any outfit.`). One the window's
+  actor wears that the Dress page's ticks not gone on yet leave off (its armor unticked, or
+  another item of it ticked) reads as held (`UntickedOnDressPage`); Take still takes it as worn.
 - Sort (`StorageBrowser::Click`): a click on a label sorts by its column, a second one on the
   first key reverses it; the three columns clicked last count, the last first, then the name
   (`[Window] StoredItemSort`, `-` before a reversed column). Enchantment: a player enchantment,
@@ -442,6 +447,10 @@ pick by the same order, from what the actor carries.
   in a menu) is no longer on loan, and an NPC's record of it as theirs (§7) ends. A return that did
   not take keeps the loan for the next dressing. A dressing that ends in their own clothes because
   every piece is gone settles too.
+- As a trade or container menu that listed an NPC's items closes (`Storage::EndLoansGone`, from
+  `Assignments::ReplenishTaken`, before any copy is added): a loan whose item they no longer carry
+  ends at once, and their record of it as theirs with it; the item is the player's, as after
+  Manage Stored Items' Take. Same log line as Settle's. One they still carry stays on loan.
 - Their own items (§4.1, record `OWND`) come back before a dressing (`Storage::TakeBack`, in
   `Wear` and `ReturnToOwnClothes`): for their own clothes (no base and not Nothing, a layer over
   them too), each item of theirs in the storage they wore at the save; for the Default's items,
@@ -627,7 +636,8 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   instead (`Request::offersStoredItems`: the plus mark, `Add`, the wardrobe, `Stored Items`,
   as the Add from links draw it), which lists Stored Items at once with no Load page, as its Add
   would; tooltip `Add items stored in the Wardrobe.`, greyed with `No items are stored.` while
-  Stored Items would list no row. At Inventory only it is not shown.
+  Stored Items would list no row, else with `Already added.` while the list has its heading. At
+  Inventory only it is not shown.
 - The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
   page and the collection editor it keeps the actor's name.

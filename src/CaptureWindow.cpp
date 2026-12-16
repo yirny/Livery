@@ -3420,8 +3420,10 @@ namespace CaptureWindow::Internal
 				chestLine = true;
 			}
 		} else if (a_state.request.offersStoredItems && !a_list.edit) {
+			const bool  listed = std::ranges::any_of(a_state.inventorySources, [](const ShownSource& a_source) { return a_source.kind == ShownSource::Kind::kStorage; });
 			const auto* noStored = ReasonIf(!HasStoredRows(a_state), Strings::Get(Text::kNoStoredItems));
-			links.stored = DrawCountLink(a_state, Strings::Get(Text::kStoredItems), noStored, Strings::Get(Text::kAddStoredItemsTip), Theme::HeadingIcon::kWardrobe,
+			const auto* reason = noStored ? noStored : ReasonIf(listed, Strings::Get(Text::kAlreadyAdded));
+			links.stored = DrawCountLink(a_state, Strings::Get(Text::kStoredItems), reason, Strings::Get(Text::kAddStoredItemsTip), Theme::HeadingIcon::kWardrobe,
 				Theme::LinkLine::kSame, Strings::Get(Text::kAdd));
 		}
 		if (a_unequipAll) {

@@ -1642,7 +1642,8 @@ namespace
 	// dressed again, the layer over their own clothes (RedressOverOwnClothes). Then a better copy
 	// the player gave them goes on in place of a worn piece, and armor the engine put on them
 	// outside the pieces (a helmet given for a slot the outfit leaves empty) comes off. First, a
-	// locked outfit copy the player took there is unlocked (UnlockTakenCopies). This runs while
+	// locked outfit copy the player took there is unlocked (UnlockTakenCopies), and an item on
+	// loan to them the player took there is on loan no more (Storage::EndLoansGone). This runs while
 	// another mod has them in a scene or a bath too: held off, a layer left alone would stay so
 	// after that mod dresses them.
 	void ReplenishTaken(RE::FormID a_actor)
@@ -1656,6 +1657,10 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
+		// An item on loan to them the player took there is the player's now: its loan ends here,
+		// not at their next dressing (Storage::Settle), so no list shows it as theirs meanwhile.
+		// Before Replenish, whose copy would answer the loan of a plain item.
+		Storage::EndLoansGone(*actor);
 		// By the storage's order, as their dressing picked them; nothing is lent here.
 		const auto rules = RulesFor(*assignment, WornDue(*assignment));
 		const auto replenished = Dressing::Replenish(*actor, assignment->pieces, WardrobeArmorWorn(*assignment), assignment->lockedCopies,

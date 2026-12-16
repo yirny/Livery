@@ -115,6 +115,7 @@
 	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
 	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
 	X(kAddStoredItemsTip, "Add items stored in the Wardrobe.")                                                                                            \
+	X(kAlreadyAdded, "Already added.")                                                                                                                    \
 	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
 	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                      \
 	X(kUnequipAll, "Unequip All")                                                                                                                         \

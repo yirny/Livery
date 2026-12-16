@@ -27,7 +27,7 @@
 //
 // Contract: every function runs on the game thread (SKSE task); the capture window never calls
 // here. The Live Preview dresses through the inventory, so the caller ends it before Candidates,
-// Store, Take, TakeLoan, Recall, TakeBack, Lend, Settle, Release, SavedItems or KeepSaved read an actor's
+// Store, Take, TakeLoan, Recall, TakeBack, Lend, Settle, EndLoansGone, Release, SavedItems or KeepSaved read an actor's
 // items.
 namespace Storage
 {
@@ -107,6 +107,14 @@ namespace Storage
 	// loan, nor theirs if it was. A loan whose return did not take stays, and is tried again at
 	// the next dressing.
 	void Settle(RE::Actor& a_actor);
+
+	// As a trade or container menu that listed their items closes: each item on loan to them that
+	// they no longer carry (the player took it there) is no longer on loan, nor theirs if it was,
+	// as Settle would find at their next dressing; one they carry, worn or not, stays on loan.
+	// Nothing moves. Returns how many loans ended.
+	// Contract: before anything adds a copy to them (Dressing::Replenish), which would answer the
+	// loan of a plain item.
+	std::size_t EndLoansGone(RE::Actor& a_actor);
 
 	// At a release (§7). An item of their own on loan to them stays with them. The player: any
 	// other item on loan to them stays where it is too, and is no longer on loan. An NPC: any
