@@ -229,7 +229,7 @@ namespace CaptureWindow::Internal
 		// How wide a Level dropdown is: as its widest choice, the highest level or Max.
 		float LevelDropdownWidth()
 		{
-			const Theme::FieldStyle style{ .filled = true };
+			const Theme::FieldStyle style{};
 			return (std::max)(Theme::DropdownWidth(LevelText(GroupRules::kMaxLevel).c_str(), style),
 				Theme::DropdownWidth(LevelText(GroupRules::kNoMaxLevel).c_str(), style));
 		}
@@ -238,7 +238,7 @@ namespace CaptureWindow::Internal
 		// `a_offerNoMax`, Max (GroupRules::kNoMaxLevel) first. Returns true when another was chosen.
 		bool DrawLevelDropdown(const char* a_id, std::uint16_t& a_level, bool a_offerNoMax)
 		{
-			const Theme::FieldStyle style{ .filled = true };
+			const Theme::FieldStyle style{};
 			ImGui::SetNextItemWidth(LevelDropdownWidth());
 			const bool open = Theme::BeginCombo(a_id, ImGuiComboFlags_HeightLarge, style);
 			bool       changed = false;

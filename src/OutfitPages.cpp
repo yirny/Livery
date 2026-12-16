@@ -408,16 +408,18 @@ namespace CaptureWindow::Internal
 	}
 
 	// The heading of a category's run of the list (OutfitBrowser::Section): its icon and name, or
-	// Uncategorized's name alone, in the subheading colour (Theme::SubheadingColor), at half its
-	// opacity with no outfit in it (`a_empty`), its chevron and rule too, as a situation's heading
-	// wearing nothing; Edit at its right end with `a_editFolder`, but on Uncategorized. A click
-	// elsewhere on it opens or closes it, but while the search narrows the list (Toggle). With
-	// `a_movable` a category's heading drags from anywhere on it, a copy of it following the
-	// mouse. Returns whether it is open.
-	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, bool a_empty, std::uint32_t* a_editFolder, bool a_movable)
+	// Uncategorized's name alone, in the subheading colour (Theme::SubheadingColor), then the
+	// count of its outfits the list shows (`a_count`, those the search finds while it narrows the
+	// list); with none, no count and the name at half its opacity, its chevron and rule too, as a
+	// situation's heading wearing nothing; Edit at its right end with `a_editFolder`, but on
+	// Uncategorized. A click elsewhere on it opens or closes it, but while the search narrows the
+	// list (Toggle). With `a_movable` a category's heading drags from anywhere on it, a copy of it
+	// in the name's colour following the mouse. Returns whether it is open.
+	bool DrawFolderHeading(State& a_state, OutfitBrowser::State& a_browser, std::uint32_t a_folder, std::size_t a_count, std::uint32_t* a_editFolder, bool a_movable)
 	{
 		constexpr float kEmptyAlpha = 0.5f;  // of the subheading colour's opacity, an empty category's
 
+		const bool  empty = a_count == 0;
 		const auto& folders = a_state.request.folders;
 		const auto  found = std::ranges::find(folders, a_folder, &CaptureWindow::FolderInfo::id);
 		const bool  uncategorized = found == folders.end();
@@ -425,24 +427,25 @@ namespace CaptureWindow::Internal
 		const char* name = uncategorized ? Strings::Get(Text::kUncategorized) : found->name.c_str();
 		const bool  grip = a_movable && !uncategorized;
 		unsigned    nameColor = Theme::SubheadingColor();
-		if (a_empty) {
+		if (empty) {
 			nameColor = (nameColor & ~IM_COL32_A_MASK) | (static_cast<unsigned>(std::lround((nameColor >> IM_COL32_A_SHIFT) * kEmptyAlpha)) << IM_COL32_A_SHIFT);
 		}
 		ImGui::PushID(static_cast<int>(a_folder));
 		const auto click = Theme::SituationHeading(name,
-			{ .open = open,
-				.dim = a_empty,
+			{ .count = empty ? -1 : static_cast<int>(a_count),
+				.open = open,
+				.dim = empty,
 				.icon = Theme::HeadingIcon::kNone,
 				.iconKey = uncategorized ? std::string_view{} : std::string_view{ found->icon },
 				.edit = a_editFolder && !uncategorized,
 				.grip = grip,
 				.nameColor = nameColor,
-				.faint = a_empty ? kEmptyAlpha : 1.0f });
+				.faint = empty ? kEmptyAlpha : 1.0f });
 		// Contract: SituationHeading left the part held as the last item (its `grip`).
 		if (grip && ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 			const FolderPayload payload{ .folder = a_folder };
 			ImGui::SetDragDropPayload(kFolderPayload, &payload, sizeof(payload));
-			Theme::SituationDragGhost(name);
+			Theme::SituationDragGhost(name, nameColor);
 			ImGui::EndDragDropSource();
 		}
 		ImGui::PopID();
@@ -512,20 +515,19 @@ namespace CaptureWindow::Internal
 
 	// One outfit of the list: its name, and at its right end the marks of the outfit the actor
 	// wears now or has as their Default and of one chosen for a situation (Theme::OutfitMarks), the last with `a_situationMark` only;
-	// `a_striped` for every second row; with an item whose plugin is not loaded, a warning mark;
+	// with an item whose plugin is not loaded, a warning mark;
 	// with none of its items loaded, the row faded and kNoLoadedPiece on hover.
 	// On the Situations and the Wardrobe page, how many of its items the player has (CarriedOf, less `a_excluded`):
 	// a green dot for all, a yellow one for some; with none, the row faded as a piece list's rows
 	// not carried, its reason on hover anywhere but over another mark.
-	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped, Theme::Grip a_grip,
-		bool a_situationMark, const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
+	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, Theme::Grip a_grip, bool a_situationMark,
+		const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
 	{
-		return DrawOutfitRowOf(a_state, OutfitAt(a_state, a_index), a_browser.situations[static_cast<std::size_t>(a_index)], a_selected, a_striped, a_grip,
-			a_situationMark, a_excluded, a_chevron, a_chevronClicked);
+		return DrawOutfitRowOf(a_state, OutfitAt(a_state, a_index), a_browser.situations[static_cast<std::size_t>(a_index)], a_selected, a_grip, a_situationMark,
+			a_excluded, a_chevron, a_chevronClicked);
 	}
 
-	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
-		Theme::Grip a_grip, bool a_situationMark, const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
+	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, Theme::Grip a_grip, bool a_situationMark, const std::vector<std::uint32_t>* a_excluded, Theme::RowChevron a_chevron, bool* a_chevronClicked)
 	{
 		const auto& outfit = a_outfit;
 		const bool  nothing = outfit.id == OutfitRows::kNothing;  // no items: what it does on hover
@@ -557,7 +559,7 @@ namespace CaptureWindow::Internal
 			.chevron = a_chevron,
 			.chevronClicked = a_chevronClicked };
 		const auto               icon = RowIconOf(outfit);
-		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_striped, a_grip, nothing ? nullptr : &icon);  // Nothing has none
+		const bool               clicked = Theme::OutfitRow(outfit.name.c_str(), a_selected, marks, a_grip, nothing ? nullptr : &icon);  // Nothing has none
 		// An outfit none of whose items is loaded stays on its rows and drags as any other; its
 		// row says why it puts nothing on, after its name when that is cut short, and Nothing's
 		// what it does. Theme::BeginTooltip appends to a mark's tooltip.
@@ -582,8 +584,7 @@ namespace CaptureWindow::Internal
 	// `a_chevronClicked` reports, and Nothing comes first, whatever the search and the sort, a row
 	// that drags as an outfit does but has no details to show, its chevron's room empty. The count
 	// line counts the library's outfits alone. With request.folders, the rows go under their
-	// category's heading (DrawFolderHeading), Uncategorized last, a closed one's hidden, the
-	// stripes starting again under each heading.
+	// category's heading (DrawFolderHeading), Uncategorized last, a closed one's hidden.
 	// While the window moves outfits (MovesOutfits), every row and every category's heading drags
 	// and drops within the list (docs/outfit-categories.md §5), and the grip column's label before
 	// the others sorts by Custom; the rows have a grip then, and on the Situations page.
@@ -610,8 +611,8 @@ namespace CaptureWindow::Internal
 			OutfitBrowser::SetSort(a_browser, a_state.request, static_cast<OutfitBrowser::SortKey>(column), column == sorted && !a_browser.descending);
 			Settings::SetOutfitSort({ static_cast<int>(a_browser.sort), a_browser.descending });
 		}
-		// No gap between rows, so every other row's stripe meets the next; the rows hold the gap
-		// themselves (Theme::OutfitRow). Popped before EndList, as the piece list's spacing is.
+		// No gap between rows: the rows hold the gap themselves (Theme::OutfitRow). Popped before
+		// EndList, as the piece list's spacing is.
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		const std::size_t first = a_draggable ? 1 : 0;  // Nothing's row before the library's
 		const float       listHeight = OutfitListHeight(a_state, first);
@@ -626,15 +627,15 @@ namespace CaptureWindow::Internal
 		const bool              drops = movable && a_state.status == Status::kEditing;
 		const bool              custom = a_browser.sort == OutfitBrowser::SortKey::kCustom;
 		std::optional<ListDrop> drop;
-		// Row `a_shown` of `visible`, striped with `a_striped`.
-		const auto drawRow = [&](std::size_t a_shown, bool a_striped) {
+		// Row `a_shown` of `visible`.
+		const auto drawRow = [&](std::size_t a_shown) {
 			const int index = visible[a_shown];
 			ImGui::PushID(index);
 			const float top = ImGui::GetCursorScreenPos().y;
 			const bool  selected = a_selected == index || a_alsoSelected == index;
 			const auto  chevron = a_draggable ? OutfitChevron(a_state, selected) : Theme::RowChevron::kNone;
 			bool        chevronClicked = false;
-			if (DrawOutfitRow(a_state, a_browser, index, selected, a_striped, grip, true, nullptr, chevron, &chevronClicked)) {
+			if (DrawOutfitRow(a_state, a_browser, index, selected, grip, true, nullptr, chevron, &chevronClicked)) {
 				clicked = index;
 			}
 			if (chevronClicked && a_chevronClicked) {
@@ -654,7 +655,7 @@ namespace CaptureWindow::Internal
 			if (a_draggable) {
 				const auto& nothing = NothingOutfit();
 				ImGui::PushID("nothing");
-				DrawOutfitRowOf(a_state, nothing, {}, false, false, grip, true, nullptr, Theme::RowChevron::kRoom);
+				DrawOutfitRowOf(a_state, nothing, {}, false, grip, true, nullptr, Theme::RowChevron::kRoom);
 				OfferOutfitDrag({ .outfit = nothing.id }, nothing.name.c_str(), grip, nullptr);
 				ImGui::PopID();
 			}
@@ -663,17 +664,17 @@ namespace CaptureWindow::Internal
 			}
 			if (a_browser.sections.empty()) {
 				for (std::size_t drawn = 0; drawn < visible.size(); ++drawn) {
-					drawRow(drawn, (first + drawn) % 2 == 1);
+					drawRow(drawn);
 				}
 			}
 			// The headings in an ID scope of their own: their ids would meet the rows' indices.
 			for (const auto& section : a_browser.sections) {
 				const float top = ImGui::GetCursorScreenPos().y;
 				ImGui::PushID("folders");
-				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, section.count == 0, a_editFolder, movable);
+				const bool open = DrawFolderHeading(a_state, a_browser, section.folder, section.count, a_editFolder, movable);
 				ImGui::PopID();
 				for (std::size_t drawn = 0; open && drawn < section.count; ++drawn) {
-					drawRow(section.begin + drawn, drawn % 2 == 1);
+					drawRow(section.begin + drawn);
 				}
 				if (drops) {
 					ImGui::PushID("folderDrops");
@@ -1020,7 +1021,7 @@ namespace CaptureWindow::Internal
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		const float rowHeight = Theme::OutfitRowHeight();
 		if (Theme::BeginList("outfitName", FittedListHeight(rowHeight, rowHeight))) {
-			DrawOutfitRow(a_state, a_state.situationBrowser, a_index, false, false, Theme::Grip::kNone, false);
+			DrawOutfitRow(a_state, a_state.situationBrowser, a_index, false, Theme::Grip::kNone, false);
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
@@ -1090,7 +1091,7 @@ namespace CaptureWindow::Internal
 		if (Theme::BeginList("storedItems", FittedListHeight(rowHeight, rowHeight))) {
 			const Theme::RowIcon icon{ .line = Theme::HeadingIcon::kWardrobe };
 			BeginItemDisabled(a_state, reason != nullptr);
-			clicked = Theme::OutfitRow(Strings::Get(Text::kStoredItems), LoadsStored(a_state), {}, false, Theme::Grip::kNone, &icon);
+			clicked = Theme::OutfitRow(Strings::Get(Text::kStoredItems), LoadsStored(a_state), {}, Theme::Grip::kNone, &icon);
 			bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
 			if (reason && FocusStandIn("##storedItems")) {

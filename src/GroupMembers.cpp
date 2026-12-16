@@ -3,14 +3,15 @@
 // FILE MAP
 //   Constants   - the player's reference, Current Follower's faction
 //   State       - the hold, whether any group can dress, the NPCs the events queued (any
-//                 thread) and those waiting for their turn (game thread)
+//                 thread), those waiting for their turn and those judged since they loaded
+//                 (game thread)
 //   Judging     - who can be a member, the groups they fit, their merged rows; dressing or
 //                 releasing them, and releasing the members whose cell detached
-//   Tasks       - the queued NPCs' turn, and the reading anew after a load, a settings change
-//                 or a change of the library's outfits
+//   Tasks       - the queued NPCs' turn, the reading anew after a load, a settings change or a
+//                 change of the library's outfits, and the sweep for the NPCs no event got judged
 //   Event sinks - TESCellAttachDetachEvent, TESObjectLoadedEvent
 //   API         - RegisterSinks / Hold / OnGameLoaded / OnSettingsChanged / OnOutfitsChanged /
-//                 Reconsider / Resume / FindGiver
+//                 Reconsider / Resume / AnyWaiting / SweepDue / FindGiver
 #include "PCH.h"
 
 #include "GroupMembers.h"
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cfloat>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -83,6 +85,10 @@ namespace
 	// since the situation poll's thread sleeps on it.
 	std::atomic<bool> g_anyWaiting{ false };
 
+	// When the last sweep ran, in steady_clock ticks. Contract: written on the game thread
+	// (Sweep), read by the situation poll's thread (SweepDue).
+	std::atomic<std::chrono::steady_clock::rep> g_lastSweep{ 0 };
+
 	// Contract: game thread only.
 	std::uint32_t           g_seenEpoch = 0;
 	std::vector<RE::FormID> g_waiting;  // to judge, oldest first
@@ -90,8 +96,12 @@ namespace
 	// The members whose rows were merged from the groups since the last reading: a member the
 	// co-save brought is merged once more, since the groups' files may have changed under them.
 	std::vector<RE::FormID> g_merged;
+	// The loaded NPCs judged since they loaded, or found loaded by the last sweep, sorted: the
+	// sweep has whoever is loaded and not here wait for their turn.
+	std::vector<RE::FormID> g_seen;
+	std::vector<RE::FormID> g_loaded;  // the sweep's own list, kept for its capacity
 
-	// Contract: game thread, before g_waiting, g_leaving or g_merged is read.
+	// Contract: game thread, before g_waiting, g_leaving, g_merged or g_seen is read.
 	void SyncEpoch()
 	{
 		if (const auto epoch = g_epoch.load(); epoch != g_seenEpoch) {
@@ -99,19 +109,34 @@ namespace
 			g_waiting.clear();
 			g_leaving.clear();
 			g_merged.clear();
+			g_seen.clear();
+		}
+	}
+
+	// Contract: game thread, after SyncEpoch.
+	void MarkSeen(RE::FormID a_id)
+	{
+		if (const auto at = std::ranges::lower_bound(g_seen, a_id); at == g_seen.end() || *at != a_id) {
+			g_seen.insert(at, a_id);
 		}
 	}
 
 	// --- Judging --------------------------------------------------------------
 
-	// Who a group may dress: an adult humanoid NPC, alive, in the loaded world with their 3D.
-	bool IsCandidate(RE::Actor& a_actor)
+	// Whether they are in the loaded world with their 3D.
+	bool IsLoaded(RE::Actor& a_actor)
 	{
-		if (a_actor.IsPlayerRef() || !a_actor.IsHumanoid() || a_actor.IsChild() || a_actor.IsDead() || !a_actor.Is3DLoaded()) {
+		if (!a_actor.Is3DLoaded()) {
 			return false;
 		}
 		const auto* cell = a_actor.GetParentCell();
 		return cell && cell->IsAttached();
+	}
+
+	// Who a group may dress, once loaded (IsLoaded): an adult humanoid NPC, alive.
+	bool IsCandidate(RE::Actor& a_actor)
+	{
+		return !a_actor.IsPlayerRef() && a_actor.IsHumanoid() && !a_actor.IsChild() && !a_actor.IsDead();
 	}
 
 	// The keys of the groups that can dress and fit them, in the list's order; none for a member
@@ -170,12 +195,17 @@ namespace
 
 	// Judges one NPC: dresses them as a member of the groups they fit, or releases a member who
 	// fits none now, every member while NPC groups are off. An NPC the user assigned by hand is
-	// the user's. Returns whether they were dressed or released.
+	// the user's. Returns whether they were dressed or released. One not loaded yet is dropped
+	// and not marked seen, so the sweep has them wait again once they are.
 	// Contract: game thread; no preview is on and the window is closed (Process checks).
 	bool Judge(RE::FormID a_id)
 	{
 		auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_id);
-		if (!actor || !IsCandidate(*actor)) {
+		if (!actor || !IsLoaded(*actor)) {
+			return false;
+		}
+		MarkSeen(a_id);
+		if (!IsCandidate(*actor)) {
 			return false;
 		}
 		const auto member = Assignments::MemberGroups(a_id);
@@ -298,13 +328,16 @@ namespace
 		return dressed;
 	}
 
+	// Returns whether they were not waiting already.
 	// Contract: game thread, after SyncEpoch.
-	void Wait(RE::FormID a_id)
+	bool Wait(RE::FormID a_id)
 	{
-		if (std::ranges::find(g_waiting, a_id) == g_waiting.end()) {
-			g_waiting.push_back(a_id);
-		}
 		g_anyWaiting = true;
+		if (std::ranges::find(g_waiting, a_id) != g_waiting.end()) {
+			return false;
+		}
+		g_waiting.push_back(a_id);
+		return true;
 	}
 
 	// --- Tasks ----------------------------------------------------------------
@@ -336,6 +369,55 @@ namespace
 		Process();
 	}
 
+	// Calls `a_visit` with every NPC of the high and the middle-high process: those whose 3D may
+	// be loaded. One further away may be in the middle-high process with their 3D loaded.
+	// Contract: game thread; the actor is held for the call only.
+	template <class Visit>
+	void ForEachNearActor(const RE::ProcessLists& a_lists, Visit a_visit)
+	{
+		for (const auto* handles : { &a_lists.highActorHandles, &a_lists.middleHighActorHandles }) {
+			for (const auto& handle : *handles) {
+				const auto actor = handle.get();
+				if (actor && !actor->IsPlayerRef()) {
+					a_visit(*actor);
+				}
+			}
+		}
+	}
+
+	// Has whoever is loaded and was not judged since they loaded wait for their turn. The events
+	// do not get everyone judged: a guard who walked in through a load door on their own was
+	// dressed after neither (docs/npc-groups.md §11), and one named before their 3D is dropped
+	// (Judge). Nothing is allocated or logged while nobody new is found.
+	// Contract: game thread, from the situation poll's task (Resume): the game is not paused or
+	// loading, and the window is closed.
+	void Sweep()
+	{
+		g_lastSweep = std::chrono::steady_clock::now().time_since_epoch().count();
+		SyncEpoch();
+		const auto* lists = RE::ProcessLists::GetSingleton();
+		if (!lists) {
+			return;
+		}
+		g_loaded.clear();
+		ForEachNearActor(*lists, [](RE::Actor& a_actor) {
+			if (IsLoaded(a_actor)) {
+				g_loaded.push_back(a_actor.GetFormID());
+			}
+		});
+		std::ranges::sort(g_loaded);
+		std::size_t found = 0;
+		for (const auto id : g_loaded) {
+			if (!std::ranges::binary_search(g_seen, id) && Wait(id)) {
+				++found;
+			}
+		}
+		g_seen.swap(g_loaded);
+		if (found > 0) {
+			logger::info("NPC groups: {} loaded NPC(s) not judged yet wait for their turn", found);
+		}
+	}
+
 	// Reads which groups can dress, and has everyone loaded now judged again, members merged
 	// anew, or released while NPC groups are off. The judging itself is left to Resume: after a
 	// load the game is not running yet.
@@ -359,12 +441,8 @@ namespace
 		if (!lists || ((!on || able == 0) && !Assignments::HasMembers())) {
 			return;
 		}
-		lists->ForEachHighActor([](RE::Actor* a_actor) {
-			if (a_actor && !a_actor->IsPlayerRef()) {
-				Wait(a_actor->GetFormID());
-			}
-			return RE::BSContainer::ForEachResult::kContinue;
-		});
+		// One without 3D is dropped by Judge, and waits again once the sweep finds them loaded.
+		ForEachNearActor(*lists, [](RE::Actor& a_actor) { Wait(a_actor.GetFormID()); });
 	}
 
 	// --- Event sinks ----------------------------------------------------------
@@ -490,12 +568,22 @@ namespace GroupMembers
 
 	bool Resume()
 	{
+		if (SweepDue()) {
+			Sweep();
+		}
 		return Process();
 	}
 
 	bool AnyWaiting()
 	{
 		return g_anyWaiting;
+	}
+
+	bool SweepDue()
+	{
+		// How often the loaded NPCs are swept: an NPC no event got judged is dressed this late.
+		constexpr std::chrono::steady_clock::duration kSweepInterval = std::chrono::seconds(2);
+		return !IsIdle() && std::chrono::steady_clock::now().time_since_epoch().count() - g_lastSweep >= kSweepInterval.count();
 	}
 
 	std::optional<std::string> FindGiver(const std::vector<std::string>& a_groups, Situations::Situation a_row, bool a_layer)

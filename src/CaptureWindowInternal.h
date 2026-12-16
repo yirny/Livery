@@ -1272,12 +1272,11 @@ namespace CaptureWindow::Internal
 	// many of its items the player has, less `a_excluded`, the row's left off); `a_grip` places the
 	// drag grip, `a_chevron` the chevron after the marks, whose click sets `*a_chevronClicked`.
 	// Returns true when clicked.
-	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, bool a_striped,
-		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
+	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
 		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
 	// DrawOutfitRow of `a_outfit`, Nothing (NothingOutfit) too, its situations as the browser
 	// words them `a_situations` (read only off the Situations page).
-	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected, bool a_striped,
+	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected,
 		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
 		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
 
