@@ -55,6 +55,8 @@ TEST_CASE("VariationRules: a base name ends at a separator with spaces round it"
 	CHECK(VariationRules::BaseName(kMantleColonGreen) == kMantleText);
 	CHECK(VariationRules::BaseName("Fur-Lined Cloak") == "fur-lined cloak");
 	CHECK(VariationRules::BaseName("Cloak-Green") == "cloak-green");
+	CHECK(VariationRules::BaseName("[CoS - Winter] Burlap Cloak") == "burlap cloak");
+	CHECK(VariationRules::BaseName("Cloak (Green) - Hooded") == "cloak");
 }
 
 TEST_CASE("VariationRules: a base name trims its spaces, makes each run one and lowers ASCII letters", "[variation-rules]")

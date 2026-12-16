@@ -152,23 +152,25 @@ namespace VariationRules
 		}
 	}
 
-	// A name without what tells one variant from another: what follows the first separator
-	// (Detail::kSeparators, Detail::kWith), then the bracketed parts (Detail::kBrackets), spaces trimmed and each
+	// A name without what tells one variant from another: the bracketed parts (Detail::kBrackets),
+	// then what follows the first separator left (Detail::kSeparators, Detail::kWith), spaces trimmed and each
 	// run of them (U+3000 too) made one, ASCII letters in lower case. "Cloak (Green)" and "Cloak
 	// (Muted Yellow Green)" give "cloak", and a Japanese name with a colour in full-width brackets
 	// gives the name alone. Empty when nothing is left, which matches nothing.
 	inline std::string BaseName(std::string_view a_name)
 	{
-		std::size_t cut = a_name.size();
+		// Brackets first: a separator inside them ("[CoS - Winter] Burlap Cloak") cuts nothing.
+		const auto  whole = Detail::WithoutBrackets(a_name);
+		std::size_t cut = whole.size();
 		for (const auto separator : Detail::kSeparators) {
-			cut = (std::min)(cut, a_name.find(separator));
+			cut = (std::min)(cut, whole.find(separator));
 		}
 		std::string lowered;
-		for (const char c : a_name) {
+		for (const char c : whole) {
 			lowered += Detail::Lower(c);
 		}
 		cut = (std::min)(cut, lowered.find(Detail::kWith));
-		const auto  bare = Detail::WithoutBrackets(a_name.substr(0, cut));
+		const auto  bare = std::string_view{ whole }.substr(0, cut);
 		std::string name;
 		bool        space = false;
 		for (std::size_t at = 0; at < bare.size();) {

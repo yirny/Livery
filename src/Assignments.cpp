@@ -1721,7 +1721,11 @@ namespace
 			const auto item = Dressing::IdentityOf(*actor, a_key);
 			return item && Storage::IsLent(a_actor, *item);
 		});
-		Storage::ForgetDead(a_actor);        // they stay on the corpse
+		// They stay on the corpse. The player's are theirs still: Storage::Release, in ReleaseActor,
+		// gives back what the storage holds of their own.
+		if (!actor->IsPlayerRef()) {
+			Storage::ForgetDead(a_actor);
+		}
 		ReleaseActor(*actor, false, false);  // `assignment` is stale from here
 		if (takenOff.empty()) {
 			logger::info("Released {:08X}, who died", a_actor);

@@ -56,6 +56,9 @@ namespace
 	RE::FormID g_containerID = 0;
 	// Whether this loaded game was searched for a container no record names (AdoptContainer).
 	bool g_adoptionTried = false;
+	// Whether the co-save's STOR is of a version this build cannot read: the container it names is
+	// out of reach, and none is adopted or placed in its stead, so nothing is stored.
+	bool g_unreadable = false;
 
 	// One item on loan: it left the container for `actor`'s inventory, or a save kept it on them
 	// (Storage::KeepSaved), and goes back.
@@ -348,7 +351,7 @@ namespace
 	// Contract: g_containerID is 0. Walks every form once, so it runs once per loaded game.
 	void AdoptContainer()
 	{
-		if (g_adoptionTried) {
+		if (g_adoptionTried || g_unreadable) {
 			return;
 		}
 		g_adoptionTried = true;
@@ -370,9 +373,14 @@ namespace
 	// Places the container by the player and disables it: a reference made in game stays in the
 	// save wherever the player goes, and a disabled one is never drawn or reached. One the save
 	// holds already is taken instead (AdoptContainer).
-	// Contract: g_containerID is 0. One recorded and not found is never replaced.
+	// Contract: g_containerID is 0. One recorded and not found is never replaced, nor is one a
+	// record this build cannot read names (g_unreadable).
 	RE::TESObjectREFR* PlaceContainer()
 	{
+		if (g_unreadable) {
+			logger::error("Storage: the co-save's record of the container cannot be read by this version; nothing is stored");
+			return nullptr;
+		}
 		AdoptContainer();
 		if (auto* adopted = Container()) {
 			return adopted;
@@ -1161,7 +1169,16 @@ namespace Storage
 			logger::info("Storage: {} item(s) on loan to the player stay with them and are no longer on loan", kept);
 		}
 		for (std::size_t j = 0; j < owned.size(); ++j) {
-			if (!paired.owned[j] && (!container || !GiveBack(a_actor, owned[j], *container))) {
+			if (paired.owned[j]) {
+				continue;
+			}
+			// With the container out of reach the item is still in it: the entry is kept, so it is
+			// theirs again once the container is.
+			if (!container) {
+				g_owned.push_back({ id, owned[j] });
+				continue;
+			}
+			if (!GiveBack(a_actor, owned[j], *container)) {
 				logger::info("Storage: armor {:08X} of {:08X}'s own is not in the storage as it was; it stays where it is", owned[j].item.item, id);
 			}
 		}
@@ -1420,7 +1437,9 @@ namespace Storage
 			return false;
 		}
 		if (a_version != kVersion) {
-			logger::warn("Co-save record STOR version {} is not {}; the stored items are out of reach", a_version, kVersion);
+			// The record itself cannot be kept: the next save writes this build's, naming no container.
+			logger::warn("Co-save record STOR version {} is not {}; the stored items are out of reach and nothing is stored", a_version, kVersion);
+			g_unreadable = true;
 			return true;
 		}
 		RE::FormID id = 0;
@@ -1444,6 +1463,7 @@ namespace Storage
 	{
 		g_containerID = 0;
 		g_adoptionTried = false;
+		g_unreadable = false;
 		g_loans.clear();
 		g_owned.clear();
 		g_designations.clear();

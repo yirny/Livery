@@ -192,7 +192,9 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
 Record `STOR`, version 1 (`Storage::Save` / `Load` / `Revert`, called from the `Assignments`
 co-save callbacks): the container's reference FormID. Written only while a container is recorded;
 no list of items is kept, the contents are read from the game each time. A record of another
-version is skipped with a log line (the items stay in the container, out of reach).
+version is skipped with a log line: the items stay in the container, out of reach, and until
+another game loads no container is taken (§2) or placed in its stead, so nothing is stored or kept
+on loan. The record itself cannot be kept: the next save writes none.
 
 Record `LOAN`, version 1, written while an item is on loan (§8.1): the count, then per loan the
 actor's FormID, the armor's, the enchantment's (0 for none), the tempering and the name (16-bit
@@ -396,9 +398,11 @@ off and an NPC's own pieces are back on).
   for that slot. One lent to someone else, taken by the player, or changed
   since (tempered, enchanted, renamed) does not: its record ends as it leaves the storage
   (`Storage::Take`, `Lend`), or it is not found (`... is not in the storage as it was`). Their
-  records end with the release.
+  records end with the release, except while the container is out of reach: those of their items
+  no loan answers stay, as the items are still in it.
 - A death: the loans stay on the corpse and end; their items in the storage stay there and their
-  records end (`Storage::ForgetDead`). A release of someone dead does the same.
+  records end (`Storage::ForgetDead`). A release of someone dead does the same. The player's death
+  is a release like any other of theirs: nothing of theirs is forgotten.
 
 Release everyone: both paths (the settings page's button and `[Uninstall] ReleaseEveryone=1`)
 call `Storage::ReturnAll` after `Assignments::ReleaseEveryone` (`ReturnStoredItems` in

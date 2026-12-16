@@ -349,7 +349,7 @@ namespace
 			return Instance{ best };
 		}
 		if (CountOf(actor, armor) > listed) {
-			return Instance{};
+			return Instance{ .alone = rule != nullptr && listed > 0 };
 		}
 		if (best) {
 			return Instance{ best };
@@ -1151,6 +1151,9 @@ namespace Dressing
 				piece = copy;
 			} else {
 				logger::warn("No copy of armor {:08X} went on {:08X} in place of the item stored", armor.GetFormID(), actor.GetFormID());
+				// The item left them, and its tag's number goes to the next item that arrives
+				// (InstanceKey): the piece names no item from here.
+				piece = { { .armor = armor.GetFormID() }, false, false };
 			}
 		} else {
 			std::vector<Piece> back{ piece };
