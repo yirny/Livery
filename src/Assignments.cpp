@@ -32,7 +32,7 @@
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AddedCopiesOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
-//                 SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
+//                 ForgetGoneItems / SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
 //                 TakeOffAfterPass
 #include "PCH.h"
 
@@ -450,6 +450,32 @@ namespace
 		return std::uniform_int_distribution<std::size_t>{ 0, a_count - 1 }(g_random);
 	}
 
+	// Forgets the keys of the items no longer on them (taken in a menu, sold, stored, removed by
+	// another mod): the next item tagged on them or arriving can get such an item's number
+	// (Dressing::InstanceKey), which would make it the piece, its own copy taken off or outfit copy
+	// the key stood for, and a copy Livery added would be taken from them as such. Their own copies
+	// taken off and their outfit copies locked leave the lists; a piece keeps its place, its armor
+	// and its flags with a key that names no item, so it still counts as a piece gone (its slots,
+	// a copy taken that stays gone: Dressing::Replenish). A log line when it forgot any.
+	// Contract: game thread; before anything that tags an item of theirs or takes a copy back.
+	void ForgetGoneItems(Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		const auto  carried = Dressing::CarriedKeys(a_actor);
+		const auto  gone = [&carried](const Dressing::InstanceKey& a_key) { return a_key.baseID != 0 && std::ranges::find(carried, a_key) == carried.end(); };
+		std::size_t count = 0;
+		for (auto& piece : a_assignment.pieces) {
+			if (gone(piece.key)) {
+				piece.key = { .armor = piece.key.armor };
+				++count;
+			}
+		}
+		count += std::erase_if(a_assignment.takenOff, gone);
+		count += std::erase_if(a_assignment.lockedCopies, gone);
+		if (count > 0) {
+			logger::info("Forgot the keys of {} item(s) no longer on {:08X}", count, a_actor.GetFormID());
+		}
+	}
+
 	// Locks the outfit copies of an NPC Livery dresses (IsDressed) that are not locked yet: after
 	// a dressing, and those that came since (another mod's outfit change, the copies a take-off
 	// just took off). A log line when it locked any.
@@ -460,6 +486,7 @@ namespace
 		if (!IsDressed(a_assignment) || a_actor.IsPlayerRef() || a_assignment.overOwn) {
 			return;
 		}
+		ForgetGoneItems(a_assignment, a_actor);  // the lock tags the outfit copies that came since
 		if (const auto count = Dressing::LockOutfitCopies(a_actor, a_assignment.pieces, a_assignment.lockedCopies); count > 0) {
 			logger::info("Locked {} of their outfit item(s) on {:08X}", count, a_actor.GetFormID());
 		}
@@ -471,7 +498,7 @@ namespace
 	// locked unworn): a locked unworn copy cannot be equipped. Found by armor
 	// (Dressing::UnlockUnwornCopies). A log line when it unlocked any.
 	// Contract: before what forgets the copies and the pieces they no longer carry
-	// (LockNewOutfitCopies, ReturnToOwnClothes, Dressing::Replenish).
+	// (ForgetGoneItems, LockNewOutfitCopies, ReturnToOwnClothes, Dressing::Replenish).
 	void UnlockTakenCopies(const Assignment& a_assignment, RE::FormID a_actor)
 	{
 		std::vector<RE::FormID> armor;
@@ -1026,6 +1053,7 @@ namespace
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
 		std::span<const StorageRules::Identity> a_items = {})
 	{
+		ForgetGoneItems(a_assignment, a_actor);  // before Release takes the copies back and Dress tags
 		const auto without = [&a_leaveOut](std::vector<RE::TESObjectARMO*> a_armor) {
 			std::erase_if(a_armor, [&a_leaveOut](const RE::TESObjectARMO* a_piece) { return std::ranges::find(a_leaveOut, a_piece) != a_leaveOut.end(); });
 			return a_armor;
@@ -1591,6 +1619,7 @@ namespace
 		if (found == g_assignments.end()) {
 			return 0;
 		}
+		ForgetGoneItems(*found, actor);  // before Release takes the copies back and PutBack puts theirs on
 		const auto assignment = std::move(*found);
 		g_assignments.erase(found);
 		SyncManaged();
@@ -1670,6 +1699,7 @@ namespace
 		if (!actor) {
 			return;
 		}
+		ForgetGoneItems(*assignment, *actor);  // before RemoveOwnCopies reads their own copies taken off
 		using Settings::CorpseLoot;
 		const auto mode = actor->IsPlayerRef() ? CorpseLoot::kBoth : Settings::CorpseLootMode();
 		if (mode == CorpseLoot::kOriginal) {
@@ -1832,6 +1862,7 @@ namespace
 			return;
 		}
 		UnlockTakenCopies(*assignment, a_actor);
+		ForgetGoneItems(*assignment, *actor);  // what the player took there; Replenish and Upgrade tag
 		// An item on loan to them the player took there is the player's now: its loan ends here,
 		// not at their next dressing (Storage::Settle), so no list shows it as theirs meanwhile.
 		// Before Replenish, whose copy would answer the loan of a plain item.
@@ -1941,7 +1972,8 @@ namespace
 	//
 	// Record ASGN v6: assignment count; per assignment the actor FormID, the library outfit
 	// worn (wornOutfit), the piece count, per piece its instance key (armor FormID, the
-	// ExtraUniqueID's baseID and uniqueID), added and locked; the count of their own copies
+	// ExtraUniqueID's baseID and uniqueID; both 0 for a piece whose item left them), added and
+	// locked; the count of their own copies
 	// taken off and their instance keys; the count of their outfit copies Livery locked and
 	// their instance keys; the Default's piece count (Row::pieces) and their armor FormIDs;
 	// the situation of the row worn; the row count (one byte), per row its situation, random
@@ -1969,13 +2001,14 @@ namespace
 	}
 
 	// Reads one instance key; its FormIDs are fixed for the current load order. Returns
-	// false when the record ends early; `resolved` is false when a form's plugin is gone.
+	// false when the record ends early; `resolved` is false when a form's plugin is gone. A
+	// baseID 0 (a piece whose item left them, ForgetGoneItems) stays 0.
 	bool ReadKey(const SKSE::SerializationInterface& a_intfc, Dressing::InstanceKey& a_key, bool& a_resolved)
 	{
 		if (!Read(a_intfc, a_key.armor) || !Read(a_intfc, a_key.baseID) || !Read(a_intfc, a_key.uniqueID)) {
 			return false;
 		}
-		a_resolved = a_intfc.ResolveFormID(a_key.armor, a_key.armor) && a_intfc.ResolveFormID(a_key.baseID, a_key.baseID);
+		a_resolved = a_intfc.ResolveFormID(a_key.armor, a_key.armor) && (a_key.baseID == 0 || a_intfc.ResolveFormID(a_key.baseID, a_key.baseID));
 		return true;
 	}
 
@@ -4157,6 +4190,7 @@ namespace Assignments
 		if (!assignment) {
 			return false;
 		}
+		ForgetGoneItems(*assignment, a_actor);  // the copy that takes the item's place is tagged
 		const auto piece = std::ranges::find_if(assignment->pieces, [a_armor](const Dressing::Piece& a_piece) { return a_piece.key.armor == a_armor && !a_piece.added; });
 		if (piece == assignment->pieces.end()) {
 			return false;
@@ -4201,6 +4235,13 @@ namespace Assignments
 			}
 		}
 		return at;
+	}
+
+	void ForgetGoneItems(RE::Actor& a_actor)
+	{
+		if (auto* assignment = FindAssignment(a_actor.GetFormID())) {
+			::ForgetGoneItems(*assignment, a_actor);  // the record's, above
+		}
 	}
 
 	// Release without removing copies takes exactly Livery's locks off (another mod's stay);

@@ -24,7 +24,11 @@
 // the ExtraUniqueID this module gives it.
 namespace Dressing
 {
-	// One inventory instance of an armor: the armor and the ExtraUniqueID on its extra list.
+	// One inventory instance of an armor: the armor and the ExtraUniqueID on its extra list. The
+	// ID is unique only among the items an actor holds at once: the engine gives an item that
+	// arrives the lowest number not in use there, a departed item's too (seen in game,
+	// 2026-12-17), so a key kept after its item left names the next item given that number. With
+	// baseID 0 the key names no item (a piece whose item left them, Assignments::ForgetGoneItems).
 	struct InstanceKey
 	{
 		RE::FormID    armor = 0;
@@ -193,6 +197,9 @@ namespace Dressing
 
 	// Whether they wear the copy `key` names.
 	bool Wears(RE::Actor& actor, const InstanceKey& key);
+
+	// The keys of the armor items they carry that have an ExtraUniqueID, worn or not.
+	std::vector<InstanceKey> CarriedKeys(RE::Actor& actor);
 
 	// Whether the item of `armor` with extra list `extra` (nullptr for one with none) is one of
 	// `copies`, copies this module added (Piece::added), and still plain (StorageRules::IsPlain):

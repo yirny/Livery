@@ -563,6 +563,9 @@ namespace OutfitPreview
 		// Contract: no InitInventoryIfRequired before the snapshot. On an NPC who wears outfit
 		// items it took ExtraWorn off every outfit copy (seen in game), so nothing read as worn.
 
+		// Before the snapshot, which tags what they wear: a key Livery holds of an item gone from
+		// them would name the item given its number.
+		Assignments::ForgetGoneItems(actor);
 		// An assigned NPC wears Livery's pieces locked: the locks go off so the preview
 		// can take the pieces off, and back on at End.
 		Assignments::SuspendLocks(actor);

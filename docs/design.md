@@ -472,7 +472,13 @@ Text fields still need a keyboard.
 
 Building calls and anything taking `RE::Actor*` run on the game thread (SKSE task).
 Raw inventory pointers are read again after every native call; an instance is found
-again only by its `ExtraUniqueID` key. `InitInventoryIfRequired` is never called before
+again only by its `ExtraUniqueID` key. That key is unique only among the items an actor holds
+at once: an item that arrives gets the lowest number not in use there, a departed item's too
+(§6), so before anything tags an item of theirs or takes a copy back (a dressing, the preview's
+start, a menu's replenish, the lock of new outfit copies, a Take of a worn loan, a release, a
+death), the keys of items no longer on them are forgotten (`ForgetGoneItems`): their own copies
+taken off and outfit copies locked leave the lists, and a piece keeps its place with a key that
+names no item. `InitInventoryIfRequired` is never called before
 worn state is read: on an NPC who wears outfit items it takes `ExtraWorn` off every
 outfit copy (§6).
 
@@ -618,7 +624,8 @@ outfit off kept rows too, and a kept row then holding nothing goes.
 - Per assigned actor, the player included (FormID, fixed with `ResolveFormID`): the
   library outfit the pieces on them are from (`wornOutfit`, 0 for none or a row's
   pieces), the pieces Livery has on them, each as its instance key `(armor FormID,
-  ExtraUniqueID baseID, uniqueID)` and two flags: Livery added the copy, Livery set its
+  ExtraUniqueID baseID, uniqueID)`, both 0 for a piece whose item left them (§2 Contracts),
+  and two flags: Livery added the copy, Livery set its
   lock. NPCs are locked, the player never, so no per-actor lock flag is stored. Then the
   instance keys of their own copies Livery took off (§2 step 4), and those of their outfit
   copies Livery locked unworn (§2 Keeping the outfit on), each a count and the keys.
@@ -824,6 +831,10 @@ export and import: docs/export-import.md (not built).
   Live Preview on included.
 - The trade-menu filter (§3) hides Livery's copies in the pickpocket menu too (2026-10-23):
   it fills its list through the hooked container-menu call sites.
+- `ExtraUniqueID` across moves (2026-12-16 and 12-17, log): an item moved between a follower
+  and the Wardrobe's storage container, either way, arrived with a new ID whose baseID is the
+  destination and whose number was the lowest not in use there; the number a departed item had
+  went to the next item, a copy Livery tagged or an item that arrived. No item kept its ID.
 - Sources for the PreventRemoval semantics: Tailor `src/wig/WigEquipment.cpp`
   (prevents removal when worn, equip when unworn), SPID `SPID/src/Outfits/Helpers.h`
   (blocks the slot in `UpdateWornGear`).

@@ -450,6 +450,12 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor);
 
+	// Forgets the keys Livery holds of items no longer on them (Dressing::InstanceKey): the preview
+	// tags what they wear as it begins, which could give such a key's number to another item.
+	// Nothing for an actor Livery does not dress.
+	// Contract: game thread; before anything that tags an item of theirs.
+	void ForgetGoneItems(RE::Actor& a_actor);
+
 	// Takes Livery's locks off the pieces it put on an assigned NPC and off their outfit
 	// copies, and holds off putting them back on, so the preview can dress them freely; the
 	// assignment stays. Nothing
