@@ -199,7 +199,10 @@ makes that sort the one every page's list starts in when the window opens, writt
   Preview line (`Theme::LineHelpLink`), its text centred on the line's height, in the count
   line's font and colour, lit on hover; the `(?)` is inside its click area and hovering it
   shows the help. A click asks `Restore #{Name}'s original outfit?` / `Their situational
-  outfits are cleared too.` with `Restore` / `Cancel`.
+  outfits are cleared too.` with `Restore` / `Cancel`. Restore leaves the window open: it
+  turns to the actor again as a switch to them does (docs/target-switching.md §4), after their
+  own clothes went back on, so it shows what the hotkey would after a close; where the
+  hotkey would refuse them now, it closes instead.
 - The `Player's Inventory` heading ends in a `(?)`; the tooltip shows while the mouse
   is over that mark alone: `Selected items move to #{Name} as you leave this page.`
   (or `#{Name} gets a new copy of each selected item; yours stay with you.`), then

@@ -2149,13 +2149,15 @@ namespace
 		};
 	}
 
+	void RestoreTarget(RE::ActorHandle handle, bool previewOn, bool away);
+
 	// The Dress page's ticks, Update and Restore, and the line under the actor's name. The window
 	// shows an actor no Apply: the ticks dress them (onDressTicks, onDressCommit,
 	// docs/realtime-dress.md), the player's items among them moved to an NPC first. The
 	// window stays open: they are dressed with no preview on (DressCaptured), and the Dress page
 	// follows what they wear. Restore, shown while Livery has pieces on them, ends what Livery
-	// chose for them; it closes the window first, so the preview has put back what they wore
-	// before.
+	// chose for them and turns the window to them again (RestoreTarget). `away`: the window
+	// shows them far from the player (Opening::away).
 	// For an actor whose 3D is not loaded (`unloaded`) the window shows them as a dressing for the
 	// Default alone would leave them, and the ticks change their rows as they would on them dressed
 	// so (WearAwayTicks); nothing moves, and Restore is hidden (docs/target-switching.md §7).
@@ -2164,7 +2166,7 @@ namespace
 	// player's armor among them. A refused or failed library write moves and assigns nothing
 	// (CLAUDE.md §2.1).
 	void AttachAssignment(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded)
+		const std::vector<RE::TESObjectARMO*>& offered, const std::optional<Assignments::Choices>& choices, bool unloaded, bool away)
 	{
 		const auto handle = actor.GetHandle();
 		const auto actorID = actor.GetFormID();
@@ -2224,13 +2226,7 @@ namespace
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		if (!unloaded) {
-			request.onRestore = [handle] {
-				g_dressTicks.reset();  // Restore ends what Livery chose: the close dresses them in no ticks
-				CaptureWindow::Close();
-				if (const auto target = handle.get()) {
-					Assignments::Unassign(*target);
-				}
-			};
+			request.onRestore = [handle, away](bool previewOn) { RestoreTarget(handle, previewOn, away); };
 		}
 		if (choices) {
 			request.actorSummary = DescribeAssignment(actor.GetFormID(), *choices, g_capturedGaps, actor.IsPlayerRef());
@@ -3162,7 +3158,7 @@ namespace
 			request.actorSummary.lead = Strings::Format(Strings::Text::kSummarySaveOnly, request.actorName);
 			AttachSaveOnlyPreview(request, opening);
 		} else {
-			AttachAssignment(request, actor, armors, offered, listed, opening.unloaded);
+			AttachAssignment(request, actor, armors, offered, listed, opening.unloaded, opening.away);
 			AttachPreview(request, inView ? *inView : actor, armors, opening);
 			AttachManage(request, &actor, armors, offered, opening.unloaded);
 			AttachSituations(request, &actor, armors, offered, opening.unloaded);
@@ -3687,8 +3683,10 @@ namespace
 	// is taken only while Livery dresses them by the user's assignment and the hotkey gives Full
 	// management (§7). When the hotkey would refuse them now, or they are gone, nothing changes
 	// and it returns why, for the window to say; nullopt once switched, or with the window closed.
+	// With `restore` (RestoreTarget) Livery lets them go (Assignments::Unassign) between the
+	// leave and the new window, as a Restore between the window's close and the hotkey would.
 	// Contract: game thread (SKSE task queued by the window), the window open.
-	std::optional<std::string> SwitchTarget(RE::FormID target, bool previewOn)
+	std::optional<std::string> SwitchTarget(RE::FormID target, bool previewOn, bool restore = false)
 	{
 		// A load closes the window between the pick and this task; holding the new actor then
 		// would outlast the window.
@@ -3717,7 +3715,17 @@ namespace
 		g_previewTick = previewOn;
 		const bool nearby = !unloaded && IsNear(*actor, player->GetPosition().GetDistance(actor->GetPosition()));
 		logger::info("The window switches to {:08X}{}", target, unloaded ? ", whose 3D is not loaded" : (nearby ? "" : ", far from the player"));
-		LeaveTarget(!(nearby && previewOn));
+		const bool halts = !(nearby && previewOn);
+		LeaveTarget(halts);
+		if (restore) {
+			Assignments::Unassign(*actor);
+			// Contract: the window keeps the game frozen with no preview on, which skips the NPC's
+			// actor update that builds their own pieces' 3D: rebuild the model now, as DressCaptured
+			// does. Release rebuilds the player's.
+			if (halts && !actor->IsPlayerRef()) {
+				Dressing::RefreshModel(*actor);
+			}
+		}
 		if (nearby) {
 			MovementHold::End();
 		}
@@ -3731,6 +3739,26 @@ namespace
 	std::optional<std::string> SwitchToOpenedOn()
 	{
 		return SwitchTarget(g_openedOn, g_previewTick);  // the tick as the switch to the group carried it
+	}
+
+	// The Dress page's Restore (Request::onRestore) on the window's actor `handle`: the window
+	// leaves them as its close would, Livery lets them go, and the window turns to them again as
+	// the hotkey would open it on them now (SwitchTarget with `restore`), on the page it shows,
+	// Live Preview as its tick `previewOn` (`away`: the window shows them far from the player,
+	// its tick greyed, so the one the last near actor left). Where the hotkey would refuse them
+	// now, or they are gone, the window closes and Livery lets them go after it.
+	// Contract: game thread (SKSE task queued by the window).
+	void RestoreTarget(RE::ActorHandle handle, bool previewOn, bool away)
+	{
+		g_dressTicks.reset();  // Restore ends what Livery chose: the leave dresses them in no ticks
+		const auto target = handle.get();
+		if (target && !SwitchTarget(target->GetFormID(), away ? g_previewTick : previewOn, true)) {
+			return;  // switched, or a load closed the window first
+		}
+		CaptureWindow::Close();
+		if (target) {
+			Assignments::Unassign(*target);
+		}
 	}
 
 	// Turns the open window to group `key` (docs/target-switching.md §4, §7): the target before is
