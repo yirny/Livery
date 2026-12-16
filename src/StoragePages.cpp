@@ -13,7 +13,8 @@
 //                         asks for that row alone
 //   Store Items         - inside Manage Stored Items: the items that may be stored, the player's
 //                         then the NPC's under a heading each; Store, greyed with none ticked,
-//                         closes it and asks for the move / Back
+//                         closes it and asks for the move, a double-click asks for its row and
+//                         leaves it open, greyed while it waits / Back
 //   Take worn items     - inside Manage Stored Items: before a Take of items NPCs wear, who
 //                         wears each and whether a copy goes on in its place / Take, Back
 //   Manage Stored Items - the stored items and those on loan (an NPC's greyed while their 3D is
@@ -659,7 +660,9 @@ namespace CaptureWindow::Internal
 		// --- Store Items --------------------------------------------------------
 
 		// Store Items, inside Manage Stored Items. Returns the rows to store, the frame Store is
-		// pressed or a row is double-clicked (that row alone); empty otherwise.
+		// pressed, which closes it, or a row is double-clicked (that row alone), which leaves it
+		// open over the request, greyed while it waits, with what the request could not move; empty
+		// otherwise.
 		// Contract: between Manage Stored Items' BeginModal and EndPopup, every frame.
 		std::vector<std::size_t> DrawStoreItemsPopup(State& a_state)
 		{
@@ -670,6 +673,7 @@ namespace CaptureWindow::Internal
 			auto&       form = a_state.storage;
 			const auto& items = a_state.request.storage.storable;
 			auto&       ticks = form.storeTicks;
+			const bool  editing = a_state.status == Status::kEditing;
 			FitTicks(ticks, items.size());
 			RefreshViews(a_state);
 			Theme::PopupTitle(Strings::Get(Text::kStoreItems));
@@ -683,16 +687,20 @@ namespace CaptureWindow::Internal
 			}
 			ImGui::PopTextWrapPos();
 			// Before anything is drawn: the Escape that closes a dropdown inside, or clears the
-			// search (DrawTableControls), is not Back's too.
-			const bool                 escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
+			// search (DrawTableControls), is not Back's too. Not while a request is waited for.
+			const bool                 escape = editing && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
 			                                    !StorageBrowser::IsSearching(form.storableView);
 			const auto                 rows = TickedRows(ticks);
 			std::optional<std::size_t> doubleClicked;
+			ImGui::BeginDisabled(!editing);
 			if (!items.empty()) {
 				DrawTableControls(a_state, form.storableView);
 				RefreshViews(a_state);
 				DrawTickedCount(form.storableView, ticks);
 				doubleClicked = DrawTable(a_state, form.storableView, items, ticks, "storable", nullptr, true);
+			}
+			if (!a_state.error.empty()) {
+				DrawError(a_state.error);
 			}
 
 			const char* storeLabel = Strings::Get(Text::kStore);
@@ -701,9 +709,12 @@ namespace CaptureWindow::Internal
 			ImGui::SameLine();
 			const bool back = Theme::Button(Strings::Get(Text::kBack)) || escape;
 			EndButtonRow();
-			if (store || back || doubleClicked) {
+			ImGui::EndDisabled();
+			if (store || back) {
 				QueueMenuSound(back ? kCancelSound : kOkSound);
 				ImGui::CloseCurrentPopup();
+			} else if (doubleClicked) {
+				QueueMenuSound(kOkSound);
 			}
 			ImGui::EndPopup();
 			if (doubleClicked) {
@@ -824,6 +835,7 @@ namespace CaptureWindow::Internal
 			} else if (store) {
 				QueueMenuSound(kOkSound);
 				form.storeTicks.assign(request.storage.storable.size(), false);
+				a_state.error.clear();  // a Take's: Store Items shows only its own requests'
 				ImGui::OpenPopup(kStoreItemsPopup);
 			}
 			if (auto toStore = DrawStoreItemsPopup(a_state); !toStore.empty()) {
