@@ -1039,9 +1039,12 @@ namespace
 		g_backlog = next < due.size() || GroupMembers::AnyWaiting();
 	}
 
-	// No task is queued while nobody is watched and no NPC waits for the groups, once a poll
-	// has run that found it so (g_settled): normal play with only Default outfits costs a wake-up
-	// of this thread per second and nothing on the game thread.
+	// No task is queued while nobody is watched, no NPC waits for the groups and no sweep of
+	// theirs is due, once a poll has run that found it so (g_settled): normal play with only
+	// Default outfits costs a wake-up of this thread per second and, while the NPC groups have
+	// someone to dress or release, a task every 2 seconds for the sweep (GroupMembers::SweepDue;
+	// every second while a menu or the window holds the poll back, each returning at once);
+	// nothing on the game thread otherwise.
 	// Contract: the poll thread. Only atomics and the task queue are touched here.
 	void RunPoller(std::stop_token a_stop)
 	{
@@ -1054,7 +1057,7 @@ namespace
 			if (a_stop.stop_requested() || !g_running) {
 				continue;
 			}
-			if (g_settled && !Assignments::AnyWatched() && !GroupMembers::AnyWaiting()) {
+			if (g_settled && !Assignments::AnyWatched() && !GroupMembers::AnyWaiting() && !GroupMembers::SweepDue()) {
 				continue;
 			}
 			if (g_queued.exchange(true)) {
