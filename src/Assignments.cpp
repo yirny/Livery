@@ -26,8 +26,8 @@
 //                 items forget armor their outfits no longer hold (ForgetArmorGone)
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
-//                 the window is open), TESContainerChangedEvent (logs the moves of armor
-//                 items with an ExtraUniqueID)
+//                 the window is open), TESContainerChangedEvent (armor leaving an actor Livery
+//                 dresses: the keys of what is gone forgotten)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / ForgetArmor / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
@@ -1904,6 +1904,24 @@ namespace
 		LockNewOutfitCopies(*assignment, *actor);
 	}
 
+	// An armor item left them (ContainerSink): the keys of what is gone are forgotten
+	// (ForgetGoneItems) before an item that reaches them next can get one's number, which the
+	// event does not carry (it holds the number the destination gave). While a trade or container
+	// menu lists them, the outfit copies the player took there are unlocked first, as at its close:
+	// UnlockTakenCopies finds them by the keys ForgetGoneItems drops.
+	void ForgetLeftItems(RE::FormID a_actor)
+	{
+		auto* assignment = FindAssignment(a_actor);
+		auto* actor = assignment ? RE::TESForm::LookupByID<RE::Actor>(a_actor) : nullptr;
+		if (!actor) {
+			return;
+		}
+		if (g_shownInMenu.load() == a_actor) {
+			UnlockTakenCopies(*assignment, a_actor);
+		}
+		ForgetGoneItems(*assignment, *actor);
+	}
+
 	// Armor the engine put on them that Livery keeps off comes off at once: given while the
 	// trade, container or pickpocket menu is open (a helmet for a slot the outfit leaves empty),
 	// not as it closes, or put on by the worn-gear pass's best-armor step (their outfit items or
@@ -3251,53 +3269,25 @@ namespace
 		}
 	};
 
-	// Diagnostics for the keys (Dressing::InstanceKey): the ExtraUniqueIDs of the items of
-	// `a_armor` in `a_ref`, as "(B, N), (B, N)", or "none".
-	// Contract: game thread.
-	std::string DescribeUniqueIDs(RE::TESObjectREFR& a_ref, RE::TESObjectARMO& a_armor)
-	{
-		std::string ids;
-		const auto  inventory = a_ref.GetInventory([&a_armor](RE::TESBoundObject& a_item) { return &a_item == &a_armor; });
-		const auto  found = inventory.find(&a_armor);
-		const auto* entry = found != inventory.end() ? found->second.second.get() : nullptr;
-		if (entry && entry->extraLists) {
-			for (const auto* extra : *entry->extraLists) {
-				if (const auto* id = extra ? extra->GetByType<RE::ExtraUniqueID>() : nullptr) {
-					ids += std::format("{}({:08X}, {})", ids.empty() ? "" : ", ", id->baseID, id->uniqueID);
-				}
-			}
-		}
-		return ids.empty() ? "none" : ids;
-	}
-
-	// Diagnostics: logs each move of an armor item that has an ExtraUniqueID, then, on the game
-	// thread, the IDs of that armor's items on both sides, to tell which number the event carries
-	// (the item's before the move or the one its destination gave it) and when it is sent. A move
-	// of an item with none returns at the first check, so normal play pays one compare per move.
+	// An armor item leaving the player or an NPC Livery dresses makes their keys of what is gone
+	// be forgotten next frame (ForgetLeftItems), ahead of anything a player hands them in the same
+	// menu (docs/design.md §2 Contracts). Every other move returns after the compare of where it
+	// came from (the same check as the other sinks'); the ID the event carries is not read: a
+	// drop may carry none. The event is sent inside the move (seen in game, 2026-12-17), from
+	// Livery's own moves too: the task runs after Livery is done with the records.
 	class ContainerSink final : public RE::BSTEventSink<RE::TESContainerChangedEvent>
 	{
 	public:
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
 		{
-			if (!a_event || a_event->uniqueID == 0) {
+			const auto from = a_event ? a_event->oldContainer : 0;
+			if (from == 0 || (from != kPlayerRef && !IsManaged(from))) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			const auto* item = RE::TESForm::LookupByID(a_event->baseObj);
-			if (!item || !item->IsArmor()) {
-				return RE::BSEventNotifyControl::kContinue;
+			if (item && item->IsArmor()) {
+				SKSE::GetTaskInterface()->AddTask([from] { ForgetLeftItems(from); });
 			}
-			const auto armor = a_event->baseObj;
-			const auto from = a_event->oldContainer;
-			const auto to = a_event->newContainer;
-			logger::info("Container change: armor {:08X} x{} from {:08X} to {:08X}, uniqueID {}", armor, a_event->itemCount, from, to, a_event->uniqueID);
-			SKSE::GetTaskInterface()->AddTask([armor, from, to] {
-				auto*      form = RE::TESForm::LookupByID<RE::TESObjectARMO>(armor);
-				const auto held = [form](RE::FormID a_ref) {
-					auto* ref = form && a_ref != 0 ? RE::TESForm::LookupByID<RE::TESObjectREFR>(a_ref) : nullptr;
-					return ref ? DescribeUniqueIDs(*ref, *form) : std::string{ "-" };
-				};
-				logger::info("  {:08X} holds armor {:08X} with IDs {}; {:08X} with {}", to, armor, held(to), from, held(from));
-			});
 			return RE::BSEventNotifyControl::kContinue;
 		}
 

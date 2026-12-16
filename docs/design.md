@@ -478,7 +478,10 @@ at once: an item that arrives gets the lowest number not in use there, a departe
 start, a menu's replenish, the lock of new outfit copies, a Take of a worn loan, a release, a
 death), the keys of items no longer on them are forgotten (`ForgetGoneItems`): their own copies
 taken off and outfit copies locked leave the lists, and a piece keeps its place with a key that
-names no item. `InitInventoryIfRequired` is never called before
+names no item. An armor item leaving the player or an NPC Livery dresses (`TESContainerChangedEvent`,
+sent inside the move) does the same the next frame (`ForgetLeftItems`), ahead of an item handed to
+them in the same menu; the event's ID is the one the destination gave, so it cannot name the key.
+`InitInventoryIfRequired` is never called before
 worn state is read: on an NPC who wears outfit items it takes `ExtraWorn` off every
 outfit copy (§6).
 
