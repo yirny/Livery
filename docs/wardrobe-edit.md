@@ -245,6 +245,9 @@ and group rows' entries for armor that left the outfit are dropped as at Done (p
   `Assignments::ForgetArmorGone`, `OutfitRows::KeepHeldArmor`), the outfit's `DSGN` entries
   likewise (`Storage::KeepHeldDesignations`), against the outfit's loaded pieces as the library
   has them; an outfit the library does not have keeps its entries. One log line counts what went.
+  The group rows drop theirs as `group-rows.json` is read (`GroupTable::KeepHeldPieces`, by plugin
+  and FormID against the outfit's pieces, those of plugins not loaded included), in memory: the
+  file gets the rows so at their next write.
 - Items of plugins not loaded: the co-save records drop entries for them as they are read (they
   cannot be resolved), as before. The group rows keep them while the outfit still holds them and
   drop them with Clean Up's removal of them (by plugin and FormID).

@@ -140,7 +140,9 @@ library outfits by id.
   object left out when there are none. `GroupStore` reads their FormIDs in this game's load
   order into the row (`OutfitRows::Row::excluded`) at load and after each write; an item whose
   plugin is not loaded stays in the file and is written back while its outfit stays on the
-  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). An outfit id the
+  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). An item its
+  outfit no longer holds is dropped as the file is read (in memory, written at the rows' next
+  write; docs/wardrobe-edit.md §5). An outfit id the
   library no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json
   brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
   the registry does not know is kept and written back.

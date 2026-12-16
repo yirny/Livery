@@ -881,4 +881,20 @@ namespace GroupTable
 		}
 		return changed;
 	}
+
+	// As the files are read (docs/wardrobe-edit.md §5): every row's items left off keep only the
+	// pieces `a_holds(outfit, piece)` says their outfit still holds, an entry left with none going.
+	// `row.excluded` is left as it is, as ForgetPieces leaves it. Returns how many pieces went.
+	template <class Holds>
+	std::size_t KeepHeldPieces(Table& a_table, Holds&& a_holds)
+	{
+		std::size_t gone = 0;
+		for (auto& stored : a_table.rows) {
+			for (auto& refs : stored.excludedRefs) {
+				gone += std::erase_if(refs.pieces, [&](const PieceFile::PieceRef& a_piece) { return !a_holds(refs.outfit, a_piece); });
+			}
+			std::erase_if(stored.excludedRefs, [](const ExcludedRefs& a_refs) { return a_refs.pieces.empty(); });
+		}
+		return gone;
+	}
 }

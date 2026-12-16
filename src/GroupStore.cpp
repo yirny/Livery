@@ -15,6 +15,7 @@
 #include "GroupStore.h"
 
 #include "GroupTable.h"
+#include "Library.h"
 #include "PieceFile.h"
 #include "SituationTable.h"
 #include "Strings.h"
@@ -255,6 +256,20 @@ namespace
 		const auto unlisted = std::ranges::count_if(a_table.rows,
 			[&a_table](const GroupTable::StoredRow& a_row) { return std::ranges::find(a_table.entries, a_row.group, &GroupTable::Entry::key) == a_table.entries.end(); });
 		logger::info("Loaded group-rows.json: {} row(s), {} of them of groups not on the list (kept, never worn)", a_table.rows.size(), unlisted);
+		// Items left off that their outfit no longer holds (dropped from it by a version that kept
+		// them here, or by a hand edit) go, so one added back starts ticked; an outfit the library
+		// does not have keeps its own, as a co-save row does.
+		// Contract: the library is loaded (kDataLoaded reads it first). In memory only: the file is
+		// not written here, and gets the rows so at their next write.
+		const auto gone = GroupTable::KeepHeldPieces(a_table, [](std::uint32_t a_outfit, const PieceFile::PieceRef& a_piece) {
+			const auto* outfit = Library::Find(a_outfit);
+			return !outfit || std::ranges::any_of(outfit->pieces, [&a_piece](const PieceFile::PieceRef& a_held) {
+				return a_held.localID == a_piece.localID && ExampleMod::CaseInsensitiveEqual(a_held.plugin, a_piece.plugin);
+			});
+		});
+		if (gone > 0) {
+			logger::info("group-rows.json: {} item(s) left off that their outfits no longer hold are dropped", gone);
+		}
 	}
 }
 
