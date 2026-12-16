@@ -274,6 +274,15 @@ namespace CaptureWindow::Internal
 		// ticks are for (TickRow) has the outfit leave off; never every one of `pieces`. Saved there
 		// as they change while that row holds the outfit (SavesManageTicks), else Wear Now's choice.
 		std::vector<std::uint32_t> excluded;
+		// The outfit of the other kind selected with it (a layer with a base, or a base with a
+		// layer; docs/wardrobe-edit.md §2.1), which the right column does not show: its library id
+		// (0 for none) and its ticks as `excluded`, kept as they were while it was shown.
+		struct Paired
+		{
+			std::uint32_t              id = 0;
+			std::vector<std::uint32_t> excluded;
+		};
+		Paired paired;
 	};
 
 	// The Wardrobe page's categories (docs/outfit-categories.md §6): the category editor, shown in
@@ -1189,10 +1198,15 @@ namespace CaptureWindow::Internal
 
 	// Selects outfit `a_index` (-1 for none) on the Wardrobe page as the library has it, its ticks
 	// from the row they are for (TickRow), without touching the preview, and words Apply's tooltip
-	// for it. Wear Now's choice of ticks for the one selected before goes.
+	// for it and the outfit paired with it (ManageForm::paired, which it leaves as it is). Wear
+	// Now's choice of ticks for the one selected before goes.
 	// Contract: every change of the selection, or of what the actor wears (SetOutfits), comes
 	// through here, so State::manageApplyTip stays current.
 	void FillManageForm(State& a_state, int a_index);
+
+	// The Wardrobe page's ticks of its selected outfits as the rows they are for have them, as the
+	// page is left: Wear Now's choice of them goes.
+	void RefillManageTicks(State& a_state);
 
 	// Saves the Wardrobe page's ticks of the selected outfit now, on the row they are for, when
 	// that row holds it and they changed (docs/wardrobe-edit.md §2.2). Returns whether a save is on
@@ -1220,9 +1234,10 @@ namespace CaptureWindow::Internal
 	// heading per category; with `a_editFolder` (the Wardrobe page) each has Edit, whose click sets
 	// `*a_editFolder` to its id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
 	// rows and the categories' headings drag and drop within the list, written at once
-	// (docs/outfit-categories.md §5).
+	// (docs/outfit-categories.md §5). `a_alsoSelected` is highlighted as `a_selected` is (the
+	// Wardrobe page's paired outfit; -1 for none).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr,
-		std::uint32_t* a_editFolder = nullptr);
+		std::uint32_t* a_editFolder = nullptr, int a_alsoSelected = -1);
 
 	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
 	// writes them as the window closes. Not per frame: after a change of them only.
@@ -1241,8 +1256,12 @@ namespace CaptureWindow::Internal
 
 	// After a SetOutfits: the Wardrobe page's selected outfit as ticked stays, with `a_keepEdits`
 	// (a category write, which changes no outfit and no row), else starts again from the library
-	// and the rows (FillManageForm); with `a_showFolder`, its category's heading is opened.
-	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder);
+	// and the rows (FillManageForm), but for Wear Now's choice of ticks, which stays while the row
+	// they are for does not hold the outfit and it is the one selected before (`a_sameOutfit`);
+	// with `a_showFolder`, its category's heading is opened. The paired outfit
+	// (ManageForm::paired) stays likewise while it is in the library and of the other kind, and
+	// takes the right column when the selected one is gone.
+	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder, bool a_sameOutfit = false);
 
 	// The chevron of a Situations page outfit row (Theme::OutfitMarks::chevron): pointing left on
 	// the selected row (`a_selected`) while its details are open, which it closes; else right.

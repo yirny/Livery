@@ -83,9 +83,12 @@ namespace Assignments
 	// outfit whose pieces changed goes on even for the situation they already wear; a random
 	// row in `assign` worn now wears `outfit` as its pick. The Dress page's adjustment made for
 	// a row in `assign` goes. Into another situation, its Unequip weapons as WearFor's. Shows
-	// one HUD message.
-	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
+	// one HUD message. Several changes (a base and a layer the Wardrobe page's Wear Now gives
+	// together) are made in turn before that one dressing, the message naming each.
+	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists of
+	// one change; at most one change gives a base and one a layer.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
+	void Change(RE::Actor& a_actor, std::span<const Changes> a_changes);
 
 	// --- An NPC whose 3D is not loaded (docs/target-switching.md §7) ---
 	// The window's writes for them change their rows only: nothing is put on them and nothing
@@ -99,8 +102,9 @@ namespace Assignments
 
 	// Change's rows without the dressing (`leaveOut` unused), its adjustment dropped as Change
 	// drops it, with one HUD message that says when it comes.
-	// Contract: game thread; their 3D is not loaded; no row is in both lists.
+	// Contract: game thread; their 3D is not loaded; as Change's.
 	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes);
+	void ChangeAway(RE::Actor& a_actor, std::span<const Changes> a_changes);
 
 	// Their next dressing runs even in what they wear: after SetRows for them, or after the
 	// library outfit they wear changed. A record with nothing on them and nothing to put on ends

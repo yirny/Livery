@@ -22,7 +22,7 @@ The Dress page has no Apply: a tick dresses the actor.
     Outfit. A Situations page save that leaves what they wear as it was (the rows and outfits of
     the base and the layer and the armor Livery has on them, as the window shows them;
     `ShownWear`: a row they do not wear now), a rename, or a Wear Now after which they wear
-    neither the outfit nor its row keeps them (`ApplyOutfit`).
+    neither the outfit nor its row keeps them (`ApplyOutfits`).
   - A Take or Store of the Wardrobe page's storage popups, a Retrieve, or the Edit page's Done
     on an outfit they do not wear, that moved an item keeps them (docs/wardrobe-storage.md §6,
     `OutfitList::keepTicks`): the Dress page follows

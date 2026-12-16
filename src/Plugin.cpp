@@ -1559,7 +1559,7 @@ namespace
 	// window leaves the actor (LeaveTarget: a close or a switch) or with a save that dresses them
 	// (Request::onSave, onUpdateWorn); a tab leaves them (docs/realtime-dress.md). Dropped by any
 	// other dressing of them with the window open that changes what they wear (DressCaptured;
-	// ApplyOutfit keeps them for a row not worn now, a Situations page save one that leaves what
+	// ApplyOutfits keeps them for a row not worn now, a Situations page save one that leaves what
 	// they wear as it was, ShownWear; the Edit page's Done follows the outfit edited,
 	// TicksAfterEdit), as the window then follows what they wear,
 	// by Restore, by a close the window did not ask for (a fight, a death, the game closing the
@@ -1620,8 +1620,8 @@ namespace
 		Assignments::Wearing                 wearing;
 		MemberOutfits                        outfits;
 		std::optional<Situations::Situation> reroll;
-		// The row and the outfit GiveGroupRow gave it, until FollowMemberPreview shows it.
-		std::optional<std::pair<Situations::Situation, std::uint32_t>> given;
+		// The rows and the outfits GiveGroupRows gave them, until FollowMemberPreview shows them.
+		std::vector<std::pair<Situations::Situation, std::uint32_t>> given;
 		// The Dress page's ticks just left items off on the group's rows (AttachGroupTicks): the
 		// preview and the ticks, which show those items already, stay as they are.
 		bool keepTicks = false;
@@ -2026,25 +2026,41 @@ namespace
 	// for, which the Apply popup offered. It goes to the row as the window shows it: random off,
 	// in the place of the outfit of its kind, which the popup named; random on, first on its list.
 	// Nobody is dressed here; members get copies as they are dressed, and the preview shows the
-	// outfit as that row's pick (MemberPreview::given).
+	// outfit as that row's pick (MemberPreview::given). GiveGroupRows gives several outfits (a base
+	// and a layer the Wardrobe page's Wear Now gives together) in one write, each as GiveGroupRow.
 	// Contract: game thread. group-rows.json is written first, and a refused or failed write changes
 	// no member (CLAUDE.md §2.1).
-	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded = {})
+	std::optional<std::string> GiveGroupRows(const std::string& key, std::span<const CaptureWindow::ManageApply> gives)
 	{
-		if (!Library::Find(outfit)) {
-			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		std::vector<CaptureWindow::RowEdit> edits;
+		for (const auto& give : gives) {
+			if (!Library::Find(give.outfit)) {
+				return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+			}
+			const auto situation = RowSituation(give.row);
+			if (std::ranges::find(edits, situation, &CaptureWindow::RowEdit::situation) == edits.end()) {
+				edits.push_back({ .situation = situation, .row = ShownGroupRow(key, situation) });
+			}
+			auto& edit = *std::ranges::find(edits, situation, &CaptureWindow::RowEdit::situation);
+			OutfitRows::Give(edit.row, give.outfit, give.excluded, Library::IsLayer);
 		}
-		const auto situation = RowSituation(row);
-		auto       shown = ShownGroupRow(key, situation);
-		OutfitRows::Give(shown, outfit, excluded, Library::IsLayer);
-		if (auto error = WriteGroupRows(key, { { .situation = situation, .row = std::move(shown) } })) {
+		if (auto error = WriteGroupRows(key, edits)) {
 			return error;
 		}
-		if (g_memberPreview) {
-			g_memberPreview->given = { situation, outfit };
+		for (const auto& give : gives) {
+			const auto situation = RowSituation(give.row);
+			if (g_memberPreview) {
+				g_memberPreview->given.emplace_back(situation, give.outfit);
+			}
+			logger::info("Gave outfit {} to the row for {} of the group {} in group-rows.json.", give.outfit, Situations::Name(situation), key);
 		}
-		logger::info("Gave outfit {} to the row for {} of the group {} in group-rows.json.", outfit, Situations::Name(situation), key);
 		return std::nullopt;
+	}
+
+	std::optional<std::string> GiveGroupRow(const std::string& key, std::uint32_t outfit, std::size_t row)
+	{
+		const CaptureWindow::ManageApply give{ .outfit = outfit, .row = row };
+		return GiveGroupRows(key, std::span{ &give, 1 });
 	}
 
 	// What a Wardrobe page, Situations page or Save page Update change redresses the captured
@@ -3168,30 +3184,45 @@ namespace
 		}
 	}
 
-	// the Wardrobe page's Apply: the outfit goes to window row `row` (RowSituation), the one the
-	// window chose: the situation they wear another outfit for now, after the user agreed in
-	// its popup, the one they wear it for, or the Default, leaving `excluded` off there; then
-	// they are dressed for their situations now with the window open (DressCaptured): the
-	// preview begins again on `pieces` less `excluded`, the outfit as the Wardrobe page shows it;
-	// for a layer on what they wear now, the layer over the rest. Returns their pieces for the
-	// window (SetOutfits); nullopt when the Dress page's ticks not gone on yet stay: the row is not
-	// the one they wear the base or the layer for now and they do not wear the outfit (the
+	// The Wardrobe page's Wear Now as Assignments' changes: each outfit to its window row
+	// (RowSituation), leaving its unticked items off there.
+	std::vector<Assignments::Changes> ChangesOf(std::span<const CaptureWindow::ManageApply> applies)
+	{
+		std::vector<Assignments::Changes> changes;
+		for (const auto& apply : applies) {
+			changes.push_back({ .outfit = apply.outfit, .assign = { RowSituation(apply.row) }, .excluded = apply.excluded });
+		}
+		return changes;
+	}
+
+	// the Wardrobe page's Apply: each of `applies` (the selected outfit, or a base and a layer
+	// selected together) goes to its window row (RowSituation), the one the window chose: the
+	// situation they wear another outfit for now, after the user agreed in its popup, the one
+	// they wear it for, or the Default, leaving its `excluded` off there; then they are dressed
+	// once for their situations now with the window open (DressCaptured): the preview begins again
+	// on a base given alone as the Wardrobe page shows it, `basePieces` less its `excluded`; for a
+	// layer, or a base and a layer, on what they wear now. Returns their pieces for the window
+	// (SetOutfits); nullopt when the Dress page's ticks not gone on yet stay: no row given is one
+	// they wear the base or the layer for now and they wear none of the outfits given (the
 	// Wardrobe page's Save and Apply writes it first), so nothing they wear changed
 	// (docs/realtime-dress.md).
 	// Contract: as DressCaptured's.
-	std::optional<CaptureWindow::ActorPieces> ApplyOutfit(RE::Actor& actor, std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded,
-		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, const std::vector<RE::TESObjectARMO*>& pieces)
+	std::optional<CaptureWindow::ActorPieces> ApplyOutfits(RE::Actor& actor, std::span<const CaptureWindow::ManageApply> applies, const std::vector<RE::TESObjectARMO*>& armors,
+		const std::vector<RE::TESObjectARMO*>& offered, const std::vector<RE::TESObjectARMO*>& basePieces)
 	{
-		const auto situation = RowSituation(row);
-		const bool layer = Library::IsLayer(outfit);
-		const auto dress = [&actor, outfit, situation, &excluded] {
-			Assignments::Change(actor, { .outfit = outfit, .assign = { situation }, .excluded = excluded });
-		};
-		const auto shown = OutfitRows::WornPieces(pieces, excluded, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		const auto changes = ChangesOf(applies);
+		const auto dress = [&actor, &changes] { Assignments::Change(actor, changes); };
+		const bool baseAlone = applies.size() == 1 && !Library::IsLayer(applies.front().outfit);
+		const auto shown = baseAlone ? OutfitRows::WornPieces(basePieces, applies.front().excluded, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); }) :
+		                               std::vector<RE::TESObjectARMO*>{};
 		auto       pending = g_dressTicks;  // DressCaptured drops them
-		auto       dressed = DressCaptured(actor, dress, armors, offered, layer ? nullptr : &shown);
+		auto       dressed = DressCaptured(actor, dress, armors, offered, baseAlone ? &shown : nullptr);
 		const auto after = Assignments::ChoicesOf(actor.GetFormID());
-		const bool wornNow = WearsOutfit(after, outfit) || (after && after->dressed && (layer ? after->layerRow == situation : after->worn == situation));
+		const bool wornNow = std::ranges::any_of(applies, [&after](const CaptureWindow::ManageApply& apply) {
+			const auto situation = RowSituation(apply.row);
+			const bool layer = Library::IsLayer(apply.outfit);
+			return WearsOutfit(after, apply.outfit) || (after && after->dressed && (layer ? after->layerRow == situation : after->worn == situation));
+		});
 		if (pending && !wornNow) {
 			g_dressTicks = std::move(pending);
 			return std::nullopt;
@@ -3767,7 +3798,7 @@ namespace
 	// the Wardrobe page's Duplicate, Remove and Wear Now, and the Edit page (AttachEdit). Duplicate
 	// and Remove write the library first; a refused or failed write changes nothing, assigns nothing
 	// and redresses no one (CLAUDE.md §2.1). Then the actors are redressed (RedressCaptured,
-	// QueueRedress, ApplyOutfit), and the window, still open, shows the library as written. Wear Now
+	// QueueRedress, ApplyOutfits), and the window, still open, shows the library as written. Wear Now
 	// writes nothing to the library. For an actor whose 3D is not loaded (`unloaded`) the changes to
 	// their rows are made without dressing them (docs/target-switching.md §7): Assignments::ChangeAway.
 	// `actor` is null while the window edits group `group` (§7, "" for an actor): nobody is
@@ -3848,35 +3879,40 @@ namespace
 		if (!actor) {
 			return;  // a group's Apply to #{Name}: AttachGroupApply
 		}
-		// Apply to #{Name}: the outfit as the library has it goes to the row the window chose,
-		// its unticked items left off there, and on (ApplyOutfit), the window staying open; the
-		// Dress page follows what they wear.
-		request.onManageApply = [handle, actorID, armors, name = request.actorName, unloaded](std::uint32_t outfit, std::size_t row,
-									const std::vector<std::uint32_t>& excluded) {
+		// Apply to #{Name}: each outfit as the library has it goes to the row the window chose,
+		// its unticked items left off there, and on (ApplyOutfits), the window staying open; the
+		// Dress page follows what they wear. Every outfit is checked before anything changes.
+		request.onManageApply = [handle, actorID, armors, name = request.actorName, unloaded](const std::vector<CaptureWindow::ManageApply>& applies) {
 			const auto& offered = g_offered;
 			const auto  target = handle.get();
 			if (!target) {
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
 			}
-			const auto* stored = Library::Find(outfit);
-			if (!stored) {
-				CaptureWindow::SetError(Strings::Get(Strings::Text::kOutfitNoLongerExists));
-				return;
-			}
-			const auto pieces = Library::LoadedPieces(*stored);
-			if (pieces.empty()) {
-				CaptureWindow::SetError(Strings::Get(Strings::Text::kNoLoadedPiece));
-				return;
+			std::vector<RE::TESObjectARMO*> basePieces;
+			for (const auto& apply : applies) {
+				const auto* stored = Library::Find(apply.outfit);
+				if (!stored) {
+					CaptureWindow::SetError(Strings::Get(Strings::Text::kOutfitNoLongerExists));
+					return;
+				}
+				auto pieces = Library::LoadedPieces(*stored);
+				if (pieces.empty()) {
+					CaptureWindow::SetError(Strings::Get(Strings::Text::kNoLoadedPiece));
+					return;
+				}
+				if (!Library::IsLayer(apply.outfit)) {
+					basePieces = std::move(pieces);
+				}
 			}
 			if (unloaded) {
-				Assignments::ChangeAway(*target, { .outfit = outfit, .assign = { RowSituation(row) }, .excluded = excluded });
+				Assignments::ChangeAway(*target, ChangesOf(applies));
 				auto list = CurrentOutfitList(actorID, armors);
 				list.actorPieces = AwayActorPieces(*target, armors, offered);
 				CaptureWindow::SetOutfits(std::move(list));
 				return;
 			}
-			auto dressed = ApplyOutfit(*target, outfit, row, excluded, armors, offered, pieces);
+			auto dressed = ApplyOutfits(*target, applies, armors, offered, basePieces);
 			auto list = CurrentOutfitList(actorID, armors);  // after the dressing
 			list.actorPieces = std::move(dressed);
 			CaptureWindow::SetOutfits(std::move(list));
@@ -4147,15 +4183,16 @@ namespace
 	}
 
 	// The Wardrobe page's Apply while group `key` is the window's target
-	// (docs/target-switching.md §7): the library outfit goes to the group's row the window hands
-	// over, the Default or the situation its popup offered, leaving the items unticked in its list
-	// off there (GiveGroupRow), and the window, still open, shows the rows as written. Nothing
-	// moves from the player's inventory.
+	// (docs/target-switching.md §7): each library outfit (the selected one, or a base and a layer
+	// selected together) goes to the group's row the window hands over, the Default or the
+	// situation its popup offered, leaving the items unticked in its list off there, in one write
+	// (GiveGroupRows), and the window, still open, shows the rows as written. Nothing moves from
+	// the player's inventory.
 	// Contract: game thread; after AttachManage, which sets no Apply for a group.
 	void AttachGroupApply(CaptureWindow::Request& request, const std::string& key, const std::vector<RE::TESObjectARMO*>& armors)
 	{
-		request.onManageApply = [key, armors](std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded) {
-			if (const auto error = GiveGroupRow(key, outfit, row, excluded)) {
+		request.onManageApply = [key, armors](const std::vector<CaptureWindow::ManageApply>& applies) {
+			if (const auto error = GiveGroupRows(key, applies)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -5478,13 +5515,13 @@ namespace
 				kept.layerRow.reset();
 			}
 		}
-		if (const auto given = std::exchange(preview.given, std::nullopt)) {
-			// The outfit an Apply gave a row is the one shown for it, a random row's draw aside.
-			if (Library::IsLayer(given->second)) {
-				kept.layerRow = given->first;
-				kept.layer = given->second;
-			} else if (kept.row == given->first) {
-				kept.outfit = given->second;
+		// The outfit an Apply gave a row is the one shown for it, a random row's draw aside.
+		for (const auto& [row, outfit] : std::exchange(preview.given, {})) {
+			if (Library::IsLayer(outfit)) {
+				kept.layerRow = row;
+				kept.layer = outfit;
+			} else if (kept.row == row) {
+				kept.outfit = outfit;
 			}
 		}
 		const auto rows = MemberRows(g_groupTarget);

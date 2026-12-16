@@ -519,12 +519,13 @@ namespace
 		// The items this dressing puts on before any other of their armor, their tempering too (the
 		// Dress page's ticks, docs/wardrobe-storage.md §8.3; PieceRule::exact): this dressing only.
 		std::vector<StorageRules::Identity> items;
-		// Outfits just given to `givenRows` (Assign, Change), or picked for them (Refresh): a
-		// random one of them worn now wears `givenBase` as its base, and `givenLayer` as its
+		// Outfits just given (Assign, Change), or picked (Refresh): a random one of `givenRows`
+		// worn now wears `givenBase` as its base, and one of `givenLayerRows` `givenLayer` as its
 		// layer (0 for a draw of none).
 		std::uint32_t                givenBase = 0;
 		std::optional<std::uint32_t> givenLayer;
 		std::vector<Situation>       givenRows;
+		std::vector<Situation>       givenLayerRows;
 	};
 
 	// A row's outfit dressing sees: one in the library, or Nothing.
@@ -596,16 +597,23 @@ namespace
 		return LayerOver(beneath, a_layer, a_layerOutfit);
 	}
 
-	// RedressOptions for outfit `a_outfit` just given to `a_rows`: as their base, or as their
+	// Notes in `a_options` outfit `a_outfit` just given to `a_rows`: as their base, or as their
 	// layer when it is one.
+	void NoteGiven(RedressOptions& a_options, std::uint32_t a_outfit, std::vector<Situation> a_rows)
+	{
+		if (Library::IsLayer(a_outfit)) {
+			a_options.givenLayer = a_outfit;
+			a_options.givenLayerRows = std::move(a_rows);
+		} else {
+			a_options.givenBase = a_outfit;
+			a_options.givenRows = std::move(a_rows);
+		}
+	}
+
 	RedressOptions GivenTo(std::uint32_t a_outfit, std::vector<Situation> a_rows)
 	{
-		RedressOptions options{ .givenRows = std::move(a_rows) };
-		if (Library::IsLayer(a_outfit)) {
-			options.givenLayer = a_outfit;
-		} else {
-			options.givenBase = a_outfit;
-		}
+		RedressOptions options;
+		NoteGiven(options, a_outfit, std::move(a_rows));
 		return options;
 	}
 
@@ -621,9 +629,9 @@ namespace
 		return rows;
 	}
 
-	bool IsGivenTo(const RedressOptions& a_options, Situation a_row)
+	bool IsGivenTo(const std::vector<Situation>& a_rows, Situation a_row)
 	{
-		return std::ranges::find(a_options.givenRows, a_row) != a_options.givenRows.end();
+		return std::ranges::find(a_rows, a_row) != a_rows.end();
 	}
 
 	// The base row `a_row` of `a_rows` (LiveRows) wears now, 0 for none (OutfitRows::Wears): a
@@ -631,21 +639,21 @@ namespace
 	// given.
 	std::uint32_t OutfitFor(const Assignment& a_assignment, const OutfitRows::Rows& a_rows, Situation a_row, const RedressOptions& a_options)
 	{
-		const bool given = a_options.givenBase != 0 && IsGivenTo(a_options, a_row);
+		const bool given = a_options.givenBase != 0 && IsGivenTo(a_options.givenRows, a_row);
 		const auto kept = given ? a_options.givenBase : (a_assignment.worn == a_row ? a_assignment.wornOutfit : 0);
 		return OutfitRows::Wears(a_rows[RowOf(a_row)], kept, RandomBelow, Library::IsLayer);
 	}
 
 	// The layer row `a_row` of `a_rows` (LiveRows) wears now, 0 for none (OutfitRows::WearsLayer):
 	// a random row keeps what it drew while it stays the layer row (none included), or wears the
-	// one just given when it is on that row's list: one given to another of `givenRows` leaves
-	// this row's draw as it is.
+	// one just given when it is on that row's list: one given to another of `givenLayerRows`
+	// leaves this row's draw as it is.
 	std::uint32_t LayerFor(const Assignment& a_assignment, const OutfitRows::Rows& a_rows, Situation a_row, const RedressOptions& a_options)
 	{
 		const auto&                  outfits = a_rows[RowOf(a_row)].outfits;
 		const bool                   onRow = a_options.givenLayer && (*a_options.givenLayer == 0 || std::ranges::find(outfits, *a_options.givenLayer) != outfits.end());
 		std::optional<std::uint32_t> kept;
-		if (onRow && IsGivenTo(a_options, a_row)) {
+		if (onRow && IsGivenTo(a_options.givenLayerRows, a_row)) {
 			kept = a_options.givenLayer;
 		} else if (a_assignment.layerRow == a_row) {
 			kept = a_assignment.layer;
@@ -1317,30 +1325,32 @@ namespace
 	}
 
 	// The HUD's head for the rows Change made: `Livery: Lydia: "Guard" for Town; no outfit for
-	// Castle any more`, without what they wear after it.
-	// Contract: right after ApplyChanges; every caller assigns the outfit to a row, so there is
+	// Castle any more`, each change's parts in turn, without what they wear after it.
+	// Contract: right after ApplyChanges; every caller assigns each outfit to a row, so there is
 	// always a part to name.
-	std::string ChangeHeadText(RE::Actor& a_actor, const Assignment& a_assignment, const Assignments::Changes& a_changes)
+	std::string ChangeHeadText(RE::Actor& a_actor, const Assignment& a_assignment, std::span<const Assignments::Changes> a_changes)
 	{
 		using Strings::Text;
-		// A removed row that still holds an outfit is a random one with others on its list.
-		std::vector<Situation> emptied;
-		std::vector<Situation> kept;
-		for (const auto row : a_changes.remove) {
-			(OutfitRows::HoldsAny(a_assignment.rows[RowOf(row)]) ? kept : emptied).push_back(row);
-		}
 		std::string parts;
 		const auto  add = [&parts](const std::string& a_part) {
 			parts = parts.empty() ? a_part : Strings::Format(Text::kHudNoteJoin, parts, a_part);
 		};
-		if (!a_changes.assign.empty()) {
-			add(Strings::Format(Text::kHudPartFor, QuotedOutfitName(a_changes.outfit), JoinSituations(a_changes.assign)));
-		}
-		if (!emptied.empty()) {
-			add(Strings::Format(Text::kHudPartNoOutfit, JoinSituations(emptied)));
-		}
-		if (!kept.empty()) {
-			add(Strings::Format(Text::kHudPartNoLonger, QuotedOutfitName(a_changes.outfit), JoinSituations(kept)));
+		for (const auto& change : a_changes) {
+			// A removed row that still holds an outfit is a random one with others on its list.
+			std::vector<Situation> emptied;
+			std::vector<Situation> kept;
+			for (const auto row : change.remove) {
+				(OutfitRows::HoldsAny(a_assignment.rows[RowOf(row)]) ? kept : emptied).push_back(row);
+			}
+			if (!change.assign.empty()) {
+				add(Strings::Format(Text::kHudPartFor, QuotedOutfitName(change.outfit), JoinSituations(change.assign)));
+			}
+			if (!emptied.empty()) {
+				add(Strings::Format(Text::kHudPartNoOutfit, JoinSituations(emptied)));
+			}
+			if (!kept.empty()) {
+				add(Strings::Format(Text::kHudPartNoLonger, QuotedOutfitName(change.outfit), JoinSituations(kept)));
+			}
 		}
 		return Strings::Format(Text::kHudChangeHead, NameOf(a_actor), parts);
 	}
@@ -3197,6 +3207,11 @@ namespace Assignments
 
 	void Change(RE::Actor& a_actor, const Changes& a_changes)
 	{
+		Change(a_actor, std::span{ &a_changes, 1 });
+	}
+
+	void Change(RE::Actor& a_actor, std::span<const Changes> a_changes)
+	{
 		if (!CanBeDressed(a_actor)) {
 			return;
 		}
@@ -3205,13 +3220,15 @@ namespace Assignments
 		const auto before = assignment.worn;  // a new record's: the Default
 		const bool wasNothing = WearsNothing(assignment);
 		LeaveGroups(assignment);
-		ApplyChanges(assignment, a_changes);
-		DropAdjustmentFor(assignment, a_changes.assign);
-		auto text = ChangeHeadText(a_actor, assignment, a_changes);
-		auto options = GivenTo(a_changes.outfit, a_changes.assign);
-		options.force = true;
-		options.leaveOut = a_changes.leaveOut;
-		options.items = a_changes.items;
+		RedressOptions options{ .force = true };
+		for (const auto& change : a_changes) {
+			ApplyChanges(assignment, change);
+			DropAdjustmentFor(assignment, change.assign);
+			NoteGiven(options, change.outfit, change.assign);
+			options.leaveOut.insert(options.leaveOut.end(), change.leaveOut.begin(), change.leaveOut.end());
+			options.items.insert(options.items.end(), change.items.begin(), change.items.end());
+		}
+		auto       text = ChangeHeadText(a_actor, assignment, a_changes);
 		const auto result = Redress(assignment, a_actor, Situations::Evaluate(a_actor, assignment.rows), options);
 		const auto worn = assignment.worn;  // read before DropIfEmpty, which may end the record
 		const auto pieces = assignment.pieces.size();
@@ -3253,14 +3270,21 @@ namespace Assignments
 
 	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes)
 	{
+		ChangeAway(a_actor, std::span{ &a_changes, 1 });
+	}
+
+	void ChangeAway(RE::Actor& a_actor, std::span<const Changes> a_changes)
+	{
 		if (!CanBeDressed(a_actor)) {
 			return;
 		}
 		const auto id = a_actor.GetFormID();
 		auto&      assignment = FindOrAddAssignment(id);
 		LeaveGroups(assignment);
-		ApplyChanges(assignment, a_changes);
-		DropAdjustmentFor(assignment, a_changes.assign);
+		for (const auto& change : a_changes) {
+			ApplyChanges(assignment, change);
+			DropAdjustmentFor(assignment, change.assign);
+		}
 		const auto text = ChangeHeadText(a_actor, assignment, a_changes);
 		assignment.pending = true;
 		Situations::SeeAnew(id);
@@ -3530,6 +3554,7 @@ namespace Assignments
 		if (assignment->layerRow) {
 			options.givenRows.push_back(*assignment->layerRow);
 		}
+		options.givenLayerRows = options.givenRows;  // either pick for either of the rows they wear
 		const auto result = Redress(*assignment, a_actor, Situations::Evaluate(a_actor, assignment->rows), options);
 		const auto worn = assignment->worn;  // read before DropIfEmpty, which may end the record
 		const auto outfit = assignment->wornOutfit;

@@ -30,8 +30,8 @@ namespace RE
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
 // the row it is worn for) to Request::onSave, the Wardrobe page's Duplicate and Remove the
-// outfit to Request::onManageDuplicate and onManageRemove, its Wear Now the outfit
-// and a row to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
+// outfit to Request::onManageDuplicate and onManageRemove, its Wear Now the outfits
+// and their rows to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
 // to onEditBegin, onEditSave, onEditRevert and onEditDone, its New category popup,
 // category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
 // the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
@@ -512,6 +512,16 @@ namespace CaptureWindow
 		bool                     removeMissing = false;  // Clean Up, after the Missing items popup's Remove
 	};
 
+	// One outfit the Wardrobe page's Wear Now gives (Request::onManageApply): library outfit
+	// `outfit` for row `row` of Request::assigned, leaving `excluded` (armor FormIDs, the items
+	// unticked in its piece list) off there.
+	struct ManageApply
+	{
+		std::uint32_t              outfit = 0;
+		std::size_t                row = 0;
+		std::vector<std::uint32_t> excluded;
+	};
+
 	// What Done on the Edit page hands over (Request::onEditDone; docs/wardrobe-edit.md §4).
 	struct EditDone
 	{
@@ -787,14 +797,14 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Wear Now (on a group
-		// "Apply to #{Name}"): library outfit `outfit`, as the library has it, goes to the
-		// actor for row `row` of `assigned` (the situation they wear another outfit for now,
-		// when the user agreed in Apply's popup, the one they wear it for, or the Default),
-		// leaving `excluded` (armor FormIDs, the items unticked in its piece list) off there,
-		// and they are dressed for their situations now. The window stays open: it must end by
-		// calling SetOutfits(), with the actor's pieces as they are dressed now, or SetError().
-		// Empty greys the button.
-		std::function<void(std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded)> onManageApply;
+		// "Apply to #{Name}"): each of `applies`, the selected outfit, or a base and a layer selected
+		// together (docs/wardrobe-edit.md §2.1), goes as the library has it to the actor for its row
+		// of `assigned` (the situation they wear another outfit for now, when the user agreed in
+		// Apply's popup, the one they wear it for, or the Default), leaving its `excluded` off
+		// there, and they are dressed once for their situations now. The window stays open: it must
+		// end by calling SetOutfits(), with the actor's pieces as they are dressed now, or
+		// SetError(). Empty greys the button.
+		std::function<void(const std::vector<ManageApply>& applies)> onManageApply;
 
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
 		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category

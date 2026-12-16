@@ -223,6 +223,9 @@
 	X(kWearNowAwayTip, "{0} is not nearby.\nThey change into {1} when you next meet.")                                                                                                          \
 	X(kWardrobeApplyFor, "Dress {0} in this outfit for {1}.")                                                                                                                                   \
 	X(kWardrobeApplyGroup, "Set this outfit as this group's default outfit.")                                                                                                                   \
+	X(kWearNowBothTip, "Have {0} wear {1} with {2} over it now.")                                                                                                                               \
+	X(kWearNowBothAwayTip, "{0} is not nearby.\nThey change into {1} with {2} over it when you next meet.")                                                                                     \
+	X(kWardrobeApplyBoth, "Give both outfits to this group.")                                                                                                                                   \
 	X(kLayerTick, "Layered outfit")                                                                                                                                                             \
 	X(kLayerTickHelp, "Wear this outfit over the current one instead of replacing it.\nFor example, a hood and cloak for the Cold situation.")                                                  \
 	X(kLayerIconTip, "Layered outfit")                                                                                                                                                          \

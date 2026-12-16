@@ -1612,7 +1612,7 @@ namespace CaptureWindow::Internal
 			} else if (folder) {
 				FillFolderForm(a_state, a_state.folderForm.folder);
 			} else if (ticks) {
-				FillManageForm(a_state, a_state.manage.outfit);
+				RefillManageTicks(a_state);
 			}
 		} else if ((situations && SaveSituationEdits(a_state)) || (chest && SaveChestEdits(a_state)) || (groups && SaveGroupEdits(a_state)) ||
 				   (folder && SaveFolderEdits(a_state)) || (ticks && SaveManageTicks(a_state))) {
@@ -1674,7 +1674,7 @@ namespace CaptureWindow::Internal
 		// The Wardrobe page's ticks were saved as it was left (RequestLeave); Wear Now's choice of
 		// them goes.
 		if (a_state.page == Page::kManage && a_state.manage.outfit >= 0) {
-			FillManageForm(a_state, a_state.manage.outfit);
+			RefillManageTicks(a_state);
 		}
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
@@ -1687,6 +1687,7 @@ namespace CaptureWindow::Internal
 			// category, and the category editor gives way to the outfit, its edits saved as the
 			// page was left.
 			FillFolderForm(a_state, 0);
+			a_state.manage.paired = {};  // the outfit opened alone
 			RefillManageForm(a_state, target, false, true);
 		}
 		// By id: the chest editor's save before the leave may have moved the chests (SetOutfits).
@@ -5532,7 +5533,8 @@ namespace CaptureWindow
 		// Settings writes at the close.
 		if (!storage) {
 			const bool keepEdits = a_list.folderChange && a_list.duplicatedOutfit == 0;
-			RefillManageForm(state, IndexOfOutfit(state, managed), keepEdits, (a_list.folderChange && !a_list.dropped) || a_list.duplicatedOutfit != 0);
+			RefillManageForm(state, IndexOfOutfit(state, managed), keepEdits, (a_list.folderChange && !a_list.dropped) || a_list.duplicatedOutfit != 0,
+				a_list.duplicatedOutfit == 0);
 			RememberCollapsed(state);
 		}
 		state.error = std::move(a_list.error);  // after FillManageForm, which clears it

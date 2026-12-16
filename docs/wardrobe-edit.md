@@ -48,6 +48,22 @@ ITEMS FOR {target}            (help: tooltip)
 - `Save`, its popups, the unsaved-changes alert and `Save and Apply` go: the column has nothing
   unsaved.
 
+**A base and a layer together.** The outfit list holds one selected base and one selected layer
+at once, both rows shown selected (`ManageForm::paired` holds the one the column does not show).
+
+- The column shows the outfit clicked last. A click on the outfit it shows deselects that one, and
+  the other selected one, if any, takes the column. A click on the other selected one moves the
+  column to it; both stay selected. A click on any other outfit selects it in place of the
+  selected one of its kind and shows it.
+- The preview: a layer over the selected base; a layer alone over what the target wears now; a
+  base alone as before; with none, what they wear now.
+- Each outfit keeps its own ticks while the column shows the other, and they are saved on their
+  own rows as in §2.2. Wear Now's choice of ticks stays until the page is left, also across a
+  write that leaves the outfit off the row they are for.
+- Selections stay while the search hides their rows. A keyboard or controller press on a row acts
+  as a click: there is one focus, never a second cursor.
+- Open in Wardrobe selects the outfit alone. An outfit removed lets the other take the column.
+
 ### 2.2 Item ticks
 
 - The list chooses which of the outfit's items the target wears; the outfit never changes from
@@ -77,10 +93,18 @@ Replaces `Apply to {target}` at the page's bottom; a full-width button under the
 - Greyed when worn as is (`WearsManagedAsIs`), as today.
 - Group target: label `Apply to {group}` with the Groups tab's people before the name, in the
   label's colour, and no dressed form (`Theme::Button(id, parts)`); it writes the group's row
-  (`GiveGroupRow`) and dresses nobody. Its tooltip names that row: `Dress {group} in this
+  (`GiveGroupRows`) and dresses nobody. Its tooltip names that row: `Dress {group} in this
   outfit for {situation}.` / `Set this outfit as this group's default outfit.`
 - NPC whose 3D is not loaded: rows only, dressed when next loaded with the window closed. Tooltip:
   `{0} is not nearby.` / `They change into {1} when you next meet.`
+- A base and a layer selected together (§2.1): Wear Now gives both, each to its own row by the
+  rule above, and dresses the target once (`Assignments::Change` with both changes, one HUD
+  message naming each). The items-not-carried popup lists each outfit's under its name; the Apply
+  popup shows the lines of each outfit that asks (the base's first), then `Wear Now` / `Cancel`.
+  Greyed only when the target wears both as is, or when either has no item loaded. Tooltip:
+  `Have {0} wear {1} with {2} over it now.` (not nearby: `{0} is not nearby.` / `They change
+  into {1} with {2} over it when you next meet.`); on a group `Give both outfits to this group.`,
+  written in one write of `group-rows.json` (`GiveGroupRows`).
 
 ### 2.4 Add Category...
 
