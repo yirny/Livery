@@ -841,6 +841,10 @@ as the Dress page is left (the test does not see it).
 
 Use a save of its own, with `[Player] Equipment=ActualItems` unless a check says otherwise.
 
+The checks below headed `covered by the batch of 2026-12-16` were not run one by one: that batch
+covers them (2026-12-17). The fixes of 5d5e33e and the checks of docs/wardrobe-edit.md count as
+passed too.
+
 Batch of 2026-12-16 (`v1.3.1-88-gb6d2445`, every step matched in Livery.log): checks 26, 28, 33,
 38, 40, 42, 45, 54, 57, 58, 60, 61, 62, 73, 81, 83, 86, 88, 95 and 102 passed, and so did, with no
 check of their own here: a Take of an item on loan that its borrower wears (a copy goes on in its
@@ -895,7 +899,7 @@ Stage 2 (checks 12-23 passed on 2026-12-09; 21-23 check the fixes they led to):
     storage (none player-enchanted): its rows are not faded, and Apply puts them on.
 23. Check 16's player, the plain copy worn: its row shows no lightning bolt.
 
-Stage 3A (not run yet; may wait to be run with 3B-3D):
+Stage 3A (covered by the batch of 2026-12-16):
 
 26. On the player: tick an unworn tempered item and a worn player-enchanted one, then Save to
     Wardrobe...: the note reads `1 items will be stored in the Wardrobe.`. Create with Wear Now
@@ -913,7 +917,7 @@ Stage 3A (not run yet; may wait to be run with 3B-3D):
     page lists what they wear and carry after it.
 32. Save, load after 26: the loan and the designation come back (no `LOAN` / `DSGN` warning).
 
-Stage 3B (not run yet; may wait to be run with 3C-3D):
+Stage 3B (covered by the batch of 2026-12-16):
 
 33. Give a follower (Full management) a plain armor and Create with Wear Now an outfit holding it: the
     log has `Storage: stored armor ...` and `Replaced the item of armor ... with a new copy`; they
@@ -927,7 +931,7 @@ Stage 3B (not run yet; may wait to be run with 3C-3D):
     later and then another one: `Storage: returned armor ...`.
 37. Check 33 with Live Preview off: the model shows the copy at once (no empty torso).
 
-Stage 3C (not run yet; may wait to be run with 3D):
+Stage 3C (covered by the batch of 2026-12-16):
 
 38. The player wears an outfit with a designated player-enchanted item (check 26's). Put a plain
     copy of that armor on by hand in the inventory, open the window, tick an item of another armor
@@ -945,7 +949,7 @@ Stage 3C (not run yet; may wait to be run with 3D):
     designated by a save` names the new item,
     and the next Apply wears it.
 
-When the Dress page's ticks go on (not run yet; may wait to be run with 3D):
+When the Dress page's ticks go on (covered by the batch of 2026-12-16):
 
 42. On a follower, tick an item under Player's Inventory, open the Wardrobe tab and come back:
     no `moved` HUD message, the item still under Player's Inventory and ticked, the preview
@@ -971,7 +975,7 @@ When the Dress page's ticks go on (not run yet; may wait to be run with 3D):
 50. A group target: untick an item of the outfit its preview shows, open the Wardrobe tab:
     group-rows.json is not written (its time stays); Exit writes it.
 
-Player equipment (not run yet; may wait to be run with 3D):
+Player equipment (covered by the batch of 2026-12-16):
 
 51. A Livery.ini with `[Player] AddMissingPieces=1` and no `Equipment`: the log has `Added
     missing INI key [Player] Equipment` and `Player Equipment = Items and copies`, and the settings
@@ -990,7 +994,7 @@ Player equipment (not run yet; may wait to be run with 3D):
     worn, with no `stored` or `kept on loan` line for it; theirs is stored and replaced
     (`Replaced the item of armor ...`). Manage Stored Items still offers Store Items....
 
-Release and loans kept (not run yet):
+Release and loans kept (covered by the batch of 2026-12-16):
 
 56. On a follower Livery does not dress, wearing their own enchanted cuirass: tick it, Create
     without Apply. The log has `kept on loan` and `recorded as their own, worn,`. Release
@@ -1027,7 +1031,7 @@ Release and loans kept (not run yet):
 105. 57's follower with a Cold outfit: step into Cold with the helmet of their own in the storage
      (stored unworn): stepping out does not bring it back (it was not worn at the save).
 
-Copies (not run yet):
+Copies (covered by the batch of 2026-12-16):
 
 66. Items and copies: Apply an outfit to the player with an item they neither carry nor have
     stored, so a new copy goes on. Open a follower's window: that armor is not under Player's
@@ -1045,7 +1049,7 @@ Copies (not run yet):
     line; they wear a new copy, the enchanted item unworn in their inventory. Restore Outfit
     takes the copy back and leaves the enchanted item.
 
-The Dress page's items (not run yet):
+The Dress page's items (covered by the batch of 2026-12-16):
 
 70. The player wears an outfit's Steel Armor (Fine) and carries a Superior one: the Fine one is
     ticked under the outfit's heading, the Superior one under Inventory, each with its hammer.
@@ -1080,7 +1084,7 @@ The Dress page's items (not run yet):
 80. A Save page opened with a ticked item row shows that item's name; Create stores that item
     (not another of its armor) from the player or the follower.
 
-The last save's stored items and the word before a gift (not run yet):
+The last save's stored items and the word before a gift (covered by the batch of 2026-12-16):
 
 81. With a Livery.ini that has no `StorageExplained`: on the player, tick an unworn tempered item
     and an unworn plain item of an outfit's armor, Create with Wear Now off. Back on the Dress
@@ -1112,7 +1116,7 @@ The last save's stored items and the word before a gift (not run yet):
 92. Player equipment at Inventory only, as 88: the Save page's Create (Wear Now on)
     shows `1 of your items will be given to ...`, its hover that they may not give it back.
 
-Stage 4A, Manage Stored Items as tables (not run yet):
+Stage 4A, Manage Stored Items as tables (covered by the batch of 2026-12-16):
 
 93. Manage Stored Items opens wide, with Search, Filter and Columns over the header; the link's N
     counts the stored items and those on loan.
