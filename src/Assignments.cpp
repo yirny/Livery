@@ -26,7 +26,8 @@
 //                 items forget armor their outfits no longer hold (ForgetArmorGone)
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
 //                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
-//                 the window is open)
+//                 the window is open), TESContainerChangedEvent (logs the moves of armor
+//                 items with an ExtraUniqueID)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / ForgetArmor / SetRows / Refresh / PickAnother /
 //                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
@@ -3250,6 +3251,63 @@ namespace
 		}
 	};
 
+	// Diagnostics for the keys (Dressing::InstanceKey): the ExtraUniqueIDs of the items of
+	// `a_armor` in `a_ref`, as "(B, N), (B, N)", or "none".
+	// Contract: game thread.
+	std::string DescribeUniqueIDs(RE::TESObjectREFR& a_ref, RE::TESObjectARMO& a_armor)
+	{
+		std::string ids;
+		const auto  inventory = a_ref.GetInventory([&a_armor](RE::TESBoundObject& a_item) { return &a_item == &a_armor; });
+		const auto  found = inventory.find(&a_armor);
+		const auto* entry = found != inventory.end() ? found->second.second.get() : nullptr;
+		if (entry && entry->extraLists) {
+			for (const auto* extra : *entry->extraLists) {
+				if (const auto* id = extra ? extra->GetByType<RE::ExtraUniqueID>() : nullptr) {
+					ids += std::format("{}({:08X}, {})", ids.empty() ? "" : ", ", id->baseID, id->uniqueID);
+				}
+			}
+		}
+		return ids.empty() ? "none" : ids;
+	}
+
+	// Diagnostics: logs each move of an armor item that has an ExtraUniqueID, then, on the game
+	// thread, the IDs of that armor's items on both sides, to tell which number the event carries
+	// (the item's before the move or the one its destination gave it) and when it is sent. A move
+	// of an item with none returns at the first check, so normal play pays one compare per move.
+	class ContainerSink final : public RE::BSTEventSink<RE::TESContainerChangedEvent>
+	{
+	public:
+		RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
+		{
+			if (!a_event || a_event->uniqueID == 0) {
+				return RE::BSEventNotifyControl::kContinue;
+			}
+			const auto* item = RE::TESForm::LookupByID(a_event->baseObj);
+			if (!item || !item->IsArmor()) {
+				return RE::BSEventNotifyControl::kContinue;
+			}
+			const auto armor = a_event->baseObj;
+			const auto from = a_event->oldContainer;
+			const auto to = a_event->newContainer;
+			logger::info("Container change: armor {:08X} x{} from {:08X} to {:08X}, uniqueID {}", armor, a_event->itemCount, from, to, a_event->uniqueID);
+			SKSE::GetTaskInterface()->AddTask([armor, from, to] {
+				auto*      form = RE::TESForm::LookupByID<RE::TESObjectARMO>(armor);
+				const auto held = [form](RE::FormID a_ref) {
+					auto* ref = form && a_ref != 0 ? RE::TESForm::LookupByID<RE::TESObjectREFR>(a_ref) : nullptr;
+					return ref ? DescribeUniqueIDs(*ref, *form) : std::string{ "-" };
+				};
+				logger::info("  {:08X} holds armor {:08X} with IDs {}; {:08X} with {}", to, armor, held(to), from, held(from));
+			});
+			return RE::BSEventNotifyControl::kContinue;
+		}
+
+		static ContainerSink& Get()
+		{
+			static ContainerSink sink;
+			return sink;
+		}
+	};
+
 	// --- A group's member's Wardrobe ticks (docs/npc-groups.md §6) ---------------
 
 	// What a group's member wears now as the Dress page's ticks would list it, before the body
@@ -3318,6 +3376,7 @@ namespace Assignments
 		}
 		events->AddEventSink<RE::TESObjectLoadedEvent>(&LoadedSink::Get());
 		events->AddEventSink<RE::TESDeathEvent>(&DeathSink::Get());
+		events->AddEventSink<RE::TESContainerChangedEvent>(&ContainerSink::Get());
 		if (auto* ui = RE::UI::GetSingleton()) {
 			ui->AddEventSink<RE::MenuOpenCloseEvent>(&MenuSink::Get());
 		} else {
