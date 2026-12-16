@@ -199,8 +199,9 @@ library outfits by id.
   merged rows hold no outfit fits no group. The merge (`GroupMerge::Merge`) takes the groups'
   rows as plain values, tested without the engine.
 - When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
-  (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded
-  (`ProcessLists::ForEachHighActor`) after a save is loaded, after a write to either file (§4)
+  (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded (`ProcessLists`'
+  high and middle-high actors: one further away keeps their 3D as they come nearer, and no
+  event names them again) after a save is loaded, after a write to either file (§4)
   took, when either setting changes, and after an outfit left the library or its layer flag
   changed (`GroupMembers::OnOutfitsChanged`); the NPC the window showed, as it closes or
   turns to another target (`GroupMembers::Reconsider`), so one the window left assigned by
