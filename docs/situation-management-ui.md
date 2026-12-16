@@ -157,7 +157,6 @@ nothing for the Default; the summary line names the Default too. Only these:
 | Inventory summary line (`DescribeAssignment`) | `Wearing X for Town.`, `Wearing X as Default.`, each name with its icon in the palette's `Emphasis` colour (`Theme::SubtitleRun`); `Dressed by Livery.` for pieces that are not a saved outfit or an outfit gone from the library; with pieces Livery put on no longer worn (`Request::piecesNotWorn`), `Assigned X as Default, 1 item not worn.`, `Dressed by Livery, 2 items not worn.`; with worn armor Livery did not put on, `, 1 extra item worn` after them (`GapsOf`) |
 | Situation change HUD (`SituationChangeText`) | `Livery: Lydia now wears "X" for Town.` |
 | Assign HUD, nothing went on | `...; dressed now for Town.` |
-| Assign HUD | `Livery: Lydia now wears these for Town` |
 | Change HUD, the end | `. Dressed now for Town` |
 | Refresh HUD | `Livery: Lydia now wears "X" for Town` |
 
@@ -456,7 +455,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   of a rename (the log does); the redress has its usual HUD message. A save writes the global edits (names, conditions, the order; `SituationStore::Apply`, one write) to `situations.json` first, when there are any; a
   refused or failed write changes no row and shows the error. Then, when a row changed, it
   replaces the captured actor's rows at once (`Assignments::SetRows`, so the page shows them
-  even before the redress) and dresses them once (`Assignments::Refresh`), by
+  even before the redress) and dresses them once (`Assignments::Refresh`), unless the save left
+  what they wear as it was: the rows their base and layer are from unchanged, no random row they
+  wear gained a pick, nothing else due (`SaveLeftWornAsIs`); then nobody is dressed and the preview
+  stays as it is. Never so for one Livery has nothing on, whose rows wait for a dressing, or whom a
+  group dresses. The dressing goes by
   docs/outfit-management-ui.md §6 (at once, Live Preview on or off; with it on the preview
   begins again on the outfit selected (§4), else on what they wear); a random
   row they wear wears the outfit it gained first. A die's click (§4) saves at once, with

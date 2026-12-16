@@ -61,7 +61,10 @@ An outfit is a list of armor base forms. Dressing an actor in it:
    filled, are recorded as the actor's own pieces (§5) and go back on at release, unless
    a better copy of the same armor replaced them in step 1. An
    earlier assignment of the same actor is released first, its own pieces back on, so
-   they are what the new one records.
+   they are what the new one records; but a dressing of what they wear already (the same
+   rows, outfit and layer, not over their own clothes: a rows save, the Dress page's ticks,
+   an Apply of the same outfit) keeps its pieces on, gives up only the copies another item
+   it puts on takes the place of, and keeps the notes of their own pieces taken off.
 
 A library outfit given to a row is dressed less the items it leaves off on that row
 (`OutfitRows::Exclusion`, per actor, row and outfit): those unticked in its piece list on
@@ -996,7 +999,9 @@ conditions or order, or restored the presets, forgets it too (`Situations::SeeAn
 everyone is dressed for the situations as edited. The Situations page's save of changed
 conditions or order dresses the captured actor at once when another row or outfit is due
 (`Assignments::WouldRedress`); otherwise nothing runs, and the preview and the Dress page
-stay as they are. The record's `pieces` describe whatever is worn,
+stay as they are. A save of rows alone does the same when the rows their base and layer are
+from are unchanged, no random row they wear gained a pick and nothing else is due
+(`SaveLeftWornAsIs` in `Plugin.cpp`); a die's click and Refresh always dress them. The record's `pieces` describe whatever is worn,
 so a situation outfit is kept on, locked and put back at 3D load like the default.
 
 ### Layers
@@ -1232,8 +1237,8 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
   allocates nothing) and the window's `RunsOf` puts each value's part in its place. A
   sentence is never built from fragments, so a translation can order it freely; the HUD's
   dressing sentences (`LIVERY_STRINGS_HUD_DRESSING`, built in `src/Assignments.cpp`) are a
-  main clause, then notes that each take the sentence so far as `{0}` (`kHudNoteAdded`,
-  `kHudNoteNotCarried`, `kHudNoteRefused`), then `kHudEnd`, and the summary line takes its
+  main clause, then notes that each take the sentence so far as `{0}` (`kHudNoteNotCarried`,
+  `kHudNoteRefused`), then `kHudEnd`, and the summary line takes its
   `kGap*` text as `{2}`, so each part is still a text a translation orders. `Strings::Format`
   fills a text's values; `Strings::English` gives the table's English whatever the language.
 - `Data/Interface/Translations/Livery_JAPANESE.txt` ships with Livery, deployed and packaged

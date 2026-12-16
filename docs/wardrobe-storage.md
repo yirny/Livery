@@ -99,7 +99,7 @@ after every one.
 
 ### 4.1 A save
 
-The Save page's Create, Create and Wear and Update, and the Dress page's Update store the items of the outfit they save, and the Edit page's Done
+The Save page's Create (Wear Now on or off) and Update, and the Dress page's Update store the items of the outfit they save, and the Edit page's Done
 those of the pieces the session added and of those whose item it changed, the items the page chose
 (`EditDone`, docs/wardrobe-edit.md §4), for the player or an NPC whose 3D
 is loaded, on whom the hotkey gives Full management and whom no group dresses (`StoresAtSave` in
@@ -127,7 +127,7 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
   lock first, and moves into the storage; once that took, a copy of its armor goes on in its place,
   locked, picked as a dressing picks it (one they carry, else a new plain copy, which a release
   takes back), and the piece names it; when it did not, the item goes back on and no copy is made.
-  Log `Replaced the item of armor ........ stored from ........ with a new / carried copy`. A plain
+  Log `Replaced the item of armor ........ moved from ........ with a new / carried copy`. A plain
   item an NPC wears that Livery did not put on (an NPC Livery does not dress, or armor outside its
   pieces) stays on, on loan, as the player's does. Nothing for one already on loan. Favorites,
   quest items and an NPC's own outfit items are never stored.
@@ -144,7 +144,7 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
   (`Storage::Undesignate`), and the player-enchanted items saved become the outfit's designated
   items for its pieces with none (`Storage::Designate`, by `StorageRules::FirstDesignations`; a
   piece designated already keeps its item); the saving target's row designations of the pieces
-  whose designated item that changed go (§8.3); then the dressing the save makes (Create and Wear, an
+  whose designated item that changed go (§8.3); then the dressing the save makes (Create with Wear Now, an
   Update of the outfit they wear, the Dress page's Update), which so wears them; then each item is
   stored or kept on loan as it is now.
 - The Update Outfit popup (`kDesignationPopup`, `DrawDesignationPopup` in `src/StoragePages.cpp`):
@@ -174,7 +174,7 @@ With `Player equipment` at Inventory only (§6.1) the player's items stay out of
   outfit lists. The Save page (above its buttons) and the Dress page's Update popup show `{0}
   items will be stored in the Wardrobe.` for the ticked rows whose item goes into the storage at
   the save, the count the HUD message gives (`DrawStoreNote`, `StorageRules::GoesIntoStorage`,
-  unit-tested): one stored or replaced; with a save that dresses the outfit (Create and Wear, an
+  unit-tested): one stored or replaced; with a save that dresses the outfit (Create with Wear Now, an
   Update of the outfit they wear, the Dress page's Update) only a plain item in an NPC's window, as
   the dressing puts the others on and they stay on loan. No line for none. Its tooltip tells what
   moves now, what stays on, what a copy replaces on an NPC Livery dresses, and Manage Stored
@@ -246,7 +246,9 @@ stored items.
   when the move does not take). Their model is rebuilt while the game is halted.
 - Store Items (`kStoreItemsPopup`, opened inside it): what may be stored (§3), the player's items
   under their inventory heading, then the NPC's under theirs, rows and counts as above, each
-  heading's rows in the table's order; `Store` (greyed with none ticked), a double-click, `Back`.
+  heading's rows in the table's order; `Store` (greyed with none ticked; it closes the popup),
+  `Back`. A double-click stores that row's item alone and leaves the popup open, greyed while the
+  request waits, with what it could not move named under the table.
 - Both lists are tables 44 font sizes wide and 14 rows tall (`kTableWidthInFonts`,
   `kTableRowsTall`), so the popups keep their size as items move. Over each, in the small font:
   `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter by outfit` and
@@ -323,7 +325,7 @@ part:
   (§8.4).
 - InventoryOnly (`KeptFromStorage` in `Plugin.cpp`): a save neither stores nor keeps on loan an
   item of the player's, in their window or an NPC's, nor one it hands to an NPC from Player's
-  Inventory (Create and Wear, an update that dresses them: the armor of those ticks), which
+  Inventory (Create with Wear Now, an update that dresses them: the armor of those ticks), which
   becomes the NPC's. The NPC's own items are stored as always, a player enchantment is still
   designated, and Manage Stored Items keeps Take and Store Items.
 - Items ticked under Player's Inventory always move to the NPC as the ticks go on
@@ -528,7 +530,7 @@ Save only keep one row per armor.
   (`kTakeLentPopup`: `Take item from {0}?`; `{0}: {1} will wear a copy instead.` for a piece
   Livery put on them, else `{0}: {1} will no longer wear it.`; `The item moves when you close
   Livery, switch characters, or apply an outfit.`; Take / Back); one they carry is ticked at
-  once. Nothing moves at the tick: as the ticks go on (the close, a switch, Create and Wear, an
+  once. Nothing moves at the tick: as the ticks go on (the close, a switch, Create with Wear Now, an
   update that dresses them; `RecallTicked` right before the dressing) the item comes back into
   the storage from them (`Storage::Recall`, log `Storage: recalled from its borrower armor ...`;
   as Take of §6 does: their worn piece through `Assignments::StoreWornPiece`, a copy put on, any
@@ -839,6 +841,18 @@ as the Dress page is left (the test does not see it).
 
 Use a save of its own, with `[Player] Equipment=ActualItems` unless a check says otherwise.
 
+Batch of 2026-12-16 (`v1.3.1-88-gb6d2445`, every step matched in Livery.log): checks 26, 28, 33,
+38, 40, 42, 45, 54, 57, 58, 60, 61, 62, 73, 81, 83, 86, 88, 95 and 102 passed, and so did, with no
+check of their own here: a Take of an item on loan that its borrower wears (a copy goes on in its
+place), the player ticking an item a follower wears on loan (`Take item from {0}?`), and the player
+taking an item on loan from a follower in the trade menu (its loan ends). Checked in game after it:
+the fixes of that day (`v1.3.1-93-gc9e03de`: Items for {0} untick and tick with no body blink, a
+Situations drag that changes nothing worn, Restore, Store Items' double-click, Unequip All and
+Refresh, items on loan not lost through a dressing of what they wear already) and those of
+2026-12-17 (`v1.3.1-96-g7adacde`, `v1.3.1-98-g9b6f47a`: Livery's keys of items gone from an actor
+forgotten, `Forgot the keys of N item(s) no longer on ...`, at a window's open, a drop and a trade
+take; a copy the player dropped cannot make a later dressing remove another item of its armor).
+
 Stage 1 (checks 1-4 and 8 passed on 2026-12-09):
 
 1. The first Store logs `Storage: created container FF......`; nothing appears in the world.
@@ -886,14 +900,14 @@ Stage 3A (not run yet; may wait to be run with 3B-3D):
 26. On the player: tick an unworn tempered item and a worn player-enchanted one, then Save to
     Wardrobe...: the note reads `1 items will be stored in the Wardrobe.`. Create with Wear Now
     off: the unworn one leaves the inventory (`Storage: stored armor ...`), the worn one stays on
-    (`Storage: kept on loan armor ...`, `Storage: outfit N wears armor ... as designated by a
-    save`); the HUD reads `Livery: stored 1 items in the Wardrobe.`; `Manage Stored Items (N)` goes
+    (`Storage: kept on loan armor ...`, `Storage: outfit N wears armor ... with enchantment ...
+    (name "...") as designated by a save`); the HUD reads `Livery: stored 1 items in the Wardrobe.`; `Manage Stored Items (N)` goes
     up by one. With Wear Now on, the note is gone (both go on and stay on loan).
 27. Apply another outfit to the player: the item kept on loan goes into the storage
     (`Storage: returned armor ...`).
-28. Create and Wear on a follower (Full management) with a player-enchanted item from Player's
-    Inventory: the item moves to them, is worn, and is kept on loan to them; Restore Outfit returns
-    it to the storage.
+28. Create with Wear Now on a follower (Full management) with a player-enchanted item from
+    Player's Inventory: the item moves to them, is worn, and is kept on loan to them; Restore Outfit
+    leaves it with them (`left with its owner`).
 29. A favorite in the outfit: it is neither stored nor counted in the note.
 31. Live Preview on, Create (Wear Now off) storing an item: the preview stays on, and the Dress
     page lists what they wear and carry after it.
@@ -901,7 +915,7 @@ Stage 3A (not run yet; may wait to be run with 3B-3D):
 
 Stage 3B (not run yet; may wait to be run with 3C-3D):
 
-33. Give a follower (Full management) a plain armor and Create and Wear an outfit holding it: the
+33. Give a follower (Full management) a plain armor and Create with Wear Now an outfit holding it: the
     log has `Storage: stored armor ...` and `Replaced the item of armor ... with a new copy`; they
     look the same; `Manage Stored Items (N)` goes up by one; the copy is not listed in their trade
     menu.
@@ -916,17 +930,19 @@ Stage 3B (not run yet; may wait to be run with 3C-3D):
 Stage 3C (not run yet; may wait to be run with 3D):
 
 38. The player wears an outfit with a designated player-enchanted item (check 26's). Put a plain
-    copy of that armor on by hand in the inventory, open the window, press Update on the Dress
-    page and Update on its popup: the `Update Outfit` popup lists the piece with `Original` (the
+    copy of that armor on by hand in the inventory, open the window, tick an item of another armor
+    too (with the outfit's armor unchanged Update is greyed, `No changes to save.`), press Update on
+    the Dress page and Update on its popup: the `Update Outfit` popup lists the piece with `Original` (the
     enchanted item, its bolt mark) and `Current` (the plain one), Original green. Back: nothing is
     saved, the ticks stay, Update is still offered.
 39. As 38 with Original kept and Update: no `no longer wears ... as designated` line in the log,
     and the dressing puts the enchanted item back on (§8's order).
-40. As 38 with Current chosen: the log has `Storage: outfit N no longer wears armor ... as
-    designated, by the user's choice at an update`; the plain copy stays on; save and load, then
+40. As 38 with Current chosen: the log has `Storage: outfit N no longer wears armor ... with
+    enchantment ... (name "...") as designated, by the user's choice at an update`; the plain copy stays on; save and load, then
     Apply the outfit again: the plain copy is worn, not the enchanted item.
 41. The Save page's Update tab on that outfit, a second player-enchanted item of that armor worn:
-    Confirm, then the popup with Current chosen: `... as designated by a save` names the new item,
+    Confirm, then the popup with Current chosen: `... with enchantment ... (name "...") as
+    designated by a save` names the new item,
     and the next Apply wears it.
 
 When the Dress page's ticks go on (not run yet; may wait to be run with 3D):
@@ -939,7 +955,7 @@ When the Dress page's ticks go on (not run yet; may wait to be run with 3D):
 44. As 42, then Save to Wardrobe... and Create with Wear Now off: the outfit is saved, the
     Dress page's ticks are back to what they wear, the preview shows that; the item goes into the
     storage from the player (`Storage: stored armor ...`).
-45. As 42, then Create and Wear: one `moved` HUD message, the follower wears the new outfit;
+45. As 42, then Create with Wear Now: one `moved` HUD message, the follower wears the new outfit;
     Live Preview off: no empty torso.
 46. The Save page's Update tab on the outfit the follower wears: Wear Now is ticked and greyed,
     its (?) reads `This outfit is worn now, ...`; Update: they wear it as updated, with the
@@ -969,7 +985,7 @@ Player equipment (not run yet; may wait to be run with 3D):
     then Create: no note, both stay in the inventory, no `stored` or `kept on loan` line; the log
     has `... as designated by a save` for the enchanted one, which the next Apply of the outfit
     keeps on.
-55. Inventory only, on a follower (Full management): Create and Wear an outfit with an item
+55. Inventory only, on a follower (Full management): Create with Wear Now an outfit with an item
     under Player's Inventory and a plain item of theirs: the player's item moves to them and is
     worn, with no `stored` or `kept on loan` line for it; theirs is stored and replaced
     (`Replaced the item of armor ...`). Manage Stored Items still offers Store Items....
@@ -1044,8 +1060,8 @@ The Dress page's items (not run yet):
     `wears what outfit N designates for armor ... on Default again`, and the next dressing
     wears Health.
 73. A tempered helmet stored: the player's Dress page lists it under Stored Items once added
-    (§8.4), with the heading's (?). Tick it and close: `Storage: lent armor ...`, it is worn,
-    Manage Stored Items (N) drops by one.
+    (§8.4), with the heading's (?). Tick it and close: `Storage: lent armor ...`, it is worn;
+    Manage Stored Items (N) keeps its count (N counts the items on loan too).
 74. An item lent to a follower: the player's Stored Items rows show it greyed, `Worn by
     {follower}.` on hover; once the follower carries it unworn, `Held by {follower}.`.
 75. With Player equipment at Inventory only: the player's Stored Items rows are greyed with
@@ -1053,12 +1069,13 @@ The Dress page's items (not run yet):
 76. Save and load after 71: no `RDSG` line in the log, and the follower still wears Stamina after
     a change of situation.
 77. As 71, with a third follower ticked to a Magicka ring the same way: tick Stamina on the first
-    one, press the Dress page's Update and choose Current on the Update Outfit popup. The log
+    one, with an item of another armor ticked too (Update is greyed while the outfit's armor is
+    unchanged), press the Dress page's Update and choose Current on the Update Outfit popup. The log
     has `A save of outfit N changed what it designates`; the outfit designates Stamina, the
     second follower wears Stamina at their next dressing, the third keeps Magicka.
 78. A favorite of the player's in their own window: a row of its own with a star, beside the
     other items of that armor.
-79. Create and Wear on a follower with their Fine item ticked while they also carry a Superior
+79. Create with Wear Now on a follower with their Fine item ticked while they also carry a Superior
     one: right after, Fine is worn.
 80. A Save page opened with a ticked item row shows that item's name; Create stores that item
     (not another of its armor) from the player or the follower.
@@ -1092,7 +1109,7 @@ The last save's stored items and the word before a gift (not run yet):
 90. As 88 with a switch of the target instead of Exit: the same popup; Give moves the item, then
     the window turns to the new target.
 91. As 88, then start a fight: the window closes with no popup and nothing moves.
-92. Player equipment at Inventory only, as 88: the Save page's Create and Wear (Wear Now on)
+92. Player equipment at Inventory only, as 88: the Save page's Create (Wear Now on)
     shows `1 of your items will be given to ...`, its hover that they may not give it back.
 
 Stage 4A, Manage Stored Items as tables (not run yet):
@@ -1117,6 +1134,7 @@ Stage 4A, Manage Stored Items as tables (not run yet):
      item too. Escape with text typed clears the search; Escape again closes the popup.
 101. Double-click a row while another is ticked: only the double-clicked row's item moves.
 102. Store Items: the same table under the player's and the NPC's headings, each sorted; a
-     double-click stores that row's item.
+     double-click stores that row's item and leaves the popup open, so another row can be
+     double-clicked next.
 103. The Dress page: a player-enchanted item's bolt is purple and its hover starts with `Enchanted
      by you.`; an item with the armor's own enchantment keeps the blue bolt.

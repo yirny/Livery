@@ -157,7 +157,8 @@ The Dress page has no Apply: a tick dresses the actor.
   (docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
   under a layer over their own clothes those clothes count, and unticking one of them is not
   kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
-  (`Refresh`), the real items ticked first. With no tick nothing is written and `Refresh`
+  (`Refresh`), the real items ticked first; the items they keep stay on through it (a dressing of
+  what they wear already, docs/design.md §2). With no tick nothing is written and `Refresh`
   dresses them in what they wore.
   The poll after the close finds them in what is due and leaves the adjustment on.
 - **While the window is open** the ticks reach the actor through the preview's inventory-only
