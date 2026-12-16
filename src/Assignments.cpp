@@ -948,17 +948,29 @@ namespace
 	}
 
 	// After the Dress of a dressing of what they wear already (Wear), which left their pieces
-	// until then (`a_before`) on: the copies Livery added among the pieces Dress reports, which it
-	// read as carried, are named added again while still plain; those of `a_before` that are
-	// pieces no more leave them, as at a release; and their own pieces earlier dressings took off
-	// (`a_takenOff`) stay noted beside those this one took off, while they carry them unworn and
-	// wear no item of that armor. With no piece on though something is due (not `a_nothing`), they
-	// end as a dressing from their own clothes leaves them: the copies gone, their own pieces on.
+	// until then (`a_before`) on but the copies it gave up ahead of it (`a_givenUp`, gone from
+	// them): the copies Livery added among the pieces Dress reports, which it read as carried, are
+	// named added again while still plain; those of `a_before` that are pieces no more leave them,
+	// as at a release; and their own pieces earlier dressings took off (`a_takenOff`) stay noted
+	// beside those this one took off, while they carry them unworn and wear no item of that armor.
+	// With no piece on though something is due (not `a_nothing`), they end as a dressing from
+	// their own clothes leaves them: the copies gone, their own pieces on.
 	// Contract: before Storage::Settle, which returns an unworn item on loan by its values, so a
 	// copy alike still with them could go into the storage in its place.
-	void KeepFromBefore(RE::Actor& a_actor, Dressing::Result& a_result, const std::vector<Dressing::Piece>& a_before,
-		const std::vector<Dressing::InstanceKey>& a_takenOff, bool a_nothing)
+	// Contract: `a_before` is read without the copies of `a_givenUp`: an item that went on after
+	// one (the item lent in its place) can carry its key, and would be named added and taken from
+	// them as a copy at their next dressing.
+	void KeepFromBefore(RE::Actor& a_actor, Dressing::Result& a_result, std::vector<Dressing::Piece> a_before,
+		const std::vector<Dressing::InstanceKey>& a_givenUp, const std::vector<Dressing::InstanceKey>& a_takenOff, bool a_nothing)
 	{
+		const auto givenUp = [&a_givenUp](const Dressing::Piece& a_piece) { return std::ranges::find(a_givenUp, a_piece.key) != a_givenUp.end(); };
+		std::erase_if(a_before, givenUp);
+		for (const auto& piece : a_result.worn) {
+			if (givenUp(piece)) {
+				logger::info("Armor {:08X} on {:08X} carries the ExtraUniqueID ({:08X}, {}) of the copy Livery gave up before it went on; it is not that copy",
+					piece.key.armor, a_actor.GetFormID(), piece.key.baseID, piece.key.uniqueID);
+			}
+		}
 		if (a_result.worn.empty() && !a_nothing) {
 			Dressing::Release(a_actor, a_before, true);
 			Dressing::PutBack(a_actor, a_takenOff);
@@ -1079,10 +1091,17 @@ namespace
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
 		const auto rules = RulesFor(a_assignment, a_due, a_items);
 		const bool borrows = !rules.empty() && MayBorrow(a_assignment, a_actor);
+
+		std::vector<Dressing::InstanceKey> givenUp;  // the copies given up that left them
 		if (again) {
 			// Ahead of Lend, which counts a copy still on them as an item they carry for the piece.
 			if (const auto given = CopiesToGiveUp(a_actor, a_assignment.pieces, armor, rules, borrows); !given.empty()) {
 				Dressing::Release(a_actor, given, true);
+				for (const auto& piece : given) {
+					if (!Dressing::IdentityOf(a_actor, piece.key)) {
+						givenUp.push_back(piece.key);
+					}
+				}
 			}
 		}
 		// The storage's items go to them for the pieces this dressing puts on, and those that do
@@ -1096,7 +1115,7 @@ namespace
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
 		if (again) {
-			KeepFromBefore(a_actor, worn.result, a_assignment.pieces, a_assignment.takenOff, nothing);
+			KeepFromBefore(a_actor, worn.result, a_assignment.pieces, givenUp, a_assignment.takenOff, nothing);
 		}
 		Storage::Settle(a_actor);
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };
