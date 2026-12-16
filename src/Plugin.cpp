@@ -3929,6 +3929,39 @@ namespace
 		return rows;
 	}
 
+	// What the Situations page's save of rows reads ahead of Assignments::SetRows to tell whether
+	// it left what the actor wears as it was (SaveLeftWornAsIs): their choices, or nullopt for one
+	// such a save always dresses: Livery has nothing on them, their rows wait for a dressing
+	// (Assignments::MarkPending), or a group dresses them, whose record the save makes the user's own.
+	// Contract: game thread.
+	std::optional<Assignments::Choices> WornBeforeSave(RE::FormID actorID)
+	{
+		auto choices = Assignments::ChoicesOf(actorID);
+		if (!choices || !choices->dressed || choices->pending) {
+			return std::nullopt;
+		}
+		const auto groups = Assignments::MemberGroups(actorID);
+		return groups && !groups->empty() ? std::nullopt : choices;
+	}
+
+	// Whether a save of rows left what `actor` wears as it was: the rows their base and their layer
+	// are from are as `before` has them, no random row they wear gained a pick (`picks`), and what
+	// is due for the rows now is what they wear (Assignments::WouldRedress). Such a save dresses
+	// no one: a dressing in the same pieces would only take them off and put them on again.
+	// Contract: game thread; after SetRows, `before` read ahead of it (WornBeforeSave).
+	bool SaveLeftWornAsIs(RE::Actor& actor, const Assignments::Choices& before, const Assignments::Picks& picks)
+	{
+		const auto after = Assignments::ChoicesOf(actor.GetFormID());
+		if (!after || picks.base != 0 || picks.layer || actor.IsDead()) {
+			return false;
+		}
+		const auto same = [&before, &after](Situations::Situation situation) {
+			const auto row = OutfitRows::RowOf(situation);
+			return before.rows[row] == after->rows[row];
+		};
+		return same(before.worn) && (!before.layerRow || same(*before.layerRow)) && !Assignments::WouldRedress(actor, Assignments::SituationsNow(actor));
+	}
+
 	// The places the never-worn mark may meet (Situations::PlaceFacts): those of every
 	// situation's rules, and those the Add place popup offers.
 	// Contract: game thread.
@@ -3990,7 +4023,9 @@ namespace
 		// at once, Live Preview on or off (RedressCaptured, the preview begun again on the
 		// outfit selected on the page, else on what they wear). The row they wear, when random,
 		// wears the outfit it gained first, or with `reroll` one of its outfits picked anew at
-		// random. `refresh` (the page's Refresh) dresses them so with no row changed.
+		// random. `refresh` (the page's Refresh) dresses them so with no row changed. A save of
+		// rows alone that leaves what they wear as it was (SaveLeftWornAsIs) dresses no one, and
+		// the preview stays as it is.
 		request.onSituationsSave = [handle, actorID, armors, unloaded](const CaptureWindow::SituationSave& save) {
 			const auto& offered = g_offered;
 			// A group's member's Wardrobe ticks of an outfit they wear now: they wear it so for now,
@@ -4038,12 +4073,14 @@ namespace
 					redressed = AwayActorPieces(*target, armors, offered);
 				}
 			} else if (target && (!save.rows.empty() || save.reroll || save.refresh)) {
-				auto picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
-				                                 Assignments::SetRows(*target, RowsWith(actorID, save.rows));
+				// Ahead of SetRows; a die's click and Refresh dress them whatever the rows.
+				const auto before = save.rows.empty() || save.reroll || save.refresh ? std::nullopt : WornBeforeSave(actorID);
+				auto       picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
+				                                       Assignments::SetRows(*target, RowsWith(actorID, save.rows));
 				if (picks && save.reroll) {
 					picks = Assignments::PickAnother(actorID, *save.reroll);  // after SetRows, from the rows as saved
 				}
-				if (picks) {
+				if (picks && !(before && SaveLeftWornAsIs(*target, *before, *picks))) {
 					redressed = RedressCaptured(*target, { .refresh = true, .picks = *picks }, armors, offered,
 						save.previewPieces ? &shown : nullptr);
 				}
