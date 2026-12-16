@@ -59,6 +59,11 @@ namespace Storage
 	// (Candidates). A copy Livery added (Dressing::IsAddedCopy) is refused by it.
 	using Allowed = std::function<bool(RE::TESObjectARMO&, const RE::ExtraDataList*)>;
 
+	// As the window opens: while no container is recorded, the one container of Livery's the
+	// save holds becomes the container again (a lost co-save, or one a Livery without STOR
+	// wrote); with several, none. Searches once per loaded game; nothing while one is recorded.
+	void FindLostContainer();
+
 	// The stored items, those with the same values once, with their count; empty while there is
 	// no container.
 	std::vector<Item> Stored();

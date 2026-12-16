@@ -59,9 +59,9 @@ ctest --preset test-windows
 
 `[Situations] DressInterval=0.25` sets the seconds between two redresses while a situation change has several people to dress (one per poll). Values outside 0.05 to 1 are brought into that range, and a missing or unreadable value keeps 0.25. The plugin never writes this key either; add it by hand. A lower value dresses a crowd faster at the cost of more redresses per second.
 
-The Wardrobe's storage of real items (docs/wardrobe-storage.md) is always on; `[Player] Equipment` (§6.1) sets the player's part in it. Test it on a save of its own: a save with stored items that a Livery without this feature saves again loses the container's record, so use Release everyone first before going back.
+The Wardrobe's storage of real items (docs/wardrobe-storage.md) is always on; `[Player] Equipment` (§6.1) sets the player's part in it. Test it on a save of its own: a save with stored items that a Livery without this feature saves again loses the container's record with the loans and designations, so use Release everyone first before going back.
 
-If a co-save is lost, the stored items are still in the container. `Livery.log` names it at each load (`Storage: container FF...... holds N item(s)`) and at its creation; in the console, `prid FF......`, then `enable` and `moveto player` bring it to the player, where it opens like any wardrobe.
+If a co-save is lost, the stored items are still in the container, and Livery takes it again as its window opens (`Storage: adopted container FF...... holding N item(s)`). With several such containers it uses none and the log names each (`is one of N no co-save record names`); `Livery.log` also names the container at each load (`Storage: container FF...... holds N item(s)`) and at its creation. In the console, `prid FF......`, then `enable` and `moveto player` bring it to the player, where it opens like any wardrobe.
 
 ## Translations
 

@@ -5178,6 +5178,7 @@ namespace
 	// armor as AtDefaultInventory reads it (§7).
 	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
+		Storage::FindLostContainer();
 		CaptureWindow::Request request;
 		request.actorName = actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc);
 		if (const auto* player = RE::PlayerCharacter::GetSingleton(); player && player->GetName()) {
@@ -5619,6 +5620,7 @@ namespace
 		const auto             inView = g_inView.get();
 		auto&                  shown = inView ? *inView : static_cast<RE::Actor&>(player);
 		const char*            shownName = shown.GetName();
+		Storage::FindLostContainer();
 		CaptureWindow::Request request;
 		request.actorName = GroupTable::DisplayName(a_entry);
 		request.groupTarget = true;

@@ -38,8 +38,15 @@ player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-
   replaced: Store, Take and Release everyone's return refuse with a log line, and the record is
   kept and written back, so a save never forgets where the items are.
 - At each load, from a task after the co-save is read: `Storage: container FF...... holds N
-  item(s)`, or an error line when it is not found. The reference in the log is the way back to the
-  items when a co-save is lost (docs/DEVELOPMENT.md).
+  item(s)`, or an error line when it is not found.
+- While no container is recorded (a lost co-save, or one a Livery without `STOR` wrote), the save
+  is searched once per loaded game, as the window opens (`Storage::FindLostContainer`) or before a
+  container would be placed: every reference made in game with that base, disabled and not
+  deleted (`PlacedContainers`, one walk of the form map). The only one found becomes the
+  container again (`Storage: adopted container FF...... holding N item(s)`); with several none is
+  used, the log names each with its count, and the console reaches them (docs/DEVELOPMENT.md).
+  The loans, the own items and the designations a lost record held are not recovered: an item
+  that was on loan stays with whoever carries it.
 
 ## 3. Items
 
@@ -212,8 +219,8 @@ dropped as it is read, and one of armor the outfit no longer holds once every re
 it designates.
 
 A Livery that does not know `STOR` drops the record at its next save: the container stays in the
-`.ess` with its items, and no later version finds it by itself. Release everyone before going
-back to such a version.
+`.ess` with its items, and a later version takes it again as its window opens (§2), without the
+loans, own items and designations. Release everyone before going back to such a version.
 
 ## 6. The window
 

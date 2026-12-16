@@ -46,12 +46,16 @@ namespace
 	// respawn. ContainerBase checks both at run time, as a plugin may have changed the record.
 	constexpr RE::FormID kContainerBase = 0x00020FBB;
 	constexpr auto       kContainerPlugin = "Skyrim.esm"sv;
+	// The first FormID of a reference made in game, which no plugin resolves.
+	constexpr RE::FormID kMadeInGame = 0xFF000000;
 
 	// --- State ----------------------------------------------------------------
 
 	// Contract: game thread only. The reference is kept as read even while the container is not
 	// found, so a save never forgets where the items are, and no second container is made.
 	RE::FormID g_containerID = 0;
+	// Whether this loaded game was searched for a container no record names (AdoptContainer).
+	bool g_adoptionTried = false;
 
 	// One item on loan: it left the container for `actor`'s inventory, or a save kept it on them
 	// (Storage::KeepSaved), and goes back.
@@ -315,11 +319,64 @@ namespace
 		return base && base->GetFormID() == kContainerBase ? container : nullptr;
 	}
 
+	// The containers Livery placed that the save holds: references made in game with the
+	// container's base, disabled as PlaceContainer leaves them, not deleted.
+	std::vector<RE::FormID> PlacedContainers()
+	{
+		std::vector<RE::FormID> found;
+		const auto& [map, lock] = RE::TESForm::GetAllForms();
+		const RE::BSReadLockGuard guard{ lock };
+		if (!map) {
+			return found;
+		}
+		for (const auto& [id, form] : *map) {
+			if (id < kMadeInGame || !form || form->GetFormType() != RE::FormType::Reference || form->IsDeleted()) {
+				continue;
+			}
+			const auto* ref = form->As<RE::TESObjectREFR>();
+			const auto* base = ref ? ref->GetBaseObject() : nullptr;
+			if (base && base->GetFormID() == kContainerBase && ref->IsDisabled()) {
+				found.push_back(id);
+			}
+		}
+		return found;
+	}
+
+	// A save whose co-save lost STOR (the co-save gone, or written by a Livery without the
+	// record) still holds the container: the only one found becomes the container again. Several
+	// are told apart by nothing, so none is taken and the log names each.
+	// Contract: g_containerID is 0. Walks every form once, so it runs once per loaded game.
+	void AdoptContainer()
+	{
+		if (g_adoptionTried) {
+			return;
+		}
+		g_adoptionTried = true;
+		const auto found = PlacedContainers();
+		if (found.size() == 1) {
+			g_containerID = found.front();
+			auto* container = Container();
+			logger::info("Storage: adopted container {:08X} holding {} item(s); no co-save record named it", g_containerID,
+				container ? InstancesOf(*container).size() : 0);
+			return;
+		}
+		for (const auto id : found) {
+			auto* container = RE::TESForm::LookupByID<RE::TESObjectREFR>(id);
+			logger::error("Storage: container {:08X} holding {} item(s) is one of {} no co-save record names; none is used", id,
+				container ? InstancesOf(*container).size() : 0, found.size());
+		}
+	}
+
 	// Places the container by the player and disables it: a reference made in game stays in the
-	// save wherever the player goes, and a disabled one is never drawn or reached.
+	// save wherever the player goes, and a disabled one is never drawn or reached. One the save
+	// holds already is taken instead (AdoptContainer).
 	// Contract: g_containerID is 0. One recorded and not found is never replaced.
 	RE::TESObjectREFR* PlaceContainer()
 	{
+		AdoptContainer();
+		if (auto* adopted = Container()) {
+			return adopted;
+		}
 		auto* base = ContainerBase();
 		auto* player = RE::PlayerCharacter::GetSingleton();
 		if (!base || !player) {
@@ -765,6 +822,13 @@ namespace Storage
 		}
 		a_resolved = a_intfc.ResolveFormID(a_item.item, a_item.item) && (a_item.enchantment == 0 || a_intfc.ResolveFormID(a_item.enchantment, a_item.enchantment));
 		return true;
+	}
+
+	void FindLostContainer()
+	{
+		if (g_containerID == 0) {
+			AdoptContainer();
+		}
 	}
 
 	std::vector<Item> Stored()
@@ -1353,7 +1417,7 @@ namespace Storage
 		}
 		// The container is a reference made in game (FF......): its FormID is the save's own,
 		// with no plugin to resolve it by.
-		if (id < 0xFF000000) {
+		if (id < kMadeInGame) {
 			logger::error("Storage: the recorded container {:08X} is not a reference made in game; it is not used", id);
 			return true;
 		}
@@ -1366,6 +1430,7 @@ namespace Storage
 	void Revert()
 	{
 		g_containerID = 0;
+		g_adoptionTried = false;
 		g_loans.clear();
 		g_owned.clear();
 		g_designations.clear();

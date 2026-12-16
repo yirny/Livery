@@ -4,10 +4,8 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Storage itself
 
-- A lost co-save loses the container's reference. The log names it at each load and the console
-  can reach it (docs/DEVELOPMENT.md); no automatic search for a container of that base is made.
-- A save made by a Livery without `STOR` drops the record and strands the items. A version check
-  or a warning at load is not built.
+- Several containers no co-save record names (a co-save lost twice with a Store between): none is
+  used; merging them or choosing one is not built.
 - A copy Livery added that is no longer tracked (one that left the inventory and came back, or
   one a refused equip left beside the actor's own items, docs/wardrobe-storage.md §8) looks like
   a real item and can be stored; with the plain limit gone, nothing bounds how many.
