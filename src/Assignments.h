@@ -54,7 +54,8 @@ namespace Assignments
 	// locked, or in a situation outfit they have. A library outfit is read from the library; its
 	// pieces not in `a_armor` stay out of this dressing only (pieces that could not be moved to
 	// them). NPCs get the pieces they lack, the player only when the settings allow it. Their own
-	// pieces that come off are noted and go back on at release. Shows the result as a HUD message.
+	// pieces that come off are noted and go back on at release. The log has the result; the HUD
+	// has a message only when they were not dressed.
 	// Returns whether they were dressed: false while the Default waits under a situation outfit.
 	// `a_items` go on first for their armor in this dressing only (the Dress page's ticked items,
 	// docs/wardrobe-storage.md §8.3).

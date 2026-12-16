@@ -3185,23 +3185,16 @@ namespace Assignments
 		const auto wornFor = assignment.worn;  // read before DropIfEmpty, which may end the record
 		DropIfEmpty(id);
 		SyncManaged();
-		using Strings::Text;
-		const auto name = NameOf(a_actor);
-		const bool situational = wornFor != Situation::kDefault;
-		const auto situation = SituationStore::Name(wornFor);
 		if (!result) {
-			Notify(Strings::Format(situational ? Text::kHudWillWearDefaultFor : Text::kHudWillWearDefault, name, situation));
+			using Strings::Text;
+			const bool situational = wornFor != Situation::kDefault;
+			Notify(Strings::Format(situational ? Text::kHudWillWearDefaultFor : Text::kHudWillWearDefault, NameOf(a_actor), SituationStore::Name(wornFor)));
 			return false;
 		}
-
-		const auto added = std::ranges::count_if(result->result.worn, &Dressing::Piece::added);
-		const auto wears = a_actor.IsPlayerRef() ? (situational ? Text::kHudYouWearTheseFor : Text::kHudYouWearThese) :
-		                                           (situational ? Text::kHudWearsTheseFor : Text::kHudWearsThese);
-		auto       text = Strings::Format(wears, name, situation);
-		if (added > 0) {
-			text = Strings::Format(Text::kHudNoteAdded, text, added);
-		}
-		Notify(EndOf(WithRedressNotes(std::move(text), a_actor, *result)));
+		// Nothing on the HUD for a dressing that took: the Dress page shows what they wear.
+		const auto& dressing = result->result;
+		logger::info("Dressed {:08X} for {} in their new Default: {} piece(s) on ({} added), {} not carried, {} could not be put on", id, Situations::Name(wornFor),
+			dressing.worn.size(), std::ranges::count_if(dressing.worn, &Dressing::Piece::added), dressing.notCarried.size(), dressing.refused.size());
 		return true;
 	}
 

@@ -910,9 +910,9 @@
 	X(kHudUninstallMode, "Livery: uninstall mode is on (Livery.ini: [Uninstall] ReleaseEveryone=1).")
 
 // HUD messages about a dressing. Whole sentences where one says it all; the others are built
-// from a main clause ("Livery: Lydia now wears these for Town"), notes that take the sentence so
-// far as {0} and add to it (NoteAdded: {1} the count; NoteNotCarried, NoteRefused: {1} item
-// names; NoteJoin: {1} a Fallback clause or the next Part) and End, which closes it. In a main
+// from a main clause ("Livery: Lydia now wears "Noble Robes" for Town"), notes that take the
+// sentence so far as {0} and add to it (NoteNotCarried, NoteRefused: {1} item names; NoteJoin:
+// {1} a Fallback clause or the next Part) and End, which closes it. In a main
 // clause {0} is the character, {1} the situation, or {1} the outfit (QuotedName, OutfitGone or
 // DefaultItems) and {2} the situation. A Fallback clause says why a situation's outfit gave way
 // to the Default: {0} the outfit, {1} the situation, {2} the character. A Part is one change to
@@ -940,15 +940,10 @@
 	X(kHudWillWearDefault, "Livery: {0} will wear these by default; dressed now.")                                   \
 	X(kHudWillWearDefaultFor, "Livery: {0} will wear these by default; dressed now for {1}.")                        \
 	X(kHudWillWearDefaultAway, "Livery: {0} will wear these by default; dressed when they are next nearby.")         \
-	X(kHudYouWearThese, "Livery: you now wear these")                                                                \
-	X(kHudYouWearTheseFor, "Livery: you now wear these for {1}")                                                     \
-	X(kHudWearsThese, "Livery: {0} now wears these")                                                                 \
-	X(kHudWearsTheseFor, "Livery: {0} now wears these for {1}")                                                      \
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
-	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \
 	X(kHudNoteRefused, "{0}; could not be put on: {1}")                                                              \
 	X(kHudNoteJoin, "{0}; {1}")                                                                                      \
