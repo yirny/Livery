@@ -359,12 +359,19 @@ namespace
 		if (!lists || ((!on || able == 0) && !Assignments::HasMembers())) {
 			return;
 		}
-		lists->ForEachHighActor([](RE::Actor* a_actor) {
-			if (a_actor && !a_actor->IsPlayerRef()) {
-				Wait(a_actor->GetFormID());
+		const auto waitAll = [](const RE::BSTArray<RE::ActorHandle>& a_handles) {
+			for (const auto& handle : a_handles) {
+				const auto actor = handle.get();
+				if (actor && !actor->IsPlayerRef()) {
+					Wait(actor->GetFormID());
+				}
 			}
-			return RE::BSContainer::ForEachResult::kContinue;
-		});
+		};
+		waitAll(lists->highActorHandles);
+		// An NPC further away may be in the middle-high process with their 3D loaded: it stays
+		// loaded as they come nearer, so neither event names them again. One without 3D is
+		// dropped by Judge (IsCandidate).
+		waitAll(lists->middleHighActorHandles);
 	}
 
 	// --- Event sinks ----------------------------------------------------------
