@@ -615,11 +615,14 @@ Seen in livery.log 2026-12-16 (`main` at 1976d12, Whiterun guards, the window cl
 - A member left the loaded area with no detach event and was not released: they keep
   Livery's items until judged again.
 
-Still to check:
+Checked in game 2026-12-16 (`fix/group-arrivals-sweep` at 42a0a17):
 
-- The sweep (§5): a guard who walks in on their own is dressed with the window never opened
+- The sweep (§5) dressed guards who walked in on their own with the window never opened
   (`NPC groups: N loaded NPC(s) not judged yet wait for their turn`, then `Dressed ... as a
   member`).
+
+Still to check:
+
 - Whether a respawned leveled NPC keeps its reference with another sex or race.
 - Whether a dynamic member in an interior can be released at the detach through the event's
   own reference, kept until the task runs, where `LookupByID` gives nothing.
