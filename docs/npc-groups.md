@@ -200,12 +200,19 @@ library outfits by id.
   rows as plain values, tested without the engine.
 - When: as their cell attaches (`TESCellAttachDetachEvent`, `attached`) and at their 3D load
   (`TESObjectLoadedEvent`, `loaded`), and for the actors already loaded (`ProcessLists`'
-  high and middle-high actors: one further away keeps their 3D as they come nearer, and no
-  event names them again) after a save is loaded, after a write to either file (§4)
+  high and middle-high actors) after a save is loaded, after a write to either file (§4)
   took, when either setting changes, and after an outfit left the library or its layer flag
   changed (`GroupMembers::OnOutfitsChanged`); the NPC the window showed, as it closes or
   turns to another target (`GroupMembers::Reconsider`), so one the window left assigned by
-  hand no more is dressed by the groups once it is closed. Both events are needed (step 0): an NPC whose 3D
+  hand no more is dressed by the groups once it is closed. The events do not get everyone
+  judged (§11: a guard who walks in through a load door on their own), so the situation poll
+  also sweeps those actors every 2 seconds (`GroupMembers::Sweep`, from `Resume`): whoever has
+  their 3D loaded in an attached cell and was not judged since they loaded waits for their
+  turn like one an event named. Someone judged without their 3D is dropped and not counted as
+  judged, and someone who left and comes back is new to the sweep. It runs only while the
+  sinks have something to do (below) and not while the poll's task does nothing (the game
+  paused, a loading or dialogue menu, the window open, a preview on); a sweep that finds
+  nobody new allocates and logs nothing. Both events are needed (step 0): an NPC whose 3D
   stayed loaded while the player stepped through a door gets the attach alone, and one who
   follows the player into another cell the 3D load alone. A member is judged again at each:
   someone whose set of groups changed has the rows merged anew, and someone who fits none any
@@ -214,8 +221,9 @@ library outfits by id.
   to either file or a change of the library's outfits, the rows are merged anew whatever the
   set: the groups' rows may have changed under them.
 - The sinks: while no member is left and the feature is off or no group can dress (atomic
-  flags), they return before anything else, so play without groups costs what it does today;
-  a detach is queued only while someone is a member. Otherwise each puts the FormID on a
+  flags), they return before anything else and nothing is swept (`GroupMembers::SweepDue`), so
+  play without groups costs what it does today; a detach is queued only while someone is a
+  member. Otherwise each puts the FormID on a
   pending list under a lock, with whether it was a detach, and queues one SKSE task; the
   events name every reference of a cell and arrive on several threads (step 0), so the task,
   on the game thread, looks the actor up and filters. An NPC already on the list takes the
@@ -598,8 +606,20 @@ Checked in game 2026-12-03 and 2026-12-04 (runtime 1.6.1170, SPID 7.3.3, `main` 
 - `CorpseLoot = Original`: a `PlaceAtMe` bandit killed with no load between left the original
   outfit alone; one killed after a save and a load left both outfits (§6).
 
+Seen in livery.log 2026-12-16 (`main` at 1976d12, Whiterun guards, the window closed):
+
+- Three guards who came into the loaded area on their own, through a load door as far as the
+  user could tell, were dressed after neither event in 74 s and 2 min of play, and at once
+  when the window closed on them (`Reconsider`). Whether no event names such an NPC or one
+  does before their 3D is not known; `TESMoveAttachDetachEvent` is not sunk.
+- A member left the loaded area with no detach event and was not released: they keep
+  Livery's items until judged again.
+
 Still to check:
 
+- The sweep (§5): a guard who walks in on their own is dressed with the window never opened
+  (`NPC groups: N loaded NPC(s) not judged yet wait for their turn`, then `Dressed ... as a
+  member`).
 - Whether a respawned leveled NPC keeps its reference with another sex or race.
 - Whether a dynamic member in an interior can be released at the detach through the event's
   own reference, kept until the task runs, where `LookupByID` gives nothing.

@@ -912,8 +912,10 @@ The conditions of the user's situations are in docs/custom-situations.md §3.
 A thread (`std::jthread`, no hook) queues one SKSE task per second, every `[Situations]
 DressInterval` seconds (0.25 by default, 0.05 to 1; docs/DEVELOPMENT.md) while the
 last task left someone's turn to a later one (here or for the groups), and none while nobody
-has a situation outfit or waits for a dressing and no NPC waits for the groups
-(`Assignments::AnyWatched`, `GroupMembers::AnyWaiting`). The task does nothing
+has a situation outfit or waits for a dressing, no NPC waits for the groups and no sweep of
+theirs is due (`Assignments::AnyWatched`, `GroupMembers::AnyWaiting`,
+`GroupMembers::SweepDue`: every 2 seconds while the groups have someone to dress or release,
+docs/npc-groups.md §5). The task does nothing
 while the game is paused, the loading menu or the dialogue menu is up (a conversation does
 not pause the game), the capture window is open or a preview
 is on, since a redress would undo the preview's restore. For each actor with a situation
