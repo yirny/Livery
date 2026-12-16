@@ -5,8 +5,7 @@
 //   State     - the container's reference, the loans, the NPCs' own items, the designated items
 //   Items     - an inventory's armor one item at a time, each item's values, the one a row stands for
 //   Container - found by the recorded reference, placed at the first Store or KeepSaved
-//   Moves     - one item between two inventories, checked by the counts on both sides; what
-//               became of its ExtraUniqueID, logged
+//   Moves     - one item between two inventories, checked by the counts on both sides
 //   Own items - the items of their own a save took: recorded, given up, taken back, given back;
 //               a loan ended by moving the item away from its borrower
 //   Co-save   - an item's values and the lists, written and read
@@ -25,7 +24,6 @@
 #include "Storage.h"
 
 #include <algorithm>
-#include <format>
 #include <string_view>
 #include <utility>
 
@@ -395,70 +393,6 @@ namespace
 		return std::nullopt;
 	}
 
-	// An item's ExtraUniqueID: the reference that tagged it and its number there, the values
-	// Livery's keys of the items it tracks hold (Dressing::InstanceKey).
-	struct UniqueID
-	{
-		RE::FormID    owner = 0;
-		std::uint16_t number = 0;
-
-		friend bool operator==(const UniqueID&, const UniqueID&) = default;
-	};
-
-	std::optional<UniqueID> UniqueIDOf(const RE::ExtraDataList* a_extra)
-	{
-		const auto* id = a_extra ? a_extra->GetByType<RE::ExtraUniqueID>() : nullptr;
-		return id ? std::optional{ UniqueID{ id->baseID, id->uniqueID } } : std::nullopt;
-	}
-
-	// The ExtraUniqueIDs of the items of `a_armor` in `a_ref`, one per item that has one.
-	std::vector<UniqueID> UniqueIDsOf(RE::TESObjectREFR& a_ref, const RE::TESObjectARMO& a_armor)
-	{
-		std::vector<UniqueID> ids;
-		for (const auto& instance : InstancesOf(a_ref)) {
-			if (const auto id = instance.armor == &a_armor ? UniqueIDOf(instance.extra) : std::nullopt) {
-				ids.push_back(*id);
-			}
-		}
-		return ids;
-	}
-
-	std::string Describe(const UniqueID& a_id)
-	{
-		return std::format("({:08X}, {})", a_id.owner, a_id.number);
-	}
-
-	// Logs what the engine did with the ExtraUniqueID of an item it moved to `a_to`: kept it, gave
-	// it another or took it off (`a_moving`, the item's before the move; `a_before` and `a_after`,
-	// those of the armor's items there), and warns when two items there now carry one. Livery's
-	// keys rely on an item keeping its own while it stays with an actor, which an item that left
-	// and came back may not.
-	void LogUniqueIDs(const RE::TESObjectARMO& a_armor, const RE::TESObjectREFR& a_from, const RE::TESObjectREFR& a_to, const std::optional<UniqueID>& a_moving,
-		const std::vector<UniqueID>& a_before, const std::vector<UniqueID>& a_after)
-	{
-		auto arrived = a_after;  // those there after less those there before, each once
-		for (const auto& id : a_before) {
-			if (const auto found = std::ranges::find(arrived, id); found != arrived.end()) {
-				arrived.erase(found);
-			}
-		}
-		std::string added;
-		for (const auto& id : arrived) {
-			if (!added.empty()) {
-				added += ", ";
-			}
-			added += Describe(id);
-		}
-		logger::info("Storage: ExtraUniqueID of armor {:08X} on its move from {:08X} to {:08X}: {} on it before, {} new there after", a_armor.GetFormID(),
-			a_from.GetFormID(), a_to.GetFormID(), a_moving ? Describe(*a_moving) : "none", added.empty() ? "none" : added);
-		for (auto it = a_after.begin(); it != a_after.end(); ++it) {
-			const auto count = std::ranges::count(a_after, *it);
-			if (count > 1 && std::ranges::find(a_after.begin(), it, *it) == it) {
-				logger::warn("Storage: {} items of armor {:08X} in {:08X} carry the ExtraUniqueID {}", count, a_armor.GetFormID(), a_to.GetFormID(), Describe(*it));
-			}
-		}
-	}
-
 	// Moves one item and tells whether it took: one item less of the armor on one side, one more
 	// on the other, and one more there with the item's values. Anything else is logged. An item
 	// with no extra list names none to the engine, which may move another of the armor (one on an
@@ -473,8 +407,6 @@ namespace
 		const auto toBefore = CountOf(a_to, armor);
 		const auto itemsBefore = ItemsOfArmor(a_to, armor);
 		const auto sameBefore = std::ranges::count_if(itemsBefore, [&item](const Identity& a_item) { return StorageRules::SameItem(a_item, item); });
-		const auto moving = UniqueIDOf(a_instance.extra);
-		const auto idsBefore = UniqueIDsOf(a_to, armor);
 		a_from.RemoveItem(&armor, 1, a_reason, a_instance.extra, &a_to);
 		const auto fromAfter = CountOf(a_from, armor);
 		const auto toAfter = CountOf(a_to, armor);
@@ -484,9 +416,6 @@ namespace
 		if (!took) {
 			logger::error("Storage: the move of armor {:08X} from {:08X} to {:08X} did not take: {} -> {} there, {} -> {} here, {} -> {} alike", armor.GetFormID(),
 				a_from.GetFormID(), a_to.GetFormID(), fromBefore, fromAfter, toBefore, toAfter, sameBefore, sameAfter);
-		}
-		if (moved) {
-			LogUniqueIDs(armor, a_from, a_to, moving, idsBefore, UniqueIDsOf(a_to, armor));
 		}
 		if (moved && !took) {
 			if (const auto other = ArrivedItem(a_to, armor, itemsBefore); other && other->extra) {
