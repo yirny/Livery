@@ -868,12 +868,139 @@ namespace
 		std::size_t      baseRefused = 0;     // the base's pieces the engine would not put on
 	};
 
+	// Whether they carry an item of `a_armor` besides the copy `a_copy` that a dressing could put
+	// on in its place, as Dressing picks one: unworn, not locked and one `a_rule` wears (nullptr:
+	// any), or one with no extra list.
+	bool CarriesAnother(RE::Actor& a_actor, RE::TESObjectARMO& a_armor, const Dressing::InstanceKey& a_copy, const StorageRules::PieceRule* a_rule)
+	{
+		const auto inventory = a_actor.GetInventory([&a_armor](RE::TESBoundObject& a_item) { return &a_item == &a_armor; });
+		const auto found = inventory.find(&a_armor);
+		if (found == inventory.end()) {
+			return false;
+		}
+		const auto& [count, entry] = found->second;
+		auto bare = count;  // the items with no extra list
+		if (entry && entry->extraLists) {
+			for (const auto* extra : *entry->extraLists) {
+				if (!extra) {
+					continue;
+				}
+				bare -= extra->GetCount();
+				const auto* id = extra->GetByType<RE::ExtraUniqueID>();
+				const bool  itself = id && id->baseID == a_copy.baseID && id->uniqueID == a_copy.uniqueID;
+				if (itself || extra->GetWorn() || extra->HasType<RE::ExtraCannotWear>()) {
+					continue;
+				}
+				if (!a_rule || !a_rule->wardrobeOrder || StorageRules::RankFor(Storage::IdentityOf(a_armor, extra), *a_rule)) {
+					return true;
+				}
+			}
+		}
+		return bare > 0;
+	}
+
+	// Whether Storage::Lend would lend an item for `a_rule` to someone who carries none that may
+	// be worn for it, by the rules Lend goes by: the best of `a_stored` (Storage::Stored) for the
+	// piece, a plain one only with `a_plainToo`.
+	bool WouldBeLent(const std::vector<Storage::Item>& a_stored, const StorageRules::PieceRule& a_rule, bool a_plainToo)
+	{
+		std::optional<StorageRules::Rank> offered;
+		for (const auto& item : a_stored) {
+			if (item.identity.item != a_rule.armor) {
+				continue;
+			}
+			if (const auto rank = StorageRules::RankFor(item.identity, a_rule); rank && (!offered || StorageRules::Outranks(*rank, *offered))) {
+				offered = rank;
+			}
+		}
+		return offered && (a_rule.wardrobeOrder || offered->exact) && StorageRules::ShouldLend(*offered, std::nullopt, a_plainToo);
+	}
+
+	// The copies Livery added that a dressing of what they wear already gives up before it (Wear):
+	// each of `a_pieces` still plain, of armor the dressing puts on (`a_armor`), in whose place
+	// another item goes on once it is gone: one they carry (CarriesAnother), or with `a_borrows`
+	// one the storage lends for its rule (WouldBeLent). Every other copy stays on through the
+	// dressing.
+	std::vector<Dressing::Piece> CopiesToGiveUp(RE::Actor& a_actor, const std::vector<Dressing::Piece>& a_pieces, const std::vector<RE::TESObjectARMO*>& a_armor,
+		const Dressing::Rules& a_rules, bool a_borrows)
+	{
+		std::vector<Dressing::Piece>              given;
+		std::optional<std::vector<Storage::Item>> stored;  // read once, for the first piece that asks
+		for (const auto& piece : a_pieces) {
+			const auto armor = std::ranges::find_if(a_armor, [&piece](const RE::TESObjectARMO* a_worn) { return a_worn->GetFormID() == piece.key.armor; });
+			const auto item = piece.added && armor != a_armor.end() ? Dressing::IdentityOf(a_actor, piece.key) : std::nullopt;
+			if (!item || !StorageRules::IsPlain(*item)) {
+				continue;
+			}
+			const auto rule = std::ranges::find(a_rules, piece.key.armor, &StorageRules::PieceRule::armor);
+			bool       replaced = CarriesAnother(a_actor, **armor, piece.key, rule != a_rules.end() ? &*rule : nullptr);
+			if (!replaced && a_borrows && rule != a_rules.end()) {
+				if (!stored) {
+					stored = Storage::Stored();
+				}
+				replaced = WouldBeLent(*stored, *rule, a_actor.IsPlayerRef());
+			}
+			if (replaced) {
+				given.push_back({ .key = piece.key, .added = true });  // its lock is off already
+			}
+		}
+		return given;
+	}
+
+	// After the Dress of a dressing of what they wear already (Wear), which left their pieces
+	// until then (`a_before`) on: the copies Livery added among the pieces Dress reports, which it
+	// read as carried, are named added again while still plain; those of `a_before` that are
+	// pieces no more leave them, as at a release; and their own pieces earlier dressings took off
+	// (`a_takenOff`) stay noted beside those this one took off, while they carry them unworn and
+	// wear no item of that armor. With no piece on though something is due (not `a_nothing`), they
+	// end as a dressing from their own clothes leaves them: the copies gone, their own pieces on.
+	// Contract: before Storage::Settle, which returns an unworn item on loan by its values, so a
+	// copy alike still with them could go into the storage in its place.
+	void KeepFromBefore(RE::Actor& a_actor, Dressing::Result& a_result, const std::vector<Dressing::Piece>& a_before,
+		const std::vector<Dressing::InstanceKey>& a_takenOff, bool a_nothing)
+	{
+		if (a_result.worn.empty() && !a_nothing) {
+			Dressing::Release(a_actor, a_before, true);
+			Dressing::PutBack(a_actor, a_takenOff);
+			a_result.takenOff.clear();
+			return;
+		}
+		std::vector<Dressing::Piece> gone;
+		for (const auto& piece : a_before) {
+			if (!piece.added) {
+				continue;
+			}
+			if (const auto worn = std::ranges::find(a_result.worn, piece.key, &Dressing::Piece::key); worn == a_result.worn.end()) {
+				gone.push_back({ .key = piece.key, .added = true });  // its lock is off already
+			} else if (const auto item = Dressing::IdentityOf(a_actor, piece.key); item && StorageRules::IsPlain(*item)) {
+				worn->added = true;
+			}
+		}
+		if (!gone.empty()) {
+			Dressing::Release(a_actor, gone, true);
+		}
+		auto& takenOff = a_result.takenOff;
+		for (const auto& key : a_takenOff) {
+			if (std::ranges::find(takenOff, key) == takenOff.end()) {
+				takenOff.push_back(key);
+			}
+		}
+		std::erase_if(takenOff, [&](const Dressing::InstanceKey& a_key) {
+			return !Dressing::IdentityOf(a_actor, a_key) || Dressing::Wears(a_actor, a_key) ||
+			       std::ranges::any_of(a_result.worn, [&a_key](const Dressing::Piece& a_piece) { return a_piece.key.armor == a_key.armor; });
+		});
+	}
+
 	// Puts `a_due` on them in place of what Livery has on them, less `a_leaveOut`: the base's
 	// pieces and the layer's that LayerOver keeps, the base's first. With no base but a layer, the
 	// layer goes over their own clothes, which stay on, and LayerOver reads them as the base, so
 	// a layer that keeps the items beneath leaves out its pieces in the slots of their clothes.
 	// Their own pieces from before go back on first, then under such a layer their outfit items
-	// in the slots left free, so they are what this dressing takes off and notes.
+	// in the slots left free, so they are what this dressing takes off and notes. A dressing of
+	// what they wear already (IsWorn; a rows save, the Dress page's ticks, an Apply of the same
+	// outfit) leaves on the pieces it wears again instead, so nothing of them is seen to come off:
+	// their own pieces stay off, and the copies Livery added stay but those another item takes the
+	// place of (CopiesToGiveUp, KeepFromBefore).
 	// With no armor for the rows they end up in their own clothes; with Nothing as the base, in
 	// nothing but the layer. An NPC's outfit copies are locked again once they are dressed
 	// (LockNewOutfitCopies). A random row's picks are recorded as its `chosen` and
@@ -887,12 +1014,6 @@ namespace
 	Worn Wear(Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
 		std::span<const StorageRules::Identity> a_items = {})
 	{
-		Dressing::Release(a_actor, a_assignment.pieces, true);
-		// Before PutBack and Dress, which skip a locked unworn copy: their outfit items can be
-		// among the copies taken off, or a piece of the new outfit.
-		Dressing::UnlockOutfitCopies(a_actor, a_assignment.lockedCopies);
-		a_assignment.lockedCopies.clear();
-		Dressing::PutBack(a_actor, a_assignment.takenOff);
 		const auto without = [&a_leaveOut](std::vector<RE::TESObjectARMO*> a_armor) {
 			std::erase_if(a_armor, [&a_leaveOut](const RE::TESObjectARMO* a_piece) { return std::ranges::find(a_leaveOut, a_piece) != a_leaveOut.end(); });
 			return a_armor;
@@ -902,6 +1023,21 @@ namespace
 		// Nothing is a base with no armor: everything else comes off, a layer's pieces stay.
 		const bool nothing = a_due.outfit == OutfitRows::kNothing;
 		const bool overOwn = !nothing && base.empty() && !layer.empty();
+		// Contract: with `again`, what is due is what they wear, and its pieces stay on through this
+		// dressing: Dress makes no equip call for a picked copy already worn, where taking the copies
+		// back and putting their own pieces on first shows them undressed for a moment while the
+		// game runs. The locks come off all the same, since Dress reads a lock as another mod's.
+		// Never under or over a layer on their own clothes, which are read off them once Livery's
+		// pieces are off, nor with no armor due, which ends in their own clothes.
+		const bool again = IsWorn(a_assignment, a_due) && !a_assignment.overOwn && !overOwn && (nothing || !base.empty());
+		Dressing::Release(a_actor, a_assignment.pieces, !again);
+		// Before PutBack and Dress, which skip a locked unworn copy: their outfit items can be
+		// among the copies taken off, or a piece of the new outfit.
+		Dressing::UnlockOutfitCopies(a_actor, a_assignment.lockedCopies);
+		a_assignment.lockedCopies.clear();
+		if (!again) {
+			Dressing::PutBack(a_actor, a_assignment.takenOff);
+		}
 		// First, so PutOnOutfitItems and Dress find them on (docs/wardrobe-storage.md §8.1): with
 		// their own clothes, those they wore when a save took them; with the Default's items, those
 		// of that armor, which an NPC would otherwise get a copy of.
@@ -942,9 +1078,16 @@ namespace
 		const bool isPlayer = a_actor.IsPlayerRef();
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
 		const auto rules = RulesFor(a_assignment, a_due, a_items);
+		const bool borrows = !rules.empty() && MayBorrow(a_assignment, a_actor);
+		if (again) {
+			// Ahead of Lend, which counts a copy still on them as an item they carry for the piece.
+			if (const auto given = CopiesToGiveUp(a_actor, a_assignment.pieces, armor, rules, borrows); !given.empty()) {
+				Dressing::Release(a_actor, given, true);
+			}
+		}
 		// The storage's items go to them for the pieces this dressing puts on, and those that do
 		// not go on come back right after it (Storage::Settle), as do the loans of their last one.
-		if (!rules.empty() && MayBorrow(a_assignment, a_actor)) {
+		if (borrows) {
 			auto lent = rules;
 			std::erase_if(lent, [&armor](const StorageRules::PieceRule& a_rule) {
 				return std::ranges::none_of(armor, [&a_rule](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_rule.armor; });
@@ -952,6 +1095,9 @@ namespace
 			Storage::Lend(a_actor, lent, isPlayer);
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
+		if (again) {
+			KeepFromBefore(a_actor, worn.result, a_assignment.pieces, a_assignment.takenOff, nothing);
+		}
 		Storage::Settle(a_actor);
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };
 		const auto baseWorn = [&uncovered](const Dressing::Piece& a_piece) {
