@@ -507,6 +507,18 @@ namespace
 		equipManager.UnequipObject(&actor, &armor, worn.extra, 1, nullptr, false, false, false, true);
 	}
 
+	// Diagnostic (docs/memo-wardrobe-storage.md, a copy no longer tracked): what they carry of
+	// `armor` once a copy added for a piece is left with them, which nothing records as Livery's.
+	void LogCopyLeft(RE::Actor& actor, RE::TESObjectARMO& armor)
+	{
+		std::int32_t listed = 0;
+		for (const auto& copy : Copies(actor, &armor)) {
+			listed += copy.extra->GetCount();
+		}
+		logger::warn("An added copy of armor {:08X} is left with {:08X} untracked: {} of the armor on them, {} on an extra list", armor.GetFormID(),
+			actor.GetFormID(), CountOf(actor, armor), listed);
+	}
+
 	// Puts one piece on and fills `piece` when it is worn. By `rule`, a worn copy it never wears
 	// comes off first, unless another mod locked it, and so does one the engine put on in its
 	// place: an equip given no extra list (a plain copy) leaves the copy to the engine. A copy
@@ -558,12 +570,16 @@ namespace
 			TakeOff(actor, armor, equipManager);
 			// A copy added here stays with them: given no extra list, a removal could take the
 			// copy just taken off instead.
+			if (added) {
+				LogCopyLeft(actor, armor);
+			}
 			added = false;
 		}
 		const auto worn = WornCopy(actor, armor);
 		if (!worn.extra) {
 			if (added && carriesOthers) {
 				logger::warn("A copy of armor {:08X} added to {:08X} did not go on; it stays with them beside their own", armor.GetFormID(), actor.GetFormID());
+				LogCopyLeft(actor, armor);
 			} else if (added) {
 				actor.RemoveItem(&armor, 1, RE::ITEM_REMOVE_REASON::kRemove, nullptr, nullptr);
 			}

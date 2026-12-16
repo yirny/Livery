@@ -8,7 +8,14 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   used; merging them or choosing one is not built.
 - A copy Livery added that is no longer tracked (one that left the inventory and came back, or
   one a refused equip left beside the actor's own items, docs/wardrobe-storage.md §8) looks like
-  a real item and can be stored; with the plain limit gone, nothing bounds how many.
+  a real item and can be stored; with the plain limit gone, nothing bounds how many. Direction:
+  close the sources, no limit by count. Two log lines tell what a removal that names no extra
+  list would take, the fact the first source's fix waits for: `Storage: armor ... left ... with
+  no extra list named: N on an extra list there before, M after` (a plain item moved beside
+  others on extra lists; N = M: the engine took the one with none) and `An added copy of armor
+  ... is left with ... untracked` (the refused copy's case itself). A copy taken in trade from an
+  NPC whose base has no default outfit is not hidden (the mark names an outfit) and is
+  replenished: open.
 - Favorites cannot be stored by hand either. Storing them by hand, and restoring the favorite at
   Take, wait for the cost and the feel in play.
 - Items with other mods' own instance data (durability, several rings) get no special handling.

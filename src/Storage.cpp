@@ -431,6 +431,12 @@ namespace
 		return items;
 	}
 
+	// How many items of `a_armor` in `a_ref` are on an extra list.
+	std::ptrdiff_t ListedOf(RE::TESObjectREFR& a_ref, const RE::TESObjectARMO& a_armor)
+	{
+		return std::ranges::count_if(InstancesOf(a_ref), [&a_armor](const Instance& a_instance) { return a_instance.armor == &a_armor && a_instance.extra; });
+	}
+
 	// Of an item of `a_armor` that went from one side to `a_to` (`a_before` its items there before),
 	// the one there now whose values it holds more of; nullopt when none is found.
 	std::optional<Instance> ArrivedItem(RE::TESObjectREFR& a_to, const RE::TESObjectARMO& a_armor, const std::vector<Identity>& a_before)
@@ -464,7 +470,14 @@ namespace
 		const auto toBefore = CountOf(a_to, armor);
 		const auto itemsBefore = ItemsOfArmor(a_to, armor);
 		const auto sameBefore = std::ranges::count_if(itemsBefore, [&item](const Identity& a_item) { return StorageRules::SameItem(a_item, item); });
+		// Diagnostic (docs/memo-wardrobe-storage.md, a copy no longer tracked): which item the engine
+		// takes when none is named while others of the armor are on extra lists.
+		const auto listedBefore = a_instance.extra ? 0 : ListedOf(a_from, armor);
 		a_from.RemoveItem(&armor, 1, a_reason, a_instance.extra, &a_to);
+		if (listedBefore > 0) {
+			logger::info("Storage: armor {:08X} left {:08X} with no extra list named: {} on an extra list there before, {} after", armor.GetFormID(),
+				a_from.GetFormID(), listedBefore, ListedOf(a_from, armor));
+		}
 		const auto fromAfter = CountOf(a_from, armor);
 		const auto toAfter = CountOf(a_to, armor);
 		const auto sameAfter = CountSame(a_to, item);
