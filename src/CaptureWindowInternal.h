@@ -954,6 +954,7 @@ namespace CaptureWindow::Internal
 	// from the player to an NPC who is not their follower now (Request::follower): none for the
 	// player, a group, an NPC whose 3D is not loaded, or a window whose ticks dress nobody.
 	std::vector<std::size_t> GiftPieces(const State& a_state, const std::vector<std::size_t>& a_pieces);
+	std::vector<std::size_t> LeaveGifts(const State& a_state);
 
 	// The Dress page's alert's answer (kApplyChangesPopup).
 	enum class LeaveChoice

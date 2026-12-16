@@ -832,9 +832,13 @@ namespace Dressing
 			}
 			for (const auto& key : before) {
 				const auto copy = Find(actor, key);
-				// By armor: a copy a better one replaced is no piece of theirs to put back on.
-				const bool inOutfit = std::ranges::any_of(result.worn, [&key](const Piece& piece) { return piece.key.armor == key.armor; });
-				if (copy.extra && !copy.extra->GetWorn() && !inOutfit) {
+				// By armor: a copy a better one replaced is no piece of theirs to put back on. One
+				// the outfit's rule never wears was taken off for it, not bettered: it goes back on.
+				const bool  inOutfit = std::ranges::any_of(result.worn, [&key](const Piece& piece) { return piece.key.armor == key.armor; });
+				const auto* armor = inOutfit && copy.extra ? RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor) : nullptr;
+				const auto* rule = armor ? RuleFor(rules, *armor) : nullptr;
+				const bool  neverWorn = rule && !RankOf(*armor, copy.extra, rule);
+				if (copy.extra && !copy.extra->GetWorn() && (!inOutfit || neverWorn)) {
 					result.takenOff.push_back(key);
 				}
 			}

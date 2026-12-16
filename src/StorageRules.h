@@ -216,13 +216,17 @@ namespace StorageRules
 	// it: what the window counts before a save (§4.1). One stored or replaced does; but a save
 	// that dresses the outfit (`a_dresses`) reads the moves again after the dressing, which puts
 	// the unworn items on, so one stored now stays on, on loan, unless it is a plain one on an
-	// NPC (`a_npc`), which a copy replaces then.
+	// NPC (`a_npc`), which a copy replaces then; so is a plain one an NPC wears that was to stay
+	// on loan, Livery's piece once the outfit is on.
 	inline bool GoesIntoStorage(const Identity& a_item, SaveMove a_move, bool a_dresses, bool a_npc)
 	{
 		if (a_move == SaveMove::kReplace) {
 			return true;
 		}
-		return a_move == SaveMove::kStore && (!a_dresses || (a_npc && IsPlain(a_item)));
+		if (a_dresses && a_npc && IsPlain(a_item)) {
+			return a_move != SaveMove::kNone;
+		}
+		return a_move == SaveMove::kStore && !a_dresses;
 	}
 
 	// --- An NPC's release (§7) ---

@@ -184,8 +184,12 @@ TEST_CASE("StorageRules: a save counts what goes into the storage, not what stay
 	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kStore, true, false));
 	CHECK_FALSE(StorageRules::GoesIntoStorage(enchanted, SaveMove::kStore, true, true));
 	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kStore, true, true));
+	// A plain item an NPC wears becomes Livery's piece as the outfit goes on, and is replaced too.
+	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kKeepOnLoan, true, true));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(enchanted, SaveMove::kKeepOnLoan, true, true));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kKeepOnLoan, true, false));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kNone, true, true));
 	CHECK(StorageRules::GoesIntoStorage(plain, SaveMove::kReplace, true, true));
-	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kKeepOnLoan, true, true));
 }
 
 TEST_CASE("StorageRules: a save leaves an item on loan as it is", "[storage-rules]")

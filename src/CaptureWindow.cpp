@@ -13,9 +13,9 @@
 //   Draw         - page switching, shared list and button-row helpers; the tab column
 //                  (the Dress page, the Wardrobe page, the Situations page, the Groups page while
 //                  Request::offersGroups, the Chests page while Request::offersChests,
-//                  Appearance) and its rule beside those pages; leaving a
-//                  page with unsaved edits through the unsaved-changes alert (Save Changes,
-//                  Discard Changes, Back); mouse and key input over the game goes to onViewInput
+//                  Appearance) and its rule beside those pages; leaving the Dress page
+//                  through its popup where one asks first (a group's ticks to discard, items
+//                  given to an NPC); mouse and key input over the game goes to onViewInput
 //   Capture page - the Dress page: its title, the target dropdown (the Situations page's too),
 //                  which turns the window to another actor or a group once the page is left
 //                  (onListTargets, onSwitchTarget); the actor's pieces under a heading per
@@ -1682,8 +1682,8 @@ namespace CaptureWindow::Internal
 		a_state.situationForm.detailsShown = false;  // so Draw keeps GoToPage's centre, not the left edge
 		const int target = a_leave.page == Page::kManage ? IndexOfOutfit(a_state, a_leave.manageOutfit) : -1;
 		if (target >= 0) {
-			// Contract: the Wardrobe page has no unsaved edits now: leaving it with any went through
-			// the unsaved-changes alert, which saved or dropped them. Its list opens the outfit's
+			// Contract: the Wardrobe page has no unsaved edits now: its ticks are saved as they
+			// change or as the page is left (docs/wardrobe-edit.md). Its list opens the outfit's
 			// category, and the category editor gives way to the outfit, its edits saved as the
 			// page was left.
 			FillFolderForm(a_state, 0);
@@ -5442,6 +5442,9 @@ namespace CaptureWindow
 		// actor's pieces: a stored item counts as carried (FadesNotCarried).
 		const bool storage = a_list.storage.has_value();
 		state.storage.refresh = true;  // the lists, or the outfits and collections their columns name
+		if (storage || a_list.stored) {
+			state.storage.takeAsked.clear();  // rows of the list as it was: the popup closes (DrawTakeWornPopup)
+		}
 		if (storage) {
 			request.storage = std::move(*a_list.storage);
 			state.storage.takeTicks.assign(request.storage.stored.size(), false);

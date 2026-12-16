@@ -739,6 +739,12 @@ namespace CaptureWindow::Internal
 			}
 			auto&       form = a_state.storage;
 			const auto& items = a_state.request.storage.stored;
+			// The list changed under the popup (SetOutfits): its rows name other items now.
+			if (form.takeAsked.empty()) {
+				ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+				return {};
+			}
 			ImGui::TextUnformatted(Strings::Get(Text::kTakeWornQuestion));
 			for (const auto row : form.takeAsked) {
 				if (row < items.size() && !items[row].borrower.empty()) {
@@ -937,8 +943,14 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		// Those a save keeps in the Wardrobe (Piece::storage) come back from there; the others
-		// stay the NPC's.
+		// stay the NPC's. A save that dresses puts the Dress page's ticks on first, so the items
+		// those hand over (LeaveGifts) are given too.
 		auto gifts = GiftPieces(a_state, a_pieces);
+		for (const auto piece : LeaveGifts(a_state)) {
+			if (std::ranges::find(gifts, piece) == gifts.end()) {
+				gifts.push_back(piece);
+			}
+		}
 		std::erase_if(gifts, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; });
 		if (gifts.empty()) {
 			return;
