@@ -63,7 +63,7 @@ namespace CaptureWindow::Internal
 	// The widest of `a_labels` as a dropdown's preview and row (Theme::DropdownWidth).
 	float WidestDropdown(std::initializer_list<const char*> a_labels)
 	{
-		const Theme::FieldStyle style{ .filled = true };
+		const Theme::FieldStyle style{};
 		float                   widest = 0.0f;
 		for (const char* label : a_labels) {
 			widest = (std::max)(widest, Theme::DropdownWidth(label, style));
@@ -76,7 +76,7 @@ namespace CaptureWindow::Internal
 	// show the kind's help (never while open).
 	bool DrawNegationDropdown(const char* a_id, const char* a_positive, const char* a_negative, float a_width, bool& a_negated, bool& a_hovered)
 	{
-		const Theme::FieldStyle style{ .filled = true };
+		const Theme::FieldStyle style{};
 		ImGui::SetNextItemWidth(a_width);
 		const bool open = Theme::BeginCombo(a_id, ImGuiComboFlags_None, style);
 		a_hovered = !open && ImGui::IsItemHovered();
@@ -101,7 +101,7 @@ namespace CaptureWindow::Internal
 	bool DrawValuesDropdown(std::span<const ValueOption> a_options, std::uint32_t& a_values, float a_width)
 	{
 		const auto              preview = TickedLabels(a_options, a_values);
-		const Theme::FieldStyle style{ .previewIsHint = preview.empty(), .filled = true };
+		const Theme::FieldStyle style{ .previewIsHint = preview.empty() };
 		ImGui::SetNextItemWidth(a_width);
 		const bool open = Theme::BeginCombo("##values", ImGuiComboFlags_HeightLargest, style);
 		bool       changed = false;
@@ -126,7 +126,7 @@ namespace CaptureWindow::Internal
 
 	ValuesWidth ValuesDropdownWidth(std::span<const ValueOption> a_options)
 	{
-		const Theme::FieldStyle style{ .filled = true };
+		const Theme::FieldStyle style{};
 		std::string             all;
 		float                   least = 0.0f;
 		for (const auto& option : a_options) {

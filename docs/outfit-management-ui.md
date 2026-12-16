@@ -88,8 +88,11 @@ makes that sort the one every page's list starts in when the window opens, writt
   mark on piece rows. A selected outfit row (the outfit the preview shows) has Vanilla's
   equipped mark or Nordic's MCM page arrow in the equipped mark's column at its left end, as
   on a ticked piece row, its grip and name after that column (`Theme::MarkRoomX`). A
-  situation's or a category's heading has no such column, its icon 14px in in every skin, and
-  no arrow while selected (Modern's rule only). Nordic puts the arrow on a ticked dropdown row
+  situation's or a category's heading has no such column: its icon is 14px in in Modern, and
+  at the list's indent in Vanilla and Nordic, in line with the content around the list; its
+  `Edit` as far in from the right end. It has no arrow while selected (Modern's rule only).
+  The text, marks and chevron at a row's right end end the frame padding short of it in
+  Modern, at it in Vanilla and Nordic. Nordic puts the arrow on a ticked dropdown row
   too, at its start.
 - The main window's padding across is Modern's, 24px, in every skin; the tab column keeps
   the skin's room from the window's left edge, and popups the skin's padding.
@@ -111,10 +114,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   only, a dot nearest the name: green when the player carries all the outfit's items,
   yellow when some; with none the row is faded.
 - Rows meet with no gap (the list lays them out with no item spacing; each row holds the
-  former gap, half above and half below, and 5px above and below its name), and every
-  second row has the palette's Stripe colour under its fills (Vanilla and Nordic white at
-  16/255, Modern black at 32/255), as Tailor 3.0's outfit list alternates its rows. Each
-  name follows the outfit's icon (design.md §9), a square of the text height, 6px before
+  former gap, half above and half below, and 5px above and below its name), with no
+  alternating row colour. Each name follows the outfit's icon (design.md §9), a square of the text height, 6px before
   it; the icon starts where a piece row's text starts (`Theme::TickTextShift`), or on a
   row with a drag grip 12px past its dots.
 - The Filter dropdown is hidden behind a constant, its code kept: it is likely to return.

@@ -67,27 +67,25 @@ namespace CaptureWindow::Internal
 
 		const auto&       chests = a_state.request.chests;
 		const std::size_t listed = chests.size() - (a_except >= 0 ? 1 : 0);
-		// No gap between rows, so every other row's stripe meets the next; the rows hold the gap
-		// themselves (Theme::OutfitRow). Popped before EndList.
+		// No gap between rows: the rows hold the gap themselves (Theme::OutfitRow). Popped before
+		// EndList.
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		int clicked = -1;
 		if (Theme::BeginList("chests", RowListHeight(listed, a_reserved))) {
 			if (listed == 0) {
 				Theme::HintRow(Strings::Get(a_except >= 0 ? Text::kNoOtherChests : Text::kNoChests), a_grip);
 			}
-			std::size_t drawn = 0;
 			for (std::size_t i = 0; i < chests.size(); ++i) {
 				const int index = static_cast<int>(i);
 				if (index == a_except) {
 					continue;
 				}
 				ImGui::PushID(index);
-				if (Theme::OutfitRow(chests[i].name.c_str(), a_selected == index, {}, drawn % 2 == 1, a_grip, &kChestIcon)) {
+				if (Theme::OutfitRow(chests[i].name.c_str(), a_selected == index, {}, a_grip, &kChestIcon)) {
 					clicked = index;
 				}
 				ShowClippedTip();
 				ImGui::PopID();
-				++drawn;
 			}
 		}
 		ImGui::PopStyleVar();
@@ -324,13 +322,13 @@ namespace CaptureWindow::Internal
 		return height;
 	}
 
-	// An item's row: its icon and name, `a_striped` every other row. Returns true when clicked.
-	bool DrawItemRow(const State& a_state, std::size_t a_piece, bool a_striped)
+	// An item's row: its icon and name. Returns true when clicked.
+	bool DrawItemRow(const State& a_state, std::size_t a_piece)
 	{
 		const auto&          piece = a_state.request.pieces[a_piece];
 		const Theme::RowIcon icon{ piece.icon, piece.iconColor };
 		ImGui::PushID(static_cast<int>(a_piece));
-		const bool clicked = Theme::OutfitRow(piece.name.c_str(), false, {}, a_striped, Theme::Grip::kFlush, &icon);
+		const bool clicked = Theme::OutfitRow(piece.name.c_str(), false, {}, Theme::Grip::kFlush, &icon);
 		ShowClippedTip();
 		ImGui::PopID();
 		return clicked;
@@ -345,7 +343,6 @@ namespace CaptureWindow::Internal
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		if (Theme::BeginList("outside", a_height)) {
 			std::size_t group = kPieceGroupCount;
-			std::size_t drawn = 0;
 			std::size_t listed = 0;
 			for (const auto i : a_state.pieceOrder) {
 				if (!IsOutside(a_state, i)) {
@@ -354,22 +351,18 @@ namespace CaptureWindow::Internal
 				if (GroupIndex(pieces[i].group) != group) {
 					group = GroupIndex(pieces[i].group);
 					Theme::ListHeading(a_state.headings[group].c_str(), GroupIcon(pieces[i].group));
-					drawn = 0;
 				}
-				if (DrawItemRow(a_state, i, drawn % 2 == 1)) {
+				if (DrawItemRow(a_state, i)) {
 					clicked = i;
 				}
-				++drawn;
 				++listed;
 			}
 			if (!a_state.chest.takenOut.empty()) {
 				Theme::ListHeading(Strings::Get(Text::kTakenOutOfChest), Theme::HeadingIcon::kChest);
-				drawn = 0;
 				for (const auto i : a_state.chest.takenOut) {
-					if (DrawItemRow(a_state, i, drawn % 2 == 1)) {
+					if (DrawItemRow(a_state, i)) {
 						clicked = i;
 					}
-					++drawn;
 					++listed;
 				}
 			}
@@ -392,15 +385,13 @@ namespace CaptureWindow::Internal
 			if (inside.empty()) {
 				Theme::HintRow(Strings::Get(Text::kEmpty), Theme::Grip::kFlush);
 			}
-			std::size_t drawn = 0;
 			for (const auto i : a_state.pieceOrder) {
 				if (!std::ranges::binary_search(inside, i)) {
 					continue;
 				}
-				if (DrawItemRow(a_state, i, drawn % 2 == 1)) {
+				if (DrawItemRow(a_state, i)) {
 					clicked = i;
 				}
-				++drawn;
 			}
 		}
 		ImGui::PopStyleVar();
