@@ -496,8 +496,9 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while
-		// `dressed`. Empty hides it. It must end by calling Close() or SetError().
-		std::function<void()> onRestore;
+		// `dressed`, with Live Preview's tick. Empty hides it. It must end by calling Switch(),
+		// Close() or SetError().
+		std::function<void(bool previewOn)> onRestore;
 
 		// Runs on the game thread when the user confirms Clear Group Outfits on group `key`: the
 		// Dress page's on a group (`groupTarget`), shown in Restore's place and greyed while no row
@@ -660,7 +661,8 @@ namespace CaptureWindow
 		std::function<void(const ViewInput& input)> onViewInput;
 
 		// Runs on the game thread once the window has closed, whatever closed it:
-		// Exit, the game hiding the menu, a load, or onRestore calling Close().
+		// Exit, the game hiding the menu, a load, or onRestore calling Close() where it cannot
+		// turn the window to the actor again.
 		// Empty for nothing to do.
 		std::function<void()> onClose;
 	};

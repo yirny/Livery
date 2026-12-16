@@ -2434,7 +2434,7 @@ namespace CaptureWindow::Internal
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onRestore = a_state.request.onRestore;
-		SKSE::GetTaskInterface()->AddTask([onRestore] { onRestore(); });
+		SKSE::GetTaskInterface()->AddTask([onRestore, previewOn = a_state.previewOn] { onRestore(previewOn); });
 	}
 
 	// `Restore #{Name}'s original outfit?` (the player: `Stop Livery from dressing you?`), what
