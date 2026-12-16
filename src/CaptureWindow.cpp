@@ -2319,13 +2319,16 @@ namespace CaptureWindow::Internal
 			return DefaultItemOf(a_piece);
 		}
 		const auto& items = a_piece.items;
-		for (const bool samePlace : { true, false }) {
-			const auto found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_item) {
-				return a_item.unavailable.empty() && a_item.lentTo == a_change.lentTo && (!samePlace || a_item.place == a_change.place) &&
-				       StorageRules::SameItem(a_item.item, *a_change.item);
-			});
-			if (found != items.end()) {
-				return static_cast<int>(found - items.begin());
+		// On loan as it was first; then to none, its loan ended since. Never to another NPC.
+		for (const auto lentTo : { a_change.lentTo, std::uint32_t{ 0 } }) {
+			for (const bool samePlace : { true, false }) {
+				const auto found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_item) {
+					return a_item.unavailable.empty() && a_item.lentTo == lentTo && (!samePlace || a_item.place == a_change.place) &&
+					       StorageRules::SameItem(a_item.item, *a_change.item);
+				});
+				if (found != items.end()) {
+					return static_cast<int>(found - items.begin());
+				}
 			}
 		}
 		return std::nullopt;
@@ -2927,7 +2930,10 @@ namespace CaptureWindow::Internal
 		const int  layer = IndexOfOutfit(a_state, request.wornLayer);
 		const auto layerPieces = layer >= 0 ? listed(OutfitAt(a_state, layer).pieces) : std::vector<std::size_t>{};
 		auto       worn = LayeredOver(a_state, listed(OutfitAt(a_state, base).pieces), layerPieces, layer >= 0 && OutfitAt(a_state, layer).keepBeneath);
-		return worn == Ticked(a_state, a_list) ? std::nullopt : std::optional{ std::move(worn) };
+		// Those ticks on another item of a piece (State::pieceItem) are not those ticks: Reset puts
+		// each back on the row DefaultItemOf gives.
+		const bool ownItems = std::ranges::all_of(worn, [&](std::size_t a_piece) { return a_state.pieceItem[a_piece] == DefaultItemOf(request.pieces[a_piece]); });
+		return worn == Ticked(a_state, a_list) && ownItems ? std::nullopt : std::optional{ std::move(worn) };
 	}
 
 	// The Dress page's ticks Wear on loaded outfit `a_source`'s heading gives: its pieces, each on
@@ -5418,8 +5424,10 @@ namespace CaptureWindow
 		const auto recentBefore = std::exchange(request.recentOutfits, std::move(a_list.recentOutfits));
 		// A save puts its outfit first and leaves as many or more, which no removal or Clear does: it
 		// opens Recently Saved unless the user opened or closed it since Open (docs/wardrobe-storage.md §8.5).
+		// One of the outfit first there already changes nothing in the list, so the list says so (savedRecent).
 		const auto& recent = request.recentOutfits;
-		if (!state.recentChosen && !recent.empty() && recent.size() >= recentBefore.size() && (recentBefore.empty() || recent.front() != recentBefore.front())) {
+		const bool  newFirst = recent.size() >= recentBefore.size() && (recentBefore.empty() || recent.front() != recentBefore.front());
+		if (!state.recentChosen && !recent.empty() && (a_list.savedRecent || newFirst)) {
 			state.recentOpen = true;
 		}
 		const auto foldersBefore = std::exchange(request.folders, std::move(a_list.folders));
@@ -5584,9 +5592,14 @@ namespace CaptureWindow
 			}
 		}
 		// A storage request ended the preview to read and move the real items and began it again
-		// on what the actor wears: the page's own goes over it.
+		// on what the actor wears: the page's own goes over it, the Save page's Update tab's outfit
+		// (PreviewOutfitOrTicks) too.
 		if (storage) {
-			QueuePreview(state, PagePreview(state, state.page).value_or(TickedPieces(state)));
+			auto own = PagePreview(state, state.page);
+			if (!own && state.page == Page::kSave && state.updateTab && state.chosenOutfit >= 0) {
+				own = OutfitAt(state, state.chosenOutfit).pieces;
+			}
+			QueuePreview(state, std::move(own).value_or(TickedPieces(state)));
 		}
 		state.status = Status::kEditing;
 		state.quietSave = false;

@@ -315,7 +315,10 @@ namespace CaptureWindow::Internal
 			std::span<const float> a_columnX, float a_rowEnd, const std::vector<std::size_t>& a_places)
 		{
 			const auto&                                           piece = a_item.piece;
-			const std::string                                     collections = CollectionsText(a_state, a_item);
+			std::string                                           collections;  // built only where its column shows
+			if (std::ranges::find(a_columns, Column::kCollections) != a_columns.end()) {
+				collections = CollectionsText(a_state, a_item);
+			}
 			std::array<const char*, StorageBrowser::kColumnCount> cells{};
 			for (std::size_t i = 0; i < a_columns.size(); ++i) {
 				switch (a_columns[i]) {
@@ -339,8 +342,11 @@ namespace CaptureWindow::Internal
 					break;
 				}
 			}
-			const std::string unused = Strings::Get(Text::kNotUsedInOutfit);
-			PieceMarks        marks;
+			std::string unused;  // the broken link's text, for a row that shows it
+			if (a_item.outfits.empty()) {
+				unused = Strings::Get(Text::kNotUsedInOutfit);
+			}
+			PieceMarks marks;
 			const auto        add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
 				marks.marks[marks.count] = { a_icon, TextRgb() };
 				marks.texts[marks.count] = a_text;
@@ -646,7 +652,9 @@ namespace CaptureWindow::Internal
 						a_ticks[i] = ticked;
 						QueueMenuSound(kFocusSound);
 					}
+					// The first click of the two ticked or unticked the row: its tick is as it was again.
 					if (input.doubleClicked) {
+						a_ticks[i] = !a_ticks[i];
 						doubleClicked = i;
 					}
 					ImGui::PopID();
@@ -1163,6 +1171,7 @@ namespace CaptureWindow::Internal
 				.icon = piece.icon,
 				.iconColor = piece.iconColor,
 				.enchantment = item ? item->enchantment : piece.enchantment,
+				.playerEnchanted = item ? item->item.enchantment != 0 : piece.playerEnchanted,  // as ItemMarksOf
 				.temper = item ? item->temper : piece.temper };
 		}
 

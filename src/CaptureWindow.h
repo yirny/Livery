@@ -990,6 +990,7 @@ namespace CaptureWindow
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
 		std::vector<std::uint32_t>  recentOutfits;    // as Request::recentOutfits
+		bool                        savedRecent = false;  // a save went into them since the last list, its outfit their first already or not
 		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;

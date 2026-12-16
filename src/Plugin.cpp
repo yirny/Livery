@@ -137,15 +137,20 @@ namespace
 	// save is loaded; never written to a file.
 	// Contract: game thread.
 	std::vector<std::uint32_t> g_recentOutfits;
+	// Whether a save went into the history since the window opened or got its last list
+	// (OutfitList::savedRecent): one of the outfit first there already leaves the history as it was.
+	bool g_recentNoted = false;
 
 	void NoteRecentOutfit(std::uint32_t id)
 	{
 		g_recentOutfits = StorageRules::NoteRecent(std::move(g_recentOutfits), id);
+		g_recentNoted = true;
 	}
 
 	// The history as the window opens, and its Clear.
 	void AttachRecent(CaptureWindow::Request& request)
 	{
+		g_recentNoted = false;
 		request.recentOutfits = g_recentOutfits;
 		request.onClearRecent = [] { g_recentOutfits.clear(); };
 	}
@@ -3246,6 +3251,7 @@ namespace
 			auto followed = FollowMemberPreview(armors);
 			return { .existingOutfits = RebuiltOutfits(armors),
 				.recentOutfits = g_recentOutfits,
+				.savedRecent = std::exchange(g_recentNoted, false),
 				.folders = FolderInfos(),
 				.categories = CategoryOptions(),
 				.assigned = GroupAssignedRows(g_groupTarget),
@@ -3261,6 +3267,7 @@ namespace
 		const auto                choices = ShownChoices(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
 			.recentOutfits = g_recentOutfits,
+			.savedRecent = std::exchange(g_recentNoted, false),
 			.folders = FolderInfos(),
 			.categories = CategoryOptions(),
 			.assigned = AssignedRows(choices),
