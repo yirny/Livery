@@ -366,16 +366,17 @@ namespace CaptureWindow::Internal
 		}
 
 		// Situation `a_entry`'s drag from anywhere on its heading (Theme::SituationHeadingLook::grip),
-		// a see-through copy of the heading following the mouse (Theme::SituationDragGhost).
+		// a see-through copy of the heading, its name in the heading's `a_nameColor`, following the
+		// mouse (Theme::SituationDragGhost).
 		// Contract: right after the SituationHeading it drags, whose part held is the last item.
-		void OfferSituationDrag(std::size_t a_entry, const char* a_name)
+		void OfferSituationDrag(std::size_t a_entry, const char* a_name, unsigned a_nameColor)
 		{
 			if (!ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 				return;
 			}
 			const SituationPayload payload{ .entry = a_entry };
 			ImGui::SetDragDropPayload(kSituationPayload, &payload, sizeof(payload));
-			Theme::SituationDragGhost(a_name);
+			Theme::SituationDragGhost(a_name, a_nameColor);
 			ImGui::EndDragDropSource();
 		}
 
@@ -788,7 +789,7 @@ namespace CaptureWindow::Internal
 				const auto excluded = OutfitRows::ExcludedOf(form.entries[a_entry].row, shown[k]);
 				const auto chevron = index >= 0 ? OutfitChevron(a_state, viewed) : Theme::RowChevron::kRoom;
 				bool       chevronClicked = false;
-				if (DrawOutfitRowOf(a_state, *known, {}, viewed, k % 2 == 1, Theme::Grip::kName, false, &excluded, chevron, &chevronClicked) && index >= 0) {
+				if (DrawOutfitRowOf(a_state, *known, {}, viewed, Theme::Grip::kName, false, &excluded, chevron, &chevronClicked) && index >= 0) {
 					QueueMenuSound(kFocusSound);
 					ClickOutfit(a_state, index, static_cast<int>(a_entry));
 				}
@@ -928,7 +929,7 @@ namespace CaptureWindow::Internal
 				DrawHeadingTip(a_state, a_entry, std::nullopt);
 			}
 			if (grip) {
-				OfferSituationDrag(a_entry, entry.name.data());
+				OfferSituationDrag(a_entry, entry.name.data(), nameColor);
 			}
 			const float bottom = top + Theme::SituationHeadingHeight();
 			if (form.scrollToSelected && form.selected == index) {
@@ -1127,7 +1128,7 @@ namespace CaptureWindow::Internal
 		{
 			const char*             player = Strings::Get(Text::kPlayer);
 			const char*             wearer = a_request.actorName.c_str();
-			const Theme::FieldStyle style{ .filled = true };
+			const Theme::FieldStyle style{};
 			ImGui::SetNextItemWidth(WidestDropdown({ wearer, player }));
 			const bool open = Theme::BeginCombo("##target", ImGuiComboFlags_None, style);
 			const bool hovered = !open && ImGui::IsItemHovered();
@@ -1196,7 +1197,7 @@ namespace CaptureWindow::Internal
 				measuredSize = ImGui::GetFontSize();
 				width = 0.0f;
 				for (std::uint16_t minute = 0; minute < SituationRules::kMinutesPerDay; minute += kTimeStep) {
-					width = (std::max)(width, Theme::DropdownWidth(SituationRules::TimeText(minute).c_str(), Theme::FieldStyle{ .filled = true }));
+					width = (std::max)(width, Theme::DropdownWidth(SituationRules::TimeText(minute).c_str(), Theme::FieldStyle{}));
 				}
 			}
 			return width;
@@ -1206,7 +1207,7 @@ namespace CaptureWindow::Internal
 		// when another was chosen.
 		bool DrawTimeDropdown(const char* a_id, std::uint16_t& a_minutes)
 		{
-			const Theme::FieldStyle style{ .filled = true };
+			const Theme::FieldStyle style{};
 			const auto              current = SituationRules::TimeText(a_minutes);
 			ImGui::SetNextItemWidth(TimeDropdownWidth());
 			const bool open = Theme::BeginCombo(a_id, ImGuiComboFlags_HeightLarge, style);
@@ -1896,7 +1897,7 @@ namespace CaptureWindow::Internal
 					const auto& outfit = *known;
 					const auto  icon = RowIconOf(outfit);
 					ImGui::PushID(static_cast<int>(k));
-					if (Theme::OutfitRow(outfit.name.c_str(), id == form.chancesOpen, { .trailing = share.c_str() }, k % 2 == 1, Theme::Grip::kNone,
+					if (Theme::OutfitRow(outfit.name.c_str(), id == form.chancesOpen, { .trailing = share.c_str() }, Theme::Grip::kNone,
 							id == OutfitRows::kNothing ? nullptr : &icon)) {  // Nothing has none
 						QueueMenuSound(kFocusSound);
 						form.chancesOpen = id == form.chancesOpen ? 0 : id;

@@ -375,8 +375,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   (`Theme::RemovableRow`), a tick row's height and gap apart as in the piece list: the skin's
   hover fill, a spell after its icon, a × at its right end (`Remove this location.` / `Remove this spell.`); one whose plugin
   is not loaded greyed, saying so on hover. Then `Add Location...` or `Add Spell...` at the
-  list's left. In Vanilla and Nordic a
-  row's dropdowns have the palette's stripe colour behind them, the frame padding at both ends (`FieldStyle::filled`). Then `Add Condition...`, a dropdown with the Add links' plus mark before its text (`FieldIcon::kAdd`), of the
+  list's left. Then `Add Condition...`, a dropdown with the Add links' plus mark before its text (`FieldIcon::kAdd`), of the
   kinds in a fixed order, the same in every language (State, Crafting, Location type, Specific Location, Indoors / Outdoors, Weather, Time of day, Active Effects), as wide as its widest kind, each kind but Indoors / Outdoors with a one-line tooltip of what it covers (`KindInfo::addTip`), closed by the choice, which adds a row with nothing selected
   (an Indoors / Outdoors row starts as Indoors). Specific Location or Active Effects opens its
   Add popup instead, and its row joins the conditions last on the popup's Add, with what it adds;

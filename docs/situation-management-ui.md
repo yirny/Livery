@@ -192,7 +192,7 @@ outfit for Town any more`.
   (docs/custom-situations.md §1). (The order: docs/custom-situations.md §8.)
 - The Default's heading first, pinned, under it the rule of
   docs/custom-situations.md §7, then one heading per situation not removed in
-  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: the star of the Situations tab (none for the Default, whose name starts in its place), a square 4px short of the name's line height in the name's colour, 14px in from the row's left edge, then 6px on the name in the outfit list's row style,
+  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: the star of the Situations tab (none for the Default, whose name starts in its place), a square 4px short of the name's line height in the name's colour, in Modern 14px in from the row's left edge (in Vanilla and Nordic at the list's indent; outfit-management-ui.md), then 6px on the name in the outfit list's row style,
   which leaves the select mark its room; with
   random on, `(n)`, the length of `outfits`, in the small heading style, `ItemInnerSpacing.x`
   after the name; with random on and anything showing under it, a chevron, pointing
