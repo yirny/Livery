@@ -564,6 +564,11 @@ would have to be kept in step).
 - `Library::Update` replaces pieces, name, icon and the layer flags; a name is taken when
   another outfit has it (ASCII case ignored). The Save page's Update keeps the icon and the
   flags.
+- An update that adds or removes loaded armor (the Save page's Update Existing, the Dress page's
+  Update, the Edit page's session as it ends; `ForgetArmorLeft` in Plugin.cpp) queues everyone
+  but the window's target who wears the outfit now, as the base or the layer, a group's members
+  included (`Assignments::MarkPending`): the poll dresses them in it as written once the window
+  is closed, one whose 3D is not loaded as it loads. The target is the caller's to dress.
 - `Library::Duplicate` adds a copy of an outfit as stored (every piece, those of plugins not
   loaded included, the icon and the layer flags) under a new id and an unused name; the
   Wardrobe page's Duplicate names it `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName`).
@@ -1065,7 +1070,7 @@ layer comes off when its situation ends, and a layer never goes over a layer.
 - The window: the flags are ticked on the Save page's Create tab (`Layered outfit`, then
   `Keep items beneath` under its label, shown only while the first is on; docs/ui-redesign.md
   §4) and written by Create; the Edit page changes them (docs/wardrobe-edit.md §3); a flag changed on an outfit the captured actor wears redresses them at
-  the Edit page's Done, on one they have on a row after the window's close (`MarkPending`), the others at their next dressing. The `Keep items beneath`
+  the Edit page's Done, on one they have on a row after the window's close (`MarkPending`), and the others who have it on a row are queued (`MarkPending`) as the flag is written. The `Keep items beneath`
   tooltip leaves the body armor rule above unsaid. A layer's icon carries a
   badge wherever an outfit's icon shows, its name is light blue there, and the icon
   shows `Layered outfit` on hover (docs/outfit-management-ui.md §1). Apply gives a layer to a row as its layer (docs/outfit-management-ui.md §4); the Dress

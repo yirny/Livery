@@ -223,15 +223,20 @@ item ticked and unticked again inside the session changes nothing.
    `GroupStore::ForgetPieces` on the groups' rows; §5).
 6. Dressing: a target who wore the outfit wears it as changed (the pending ticks first, then
    `RedressFor`, at once, Live Preview on or off); anyone else wears again what they wore before
-   the page opened. Opening or leaving the Edit page is never a Wear Now. Others who wear the
-   outfit follow at their next dressing; a change of the layer flags queues them (`MarkPending`)
-   as it is written, and the target too at Done when they hold it on a row without wearing it.
-   A target whose 3D is not loaded is queued (`MarkPending`) when they wear it.
+   the page opened. Opening or leaving the Edit page is never a Wear Now. When the session added
+   or removed loaded armor, everyone else who wears the outfit now, as the base or the layer
+   (a group's members included; every wearer while a group is the target), is queued
+   (`MarkPending`): the poll dresses them in it as changed once the window is closed, one whose
+   3D is not loaded as it loads. A change of the layer flags queues those who hold it on a row
+   (`MarkPending`) as it is written, and the target too at Done when they hold it on a row
+   without wearing it. A target whose 3D is not loaded is queued (`MarkPending`) when they wear
+   it.
 
 A close the window did not ask for (combat, a load, the game hiding the menu): the outfit stays as
 written; nothing is stored or designated, a target who wears the outfit (or holds it on a row,
-its layer flags changed) is queued for a redress (`MarkPending`), and the `DSGN`, `EXCL`, `RDSG`
-and group rows' entries for armor that left the outfit are dropped as at Done (point 5).
+its layer flags changed) is queued for a redress (`MarkPending`), the others who wear it are
+queued as at Done (point 6), and the `DSGN`, `EXCL`, `RDSG` and group rows' entries for armor
+that left the outfit are dropped as at Done (point 5).
 
 ## 5. The target's settings when an outfit changes
 

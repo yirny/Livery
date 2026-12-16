@@ -203,14 +203,19 @@ namespace
 		return picked;
 	}
 
+	bool WearsOutfit(const std::optional<Assignments::Choices>& choices, std::uint32_t id);
+
 	// The settings for the armor library outfit `before.id` held as `before` and holds no more
 	// are dropped (docs/wardrobe-edit.md §5): its designated items (Storage::KeepDesignations),
 	// every actor's rows (Assignments::ForgetArmor: EXCL, RDSG) and every group's
 	// (GroupStore::ForgetPieces, by plugin and FormID, a plugin not loaded's included; a failed
-	// write there is only logged), so that armor added back later starts ticked. Nobody is
-	// dressed. Returns the loaded armor it gained and the loaded armor it lost.
+	// write there is only logged), so that armor added back later starts ticked. With loaded armor
+	// gained or lost, those but the window's actor `windowActor` (its caller's to dress) who wear
+	// it now, as the base or the layer, are dressed in it as written by the poll once the window is
+	// closed, or as their 3D loads (MarkPending); nobody is dressed here. Returns the loaded armor
+	// it gained and the loaded armor it lost.
 	// Contract: game thread; `before` is a copy taken before the outfit was written.
-	std::pair<std::vector<RE::TESObjectARMO*>, std::vector<RE::TESObjectARMO*>> ForgetArmorLeft(const Library::Outfit& before)
+	std::pair<std::vector<RE::TESObjectARMO*>, std::vector<RE::TESObjectARMO*>> ForgetArmorLeft(const Library::Outfit& before, RE::FormID windowActor)
 	{
 		const auto* now = Library::Find(before.id);
 		if (!now) {
@@ -242,6 +247,13 @@ namespace
 				logger::warn("group-rows.json still leaves off items outfit {} no longer holds: {}", before.id, *error);
 			}
 		}
+		if (!added.empty() || !removed.empty()) {
+			for (const auto& use : Assignments::UsesOf(before.id)) {
+				if (use.actor != windowActor && WearsOutfit(Assignments::ChoicesOf(use.actor), before.id)) {
+					Assignments::MarkPending(use.actor);
+				}
+			}
+		}
 		return { std::move(added), std::move(removed) };
 	}
 
@@ -250,9 +262,10 @@ namespace
 	// Its pieces whose plugin is not loaded stay in it, the HUD message saying how many, unless
 	// `removeMissing` (the Missing items popup's Remove) takes them out; the message names its
 	// old name when it is renamed. Without `icon` it keeps its own, without `layer` its layer
-	// flags, which only the Edit page changes (WriteEdit; CLAUDE.md §2.1).
+	// flags, which only the Edit page changes (WriteEdit; CLAUDE.md §2.1). Its other wearers follow
+	// as ForgetArmorLeft has them, `windowActor` (0 for a group) left to the caller.
 	// Returns an error message, or nullopt on success (HUD message shown).
-	std::optional<std::string> UpdateOutfit(std::uint32_t id, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing,
+	std::optional<std::string> UpdateOutfit(std::uint32_t id, const std::string& name, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing, RE::FormID windowActor,
 		const std::optional<OutfitIcons::Icon>& icon = std::nullopt, std::optional<bool> layer = std::nullopt, std::optional<bool> keepBeneath = std::nullopt)
 	{
 		const auto* outfit = Library::Find(id);
@@ -270,7 +283,7 @@ namespace
 		if (auto error = Library::Update(id, name, armors, icon.value_or(before.icon), layer.value_or(before.layer), keeps, removeMissing)) {
 			return error;
 		}
-		ForgetArmorLeft(before);  // a piece it no longer holds loses its designated item and the rows' settings for it
+		ForgetArmorLeft(before, windowActor);  // a piece it no longer holds loses its designated item and the rows' settings for it
 		if (layer && *layer != wasLayer) {
 			GroupMembers::OnOutfitsChanged();  // the groups' rows merge per kind, base or layer
 		}
@@ -285,7 +298,7 @@ namespace
 	// Livery has on the actor. Only its pieces change (`removeMissing` as UpdateOutfit takes it);
 	// its name stays. Saved, it goes first in Recently Saved.
 	// Returns an error message, or nullopt on success (HUD message shown).
-	std::optional<std::string> UpdateWornPieces(std::uint32_t id, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing)
+	std::optional<std::string> UpdateWornPieces(std::uint32_t id, const std::vector<RE::TESObjectARMO*>& armors, bool removeMissing, RE::FormID windowActor)
 	{
 		const auto* outfit = Library::Find(id);
 		if (!outfit) {
@@ -293,7 +306,7 @@ namespace
 		}
 		// Copied: the update leaves `outfit` stale.
 		const std::string name = outfit->name;
-		auto              error = UpdateOutfit(id, name, armors, removeMissing);
+		auto              error = UpdateOutfit(id, name, armors, removeMissing, windowActor);
 		if (!error) {
 			NoteRecentOutfit(id);
 		}
@@ -3358,7 +3371,7 @@ namespace
 			}
 			const auto picked = PickPieces(armors, save.pieces);
 			// The Update tab hands no layer flag over, so the outfit keeps its own.
-			const auto error = save.outfit ? UpdateOutfit(save.outfit, save.name, picked, save.removeMissing, save.icon) :
+			const auto error = save.outfit ? UpdateOutfit(save.outfit, save.name, picked, save.removeMissing, actorID, save.icon) :
 			                                 SaveOutfit(save.name, picked, save.icon.value_or(OutfitIcons::Icon{}), save.layer.value_or(false), save.keepBeneath.value_or(false));
 			if (error) {
 				CaptureWindow::SetError(*error);
@@ -3509,7 +3522,7 @@ namespace
 				CaptureWindow::SetError(Strings::Format(Strings::Text::kNoLongerHere, name));
 				return;
 			}
-			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing)) {
+			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing, actorID)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -3657,8 +3670,8 @@ namespace
 	// flags changed and they have it on a row. For a group, or an NPC whose 3D is not loaded,
 	// nothing is stored, designated or dressed: their rows follow at their next dressing
 	// (MarkPending), the ticks of one the window shows wearing it going on their rows first
-	// (WearTicksAway), as at the close. Recently Saved notes the outfit once when its armor or what
-	// it designates changed.
+	// (WearTicksAway), as at the close. Its other wearers follow as ForgetArmorLeft has them. Recently
+	// Saved notes the outfit once when its armor or what it designates changed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index; the
 	// edits are written.
 	EditEnd EndEditSession(const RE::ActorHandle& handle, RE::FormID actorID, const std::vector<RE::TESObjectARMO*>& armors, bool unloaded,
@@ -3674,7 +3687,7 @@ namespace
 		const auto  id = start.id;
 		const auto  after = Library::LoadedPieces(*now);
 		const bool  flagsChanged = LayerFlagsDiffer(start, *now);
-		const auto [added, removed] = ForgetArmorLeft(start);
+		const auto [added, removed] = ForgetArmorLeft(start, actorID);
 		// The pieces StoreAtSave stores and designates: the armor gained, and the pieces it still
 		// holds whose item the page changed to a real item.
 		auto saved = added;
@@ -4253,7 +4266,7 @@ namespace
 	{
 		request.onUpdateWorn = [armors](std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const CaptureWindow::DressTicks&, bool removeMissing,
 								   const std::vector<std::uint32_t>&) {
-			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing)) {
+			if (const auto error = UpdateWornPieces(outfit, PickPieces(armors, outfitPieces), removeMissing, 0)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -5060,7 +5073,7 @@ namespace
 		const auto edited = g_capturedActor != 0 ? g_capturedActor : g_awayActor;  // the window's actor
 		const auto session = std::exchange(g_editSession, std::nullopt);
 		if (session) {
-			ForgetArmorLeft(session->start);
+			ForgetArmorLeft(session->start, edited);
 		}
 		if (session && edited != 0) {
 			const auto* now = Library::Find(session->start.id);
