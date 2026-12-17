@@ -1093,17 +1093,24 @@ namespace CaptureWindow::Internal
 	// A save's storing (docs/wardrobe-storage.md §4), on the Save page and the Dress page's Update,
 	// for `a_pieces`, the pieces it saves (indices into request.pieces).
 
-	// Whether the save changes the storage (SaveRequest::keepsItems).
+	// The pieces of `a_pieces` a save stores and designates (docs/wardrobe-storage.md §4.1): every
+	// one for a Create (`a_outfit` below 0); for an update of the outfit at index `a_outfit`, those
+	// whose armor it does not hold yet and those whose item the Update Outfit popup chose again
+	// (State::redesignate), as the Edit page's Done.
+	std::vector<std::size_t> StoringPieces(const State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces);
+
+	// Whether the save changes the storage (SaveRequest::keepsItems), for `a_pieces` as
+	// StoringPieces gives them.
 	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces);
 
-	// `{0} items will be stored in the Wardrobe.` with its tooltip, while an item of them goes into
-	// the storage at the save (Piece::storage, StorageRules::GoesIntoStorage; `a_dresses`: the
-	// save dresses the outfit); nothing otherwise.
+	// `{0} items will be stored in the Wardrobe.` with its tooltip, while an item of `a_pieces` (as
+	// StoringPieces gives them) goes into the storage at the save (Piece::storage,
+	// StorageRules::GoesIntoStorage; `a_dresses`: the save dresses the outfit); nothing otherwise.
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses);
 
 	// `{0} of your items will be given to {1}.`, with why on hover, for a save that dresses the NPC
-	// (`a_dresses`) in pieces of `a_pieces` the player hands over that the save keeps out of the
-	// storage, while the NPC is not the player's follower (GiftPieces); nothing otherwise.
+	// (`a_dresses`) in pieces of `a_pieces` the player hands over, while the NPC is not the player's
+	// follower (GiftPieces); nothing otherwise.
 	void DrawGiveNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses);
 
 	// The last save's stored items (docs/wardrobe-storage.md §6.2) under the Dress, Save and

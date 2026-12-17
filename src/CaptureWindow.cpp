@@ -3946,7 +3946,7 @@ namespace CaptureWindow::Internal
 		DrawOutfitLine(Text::kUpdateWornQuestion, outfit);
 		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
-		DrawStoreNote(a_state, ticks, true);
+		DrawStoreNote(a_state, StoringPieces(a_state, worn, ticks), true);
 		DrawGiveNote(a_state, ticks, true);
 		const char* updateLabel = Strings::Get(Text::kUpdate);
 		const char* cancelLabel = Strings::Get(Text::kCancel);
@@ -4019,9 +4019,9 @@ namespace CaptureWindow::Internal
 
 	// The Dress page's alert on an NPC who is not the player's follower, as RequestLeave opens it
 	// (LeaveGifts): `Give items to X?`, that the items listed move from the player's inventory to
-	// them and may not come back, and, when a save would keep them in the Wardrobe instead
-	// (Piece::storage), that; then Give, Discard Changes and Back. Back and Escape forget the
-	// leave; the page goes on the other two.
+	// them and may not come back; then Give, Discard Changes and Back. Back and Escape forget the
+	// leave; the page goes on the other two. A save that dresses them gives the items too: nothing
+	// of theirs is kept in the Wardrobe (docs/wardrobe-storage.md §4.1).
 	GiveChoice DrawGivePopup(State& a_state)
 	{
 		if (!BeginModal(kGivePopup)) {
@@ -4042,9 +4042,6 @@ namespace CaptureWindow::Internal
 			Theme::IconText(item ? item->name.c_str() : piece.name.c_str(), { piece.icon, piece.iconColor });
 		}
 		RunLine(Text::kGiveItemsNotFollower, { npc });
-		if (std::ranges::any_of(gifts, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; })) {
-			ImGui::TextUnformatted(Strings::Get(Text::kGiveItemsSaveInstead));
-		}
 		const char* giveLabel = Strings::Get(Text::kGive);
 		const char* discardLabel = Strings::Get(Text::kDiscardChanges);
 		const char* backLabel = Strings::Get(Text::kBack);
@@ -4875,7 +4872,9 @@ namespace CaptureWindow::Internal
 			.name = Trimmed(ActiveName(a_state).data()),
 			.pieces = SavePieces(a_state),
 			.applyRow = a_applyRow };
-		save.keepsItems = KeepsItems(a_state, save.pieces);
+		// An update stores its changes alone (StoringPieces); one whose popup chose an item again
+		// changes the designations whatever it stores.
+		save.keepsItems = KeepsItems(a_state, StoringPieces(a_state, updated, save.pieces)) || (a_state.redesignate && !a_state.redesignate->empty());
 		save.removeMissing = std::exchange(a_state.removeMissing, false) && save.outfit != 0;
 		save.redesignate = std::exchange(a_state.redesignate, std::nullopt).value_or(std::vector<std::uint32_t>{});
 		save.items = TickedItemsOf(a_state, save.pieces);
@@ -4954,8 +4953,9 @@ namespace CaptureWindow::Internal
 			DrawError(a_state.error);
 		}
 		const bool dresses = CreateApplies(a_state) || UpdateApplies(a_state) || UpdatesWornOutfit(a_state);
-		DrawStoreNote(a_state, SavePieces(a_state), dresses);
-		DrawGiveNote(a_state, SavePieces(a_state), dresses);
+		const auto pieces = SavePieces(a_state);
+		DrawStoreNote(a_state, StoringPieces(a_state, a_state.updateTab ? a_state.chosenOutfit : -1, pieces), dresses);
+		DrawGiveNote(a_state, pieces, dresses);
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
 		EndButtonRow();
 		EndPageDisabled();

@@ -29,84 +29,32 @@ The Wardrobe stays one for every actor of the save.
 
 ## 2. What becomes managed
 
-- Management starts only by a save or an update, within the pieces it saved or changed (§4), or
-  by an explicit Store (Manage Stored Items, §7; the dropdown's Store, §6; a normal leave of the
-  collection editor, §8). Wearing, ticking or carrying an item never makes it managed, and an
-  NPC's own item they wear and take off stays theirs.
-- A return is always taken: no limit and no setting refuses an item already managed, and a
-  return is never judged as a new storing.
-- The plain limit: one managed plain item per base, the stored one and the one on loan counted
-  alike. It holds on every path that newly stores (a save, an update, each Store), within one
-  operation too: of several plain candidates of a base one is stored, and no more leaves a stack.
-  It is judged again right before each move. Items with a player enchantment, a tempering or a
-  name have no limit.
-- A plain item the limit refuses stays with its owner, and the save or the update still succeeds.
-  The notice is a HUD message per item of the player's: it names the item, says the Wardrobe
-  already has one, and where the item stays (§11). An NPC's item refused moves and tells nothing.
-  A refused item is never handed to an NPC in the stored one's stead: a save that dresses them
-  puts on what §3 gives. Taking clothes off judges and tells nothing.
-- A Store from the Store Items popup the limit refuses gives the same notice; its row is greyed
-  with the reason from §7 on.
-- Saves made before the revision: an item over the limit and a plain item on loan to an NPC stay
-  as they are. Nothing is deleted, taken off or handed over for the new rules; the return and
-  Take work; the rules hold for new storing and new loans.
+Built with R1: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an update), §8.1
+(who borrows). Still to come: the dropdown's Store (§6) and a normal leave of the collection
+editor (§8) also start management, each under the plain limit as a Store is; wearing, ticking or
+carrying an item never does.
 
 ## 3. Who is lent managed items
 
-- The player, as `Player equipment` says (as built).
-- An NPC only while they are a follower (§1), in no group, with Full management, judged at each
-  dressing (`Assignments::MayBorrow`, mirrored by `BorrowsStored` and `StoresAtSave`). No setting.
-  Never a spouse who is not following, any other NPC with Full management, or a group's member.
-- A managed plain item is never lent to an NPC, a follower and the Dress page's exact tick
-  included: the stored item stays, and they wear an item of that armor of their own, else a copy.
-  A follower's plain item worn at a save is stored and replaced by a copy where a copy may replace
-  it (as built), under §2; where none may, it stays their own, unmanaged.
-- An explicit loan to an NPC who is no follower is refused as an automatic one is: a Stored Items
-  row, an item on loan to someone else and a kind only the Wardrobe has cannot be ticked or
-  designated for them; the rows are greyed with the reason (§11). The way to give them a managed
-  item is Take, then Player's Inventory in their window, which asks before a gift as built.
-- A save in the window of an NPC who is no follower puts nothing of theirs under management, worn
-  or carried: no store, no loan, no record of it as theirs (`OWND`), no copy in its place. It stays
-  their own, and their dressings pick from what they carry. The player's items the save names and
-  does not hand over are stored as ever, and the designations (`DSGN`) are made as ever. An item
-  the save's dressing hands them from Player's Inventory is a gift, theirs, as the window's gift
-  line says before the save.
-- Losing the status recalls nothing and undresses nobody. A loan they wear stays on until a
-  dressing takes it off; it then returns and is not lent again. An item of their own stored while
-  they were a follower still comes back with their own clothes and at their release. Following
-  again starts no dressing: they borrow from their next dressing on.
+Built with R1: docs/wardrobe-storage.md §8.1 and §8.3. Still to come: a kind only the Wardrobe
+has is not offered to an NPC who is no follower in the dropdown (§6), greyed with the reason
+(`Only followers take items from the Wardrobe.`).
 
 ## 4. What a save stores and designates
 
-- Create (Wear Now on or off) judges every piece it saves, as built.
-- An update (the Dress page's Update, the Save page's Update Existing) judges only what it
-  changes, as the Edit page's Done does: the armor it adds to the outfit, by the outfit's pieces
-  as the library had them, and the pieces whose designated item the user chose again on the
-  Update Outfit popup. A tick made earlier in the session and a difference in tempering alone
-  change nothing.
-- That one set decides what is stored or kept on loan, what is designated without asking
-  (`Storage::Designate`), and what the window announces before the save (`PieceStorageNow`,
-  `SaveRequest::keepsItems`).
-- So an update leaves alone the pieces it did not change: an item taken out with Take is not
-  managed again by an update of another piece, an own item worn for an unchanged piece is
-  neither stored nor designated, and an item worn in place of a designated one that is away does
-  not become the designation.
-- No control offers items beyond the outfit's pieces to an update, and an update is not enabled
-  by storable items alone.
-- The Update Outfit popup asks as built; R2 revisits it with the dropdown.
+Built with R1: docs/wardrobe-storage.md §4.1. The Update Outfit popup asks as built; R2 revisits
+it with the dropdown.
 
 ## 5. Ticks and designations
 
 Three choices, each made by its own control:
 
-- A tick on an item row (the actor's items, Player's Inventory, Stored Items, a loaded heading)
-  is for that wearing only: the exact item goes on, its tempering too, and the next dressing
-  picks by the order again. It writes no designation (`DesignateTicked` goes). A Player's
-  Inventory item still becomes the NPC's as the ticks go on; a tick ends no gift.
+- A tick on an item row is for that wearing only and designates nothing (built with R1,
+  docs/wardrobe-storage.md §8.3).
 - The per-actor designation of a piece (`OutfitRows::Row::designations`, `RDSG`) is set by the
   dropdown (§6) on the outfit they wear on the Dress page and in the Wardrobe page's right column,
   never for a group. Entries made by ticks before the revision stay and show there.
-- The outfit's default designation (`DSGN`) is set by a save (§4) and by the Edit page, which
+- The outfit's default designation (`DSGN`) is set by a save (docs/wardrobe-storage.md §4.1) and by the Edit page, which
   saves as it goes and has Done alone. Changing it there asks nothing and takes nothing from
   anyone; those wearing the outfit follow by the supply rules at the dressing they get as built.
 
@@ -142,11 +90,11 @@ item. A tempering is never designated.
 - `AVAILABLE TO STORE`, under the entries: the kinds no entry offers that a Store would make
   one, each greyed, with the inventory mark after its name (the owner on hover) and `Store` at
   its right end. The heading goes with its last row. `Store` asks for the moves that need asking,
-  then stores that one item at once, under §2; with several items of the kind it first asks which
+  then stores that one item at once, under the plain limit; with several items of the kind it first asks which
   (place, name, tempering), and Cancel moves nothing. The dropdown stays open with its entries
   read again, and the designation is unchanged until the user picks one. A Store made is not
   undone by giving up the page's ticks.
-- No `Store` for an actor who could not use the item once stored (§3), for a base no outfit or
+- No `Store` for an actor who could not use the item once stored (docs/wardrobe-storage.md §8.1), for a base no outfit or
   collection holds, or for a kind an entry already offers: more items of it, or better tempered
   ones, are stored from Manage Stored Items (§7).
 
@@ -174,7 +122,7 @@ One popup with two tabs in place of the popup and its Store Items popup:
 
 - Storing: a normal leave of the collection editor (Done, a change of page, the window's close
   by the user) stores the items of the armor the visit added and of the pieces whose item it
-  chose, under §2; at Inventory only none of the player's. Never the 0.5 s save of the edits, and
+  chose, under the plain limit; at Inventory only none of the player's. Never the 0.5 s save of the edits, and
   never a forced close: armor those left registered and unstored is stored from Your Inventory
   (§7). What was stored joins the last save's log with Retrieve.
 - The representative: per collection and base, the kind last chosen for it in the editor, kept
@@ -253,9 +201,9 @@ Built in this order: R1, R3, then the checks of §13 in one session with R1's, t
 R6. The user approved the run as a whole; it stops only for a choice of high impact that goes
 against the design principles, a check whose result could undo much work, or my own judgment.
 
-- R1, the boundaries: the plain limit on every storing path (§2), no managed plain item lent to
-  an NPC and loans to followers alone, explicit ones too (§3), a save on an NPC who is no
-  follower (§3), an update judging its changes alone (§4), ticks that designate nothing (§5).
+- R1 (built), the boundaries: the plain limit on every storing path, no managed plain item lent
+  to an NPC and loans to followers alone, explicit ones too, a save on an NPC who is no follower,
+  an update judging its changes alone, ticks that designate nothing (§2 to §5).
 - R2: the check of §13, then the item dropdown with its Store (§5, §6).
 - R3: Manage Stored Items' tabs (§7).
 - R4: collections' storing and representative, with its co-save record (§8).
@@ -267,7 +215,9 @@ against the design principles, a check whose result could undo much work, or my 
 - Before R2: whether two items the player enchanted alike have the same enchantment form, and
   whether two of unlike strength or effects never do. §6 tells kinds apart by that form; if the
   game makes a form per item, kinds are told by the enchantment's effects and magnitudes instead,
-  and `StorageRules::Identity` with them.
+  and `StorageRules::Identity` with them. The log tells it as the window opens: `Storage check:
+  player enchantment ........ on N of your item(s) (armor ...); effects: ...`, one line per
+  enchantment form on the player's armor, again when its count changes.
 - After R1: whether follower frameworks set the teammate flag on the followers they manage, and
   when it falls (a dismissal, a follower told to wait).
 

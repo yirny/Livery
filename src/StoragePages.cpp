@@ -907,6 +907,21 @@ namespace CaptureWindow::Internal
 
 	// --- A save's storing -----------------------------------------------------
 
+	std::vector<std::size_t> StoringPieces(const State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces)
+	{
+		if (a_outfit < 0) {
+			return a_pieces;
+		}
+		const auto& held = OutfitAt(a_state, a_outfit).pieces;
+		const auto& request = a_state.request;
+		auto        pieces = a_pieces;
+		std::erase_if(pieces, [&](std::size_t a_piece) {
+			const bool chosen = a_state.redesignate && std::ranges::find(*a_state.redesignate, request.pieces[a_piece].armor) != a_state.redesignate->end();
+			return !chosen && std::ranges::find(held, a_piece) != held.end();
+		});
+		return pieces;
+	}
+
 	// Each piece stands for the item the Dress page ticked for it, else its own row's
 	// (ChosenStorage; docs/wardrobe-storage.md §8.3).
 	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces)
@@ -919,13 +934,15 @@ namespace CaptureWindow::Internal
 
 	namespace
 	{
-		// The items the save puts into the storage, as its HUD message will count them.
+		// The items the save puts into the storage, as its HUD message will count them: none of
+		// those it gives an NPC who is no follower (GiftPieces).
 		std::size_t StoredCount(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
 		{
 			const bool npc = !a_state.request.actorIsPlayer;
+			const auto gifts = a_dresses ? GiftPieces(a_state, a_pieces) : std::vector<std::size_t>{};
 			return static_cast<std::size_t>(std::ranges::count_if(a_pieces, [&](std::size_t a_piece) {
 				const auto& storage = ChosenStorage(a_state, a_piece);
-				return storage.item && StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc);
+				return storage.item && std::ranges::find(gifts, a_piece) == gifts.end() && StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc);
 			}));
 		}
 	}
@@ -948,16 +965,15 @@ namespace CaptureWindow::Internal
 		if (!a_dresses) {
 			return;
 		}
-		// Those a save keeps in the Wardrobe (Piece::storage) come back from there; the others
-		// stay the NPC's. A save that dresses puts the Dress page's ticks on first, so the items
-		// those hand over (LeaveGifts) are given too.
+		// They stay the NPC's: a save keeps nothing of an NPC who is no follower in the Wardrobe
+		// (docs/wardrobe-storage.md §4.1). A save that dresses puts the Dress page's ticks on
+		// first, so the items those hand over (LeaveGifts) are given too.
 		auto gifts = GiftPieces(a_state, a_pieces);
 		for (const auto piece : LeaveGifts(a_state)) {
 			if (std::ranges::find(gifts, piece) == gifts.end()) {
 				gifts.push_back(piece);
 			}
 		}
-		std::erase_if(gifts, [&a_state](std::size_t a_piece) { return ChosenStorage(a_state, a_piece).stores; });
 		if (gifts.empty()) {
 			return;
 		}

@@ -9,10 +9,10 @@
 //   Own items - the items of their own a save took: recorded, given up, taken back, given back;
 //               a loan ended by moving the item away from its borrower
 //   Co-save   - an item's values and the lists, written and read
-//   API       - Stored / Candidates / Store / Take / ReturnAll / Lend / TakeBack / Settle / EndLoansGone /
-//               Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
+//   API       - Stored / Candidates / RefusesPlain / Store / Take / ReturnAll / Lend / TakeBack / Settle /
+//               EndLoansGone / Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
 //               Designations / KeepDesignations / KeepHeldDesignations / Undesignate / AddFirstDesignations /
-//               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
+//               SavedItems / KeepSaved / StoreReplaced / Designate / LogPlayerEnchantments / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
@@ -83,6 +83,10 @@ namespace
 	std::vector<OwnedEntry>                g_owned;
 	std::vector<StorageRules::Designation> g_designations;  // one per outfit and armor
 	bool                                   g_designatedOnce = false;
+
+	// Storage::LogPlayerEnchantments' last count of items per player enchantment, for this loaded
+	// game. Contract: game thread only.
+	std::vector<std::pair<RE::FormID, std::size_t>> g_loggedEnchantments;
 
 	// --- Items ----------------------------------------------------------------
 
@@ -287,6 +291,27 @@ namespace
 			return IsWorn(a_instance) && StorageRules::SameItem(IdentityOf(a_instance), a_item);
 		});
 		return (std::max)(loans - worn, std::ptrdiff_t{ 0 });
+	}
+
+	// The armor of which the Wardrobe manages a plain item, stored in `a_container` (nullptr for
+	// none) or on loan to anyone: the plain limit (Storage::RefusesPlain).
+	std::vector<RE::FormID> PlainArmorManaged(RE::TESObjectREFR* a_container)
+	{
+		std::vector<RE::FormID> armor;
+		const auto              add = [&armor](const Identity& a_item) {
+			if (StorageRules::IsPlain(a_item) && std::ranges::find(armor, a_item.item) == armor.end()) {
+				armor.push_back(a_item.item);
+			}
+		};
+		if (a_container) {
+			for (const auto& instance : InstancesOf(*a_container)) {
+				add(IdentityOf(instance));
+			}
+		}
+		for (const auto& loan : g_loans) {
+			add(loan.item);
+		}
+		return armor;
 	}
 
 	// --- Container ------------------------------------------------------------
@@ -884,10 +909,23 @@ namespace Storage
 		return items;
 	}
 
+	bool RefusesPlain(const Identity& a_item)
+	{
+		if (!StorageRules::IsPlain(a_item)) {
+			return false;
+		}
+		const auto managed = PlainArmorManaged(Container());
+		return std::ranges::find(managed, a_item.item) != managed.end();
+	}
+
 	bool Store(RE::Actor& a_owner, const Identity& a_item, const Allowed& a_allowed)
 	{
 		if (g_containerID != 0 && !Container()) {
 			logger::error("Storage: container {:08X} was not found; nothing is stored", g_containerID);
+			return false;
+		}
+		if (RefusesPlain(a_item)) {
+			LogMove("left out by the plain limit", a_item, a_owner);
 			return false;
 		}
 		// One that may be stored, while more of them may than are on loan to them unworn (LentUnworn).
@@ -1003,12 +1041,17 @@ namespace Storage
 			if (!offered || (!piece.wardrobeOrder && !offered->rank.exact)) {
 				continue;
 			}
+			const auto& instance = stored[offered->index];
+			auto        item = IdentityOf(instance);
+			// A plain one is never lent to an NPC, even when it is the item named: they wear their own,
+			// else a copy.
+			if (!StorageRules::MayLend(item, a_plainToo)) {
+				continue;
+			}
 			const auto own = BestFor(InstancesOf(a_actor), piece);
 			if (!StorageRules::ShouldLend(offered->rank, own ? std::optional{ own->rank } : std::nullopt, a_plainToo)) {
 				continue;
 			}
-			const auto& instance = stored[offered->index];
-			auto        item = IdentityOf(instance);
 			if (!Move(*container, a_actor, instance, RE::ITEM_REMOVE_REASON::kRemove)) {
 				continue;
 			}
@@ -1308,6 +1351,7 @@ namespace Storage
 	{
 		const auto                            instances = InstancesOf(a_owner);
 		const auto                            owner = a_owner.GetFormID();
+		const auto                            plainManaged = PlainArmorManaged(Container());
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
 		for (std::size_t i = 0; i < a_armor.size(); ++i) {
@@ -1322,7 +1366,8 @@ namespace Storage
 			const bool worn = IsWorn(*instance);
 			if (IsStorable(*instance, a_allowed, worn)) {
 				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor, instance->extra);
-				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item));
+				const bool limited = std::ranges::find(plainManaged, saved.item.item) != plainManaged.end();
+				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item), limited);
 			}
 			items.push_back(std::move(saved));
 		}
@@ -1342,6 +1387,11 @@ namespace Storage
 		if (a_saved.move != SaveMove::kKeepOnLoan) {
 			return false;
 		}
+		// A plain item an NPC wears stays theirs, as none is lent to an NPC (StorageRules::MayLend),
+		// and the player's is under the plain limit.
+		if (StorageRules::IsPlain(a_saved.item) && (!a_owner.IsPlayerRef() || RefusesPlain(a_saved.item))) {
+			return false;
+		}
 		if (g_containerID != 0 && !Container()) {
 			logger::error("Storage: container {:08X} was not found; nothing is kept on loan", g_containerID);
 			return false;
@@ -1353,7 +1403,7 @@ namespace Storage
 			return IsStorable(a_instance, a_allowed, true) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
 		});
 		// Not replaceable: the move asked for keeps it on, so no copy was to replace it.
-		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item)) != SaveMove::kKeepOnLoan) {
+		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item), false) != SaveMove::kKeepOnLoan) {
 			return false;
 		}
 		const auto* container = Container();
@@ -1387,6 +1437,51 @@ namespace Storage
 		}
 		g_designations.insert(g_designations.end(), added.begin(), added.end());
 		return added.size();
+	}
+
+	void LogPlayerEnchantments()
+	{
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return;
+		}
+		// The armor of the items of each player enchantment, in the order first met.
+		std::vector<std::pair<RE::FormID, std::vector<RE::FormID>>> found;
+		for (const auto& instance : InstancesOf(*player)) {
+			const auto item = IdentityOf(instance);
+			if (item.enchantment == 0) {
+				continue;
+			}
+			auto entry = std::ranges::find(found, item.enchantment, [](const auto& a_entry) { return a_entry.first; });
+			if (entry == found.end()) {
+				entry = found.insert(found.end(), { item.enchantment, {} });
+			}
+			entry->second.push_back(item.item);
+		}
+		for (const auto& [id, armor] : found) {
+			auto logged = std::ranges::find(g_loggedEnchantments, id, [](const auto& a_entry) { return a_entry.first; });
+			if (logged != g_loggedEnchantments.end() && logged->second == armor.size()) {
+				continue;
+			}
+			if (logged == g_loggedEnchantments.end()) {
+				logged = g_loggedEnchantments.insert(g_loggedEnchantments.end(), { id, 0 });
+			}
+			logged->second = armor.size();
+			std::string effects;
+			if (const auto* enchantment = RE::TESForm::LookupByID<RE::EnchantmentItem>(id)) {
+				for (const auto* effect : enchantment->effects) {
+					if (effect) {
+						effects += std::format("{}{:08X} magnitude {:.2f} area {} duration {}", effects.empty() ? "" : "; ", effect->baseEffect ? effect->baseEffect->GetFormID() : 0,
+							effect->effectItem.magnitude, effect->effectItem.area, effect->effectItem.duration);
+					}
+				}
+			}
+			std::string items;
+			for (const auto item : armor) {
+				items += std::format("{}{:08X}", items.empty() ? "" : ", ", item);
+			}
+			logger::info("Storage check: player enchantment {:08X} on {} of your item(s) (armor {}); effects: {}", id, armor.size(), items, effects.empty() ? "none" : effects);
+		}
 	}
 
 	void Save(SKSE::SerializationInterface& a_intfc)
@@ -1468,5 +1563,6 @@ namespace Storage
 		g_owned.clear();
 		g_designations.clear();
 		g_designatedOnce = false;
+		g_loggedEnchantments.clear();
 	}
 }

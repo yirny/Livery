@@ -74,9 +74,15 @@ namespace Storage
 	// values are listed once, with their count.
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed);
 
+	// Whether the plain limit refuses item `a_item` a new storing (docs/wardrobe-storage.md §3): a
+	// plain one while the Wardrobe manages a plain item of its armor, stored or on loan to anyone.
+	// A return is never judged so.
+	bool RefusesPlain(const Identity& a_item);
+
 	// Moves one item of `a_owner` with these values into the container, which is placed at the
 	// first call. False, with nothing changed, when no such item may be stored (Candidates), the
-	// container cannot be used, or the move did not take.
+	// plain limit refuses it (RefusesPlain, asked right before the move), the container cannot be
+	// used, or the move did not take.
 	bool Store(RE::Actor& a_owner, const Identity& a_item, const Allowed& a_allowed);
 
 	// Moves one stored item with these values to the player. False, with nothing changed, when
@@ -92,10 +98,11 @@ namespace Storage
 	// --- Loans (docs/wardrobe-storage.md §8) ---
 
 	// Before a dressing: for each piece of `a_pieces` whose best item in the storage should go to
-	// them (StorageRules::ShouldLend; a plain one only with `a_plainToo`, but the item a rule names
-	// `exact` to anyone), one such item moves to them and is recorded as on loan; a rule only for
-	// that item (PieceRule::wardrobeOrder off) lends nothing else. Nothing while there is no
-	// container. An item of an NPC's own lent to someone else is theirs no more.
+	// them (StorageRules::ShouldLend; a plain one only with `a_plainToo`, the player, even the item
+	// a rule names `exact`: StorageRules::MayLend), one such item moves to them and is recorded as
+	// on loan; a rule only for that item (PieceRule::wardrobeOrder off) lends nothing else.
+	// Nothing while there is no container. An item of an NPC's own lent to someone else is theirs
+	// no more.
 	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo);
 
 	// Which items of their own in the storage TakeBack gives back to them.
@@ -233,8 +240,9 @@ namespace Storage
 
 	// Does what `a_saved.move` says for one item of `a_owner` with its values, asked again (OnSave):
 	// kStore moves it into the storage (Store); kKeepOnLoan records the one they wear as on loan
-	// to them, the container placed first. False, with nothing changed, when that move is not
-	// due now or did not take, and for kReplace, which the caller does (StoreReplaced, once the
+	// to them, the container placed first, never a plain one of an NPC's (it stays theirs,
+	// unmanaged) nor one the plain limit refuses. False, with nothing changed, when that move is
+	// not due now or did not take, and for kReplace, which the caller does (StoreReplaced, once the
 	// item is off). An NPC's item, and one the player wears, is recorded as their own (TakeBack,
 	// Release).
 	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed);
@@ -246,6 +254,12 @@ namespace Storage
 	// A save's designations: StorageRules::FirstDesignations of `a_saved`, the player-enchanted
 	// items saved, each for its outfit. Returns how many it added.
 	std::size_t Designate(std::span<const StorageRules::Designation> a_saved);
+
+	// The in-game check of docs/wardrobe-storage-revision.md §13: each player enchantment on the
+	// player's armor, with its FormID, its effects and the armor of the items that carry it, logged
+	// once per game session for each count of those items, so two items enchanted alike show
+	// whether the game gave them one enchantment form.
+	void LogPlayerEnchantments();
 
 	// The co-save records STOR, LOAN, OWND and DSGN, written and read with Assignments' records
 	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only

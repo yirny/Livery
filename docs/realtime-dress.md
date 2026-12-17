@@ -153,8 +153,8 @@ The Dress page has no Apply: a tick dresses the actor.
   updated outfit going on; `onUpdateWorn`). A refused or failed write leaves them as they are.
   The Player's Inventory items move first (once: Create and Wear moves only those not among
   the ticks), each the real item ticked (`DressTicks::items`); then `EXCL` is written for the
-  base and the layer (`ExcludedByTicks`) and the row designations of the items ticked
-  (docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
+  base and the layer (`ExcludedByTicks`; the items ticked designate nothing,
+  docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
   under a layer over their own clothes those clothes count, and unticking one of them is not
   kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
   (`Refresh`), the real items ticked first; the items they keep stay on through it (a dressing of

@@ -873,8 +873,10 @@ namespace
 	}
 
 	// Whether a dressing may borrow items from the storage for them: the player unless they dress
-	// from their inventory only (Settings::PlayerEquipment), or an NPC assigned by hand on whom the
-	// hotkey gives Full management now; never a group's member, whose corpse would keep them.
+	// from their inventory only (Settings::PlayerEquipment), or a follower now (the teammate flag)
+	// assigned by hand on whom the hotkey gives Full management; never a group's member, whose
+	// corpse would keep them, nor an NPC who is no follower (docs/wardrobe-storage.md §8.1). Losing
+	// the status recalls nothing: a loan they wear stays on until a dressing takes it off.
 	bool MayBorrow(const Assignment& a_assignment, RE::Actor& a_actor)
 	{
 		if (!a_assignment.groups.empty()) {
@@ -883,7 +885,7 @@ namespace
 		if (a_actor.IsPlayerRef()) {
 			return Settings::PlayerEquipmentMode() != Settings::PlayerEquipment::kInventoryOnly;
 		}
-		return g_mayBorrow && g_mayBorrow(a_actor);
+		return a_actor.IsPlayerTeammate() && g_mayBorrow && g_mayBorrow(a_actor);
 	}
 
 	// A dressing's result, and how its base fared: Redress falls back to the Default's base
@@ -933,15 +935,18 @@ namespace
 	bool WouldBeLent(const std::vector<Storage::Item>& a_stored, const StorageRules::PieceRule& a_rule, bool a_plainToo)
 	{
 		std::optional<StorageRules::Rank> offered;
+		const Storage::Item*              best = nullptr;
 		for (const auto& item : a_stored) {
 			if (item.identity.item != a_rule.armor) {
 				continue;
 			}
 			if (const auto rank = StorageRules::RankFor(item.identity, a_rule); rank && (!offered || StorageRules::Outranks(*rank, *offered))) {
 				offered = rank;
+				best = &item;
 			}
 		}
-		return offered && (a_rule.wardrobeOrder || offered->exact) && StorageRules::ShouldLend(*offered, std::nullopt, a_plainToo);
+		return offered && (a_rule.wardrobeOrder || offered->exact) && StorageRules::MayLend(best->identity, a_plainToo) &&
+		       StorageRules::ShouldLend(*offered, std::nullopt, a_plainToo);
 	}
 
 	// The copies Livery added that a dressing of what they wear already gives up before it (Wear):
@@ -1226,51 +1231,6 @@ namespace
 		const auto armorOf = [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); };
 		if (auto excluded = OutfitRows::ExcludedByTicks(Library::LoadedPieces(*outfit), OutfitRows::ExcludedOf(row, a_outfit), a_ticked, armorOf, SlotsOf)) {
 			OutfitRows::SetExcluded(row, a_outfit, std::move(*excluded));
-		}
-	}
-
-	// The values of the item of `a_armor` Livery has on them as a piece now; nullopt for none.
-	std::optional<StorageRules::Identity> WornItemOf(const Assignment& a_assignment, RE::Actor& a_actor, RE::FormID a_armor)
-	{
-		const auto piece = std::ranges::find(a_assignment.pieces, a_armor, [](const Dressing::Piece& a_piece) { return a_piece.key.armor; });
-		if (piece == a_assignment.pieces.end() || !Dressing::Wears(a_actor, piece->key)) {
-			return std::nullopt;
-		}
-		return Dressing::IdentityOf(a_actor, piece->key);
-	}
-
-	// The row designations the Dress page's ticked items `a_items` make for library outfit
-	// `a_outfit` on row `a_row` (docs/wardrobe-storage.md §8.3), when the row holds it. Only a
-	// change counts: an item of one of its loaded pieces whose player enchantment or name is not
-	// that of the item they wear for it now (none worn is a change). The one the outfit designates
-	// gives the piece back to the outfit (StorageRules::FollowsOutfit); any other becomes the
-	// row's. A tempering alone changes nothing: the best item goes on at every dressing. Nobody is
-	// dressed here.
-	// Contract: before the ticks' dressing, so what they wear is what the ticks change.
-	void DesignateTicked(Assignment& a_assignment, RE::Actor& a_actor, Situation a_row, std::uint32_t a_outfit, std::span<const StorageRules::Identity> a_items)
-	{
-		const auto* outfit = Library::Find(a_outfit);
-		auto&       row = a_assignment.rows[RowOf(a_row)];
-		if (!outfit || std::ranges::find(row.outfits, a_outfit) == row.outfits.end()) {
-			return;  // SetDesignation's contract: the outfit is on the row
-		}
-		const auto pieces = Library::LoadedPieces(*outfit);
-		for (const auto& item : a_items) {
-			if (std::ranges::none_of(pieces, [&item](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == item.item; })) {
-				continue;
-			}
-			if (const auto worn = WornItemOf(a_assignment, a_actor, item.item); worn && StorageRules::Designates(*worn, item)) {
-				continue;
-			}
-			const auto follows = StorageRules::FollowsOutfit(item, Storage::Designated(a_outfit, item.item));
-			const auto before = OutfitRows::DesignationOf(row, a_outfit, item.item);
-			OutfitRows::SetDesignation(row, a_outfit, item.item, follows ? std::nullopt : std::optional{ item });
-			if (follows && before) {
-				logger::info("{:08X} wears what outfit {} designates for armor {:08X} on {} again", a_assignment.actor, a_outfit, item.item, Situations::Name(a_row));
-			} else if (!follows) {
-				logger::info("{:08X} wears armor {:08X} with enchantment {:08X} named \"{}\" for outfit {} on {}", a_assignment.actor, item.item, item.enchantment, item.name, a_outfit,
-					Situations::Name(a_row));
-			}
 		}
 	}
 
@@ -3596,12 +3556,12 @@ namespace Assignments
 		}
 		const bool player = a_actor.IsPlayerRef();
 		const auto ticked = player && !Settings::PlayerAddsMissingPieces() ? WithNotCarried(*assignment, a_actor, a_ticked) : a_ticked;
+		// The real items ticked go on for this dressing alone: no tick designates an item
+		// (docs/wardrobe-storage.md §8.3).
 		if (!member) {
 			ExcludeUnticked(*assignment, assignment->worn, assignment->wornOutfit, ticked);
-			DesignateTicked(*assignment, a_actor, assignment->worn, assignment->wornOutfit, a_items);
 			if (assignment->layerRow) {
 				ExcludeUnticked(*assignment, *assignment->layerRow, assignment->layer, ticked);
-				DesignateTicked(*assignment, a_actor, *assignment->layerRow, assignment->layer, a_items);
 			}
 		}
 		OutfitRows::Adjustment adjustment{ .row = assignment->worn, .outfit = assignment->wornOutfit, .layerRow = assignment->layerRow, .layer = assignment->layer };

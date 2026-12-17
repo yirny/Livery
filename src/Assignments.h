@@ -135,10 +135,8 @@ namespace Assignments
 	// member keeps the rows as they are, every change in the adjustment, and stays a member; the
 	// player is dressed in theirs once and keeps none.
 	// `a_items`, the real items ticked (docs/wardrobe-storage.md §8.3), go on first for their
-	// armor in that dressing, their tempering too; an item of the outfit or the layer they wear
-	// whose player enchantment or name differs from the one they wear for it becomes the row's
-	// designation (OutfitRows::SetDesignation), or gives the piece back to the outfit when it is
-	// the one the outfit designates. Never for a group's member.
+	// armor in that dressing alone, their tempering too: a tick designates nothing, and their
+	// next dressing picks by the order again.
 	// Contract: game thread; no preview is on; their 3D is loaded.
 	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
 		std::vector<StorageRules::Identity> a_items = {});

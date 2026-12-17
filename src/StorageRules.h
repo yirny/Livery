@@ -90,11 +90,20 @@ namespace StorageRules
 		return Rank{ false, a_item.health };
 	}
 
+	// Whether the storage may lend item `a_item` at all: a plain one only with `a_plainToo` (the
+	// player). A plain item the Wardrobe manages is never lent to an NPC, not even the one a
+	// dressing was told to put on: they wear one of their own of its armor, else a copy
+	// (docs/wardrobe-storage.md §8.1).
+	inline bool MayLend(const Identity& a_item, bool a_plainToo)
+	{
+		return a_plainToo || !IsPlain(a_item);
+	}
+
 	// Whether a dressing borrows an item ranked `a_stored` from the storage for someone whose best
 	// item for the piece ranks `a_own` (nullopt: they carry none that may be worn): only one that
 	// outranks theirs, and one neither designated nor tempered only with `a_plainToo` (the player;
-	// an NPC wears a copy instead). The item the dressing was told to put on (exact) is lent to
-	// anyone, plain or not, unless they carry one with its values.
+	// an NPC wears a copy instead). The item the dressing was told to put on (exact) is lent, the
+	// plain one only as MayLend allows, unless they carry one with its values.
 	inline bool ShouldLend(const Rank& a_stored, const std::optional<Rank>& a_own, bool a_plainToo)
 	{
 		if (a_stored.exact) {
@@ -193,18 +202,29 @@ namespace StorageRules
 	{
 		kNone,        // nothing: it is the storage's already, or may not be stored
 		kStore,       // it moves into the storage
-		kKeepOnLoan,  // it stays on its wearer, on loan from the storage
+		kKeepOnLoan,  // it stays on its wearer, on loan from the storage (never an NPC's plain one: Storage::KeepSaved)
 		kReplace,     // it moves into the storage, and a copy of its armor goes on in its place
+		kRefused,     // nothing: a plain one while the Wardrobe manages one of its armor (the plain limit)
 	};
+
+	// Whether `a_move` moves the item or keeps it on loan: neither kNone nor kRefused.
+	inline bool Moves(SaveMove a_move)
+	{
+		return a_move != SaveMove::kNone && a_move != SaveMove::kRefused;
+	}
 
 	// For item `a_item` of its owner, worn or not: one not worn is stored and one worn stays on, on
 	// loan, but a plain one worn that a copy may replace (`a_replaceable`: an NPC's own item Livery
 	// put on them as a piece) is stored and replaced. Nothing for one already on loan to them
-	// (`a_lent`).
-	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_replaceable, bool a_lent)
+	// (`a_lent`), and a plain one is refused while the Wardrobe manages a plain item of its armor,
+	// stored or on loan (`a_plainManaged`; docs/wardrobe-storage.md §3, the plain limit).
+	inline SaveMove OnSave(const Identity& a_item, bool a_worn, bool a_replaceable, bool a_lent, bool a_plainManaged)
 	{
 		if (a_lent) {
 			return SaveMove::kNone;
+		}
+		if (a_plainManaged && IsPlain(a_item)) {
+			return SaveMove::kRefused;
 		}
 		if (!a_worn) {
 			return SaveMove::kStore;
@@ -217,14 +237,15 @@ namespace StorageRules
 	// that dresses the outfit (`a_dresses`) reads the moves again after the dressing, which puts
 	// the unworn items on, so one stored now stays on, on loan, unless it is a plain one on an
 	// NPC (`a_npc`), which a copy replaces then; so is a plain one an NPC wears that was to stay
-	// on loan, Livery's piece once the outfit is on.
+	// on loan, Livery's piece once the outfit is on. One the plain limit refuses stays with its
+	// owner.
 	inline bool GoesIntoStorage(const Identity& a_item, SaveMove a_move, bool a_dresses, bool a_npc)
 	{
 		if (a_move == SaveMove::kReplace) {
 			return true;
 		}
 		if (a_dresses && a_npc && IsPlain(a_item)) {
-			return a_move != SaveMove::kNone;
+			return Moves(a_move);
 		}
 		return a_move == SaveMove::kStore && !a_dresses;
 	}

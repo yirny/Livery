@@ -115,6 +115,15 @@ TEST_CASE("StorageRules: the storage lends the item a dressing is told to put on
 	CHECK_FALSE(StorageRules::ShouldLend(Rank{ .exact = true }, Rank{ .exact = true }, true));
 }
 
+TEST_CASE("StorageRules: a plain item is lent to the player alone", "[storage-rules]")
+{
+	CHECK(StorageRules::MayLend({ .item = kCuirass }, true));
+	CHECK_FALSE(StorageRules::MayLend({ .item = kCuirass }, false));
+	CHECK(StorageRules::MayLend({ .item = kCuirass, .health = 1.2f }, false));
+	CHECK(StorageRules::MayLend({ .item = kCuirass, .enchantment = kEnchantment }, false));
+	CHECK(StorageRules::MayLend({ .item = kCuirass, .name = "Renamed" }, false));
+}
+
 TEST_CASE("StorageRules: a row's item comes before the outfit's, one with no enchantment or name naming none", "[storage-rules]")
 {
 	const Identity outfit{ .item = kCuirass, .enchantment = kEnchantment };
@@ -159,14 +168,14 @@ TEST_CASE("StorageRules: a save stores what is not worn and keeps what is worn o
 	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
 	const Identity tempered{ .item = kCuirass, .health = 1.2f };
 
-	CHECK(StorageRules::OnSave(plain, false, false, false) == SaveMove::kStore);
-	CHECK(StorageRules::OnSave(plain, false, true, false) == SaveMove::kStore);
-	CHECK(StorageRules::OnSave(enchanted, true, false, false) == SaveMove::kKeepOnLoan);
-	CHECK(StorageRules::OnSave(tempered, true, false, false) == SaveMove::kKeepOnLoan);
-	CHECK(StorageRules::OnSave(plain, true, false, false) == SaveMove::kKeepOnLoan);
-	CHECK(StorageRules::OnSave(plain, true, true, false) == SaveMove::kReplace);
-	CHECK(StorageRules::OnSave(enchanted, true, true, false) == SaveMove::kKeepOnLoan);
-	CHECK(StorageRules::OnSave(tempered, true, true, false) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(plain, false, false, false, false) == SaveMove::kStore);
+	CHECK(StorageRules::OnSave(plain, false, true, false, false) == SaveMove::kStore);
+	CHECK(StorageRules::OnSave(enchanted, true, false, false, false) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(tempered, true, false, false, false) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(plain, true, false, false, false) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(plain, true, true, false, false) == SaveMove::kReplace);
+	CHECK(StorageRules::OnSave(enchanted, true, true, false, false) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(tempered, true, true, false, false) == SaveMove::kKeepOnLoan);
 }
 
 TEST_CASE("StorageRules: a save counts what goes into the storage, not what stays on loan", "[storage-rules]")
@@ -198,9 +207,32 @@ TEST_CASE("StorageRules: a save leaves an item on loan as it is", "[storage-rule
 	const Identity plain{ .item = kCuirass };
 	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
 
-	CHECK(StorageRules::OnSave(enchanted, true, false, true) == SaveMove::kNone);
-	CHECK(StorageRules::OnSave(enchanted, false, false, true) == SaveMove::kNone);
-	CHECK(StorageRules::OnSave(plain, true, true, true) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(enchanted, true, false, true, false) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(enchanted, false, false, true, false) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(plain, true, true, true, false) == SaveMove::kNone);
+	CHECK(StorageRules::OnSave(plain, true, true, true, true) == SaveMove::kNone);
+}
+
+TEST_CASE("StorageRules: a save refuses a plain item while the Wardrobe manages one of its armor", "[storage-rules]")
+{
+	using StorageRules::SaveMove;
+	const Identity plain{ .item = kCuirass };
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity tempered{ .item = kCuirass, .health = 1.2f };
+	const Identity named{ .item = kCuirass, .name = "Renamed" };
+
+	CHECK(StorageRules::OnSave(plain, false, false, false, true) == SaveMove::kRefused);
+	CHECK(StorageRules::OnSave(plain, true, false, false, true) == SaveMove::kRefused);
+	CHECK(StorageRules::OnSave(plain, true, true, false, true) == SaveMove::kRefused);
+	CHECK(StorageRules::OnSave(enchanted, false, false, false, true) == SaveMove::kStore);
+	CHECK(StorageRules::OnSave(tempered, true, false, false, true) == SaveMove::kKeepOnLoan);
+	CHECK(StorageRules::OnSave(named, false, false, false, true) == SaveMove::kStore);
+	CHECK_FALSE(StorageRules::Moves(SaveMove::kRefused));
+	CHECK_FALSE(StorageRules::Moves(SaveMove::kNone));
+	CHECK(StorageRules::Moves(SaveMove::kKeepOnLoan));
+	// What the limit refuses stays with its owner: the window counts nothing for it.
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kRefused, false, false));
+	CHECK_FALSE(StorageRules::GoesIntoStorage(plain, SaveMove::kRefused, true, true));
 }
 
 TEST_CASE("StorageRules: each item of an NPC's own answers one loan of it", "[storage-rules]")
