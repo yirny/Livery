@@ -41,9 +41,12 @@ The Wardrobe stays one for every actor of the save.
   It is judged again right before each move. Items with a player enchantment, a tempering or a
   name have no limit.
 - A plain item the limit refuses stays with its owner, and the save or the update still succeeds.
-  The notice names the item, says the Wardrobe already has one, and where the item stays. It is
-  never handed to an NPC in the stored one's stead: a save that dresses them puts on what §3
-  gives. Taking clothes off judges and tells nothing.
+  The notice is a HUD message per item of the player's: it names the item, says the Wardrobe
+  already has one, and where the item stays (§11). An NPC's item refused moves and tells nothing.
+  A refused item is never handed to an NPC in the stored one's stead: a save that dresses them
+  puts on what §3 gives. Taking clothes off judges and tells nothing.
+- A Store from the Store Items popup the limit refuses gives the same notice; its row is greyed
+  with the reason from §7 on.
 - Saves made before the revision: an item over the limit and a plain item on loan to an NPC stay
   as they are. Nothing is deleted, taken off or handed over for the new rules; the return and
   Take work; the rules hold for new storing and new loans.
@@ -56,14 +59,18 @@ The Wardrobe stays one for every actor of the save.
   Never a spouse who is not following, any other NPC with Full management, or a group's member.
 - A managed plain item is never lent to an NPC, a follower and the Dress page's exact tick
   included: the stored item stays, and they wear an item of that armor of their own, else a copy.
+  A follower's plain item worn at a save is stored and replaced by a copy where a copy may replace
+  it (as built), under §2; where none may, it stays their own, unmanaged.
 - An explicit loan to an NPC who is no follower is refused as an automatic one is: a Stored Items
   row, an item on loan to someone else and a kind only the Wardrobe has cannot be ticked or
   designated for them; the rows are greyed with the reason (§11). The way to give them a managed
   item is Take, then Player's Inventory in their window, which asks before a gift as built.
-- A save in the window of an NPC who is no follower puts nothing they wear under management: no
-  loan, no record of it as theirs (`OWND`), no copy in its place. It stays their own, and their
-  dressings pick from what they carry. The player's items the save names and does not hand over
-  are stored as ever, and the designations (`DSGN`) are made as ever.
+- A save in the window of an NPC who is no follower puts nothing of theirs under management, worn
+  or carried: no store, no loan, no record of it as theirs (`OWND`), no copy in its place. It stays
+  their own, and their dressings pick from what they carry. The player's items the save names and
+  does not hand over are stored as ever, and the designations (`DSGN`) are made as ever. An item
+  the save's dressing hands them from Player's Inventory is a gift, theirs, as the window's gift
+  line says before the save.
 - Losing the status recalls nothing and undresses nobody. A loan they wear stays on until a
   dressing takes it off; it then returns and is not lent again. An item of their own stored while
   they were a follower still comes back with their own clothes and at their release. Following
@@ -86,6 +93,7 @@ The Wardrobe stays one for every actor of the save.
   not become the designation.
 - No control offers items beyond the outfit's pieces to an update, and an update is not enabled
   by storable items alone.
+- The Update Outfit popup asks as built; R2 revisits it with the dropdown.
 
 ## 5. Ticks and designations
 
@@ -219,8 +227,8 @@ Marks on an item's row:
   text naming whom it leaves and what that changes, only where the selection as it stands would
   move it.
 
-Texts. Final: the first group. Drafts, to be approved before they are written in `Strings.h`:
-the second.
+Texts. Final: the first group. Drafts, written as they stand and confirmed by the user once R6 is
+built: the second.
 
 | Use                                             | Text                                                                 |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
@@ -231,16 +239,19 @@ the second.
 | A kept item's row, for a follower               | `Reserved for your outfits.` / `Followers won't equip this item automatically.` |
 | The rule in one line                            | `Followers won't automatically equip the last item you need for an outfit.` |
 | The marks                                       | `From the Wardrobe.`, `Provided for this outfit.`                    |
-| A plain item the limit refuses (draft)          | `The Wardrobe already has an unmodified version of this item.`       |
+| A plain item the limit refuses, HUD (draft)     | `{0} stays in your inventory. The Wardrobe already has an unmodified version of this item.` |
+| Its row's reason (draft)                        | `The Wardrobe already has an unmodified version of this item.`       |
 | What Your Inventory lists (draft)               | `Only items used in outfits or collections can be stored here.`      |
 | A row refused to an NPC who is no follower (draft) | `Only followers take items from the Wardrobe.`                    |
 | `Wear` with rows left out (draft)               | `Some items are unavailable.` / `Only available items will be equipped.` |
 
-Each sentence of a tooltip is on its own line. The notice of §2 also names where the item stays.
+Each sentence of a tooltip is on its own line.
 
 ## 12. Stages
 
-Each with its own approval; built in this order.
+Built in this order: R1, R3, then the checks of §13 in one session with R1's, then R2, R4, R5,
+R6. The user approved the run as a whole; it stops only for a choice of high impact that goes
+against the design principles, a check whose result could undo much work, or my own judgment.
 
 - R1, the boundaries: the plain limit on every storing path (§2), no managed plain item lent to
   an NPC and loans to followers alone, explicit ones too (§3), a save on an NPC who is no

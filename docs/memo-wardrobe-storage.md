@@ -7,20 +7,8 @@ built: docs/wardrobe-storage-revision.md.
 
 - Provisional: no control stores an NPC's own item on purpose (§14 there, with what opens it
   again).
-- For R1's approval: an NPC's own item they carry unworn, saved in the window of one who is no
-  follower (the decision names what they wear; stored, it would not be lent back).
-- For R1's approval: a follower's plain item worn at a save that Livery did not put on, which no
-  copy may replace (docs/wardrobe-storage.md §4.1 keeps it on loan; the revision lends no managed
-  plain item to an NPC).
-- For R1's approval: an item a Create with Wear Now, or an update that dresses them, hands from
-  Player's Inventory to an NPC who is no follower (worn then, so theirs by §3: the word before a
-  gift should cover the save).
-- For R1's approval: whether the Update Outfit popup still asks for a piece the update did not
-  change.
-- For R5's approval: whether the player at Inventory only gets `Add from Wardrobe...` too.
-- The notice for a plain item the limit refuses: HUD, the window's line, or both; its text with
-  the place named.
-- Where the one-line rule of the items kept for the player's outfits is shown.
+- For R5: whether the player at Inventory only gets `Add from Wardrobe...` too.
+- For R6: where the one-line rule of the items kept for the player's outfits is shown.
 
 ## Storage itself
 
