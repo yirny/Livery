@@ -890,7 +890,7 @@ namespace CaptureWindow::Internal
 		return columnX;
 	}
 
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom)
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom, std::uint32_t a_dropdownOutfit)
 	{
 		const auto  columnX = DrawOutfitPieceLabels(a_state, a_pieces);
 		const auto& pieces = a_state.request.pieces;
@@ -919,9 +919,17 @@ namespace CaptureWindow::Internal
 				if (refused) {
 					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
 				}
-				// TickRow flips `on`; the last ticked piece stays ticked.
+				// TickRow flips `on`; the last ticked piece stays ticked. The item dropdown's arrow ends the
+				// row of an outfit they wear (docs/wardrobe-storage.md §8.7).
 				const auto marks = PieceMarksOf(pieces[i]);
-				const bool toggled = Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
+				const auto dropdown = !locked && a_dropdownOutfit != 0 ? ItemDropdownFor(a_state, i, a_dropdownOutfit, true) : std::nullopt;
+				bool       arrowClicked = false;
+				const bool toggled = dropdown ? Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown(),
+													{ .open = IsItemDropdownOpen(a_state, *dropdown), .clicked = &arrowClicked }) :
+				                                Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
+				if (arrowClicked) {
+					ClickItemDropdown(a_state, *dropdown);
+				}
 				if (refused) {
 					ImGui::PopStyleColor();
 				}
@@ -2115,12 +2123,13 @@ namespace CaptureWindow::Internal
 		const float lines = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
 		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
-		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
+		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under, ManagedOutfitId(a_state))) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 			if (SavesManageTicks(a_state)) {
 				ScheduleAutosave(a_state);
 			}
 		}
+		DrawItemDropdown(a_state);
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
 		return DrawManageFormButtons(a_state);
 	}
@@ -2755,6 +2764,11 @@ namespace CaptureWindow::Internal
 	// the outfit.
 	void DrawManagePopups(State& a_state)
 	{
+		// The item dropdown's word before it takes an item from an NPC (docs/wardrobe-storage.md §8.7).
+		if (std::exchange(a_state.openLentAsk, false)) {
+			ImGui::OpenPopup(kTakeLentPopup);
+		}
+		DrawTakeLentPopup(a_state);
 		if (const auto icon = DrawIconPopup(a_state, a_state.folderForm.folder != 0, false)) {
 			a_state.folderForm.icon = icon->key;
 			ScheduleAutosave(a_state);

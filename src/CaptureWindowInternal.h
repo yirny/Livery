@@ -85,6 +85,10 @@ namespace CaptureWindow::Internal
 	constexpr const char* kGivePopup = "Give items?";
 	// The Dress page's word before a tick takes an item from an NPC it is on loan to (LentAsk).
 	constexpr const char* kTakeLentPopup = "Take item";
+	// The item dropdown (ItemDropdown.cpp, docs/wardrobe-storage.md §8.7), and inside it the
+	// question of its Store when the player has several items of the kind.
+	constexpr const char* kItemDropdown = "##itemDropdown";
+	constexpr const char* kStoreWhichPopup = "Store which item";
 	// Seconds from a line's lighting to its fill gone: a condition opened from the Applies text,
 	// the line of a save's stored items.
 	constexpr double kLightSeconds = 1.5;
@@ -581,6 +585,36 @@ namespace CaptureWindow::Internal
 		std::uint32_t          lentTo = 0;
 		bool                   instead = false;
 		bool                   variation = false;  // a click on a Variations row, whose tick keeps Variations as it is (VariationList::picked)
+		// The item dropdown's choice of a kind only that NPC has (docs/wardrobe-storage.md §8.7),
+		// which Take makes: on the Dress page the tick and the row's choice, on the Wardrobe page
+		// (`wardrobe`) the row's choice with the item taken back at once; nullopt for a tick.
+		std::optional<CaptureWindow::ItemDesignation> designate;
+		bool                                          wardrobe = false;
+	};
+
+	// Where an item dropdown is (docs/wardrobe-storage.md §8.7): its piece (an index into
+	// request.pieces), the library outfit the target wears it in, the row of request.assigned that
+	// outfit is worn for, and its page: the Dress page's row, or the Wardrobe page's details column
+	// (`wardrobe`). `min` and `max`: the row's screen rect as its arrow was clicked, which it opens
+	// under.
+	struct ItemDropdownAt
+	{
+		std::size_t   piece = 0;
+		std::uint32_t outfit = 0;
+		std::size_t   row = 0;
+		bool          wardrobe = false;
+		ImVec2        min{};
+		ImVec2        max{};
+	};
+
+	// The item dropdown's Store of a kind of which the player has several items told apart (its
+	// tempering, a favorite): the rows of the piece's items (Piece::items) the popup offers, and
+	// the one chosen.
+	struct StoreWhich
+	{
+		std::size_t      piece = 0;
+		std::vector<int> rows;
+		std::size_t      chosen = 0;
 	};
 
 	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
@@ -681,7 +715,16 @@ namespace CaptureWindow::Internal
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
 		std::optional<LentAsk>      lentAsk;                   // the click kTakeLentPopup asks about
-		bool                        openLentAsk = false;       // open kTakeLentPopup on the next frame, in the Dress page's ID scope
+		bool                        openLentAsk = false;       // open kTakeLentPopup on the next frame, in the page's ID scope (the Dress page's, the Wardrobe page's)
+		// The item dropdown open, or opening (`openItemDropdown`: OpenRowDropdown in this frame's
+		// page scope); nullopt once it closed. `storeWhich`: its Store's question, open with it.
+		std::optional<ItemDropdownAt> itemDropdown;
+		bool                          openItemDropdown = false;
+		// The dropdown a press closed as it began (a click outside it, on its own arrow too), so the
+		// arrow's click that ends that press leaves it closed; nullopt once the press ended.
+		std::optional<ItemDropdownAt> itemDropdownClosedByPress;
+		std::optional<StoreWhich>     storeWhich;
+		bool                          openStoreWhich = false;
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
 		std::optional<std::size_t>  scrollToSource;            // the loaded source (inventorySources, or editSources) whose heading the list the Load returns to scrolls to as it is drawn next (AddListSource)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page, the chest editor, the category editor or the Wardrobe page's ticks save; 0 for no save waiting
@@ -1329,8 +1372,12 @@ namespace CaptureWindow::Internal
 	// with the outfit, an unticked one left off, its armor in `a_excluded` (FormIDs, ascending).
 	// A click ticks or unticks one, but the last ticked one stays ticked. With no `a_excluded`
 	// every row is unticked and takes no click. The list ends by screen Y `a_bottom` and scrolls
-	// when it needs more; one row shows at least. Returns true when `a_excluded` changed.
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX);
+	// when it needs more; one row shows at least. With `a_dropdownOutfit`, the library outfit the
+	// rows are of, a row of an outfit the target wears ends in the item dropdown's arrow
+	// (ItemDropdownFor); the caller draws the dropdown (DrawItemDropdown). Returns true when
+	// `a_excluded` changed.
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX,
+		std::uint32_t a_dropdownOutfit = 0);
 
 	// `a_pieces` less those whose armor `a_excluded` names, or all of them when that leaves
 	// none, as dressing wears them (OutfitRows::WornPieces).
@@ -1723,4 +1770,35 @@ namespace CaptureWindow::Internal
 	// outfit` for a row's items, as a line's part; with `a_layer`, the layer they wear over it
 	// when they wear one.
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer = false);
+
+	// --- The item dropdown (ItemDropdown.cpp; docs/wardrobe-storage.md §8.7) ------
+
+	// The dropdown of piece `a_piece`'s row, on the Dress page or the Wardrobe page's details column
+	// (`a_wardrobe`), for library outfit `a_outfit`: where it is (its rect not set) while the target
+	// wears that outfit as the base or the layer, on a row that holds it, and the dropdown has
+	// something to offer; nullopt where the row has none (a group, a group's member, an NPC whose
+	// 3D is not loaded, Save only, an outfit they do not wear).
+	std::optional<ItemDropdownAt> ItemDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, bool a_wardrobe);
+	// Whether the dropdown `a_at` names is open, for its row's arrow (Theme::RowArrow::open).
+	bool IsItemDropdownOpen(const State& a_state, const ItemDropdownAt& a_at);
+	// The arrow of the row laid out last was clicked: its dropdown `a_at` opens under the row, or
+	// closes when it was open.
+	void ClickItemDropdown(State& a_state, ItemDropdownAt a_at);
+	// The dropdown, drawn in the page's own ID scope after its rows, and a choice made in it.
+	void DrawItemDropdown(State& a_state);
+	// Take on kTakeLentPopup for the dropdown's choice of a kind only an NPC has (LentAsk::designate),
+	// item row `a_row` the one it takes: the choice made as for any other kind.
+	void ChooseLentItem(State& a_state, const LentAsk& a_ask, int a_row);
+
+	// Shared with ItemDropdown.cpp (CaptureWindow.cpp, OutfitPages.cpp).
+	const CaptureWindow::DesignatedItem* DesignatedFor(const State& a_state, std::uint32_t a_id, std::size_t a_piece);
+	bool                                 ListsRealItems(const State& a_state);
+	void                                 TickItemRow(State& a_state, const PieceList& a_list, std::size_t a_piece, int a_item);
+	void                                 SortPieces(State& a_state);
+	void                                 DrawTakeLentPopup(State& a_state);
+	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);
+	std::size_t                          TickRow(const State& a_state, std::uint32_t a_outfit);
+	bool                                 SavesManageTicks(const State& a_state);
+	std::uint32_t                        ManagedOutfitId(const State& a_state);
+	void                                 HandTicksSave(State& a_state, CaptureWindow::SituationSave a_save, std::vector<std::size_t> a_preview);
 }

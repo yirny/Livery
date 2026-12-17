@@ -3682,6 +3682,28 @@ namespace Assignments
 		return forgotten;
 	}
 
+	bool Designate(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_outfit, RE::FormID a_armor, const std::optional<StorageRules::Identity>& a_item)
+	{
+		auto*      assignment = FindAssignment(a_actor);
+		const auto index = OutfitRows::RowOf(a_row);
+		if (!assignment || !OutfitRows::Holds(std::as_const(assignment->rows)[index], a_outfit)) {
+			return false;  // read through the const operator[], which stores no empty row
+		}
+		auto*      row = &assignment->rows[index];
+		const auto before = OutfitRows::DesignationOf(*row, a_outfit, a_armor);
+		OutfitRows::SetDesignation(*row, a_outfit, a_armor, a_item);
+		if (OutfitRows::DesignationOf(*row, a_outfit, a_armor) == before) {
+			return false;
+		}
+		if (a_item) {
+			logger::info("{:08X} wears armor {:08X} (enchantment {:08X}, name \"{}\") for outfit {} on row {}", a_actor, a_armor, a_item->enchantment, a_item->name, a_outfit,
+				OutfitRows::RowOf(a_row));
+		} else {
+			logger::info("{:08X} wears what outfit {} designates for armor {:08X} on row {} again", a_actor, a_outfit, a_armor, OutfitRows::RowOf(a_row));
+		}
+		return true;
+	}
+
 	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor)
 	{
 		if (a_outfit == 0 || a_armor.empty()) {

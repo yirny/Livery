@@ -4214,6 +4214,12 @@ namespace
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			auto                                      pending = g_dressTicks;  // DressCaptured drops them
 			const auto                                wearBefore = pending ? std::optional{ ShownWearOf(actorID) } : std::nullopt;
+			// The Wardrobe page's item dropdown chose a kind only an NPC has on loan: it comes back
+			// first, so the dressing below lends it (docs/wardrobe-storage.md §8.7). The window's
+			// preview is on its own actor alone, never on that NPC (RecallTicked's contract).
+			if (target && !unloaded && !save.recall.empty()) {
+				RecallTicked(LentItemsOf(save.recall));
+			}
 			if (target && unloaded) {
 				// No die is a button for them (Request::unloaded), so `reroll` is unset. The Dress page
 				// follows their Default as saved.
@@ -4870,6 +4876,33 @@ namespace
 		return moves;
 	}
 
+	// The item dropdown's Store (docs/wardrobe-storage.md §8.7): one of the player's items with the
+	// values `item` goes into the storage, under the rules Your Inventory's Store moves one by; one
+	// the plain limit refuses stays with them, told on the HUD.
+	// Contract: as StorageListsNow's.
+	StorageMoves StorePlayerItem(const StorageRules::Identity& item)
+	{
+		StorageMoves moves;
+		auto*        player = RE::PlayerCharacter::GetSingleton();
+		const auto*  armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
+		const auto   name = !item.name.empty() ? item.name : armor ? DisplayName(*armor) :
+		                                                             std::string{};
+		if (!player) {
+			return moves;
+		}
+		if (Storage::RefusesPlain(item)) {
+			Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
+			return moves;
+		}
+		const auto known = WardrobeArmor();
+		if (Storage::Store(*player, item, StorableFor(player->GetFormID(), known))) {
+			++moves.moved;
+		} else {
+			AddFailedMove(moves, name);
+		}
+		return moves;
+	}
+
 	// The Retrieve popup's Retrieve: each ticked row's items, as many as the row counts, go to the
 	// player one at a time (Storage::Take), and the log counts them no more.
 	// Contract: as StorageListsNow's; `rows` index g_storeLogShown.
@@ -4997,6 +5030,16 @@ namespace
 		};
 		request.onTake = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& items) {
 			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
+			RunStorageRequest(handle, name, armors, &move);
+		};
+		// The item dropdown (docs/wardrobe-storage.md §8.7): the Dress page's choice is written to the
+		// row and dresses nobody; its Store moves one of the player's items as Store does.
+		request.onDesignate = [actorID = actor.GetFormID(), armors](const CaptureWindow::ItemDesignation& choice) {
+			Assignments::Designate(actorID, choice.row, choice.outfit, choice.armor, choice.item);
+			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
+		};
+		request.onStoreItem = [handle = actor.GetHandle(), name = request.actorName, armors](const StorageRules::Identity& item) {
+			const StorageMove move{ [&item] { return StorePlayerItem(item); }, Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The last save's stored items (docs/wardrobe-storage.md §6.2), kept across a switch.

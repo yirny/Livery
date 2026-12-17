@@ -11,7 +11,7 @@ Built: steps 1-4 (§7).
 
 | Place | Edits | Reaches |
 |---|---|---|
-| Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`; later the target's own enchanted item, `RDSG`) | the target only |
+| Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`) and, for an outfit they wear, the kind of item each piece wears (`RDSG`, the item dropdown: docs/wardrobe-storage.md §8.7) | the target only |
 | Edit page | the outfit itself: name, icon, category, items, designated items, layer flags | everyone who wears it |
 | Dress page | what the target wears | the target only |
 

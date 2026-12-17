@@ -367,6 +367,17 @@ namespace CaptureWindow
 		std::optional<SituationRules::Rules> rules;  // when they changed; nullopt keeps them. Never the Default's
 	};
 
+	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
+	// its values and where it is; for one on loan to an NPC, who (PieceItem::lentTo), 0 for none.
+	struct TickedItem
+	{
+		std::size_t            piece = 0;
+		StorageRules::Identity item;
+		ItemPlace              place = ItemPlace::kTarget;
+		std::uint32_t          lentTo = 0;
+		bool                   worn = false;  // as PieceItem::worn: a save takes that one, not an unworn twin
+	};
+
 	// One of the actor's rows as the Situations page leaves it.
 	struct RowEdit
 	{
@@ -402,6 +413,11 @@ namespace CaptureWindow
 			std::vector<std::uint32_t> excluded;
 		};
 		std::optional<MemberTicks> memberTicks;
+		// The Wardrobe page's item dropdown chose for a row in `rows` a kind only an NPC has on loan
+		// (docs/wardrobe-storage.md §8.7), after the user agreed: these items (TickedItem::lentTo, item)
+		// go back into the storage from them before the actor is dressed for the rows, so that
+		// dressing lends one to the actor.
+		std::vector<TickedItem> recall;
 	};
 
 	// The actor is an NPC group's member (docs/npc-groups.md §6): the library outfits they wear now
@@ -417,15 +433,16 @@ namespace CaptureWindow
 		bool operator==(const MemberWear&) const = default;
 	};
 
-	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
-	// its values and where it is; for one on loan to an NPC, who (PieceItem::lentTo), 0 for none.
-	struct TickedItem
+	// A choice of the item dropdown (docs/wardrobe-storage.md §8.7) as Request::onDesignate hands it
+	// over: on the actor's row `row`, library outfit `outfit`'s piece of armor `armor` wears the
+	// kind `item` names (its armor, player enchantment and name; the tempering is no part of it), or
+	// with nullopt what the outfit designates (`Use Outfit Default`).
+	struct ItemDesignation
 	{
-		std::size_t            piece = 0;
-		StorageRules::Identity item;
-		ItemPlace              place = ItemPlace::kTarget;
-		std::uint32_t          lentTo = 0;
-		bool                   worn = false;  // as PieceItem::worn: a save takes that one, not an unworn twin
+		std::uint32_t                         outfit = 0;
+		std::uint32_t                         armor = 0;
+		std::optional<StorageRules::Identity> item;
+		Situations::Situation                 row = Situations::Situation::kDefault;
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
@@ -892,6 +909,15 @@ namespace CaptureWindow
 		// `storeLog.items` as last handed over, ascending): each row's items, as many as it
 		// counts, go to the player, as onTake moves them. Must end as onTake does.
 		std::function<void(const std::vector<std::size_t>& items)> onRetrieve;
+		// Run on the game thread from the item dropdown (docs/wardrobe-storage.md §8.7): onDesignate
+		// by a choice on the Dress page, which writes the actor's row (Assignments::Designate) and
+		// dresses nobody (the Dress page's ticks go on as ever; the Wardrobe page's choice goes
+		// through onSituationsSave, which dresses them at once); onStoreItem by `Store` under
+		// `AVAILABLE TO STORE`, which stores one of the player's items with the values `item` as
+		// onStore stores a row. onDesignate must end by calling SetOutfits() or SetError(),
+		// onStoreItem as onStore does. Empty: no dropdown.
+		std::function<void(const ItemDesignation& choice)>      onDesignate;
+		std::function<void(const StorageRules::Identity& item)> onStoreItem;
 		// Run on the game thread by Recently Saved's Clear, after the window emptied
 		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
 		// nothing is handed back.

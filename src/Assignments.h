@@ -203,6 +203,13 @@ namespace Assignments
 	// Contract: game thread.
 	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
 
+	// The item dropdown (docs/wardrobe-storage.md §8.7): on the actor's row `a_row`, which holds
+	// library outfit `a_outfit`, its piece of armor `a_armor` wears the kind `a_item` names from now
+	// on (OutfitRows::SetDesignation; nullopt: what the outfit designates). Nobody is dressed here;
+	// returns whether the row changed (false for an actor with no assignment or a row without it).
+	// Contract: game thread.
+	bool Designate(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_outfit, RE::FormID a_armor, const std::optional<StorageRules::Identity>& a_item);
+
 	// Library outfit `a_outfit` no longer holds armor `a_armor` (the Edit page's session ended,
 	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, the items it leaves off
 	// and the row designations for that armor go (OutfitRows::ForgetArmor). Nobody is dressed

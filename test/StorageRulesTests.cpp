@@ -269,3 +269,47 @@ TEST_CASE("StorageRules: Recently Saved puts the outfit saved first, once, and k
 	CHECK(StorageRules::NoteRecent({ 3, 2, 1 }, 1) == Ids{ 1, 3, 2 });
 	CHECK(StorageRules::NoteRecent({ 3, 2 }, 3) == Ids{ 3, 2 });
 }
+
+TEST_CASE("StorageRules: the item dropdown lists each kind once, the plain kind on its own entry", "[storage-rules]")
+{
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.1f };
+	const Identity enchantedFlawless{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.5f };
+	const Identity named{ .item = kCuirass, .name = "Dawn" };
+	const Identity tempered{ .item = kCuirass, .health = 1.3f };
+	const Identity plain{ .item = kCuirass };
+
+	const std::vector<Identity> items{ tempered, enchanted, plain, named, enchantedFlawless };
+	const auto                  kinds = StorageRules::KindsOf(items);
+	REQUIRE(kinds.size() == 2);
+	CHECK(kinds[0] == Identity{ .item = kCuirass, .enchantment = kEnchantment });  // its tempering left out
+	CHECK(kinds[1] == named);
+	CHECK(StorageRules::IsPlainKind(StorageRules::KindOf(tempered)));
+	CHECK_FALSE(StorageRules::IsPlainKind(named));
+
+	// The most tempered of a kind, the first met of equals; the plain kind holds the tempered one.
+	CHECK(StorageRules::BestOfKind(items, kinds[0]) == 4u);
+	CHECK(StorageRules::BestOfKind(items, Identity{ .item = kCuirass }) == 0u);
+	CHECK(StorageRules::BestOfKind(items, Identity{ .item = kBoots }) == std::nullopt);
+	const std::vector<Identity> equals{ plain, plain };
+	CHECK(StorageRules::BestOfKind(equals, plain) == 0u);
+}
+
+TEST_CASE("StorageRules: the item dropdown's pick is the one a dressing puts on", "[storage-rules]")
+{
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity named{ .item = kCuirass, .name = "Dawn" };
+	const Identity tempered{ .item = kCuirass, .health = 1.3f };
+	const Identity plain{ .item = kCuirass };
+
+	// The designated kind first, whatever the tempering of the others.
+	const std::vector<Identity> items{ plain, tempered, enchanted };
+	CHECK(StorageRules::PickedFor(items, enchanted) == 2u);
+	// None designated: the most tempered with no player enchantment; another enchantment never.
+	CHECK(StorageRules::PickedFor(items, std::nullopt) == 1u);
+	const std::vector<Identity> enchantedOnly{ enchanted };
+	CHECK(StorageRules::PickedFor(enchantedOnly, std::nullopt) == std::nullopt);
+	// The designated kind away: its stand-in, by tempering; a name of the player's is no enchantment.
+	const std::vector<Identity> others{ named, plain };
+	CHECK(StorageRules::PickedFor(others, enchanted) == 0u);
+	CHECK(StorageRules::PickedFor(others, named) == 0u);
+}

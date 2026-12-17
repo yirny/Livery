@@ -29,79 +29,33 @@ The Wardrobe stays one for every actor of the save.
 
 ## 2. What becomes managed
 
-Built with R1: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an update), §8.1
-(who borrows). Still to come: the dropdown's Store (§6) and a normal leave of the collection
-editor (§8) also start management, each under the plain limit as a Store is; wearing, ticking or
+Built with R1 and R2: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an update),
+§8.1 (who borrows), §8.7 (the dropdown's Store). Still to come: a normal leave of the collection
+editor (§8) also starts management, under the plain limit as a Store is; wearing, ticking or
 carrying an item never does.
 
 ## 3. Who is lent managed items
 
-Built with R1: docs/wardrobe-storage.md §8.1 and §8.3. Still to come: a kind only the Wardrobe
-has is not offered to an NPC who is no follower in the dropdown (§6), greyed with the reason
-(`Only followers take items from the Wardrobe.`).
+Built with R1 and R2: docs/wardrobe-storage.md §8.1, §8.3 and §8.7.
 
 ## 4. What a save stores and designates
 
-Built with R1: docs/wardrobe-storage.md §4.1. The Update Outfit popup asks as built; R2 revisits
-it with the dropdown.
+Built with R1: docs/wardrobe-storage.md §4.1. The Update Outfit popup asks as built: the dropdown
+sets the actor's own choice, the popup the outfit's.
 
 ## 5. Ticks and designations
 
-Three choices, each made by its own control:
-
-- A tick on an item row is for that wearing only and designates nothing (built with R1,
-  docs/wardrobe-storage.md §8.3).
-- The per-actor designation of a piece (`OutfitRows::Row::designations`, `RDSG`) is set by the
-  dropdown (§6) on the outfit they wear on the Dress page and in the Wardrobe page's right column,
-  never for a group. Entries made by ticks before the revision stay and show there.
-- The outfit's default designation (`DSGN`) is set by a save (docs/wardrobe-storage.md §4.1) and by the Edit page, which
-  saves as it goes and has Done alone. Changing it there asks nothing and takes nothing from
-  anyone; those wearing the outfit follow by the supply rules at the dressing they get as built.
-
-A dressing picks, per piece: the item it was told to put on; else the best tempered available
-item of the actor's designated kind, else of the outfit's; with none available, or none
-designated, the best tempered item with no player enchantment, then a plain item, then a copy
-where one is allowed; else the piece is left out. Another player enchantment is never worn in a
-designated one's place, and a substitute never changes the designation. Equal ranks keep the worn
-item. A tempering is never designated.
+Built with R1 and R2: docs/wardrobe-storage.md §8 (a dressing's pick), §8.3 (ticks) and §8.7
+(the per-actor designation).
 
 ## 6. The item dropdown
 
-- On a piece's row where §5 gives one. A group target has none.
-- One entry per kind of the piece's base, showing the best tempered item of the kind available
-  now with its enchantment and tempering marks; never an entry per tempering. Kinds are told
-  apart by the enchantment as the game has it (§13) and by the name the player gave, not by the
-  text shown.
-- Entries come from the managed items (those on loan too), the actor's own items and, where the
-  page hands the player's over, the player's. An item the actor carries needs no storing to be
-  chosen. An NPC, and the player with copies, may choose the kind with no player enchantment
-  with no real item of it. At Inventory only the player's entries are their own items alone.
-- An entry never takes a stronger item of the kind from someone wearing it while another of the
-  kind is available. A kind only on loan to someone shows who has it and that choosing it moves
-  the item; the move is asked first and happens where the page's ticks go on, or at once in the
-  Wardrobe page's right column. A refusal leaves item and designation as they were.
-- The per-actor dropdown has two entries beyond the kinds: `Use Outfit Default`, which ends the
-  actor's designation so the piece follows the outfit's as it changes, and `No Player
-  Enchantment`, a designation that holds when the outfit's default is enchanted. The first stays
-  usable whatever the other entries.
-- While the designated kind is away the row shows what is worn instead as a substitute, never as
-  the designation.
-- It opens with two or more kinds to choose from, or one item to store (below).
-- `AVAILABLE TO STORE`, under the entries: the kinds no entry offers that a Store would make
-  one, each greyed, with the inventory mark after its name (the owner on hover) and `Store` at
-  its right end. The heading goes with its last row. `Store` asks for the moves that need asking,
-  then stores that one item at once, under the plain limit; with several items of the kind it first asks which
-  (place, name, tempering), and Cancel moves nothing. The dropdown stays open with its entries
-  read again, and the designation is unchanged until the user picks one. A Store made is not
-  undone by giving up the page's ticks.
-- No `Store` for an actor who could not use the item once stored (docs/wardrobe-storage.md §8.1), for a base no outfit or
-  collection holds, or for a kind an entry already offers: more items of it, or better tempered
-  ones, are stored from Manage Stored Items (§7).
+Built with R2: docs/wardrobe-storage.md §8.7.
 
 ## 7. Manage Stored Items
 
-Built with R3: docs/wardrobe-storage.md §6 (the tabs, Your Inventory) and §6.1 (Inventory only).
-Still to come: after a move the dropdown's entries (§6) are read again with the tabs.
+Built with R3 and R2: docs/wardrobe-storage.md §6 (the tabs, Your Inventory), §6.1 (Inventory
+only) and §8.7 (the dropdown's entries read again after a move).
 
 ## 8. Collections
 
@@ -189,7 +143,7 @@ against the design principles, a check whose result could undo much work, or my 
 - R1 (built), the boundaries: the plain limit on every storing path, no managed plain item lent
   to an NPC and loans to followers alone, explicit ones too, a save on an NPC who is no follower,
   an update judging its changes alone, ticks that designate nothing (§2 to §5).
-- R2: the item dropdown with its Store (§5, §6).
+- R2 (built), the item dropdown with its Store (§5, §6).
 - R3 (built): Manage Stored Items' tabs (§7).
 - R4: collections' storing and representative, with its co-save record (§8).
 - R5: adding from the Wardrobe and a collection without copies (§9).

@@ -2266,7 +2266,10 @@ namespace CaptureWindow::Internal
 		rows.clear();
 		for (std::size_t i = 0; i < pieces.size(); ++i) {
 			const auto& items = pieces[i].items;
-			if (items.empty() || !items.front().primary) {
+			// A piece's own row stands for a copy beside its items while the item dropdown ticked it
+			// (docs/wardrobe-storage.md §8.7): no item of theirs fits its kind.
+			const bool ownTicked = a_state.pieceTicked && a_state.pieceTicked[i] && i < a_state.pieceItem.size() && a_state.pieceItem[i] < 0;
+			if (items.empty() || !items.front().primary || ownTicked) {
 				rows.push_back({ .piece = i, .item = -1 });
 			}
 			for (std::size_t item = 0; item < items.size(); ++item) {
@@ -3203,7 +3206,8 @@ namespace CaptureWindow::Internal
 	// an NPC it is on loan to asks first and changes nothing here (LentAskFor, kTakeLentPopup), the
 	// word told whether the row is Variations' (`a_variation`). Returns whether the tick toggled;
 	// `a_toggledOn` gets a change of the piece's tick for onPieceToggled.
-	bool DrawPieceRow(State& a_state, const PieceList& a_list, const PieceRow& a_row, std::span<const float> a_columnX, std::optional<bool>& a_toggledOn, bool a_variation)
+	bool DrawPieceRow(State& a_state, const PieceList& a_list, const PieceRow& a_row, std::span<const float> a_columnX, std::optional<bool>& a_toggledOn, bool a_variation,
+		const std::optional<ItemDropdownAt>& a_dropdown)
 	{
 		auto&                            choices = ItemChoices(a_state, a_list);
 		const auto                       i = a_row.piece;
@@ -3225,10 +3229,17 @@ namespace CaptureWindow::Internal
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 		}
 		const std::string warning;  // a stand-in's warning mark's text, made only while it is hovered
+		// The piece's own row beside its items stands for a copy (SortPieces), which has no marks of theirs.
+		const bool        copyRow = !item && !standIn && !piece.items.empty();
 		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item) :
+		                                                                    copyRow  ? PieceMarks{} :
 		                                                                               PieceMarksOf(piece);
 		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
-		const bool        toggled = Theme::TickRow(std::span(cells).first(a_columnX.size()), a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown());
+		const auto        cellsShown = std::span(cells).first(a_columnX.size());
+		bool              arrowClicked = false;
+		const bool        toggled = a_dropdown ? Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown(),
+													 { .open = IsItemDropdownOpen(a_state, *a_dropdown), .clicked = &arrowClicked }) :
+		                                         Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown());
 		if (faded) {
 			ImGui::PopStyleVar();
 		}
@@ -3238,8 +3249,13 @@ namespace CaptureWindow::Internal
 			Theme::Tooltip(AfterClippedText(item->unavailable).c_str());
 		} else if (faded && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
+		} else if (copyRow && ImGui::IsItemHovered()) {
+			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
 		} else {
 			ShowClippedTip();
+		}
+		if (arrowClicked) {
+			ClickItemDropdown(a_state, *a_dropdown);
 		}
 		ImGui::EndDisabled();
 		ImGui::PopStyleVar();
@@ -3275,6 +3291,36 @@ namespace CaptureWindow::Internal
 			a_toggledOn = ticked;
 		}
 		return true;
+	}
+
+	// The item dropdown of each of `a_section`'s rows (docs/wardrobe-storage.md §8.7): under the
+	// Dress page's heading of the outfit the target wears or of its layer, one per piece, on its
+	// ticked row, else on its first (ItemDropdownFor); none elsewhere.
+	std::vector<std::optional<ItemDropdownAt>> ItemDropdownRows(const State& a_state, const PieceList& a_list, const ListSection& a_section)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto&                                rows = a_section.rows;
+		std::vector<std::optional<ItemDropdownAt>> arrows(rows.size());
+		const bool                                 worn = a_section.source < 0 && !a_section.recent && !a_section.variations && (a_section.group == Group::kLiveryOutfit || a_section.group == Group::kLiveryLayer);
+		if (a_list.edit || !worn) {
+			return arrows;
+		}
+		const auto                                       outfit = a_section.group == Group::kLiveryOutfit ? a_state.request.wornOutfit : a_state.request.wornLayer;
+		const auto&                                      choices = ItemChoices(a_state, a_list);
+		std::vector<std::pair<std::size_t, std::size_t>> arrowRows;  // a piece, and the index of its row that gets the arrow
+		for (std::size_t r = 0; r < rows.size(); ++r) {
+			const auto& row = rows[r];
+			const auto  found = std::ranges::find(arrowRows, row.piece, &std::pair<std::size_t, std::size_t>::first);
+			if (found == arrowRows.end()) {
+				arrowRows.emplace_back(row.piece, r);
+			} else if (a_list.ticked[row.piece] && choices[row.piece] == row.item) {
+				found->second = r;
+			}
+		}
+		for (const auto& [piece, r] : arrowRows) {
+			arrows[r] = ItemDropdownFor(a_state, piece, outfit, false);
+		}
+		return arrows;
 	}
 
 	// The column labels, then the listed rows under their headings (ListSections), a tick row each;
@@ -3354,12 +3400,14 @@ namespace CaptureWindow::Internal
 					ImGui::PopID();
 					continue;
 				}
-				for (const auto& row : section.rows) {
+				const auto arrows = ItemDropdownRows(a_state, a_list, section);
+				for (std::size_t r = 0; r < section.rows.size(); ++r) {
+					const auto& row = section.rows[r];
 					ImGui::PushID(static_cast<int>(row.piece));
 					ImGui::PushID(row.item);
 					ImGui::PushID(static_cast<int>(row.standIn));  // Recently Saved may list a row twice, once in a designated item's place
 					std::optional<bool> toggledOn;
-					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations)) {
+					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations, arrows[r])) {
 						QueueMenuSound(kFocusSound);
 						anyToggled = true;
 						// A tick here keeps Variations as it is, so the user can try its rows in turn.
@@ -4119,7 +4167,9 @@ namespace CaptureWindow::Internal
 		if (item.lentWorn) {
 			RunLine(item.copyInstead ? Text::kTakeWornCopy : Text::kTakeWornNoCopy, { TextRun(item.name.c_str()), npc });
 		}
-		ImGui::TextUnformatted(Strings::Get(Text::kTakeLentWhen));
+		if (!ask->wardrobe) {  // the Wardrobe page's item dropdown takes it at once
+			ImGui::TextUnformatted(Strings::Get(Text::kTakeLentWhen));
+		}
 		const int   own = DefaultItemOf(*piece);
 		const auto  instead = ask->instead ? WornInstead(a_state, { .piece = ask->piece, .item = own }) : std::nullopt;
 		const char* takeLabel = Strings::Get(Text::kTake);
@@ -4141,7 +4191,9 @@ namespace CaptureWindow::Internal
 		EndButtonRow();
 		if (take || wearInstead || back) {
 			QueueMenuSound(take || wearInstead ? kOkSound : kCancelSound);
-			if (take || wearInstead) {
+			if (take && ask->designate) {
+				ChooseLentItem(a_state, *ask, row);  // the item dropdown's choice (docs/wardrobe-storage.md §8.7)
+			} else if (take || wearInstead) {
 				TickItemRow(a_state, InventoryPieces(a_state), ask->piece, take ? row : own);
 				a_state.variations.picked = a_state.variations.picked || ask->variation;
 			}
@@ -4164,6 +4216,7 @@ namespace CaptureWindow::Internal
 		ImGui::BeginDisabled(a_state.status != Status::kEditing);
 		const auto list = InventoryPieces(a_state);
 		DrawPieceRows(a_state, list);
+		DrawItemDropdown(a_state);  // greyed with the page while a request runs
 		const auto links = DrawPieceCount(a_state, list, a_state.request.offersWardrobe, !a_state.request.saveOnly && !a_state.request.groupTarget);
 		if (links.unequipAll) {
 			QueueMenuSound(kFocusSound);

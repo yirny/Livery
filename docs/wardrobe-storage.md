@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1 to 6, and stages R1 and R3 of the revision (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 6, and stages R1 to R3 of the revision (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -637,15 +637,14 @@ Save only keep one row per armor.
   that wearing only: it writes no designation, and the next dressing or a menu's upgrade picks by
   §8 again, the tempering ticked with it.
 - Row designations (`OutfitRows::Row::designations`, `StorageRules::Designation`; co-save `RDSG`,
-  §5): no path sets one now; entries the Dress page's ticks made before the revision stay and a
-  dressing picks by the row's before the outfit's (§8). The item dropdown will set them
-  (docs/wardrobe-storage-revision.md §6). They go with the outfit off the row
+  §5): set by the item dropdown alone (§8.7); entries the Dress page's ticks made before the
+  revision stay and show there. A dressing picks by the row's before the outfit's (§8). They go with the outfit off the row
   (`OutfitRows::Take`, a `Place` that replaces it, `Assignments::ForgetOutfit`), with it on a
   Situations page drag, and are hidden with a gone outfit (`WithoutGone`, `KeepGone`). The
   Wardrobe page's Wear Now and the Situations page's save keep them. A save or the Edit page's
   Done that changes a piece's designated item (§4.1, docs/wardrobe-edit.md §4) drops the target's
   row designations of that piece on every row (`Assignments::ForgetDesignations`); other actors
-  keep theirs. No window shows them yet.
+  keep theirs. The item dropdown shows the row's (§8.7).
 - The Edit page lists the same item rows with its own ticks and its own item per piece
   (`State::editItem`; docs/wardrobe-edit.md §3.2): its outfit's heading first, each piece on the
   item it designates; a tick never asks before taking an item from an NPC, as it only chooses the
@@ -825,6 +824,73 @@ but Save only; never on the Edit page.
 - Log: each base and why each row is related, those past the first 20 too, while the test mode
   is on (`LogVariations`).
 
+### 8.7 The item dropdown
+
+Which kind of item the target wears for one piece of an outfit they wear, as their own choice
+(the row designation, `OutfitRows::Row::designations`, co-save `RDSG`; `src/ItemDropdown.cpp`).
+A kind: the armor, the player enchantment (none included) and the name the player gave it, the
+tempering left out (`StorageRules::KindOf`, unit-tested). Kinds are told apart by the
+enchantment's form (§3), not by the text shown.
+
+- Where: an arrow at the right end of a piece's row (`Theme::RowArrow`), on the Dress page under
+  the heading of the outfit the target wears or of its layer (one per piece, on its ticked row,
+  else on its first; `ItemDropdownRows`), and on the Wardrobe page's details column while the
+  outfit shown is one they wear (`DrawPieceChoices`). The row it writes: the one that outfit is
+  worn for (`Request::wornFor`, `wornLayerFor`), while it holds the outfit. None for a group, a
+  group's member, an NPC whose 3D is not loaded, Save only, or an outfit they do not wear
+  (`ItemDropdownFor`). The arrow shows only where the list opens: two entries or more to choose
+  beside Use Outfit Default, a kind to store, or a designation of the row's to end.
+- Entries (`EntriesOf`), read from the piece's item rows (§8.3) each frame it is open, so they
+  follow a Store, a Take or a dressing:
+  - `Use Outfit Default`: ends the row's designation, the piece then follows what the outfit
+    designates (§8.2) as it changes. Always offered; ticked while the row designates nothing.
+  - `No Player Enchantment`: the kind with neither a player enchantment nor a name, a designation
+    that holds when the outfit designates an enchanted item (`StorageRules::DesignatedFor`: the
+    most tempered item with no player enchantment is worn). Greyed for the player who gets no
+    copies (`Player equipment` not at Items and copies) while no such item is theirs to wear
+    (`None available without a player enchantment.`); an NPC gets a copy.
+  - One per other kind (`StorageRules::KindsOf`, the order first met), named as its items (the
+    player's name, else the armor's), with the marks of the best of it the target may wear now
+    (`StorageRules::BestOfKind`): theirs, a stored one they may borrow (§8.1) or, on the Dress
+    page of an NPC, the player's under Player's Inventory, which the ticks hand over; of equal
+    tempering the one they wear, then theirs, then a stored one, then the player's. With none,
+    one on loan to an NPC it may be taken from (§8.3), its person mark naming who has it and the
+    hover adding `Choosing it takes the item from them.`; else greyed with its items' reason
+    (`Only followers take items from the Wardrobe.`, `Worn by {0}.` with `Not available until
+    they are nearby.`). The row's own kind and the outfit's are listed while no item stands for
+    them, greyed with `The item saved with this outfit could not be found.`.
+  - The row's designation ticked. Choosing a kind is a designation of it even when the outfit
+    designates the same: it no longer follows the outfit's.
+- `Available to Store` (on the Wardrobe page, for an NPC who borrows, §8.1): the player's items of
+  a kind with a player enchantment or a name that no entry offers (a favorite and an item on loan
+  to the player left out), greyed, with their marks and the inventory mark after them (`In your
+  inventory.`), `Store` at the right end. Store stores that item at once (`Request::onStoreItem`,
+  `StorePlayerItem` in `Plugin.cpp`), under the plain limit and Store's rules (§3, §4), the
+  window greyed while it runs; with several items of the kind (another tempering) it asks first
+  (`Store which item?`, one row each, `Store` / `Cancel`). The list stays open and is read again;
+  the designation is unchanged until the user picks an entry. A Store made stays when the
+  page's ticks are given up. The Dress page lists none: there the player's items are entries
+  (handed over), and in the player's own window their items are.
+- A choice on the Dress page (`Request::onDesignate`, `Assignments::Designate`): the row is
+  written at once and nobody is dressed; the piece is ticked on the item the choice wears
+  (`TickItemRow`): the entry's item, else for Use Outfit Default and No Player Enchantment what a
+  dressing would pick (`StorageRules::PickedFor`), else the piece's own row, listed beside its
+  items while ticked (`SortPieces`; hover `A copy will be worn instead.`). It goes on with the
+  ticks (the close, a switch, a save that dresses them). A kind only on loan to an NPC asks first
+  (`kTakeLentPopup`, as a tick on that item, §8.3); Take ticks that item and writes the row, Back
+  changes nothing.
+- A choice on the Wardrobe page: the row with the designation, and the page's ticks of that row
+  with it, is saved as the page's ticks are (`onSituationsSave`), which dresses the target at
+  once. A kind only on loan to an NPC asks first (`kTakeLentPopup` with no line on when it moves);
+  Take brings the item back into the storage from them before the dressing
+  (`SituationSave::recall`, `RecallTicked`), which lends it.
+- A save or the Edit page's Done that changes what the outfit designates for a piece drops the
+  saving target's row designations of it (§4.1); other actors keep theirs.
+- A designation names the enchantment by its FormID. The game may give the FormID of an
+  enchantment it created to another one once no item carries it, so a designation whose items are
+  all gone may come to name a new enchantment of the player's on the same armor; it is then worn
+  as designated. Accepted: it needs the old kind gone for good and a new one made on that armor.
+
 ## 9. Stages
 
 1. Storage core, manual Store and Take (built).
@@ -893,8 +959,9 @@ stage of it is built, this file tells what the code does.
 - R3 (built): Manage Stored Items' tabs, Stored Items and Your Inventory, in place of Store Items;
   Your Inventory lists the player's items alone, a plain one the plain limit refuses greyed with
   the reason (§6).
-- R2, R4 to R6 (not built): the item dropdown, collections' storing, adding from the Wardrobe
-  without copies, items kept for the player's outfits.
+- R2 (built): the item dropdown with its Store (§8.7).
+- R4 to R6 (not built): collections' storing, adding from the Wardrobe without copies, items kept
+  for the player's outfits.
 
 ## 10. Texts awaiting translation
 
@@ -915,7 +982,9 @@ translation test fails for these until the pass before the release: `kManageStor
 `kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
 `kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip`,
 `kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
-`kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp` (and
+`kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp`, `kUseOutfitDefault`,
+`kNoPlayerEnchantment`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
+`kStoreWhichItem` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
