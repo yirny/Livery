@@ -8,7 +8,7 @@
 //                  LoadSource::kChests) and a chest's items read only
 //   Chests page  - the tab while Request::offersChests: the chest list, a click opening the
 //                  editor on that chest; Create New Chest... (the New chest popup: a name, then
-//                  Create / Cancel, handed to onChestCreate); Exit
+//                  Create / Cancel, handed to onChestCreate); Escape closes the window
 //   Chest editor - the chest's name and two columns: left the items someone carries that are
 //                  not in the chest, under the Dress page's group headings in its order,
 //                  then the items taken out that nobody carries under their own heading, a
@@ -202,12 +202,11 @@ namespace CaptureWindow::Internal
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
-		BeginButtonRow({ { createChest, Theme::HeadingIcon::kChest }, Strings::Get(Text::kExit) });
+		BeginButtonRow({ { createChest, Theme::HeadingIcon::kChest } });
 		ImGui::BeginDisabled(!a_state.request.onChestCreate);
 		const bool create = Theme::Button(Theme::HeadingIcon::kChest, createChest);
 		ImGui::EndDisabled();
-		ImGui::SameLine();
-		const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
+		const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 		EndButtonRow();
 		ImGui::EndDisabled();
 

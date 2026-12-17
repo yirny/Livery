@@ -190,11 +190,10 @@ makes that sort the one every page's list starts in when the window opens, writt
   details; `Add` lists its items under `"#{Outfit}"`, ticking none, and returns, greyed with
   `kNoLoadedPiece` for an outfit with no loaded piece; `Wear` on that heading ticks exactly its
   pieces (docs/wardrobe-storage.md §8.4); `Back` returns with the ticks unchanged (its chest
-  mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group), `Save to Wardrobe...` (wardrobe), `Exit`.
+  mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group) and `Save to Wardrobe...` (wardrobe); Escape closes the window, as on every page.
 - Tooltips on hover while enabled; a greyed button shows its reason instead:
   - Update: `Update #{Outfit} with the equipped items.`, the outfit's icon and name in the emphasis colour; pressed, it asks `Update #{Outfit}?` over `Removed` / `Added` before any write; greyed: `No outfit to update.`, `Select at least one item.`, the NPC-only item's line, or `No changes to save.` (docs/realtime-dress.md).
   - Save to Wardrobe...: `Save the selected items as a new outfit, or into an existing one.`
-  - Exit: none.
 - `Restore Outfit (?)`, while Livery dresses the actor, sits at the right end of the Live
   Preview line (`Theme::LineHelpLink`), its text centred on the line's height, in the count
   line's font and colour, lit on hover; the `(?)` is inside its click area and hovering it
@@ -287,7 +286,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   corners; Nordic, NORDIC UI with its corner knot and heading rope. Their fonts and textures ship in `Data/SKSE/Plugins/Livery/` with their
   licences.
 - `Play menu sounds`, a tick written to `[UI] MenuSounds` at once.
-- Exit, which Escape also is. Nothing here is an unsaved edit, so leaving never asks.
+- No button row: Escape closes the window. Nothing here is an unsaved edit, so leaving never
+  asks.
 - The settings page's dropdown and tick show the same state (`Settings::ListPalettes`,
   `ChoosePalette`, `RestoreChosenPalette`, `SetMenuSounds`); the log names the page a change
   came from.
@@ -380,9 +380,10 @@ page (docs/wardrobe-edit.md §1).
     still worn (`Request::piecesNotWorn` 0) and nothing else worn (`Request::extraWorn` 0), for
     the Default or a situation not removed, with the ticks that row's (`kWornAlready`), as it
     would change nothing.
-- At the page's bottom: `Exit`, which closes the window (Escape too; it first clears a search,
-  as on the Load page), and `Manage Stored Items` (docs/wardrobe-storage.md). Leaving never
-  asks: there is nothing unsaved.
+- At the page's bottom, a row of the columns of its own: `Manage Stored Items`
+  (docs/wardrobe-storage.md) under the outfit list and Wear Now under the form, each as wide as
+  its column. Escape closes the window (it first clears a search, as on the Load page). Leaving
+  never asks: there is nothing unsaved.
 - `Choose icon` (no title, as every popup), opened by the category editor's icon field, the
   Edit page's and the Save page's Create tab's: the icons whose PNG is loaded, in `OutfitIcons::kKeys`' order, ten to
   a row, each a tile with 6px around it, filled in the hover colour while hovered and in the
@@ -540,7 +541,7 @@ what they wear (`actorPieces`), and `Restore` shows while Livery dresses them
 - Wardrobe page: a tick on the outfit worn for the row in effect redresses them about 0.5 s
   later, Live Preview on and off, and survives reselection and a reopen; the same outfit's
   ticks for another row stay as they were; an outfit not on that row starts all ticked and
-  its ticks are dropped on leaving it; ticks then Exit, another tab or another outfit save
+  its ticks are dropped on leaving it; ticks then Escape, another tab or another outfit save
   first; Add Category... moves no outfit; Wear Now and its tooltip as wide as the column; the
   three skins.
 - Edit page: each field's edit reaches `outfits.json` about 0.5 s later and nobody changes

@@ -352,7 +352,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
   a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
   back). Under both columns `New Group...` (a name, as the New situation popup; the new group
-  is selected, `OutfitList::createdGroup`) and Exit centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
+  is selected, `OutfitList::createdGroup`) centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same

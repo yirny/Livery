@@ -48,7 +48,6 @@
 	X(kCancel, "Cancel")                                                                                                                                        \
 	X(kConfirm, "Confirm")                                                                                                                                      \
 	X(kCreate, "Create")                                                                                                                                        \
-	X(kExit, "Exit")                                                                                                                                            \
 	X(kRestore, "Restore")                                                                                                                                      \
 	X(kClear, "Clear")                                                                                                                                          \
 	X(kUpdate, "Update")                                                                                                                                        \

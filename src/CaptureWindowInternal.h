@@ -56,8 +56,8 @@ namespace CaptureWindow::Internal
 	// Clear Group Outfits, the Dress page's on a group target and the Groups page's
 	// (DrawClearGroupPopup).
 	constexpr const char* kClearGroupPopup = "Clear group outfits?";
-	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a
-	// group target's changed ticks (HasUnappliedTicks).
+	// The Dress page's alert when the window's close or a switch of the target, from any page,
+	// would drop a group target's changed ticks (HasUnappliedTicks).
 	constexpr const char* kApplyChangesPopup = "Apply changes?";
 	// The Dress page's Update: `Update X?` over what it removes from and adds to the outfit (DrawUpdateWornPopup).
 	constexpr const char* kUpdateWornPopup = "Update outfit?";
@@ -80,8 +80,8 @@ namespace CaptureWindow::Internal
 	// storage after the first save that stored an item.
 	constexpr const char* kRetrievePopup = "Retrieve items";
 	constexpr const char* kStorageIntroPopup = "Wardrobe storage";
-	// The Dress page's alert when Exit or a switch of the target, from any page, would give the
-	// player's items to an NPC who is not their follower (GiftPieces).
+	// The Dress page's alert when the window's close or a switch of the target, from any page,
+	// would give the player's items to an NPC who is not their follower (GiftPieces).
 	constexpr const char* kGivePopup = "Give items?";
 	// The Dress page's word before a tick takes an item from an NPC it is on loan to (LentAsk).
 	constexpr const char* kTakeLentPopup = "Take item";
@@ -545,7 +545,7 @@ namespace CaptureWindow::Internal
 	};
 
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the
-	// window's close (Exit, Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
+	// window's close (Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
 	// Dress page with `loadChest`, the chest to load there (the chest editor's Dress with this
 	// chest...; 0 for none); or the actor or group `switchTo` picked in the target dropdown
@@ -932,15 +932,15 @@ namespace CaptureWindow::Internal
 	// wears now, less the layer's own pieces `a_own` among them (LayeredOver).
 	std::vector<std::size_t> OverWorn(const State& a_state, const std::vector<std::size_t>& a_own, const std::vector<std::size_t>& a_worn, bool a_keepBeneath);
 
-	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. On Exit or a switch
-	// of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
+	// Leaving a page: Escape, which closes the window, a tab or a pick in the target dropdown. On a
+	// close or a switch of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
 	// (kApplyChangesPopup), and with ticks that would give the player's items to an NPC who is not
 	// their follower its other one (kGivePopup). The Situations page, the Groups page, the chest
 	// editor, the category editor and the Wardrobe page's ticks (SaveManageTicks) save theirs and go
 	// once the write took; after a refused write (State::error) they drop them and go, so a write
 	// that keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
-	// Goes with the page's own edits settled: from another page than the Dress page, an Exit or a
+	// Goes with the page's own edits settled: from another page than the Dress page, a close or a
 	// switch of the target with ticks not applied first turns to the Dress page and opens its alert
 	// (kApplyChangesPopup). Else it closes the window, turns it to `switchTo` (RequestSwitch), or switches
 	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
@@ -1077,10 +1077,9 @@ namespace CaptureWindow::Internal
 
 	// --- Storage popups (StoragePages.cpp, docs/wardrobe-storage.md) ----------
 
-	// The Wardrobe page's Manage Stored Items link, on its button row's line: true the frame it
-	// is clicked. Nothing without Request::offersStorage.
-	// Contract: after the row's buttons, before EndButtonRow.
-	bool DrawStorageLink(const State& a_state);
+	// The Wardrobe page's Manage Stored Items, a button as wide as the cell it is in: true the
+	// frame it is clicked. Nothing without Request::offersStorage.
+	bool DrawStorageButton(const State& a_state);
 
 	// Opens Manage Stored Items and asks for its lists (Request::onStorageList).
 	// Contract: in the Wardrobe page's ID scope, as DrawStoragePopups.

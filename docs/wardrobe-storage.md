@@ -228,8 +228,8 @@ loans, own items and designations. Release everyone before going back to such a 
 
 `Request::offersStorage`: at Open, for the player or an NPC whose 3D is loaded; never for Save
 only, a group target or an NPC whose 3D is not loaded. With it
-the Wardrobe page's button row ends in the link `Manage Stored Items (N)` (`DrawStorageLink`), N the
-stored items.
+the Wardrobe page's button row has `Manage Stored Items (N)` (`DrawStorageButton`) under the outfit
+list, as wide as its column and level with Wear Now, N the stored items.
 
 - Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): the stored items and those on
   loan (§8.1), one row for those with the same values (on loan: lent to one actor and worn, or
@@ -260,8 +260,9 @@ stored items.
   request waits, with what it could not move named under the table.
 - Both lists are tables 44 font sizes wide and 14 rows tall (`kTableWidthInFonts`,
   `kTableRowsTall`), so the popups keep their size as items move. Over each, in the small font:
-  `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter by outfit` and
-  `Columns`. The search and the filter are each list's, kept until the window leaves the target;
+  `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter by outfit`
+  (while a row is ticked, a cross inside it right before its arrow clears it; `Theme::FieldStyle::
+  clearable`) and `Columns`. The search and the filter are each list's, kept until the window leaves the target;
   the columns and the sort are both lists', kept in Livery.ini.
 - Columns (`StorageBrowser::Column`, `src/StorageBrowser.h`, unit-tested): Name (always), then as
   ticked in `Columns` (`[Window] StoredItemColumns`, default `Enchantment,Improvement,Class,Type,
@@ -659,8 +660,9 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
   and the list's height leaves them out; their ticks stay and go on as ever, so a closed heading
   holding a ticked row is marked where a ticked row's mark goes (Vanilla and Nordic: the equipped
-  mark; Modern: a dot in the accent's colour), the heading's text starting past that column in
-  every skin. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
+  mark; Modern: a dot in the accent's colour), the heading's text starting past that column then;
+  unmarked, it starts where a list heading's does (in Vanilla and Nordic left of a tick row's
+  text, so it moves right as a heading holding a ticked row closes). The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
   game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
   with its source, and a Load of it lists it open. The Edit page's headings fold alike, the
   actor's groups' sharing their folds with the Dress page's.
@@ -966,7 +968,7 @@ When the Dress page's ticks go on (covered by the batch of 2026-12-16):
     no `moved` HUD message, the item still under Player's Inventory and ticked, the preview
     showing it. Its heading's (?) reads `Selected items move to ... when you close Livery,
     switch characters, or apply an outfit.`.
-43. As 42, then Exit: the item moves (HUD), and the follower wears it.
+43. As 42, then Escape: the item moves (HUD), and the follower wears it.
 44. As 42, then Save to Wardrobe... and Create with Wear Now off: the outfit is saved, the
     Dress page's ticks are back to what they wear, the preview shows that; the item goes into the
     storage from the player (`Storage: stored armor ...`).
@@ -984,7 +986,7 @@ When the Dress page's ticks go on (covered by the batch of 2026-12-16):
 49. With ticks pending, start a fight (or let the game close the menu): nothing moves, they wear
     what they wore before the window opened.
 50. A group target: untick an item of the outfit its preview shows, open the Wardrobe tab:
-    group-rows.json is not written (its time stays); Exit writes it.
+    group-rows.json is not written (its time stays); Escape writes it.
 
 Player equipment (covered by the batch of 2026-12-16):
 
@@ -1109,7 +1111,7 @@ The last save's stored items and the word before a gift (covered by the batch of
     `took 1 items`), the line reads `1 items ...`, and Retrieve offers the other one alone.
 84. A save that stores nothing (every saved item worn): the line stays as it was; the HUD says
     nothing of storing.
-85. Exit and open the window again: no line.
+85. Close the window (Escape) and open it again: no line.
 86. A follower (Full management) wearing a plain item of their own as an outfit's piece: Create
     and Apply. The Retrieve popup lists it under `{Follower}'s Items`, unticked; ticked and
     retrieved, it is in the player's inventory, and Restore Outfit on the follower gives it not
@@ -1117,11 +1119,11 @@ The last save's stored items and the word before a gift (covered by the batch of
 87. Switch to another actor: the line stays; switch to a group: it is gone; back to an actor:
     it is there again.
 88. An NPC who is not a follower, with Full management (`Other NPCs` set so): tick an item under
-    Player's Inventory, Exit. The `Give items to ...?` popup lists it. Back: the window stays,
+    Player's Inventory, Escape. The `Give items to ...?` popup lists it. Back: the window stays,
     the tick too. Discard Changes: the window closes, nothing moves, they wear what they wore.
     Again with Give: the item moves to them and goes on.
 89. As 88 with a follower: no popup.
-90. As 88 with a switch of the target instead of Exit: the same popup; Give moves the item, then
+90. As 88 with a switch of the target instead of Escape: the same popup; Give moves the item, then
     the window turns to the new target.
 91. As 88, then start a fight: the window closes with no popup and nothing moves.
 92. Player equipment at Inventory only, as 88: the Save page's Create (Wear Now on)
@@ -1139,7 +1141,7 @@ Stage 4A, Manage Stored Items as tables (covered by the batch of 2026-12-16):
     broken link after the name, `Not used in any outfit.` on hover; `No outfit` in the filter
     lists both.
 97. Click Improvement (most tempered first), then Enchantment: items of equal enchantment stay
-    most tempered first. Click Enchantment again: reversed. Exit and restart the game: the same
+    most tempered first. Click Enchantment again: reversed. Close the window and restart the game: the same
     order and columns (`[Window] StoredItemSort`, `StoredItemColumns` in Livery.ini).
 98. Columns: untick Class and tick Slot; the table follows at once, and Store Items shows the
     same columns. Collections is offered only with collections on.

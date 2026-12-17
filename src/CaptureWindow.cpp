@@ -30,7 +30,7 @@
 //                  greyed while it has nothing to offer); the
 //                  Live Preview tick, handed to onPreviewOn / onPreviewOff in an SKSE task that
 //                  also freezes or unfreezes the game, with Restore Outfit at its line's right
-//                  end while Livery dresses the actor; Update / Save to Wardrobe... / Exit; the
+//                  end while Livery dresses the actor; Update / Save to Wardrobe...; the
 //                  ticks dress an actor (onDressTicks, going on at the close, a switch or a
 //                  save that dresses them; a tab leaves them),
 //                  Reset on the worn outfit's heading ticks it as saved, Update updates it
@@ -407,10 +407,10 @@ namespace CaptureWindow::Internal
 	}
 
 	// With keyboard navigation on (FeedInput), ImGui spends Escape in NewFrame on closing a combo;
-	// the page must not take that same Escape as Back, Exit or Cancel. A list is no child window
+	// the page must not take that same Escape as Back, Cancel or a close. A list is no child window
 	// to leave (Theme::BeginList flattens it), and a text field being edited keeps its Escape
 	// from ImGui's navigation (its own shortcut). On a page or in a popup, that Escape only ends
-	// the edit: the field owns it for the frame, so Back, Exit or Cancel waits for the next one,
+	// the edit: the field owns it for the frame, so Back, Cancel or a close waits for the next one,
 	// in a popup whose name field took the focus as it opened too. A search field clears itself
 	// instead (EscapeClearsAll), which its page reads.
 	// Contract: render thread, after ImGui::NewFrame and before any page reads Escape; FeedInput
@@ -748,7 +748,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Whether a group target's Dress page ticks changed in a way that gives the group nothing
-	// (UnappliedTicks): Exit or a switch of the target asks to discard them first then, from any
+	// (UnappliedTicks): a close or a switch of the target asks to discard them first then, from any
 	// page. Never for an actor, whose ticks go on as the window leaves them
 	// (Request::onDressTicks).
 	bool HasUnappliedTicks(const State& a_state)
@@ -1648,7 +1648,7 @@ namespace CaptureWindow::Internal
 	{
 		if (a_state.page != Page::kCapture && LeavesTicksUnapplied(a_state, a_leave)) {
 			// Another page's own edits are saved or dropped by now: the Dress page asks about its
-			// ticks. Its alert's Exit or Discard Changes comes back here from the Dress page and goes.
+			// ticks. Its alert's Discard Changes comes back here from the Dress page and goes.
 			const PendingLeave pending = a_leave;  // a_leave may be State::leave's own
 			Leave(a_state, { .page = Page::kCapture });
 			a_state.leave = pending;
@@ -3663,7 +3663,7 @@ namespace CaptureWindow::Internal
 	float CaptureButtonsWidth()
 	{
 		static const Theme::RowIcon kAnyIcon{ .key = OutfitIcons::kDefaultKey };  // every outfit icon takes the same room
-		return ButtonRowWidth({ { Strings::Get(Text::kUpdate), &kAnyIcon }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, Strings::Get(Text::kExit) });
+		return ButtonRowWidth({ { Strings::Get(Text::kUpdate), &kAnyIcon }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe } });
 	}
 
 	enum class CaptureAction
@@ -3723,22 +3723,21 @@ namespace CaptureWindow::Internal
 		return update;
 	}
 
-	// Update (DrawUpdateButton), Save to Wardrobe... and Exit centred below a gap; Save to
-	// Wardrobe... acts on the ticked pieces, so it needs at least one. Update shows where the
-	// ticks dress the actor (Request::onDressTicks) and on a group, whose preview shows the
-	// outfit it updates (docs/realtime-dress.md): not in a Save only window. `a_load`: Add from Wardrobe... or
-	// Add from Chest... was clicked under the list. `a_restore`: DrawRestoreLink was clicked.
-	// `a_clearGroup`: DrawClearGroupLink was clicked.
+	// Update (DrawUpdateButton) and Save to Wardrobe... centred below a gap; Save to Wardrobe...
+	// acts on the ticked pieces, so it needs at least one. Update shows where the ticks dress the
+	// actor (Request::onDressTicks) and on a group, whose preview shows the outfit it updates
+	// (docs/realtime-dress.md): not in a Save only window. Escape closes the window, as every
+	// page's does. `a_load`: Add from Wardrobe... or Add from Chest... was clicked under the list.
+	// `a_restore`: DrawRestoreLink was clicked. `a_clearGroup`: DrawClearGroupLink was clicked.
 	CaptureAction DrawCaptureButtons(const State& a_state, bool a_load, bool a_restore, bool a_clearGroup)
 	{
-		const char* exitLabel = Strings::Get(Text::kExit);
 		const bool  updates = !a_state.request.saveOnly && (a_state.request.onDressTicks || a_state.request.groupTarget) && a_state.request.onUpdateWorn;
 		const auto  updateIcon = updates ? UpdateIcon(a_state) : std::nullopt;
 		const auto* afterUpdate = updateIcon ? &*updateIcon : nullptr;
 		if (updates) {
-			BeginButtonRow({ { Strings::Get(Text::kUpdate), afterUpdate }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
+			BeginButtonRow({ { Strings::Get(Text::kUpdate), afterUpdate }, { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe } });
 		} else {
-			BeginButtonRow({ { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe }, exitLabel });
+			BeginButtonRow({ { kSaveToWardrobe, Theme::HeadingIcon::kWardrobe } });
 		}
 		const char* noPiece = ReasonIf(CountTickedPieces(a_state) == 0, kNeedPiece);
 		bool        update = false;
@@ -3747,9 +3746,8 @@ namespace CaptureWindow::Internal
 			ImGui::SameLine();
 		}
 		const bool save = ReasonButton(kSaveToWardrobe, noPiece, Strings::Get(Text::kSaveToWardrobeTooltip), Theme::HeadingIcon::kWardrobe);
-		ImGui::SameLine();
 		// While a popup is open, Escape is its own Cancel.
-		const bool exitPressed = Theme::Button(exitLabel) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
+		const bool exitPressed = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 
 		if (a_state.status != Status::kEditing) {
 			ImGui::TextDisabled("%s", Strings::Get(Text::kApplying));
@@ -5050,8 +5048,8 @@ namespace CaptureWindow::Internal
 
 	// The settings page's Appearance section (Settings): Window skin, with Restore original
 	// palette at the line's right end while the chosen shipped palette is edited, and Play menu
-	// sounds; then Exit, which Escape also is. Nothing here is an edit to save: a choice is
-	// written at once, and the next frame's Theme::Apply builds the window in it.
+	// sounds; Escape closes the window. Nothing here is an edit to save: a choice is written at
+	// once, and the next frame's Theme::Apply builds the window in it.
 	void DrawAppearancePage(State& a_state)
 	{
 		constexpr auto kSource = "window";  // as the log names this page
@@ -5078,10 +5076,7 @@ namespace CaptureWindow::Internal
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kPlayMenuSoundsTooltip));
 		}
-		BeginButtonRow({ Strings::Get(Text::kExit) });
-		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-		const bool exit = Theme::Button(Strings::Get(Text::kExit)) || escape;
-		EndButtonRow();
+		const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 		ImGui::EndDisabled();
 
 		if (restore) {

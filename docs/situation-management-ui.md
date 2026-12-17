@@ -415,8 +415,9 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 
 ## 6. Buttons and leaving
 
-- With `Enable custom situations`, `New Situation...` (the star before its label) then `Exit`,
-  else `Exit` alone, where the other pages put their buttons; New Situation... saves the
+- With `Enable custom situations`, `New Situation...` (the star before its label), where the
+  other pages put their buttons (else the row holds its links alone, a button's height); New
+  Situation... saves the
   page's edits, then opens the New situation popup (docs/custom-situations.md §7). At the row's right
   end `Restore Presets (?)`, a link drawn as the Edit situation popup's Remove Situation is, its
   `(?)` inside its click area, its text centred on the buttons' height
@@ -469,11 +470,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 - HUD: `Livery: created the situation "X".` (Create, Duplicate), `Livery: removed the
   situation "X".` or `...; cleared from 2 characters.` (Remove), `Livery: restored the preset
   situations.` (Restore Presets).
-- Exit closes the window. Escape steps back one at a time: it clears the outfit list's
-  search, else closes the details, else deselects the outfit, else does what Exit does. While
+- Escape steps back one at a time: it clears the outfit list's search, else closes the
+  details, else deselects the outfit, else closes the window. While
   a write runs (a save, Remove, Restore Presets) the page takes no input, Remove and Restore
   Presets greying it, and Escape does nothing.
-- Exit, Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
+- Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
   and goes once the write took; no alert asks. A refused save stays and shows the error, and
   leaving again with the error showing drops the edits and goes, so a write that keeps failing
   cannot hold the window open.
@@ -528,7 +529,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   a chevron opening the details from either list in the third column and closing them (the
   outfit staying selected), the window keeping its left edge as it opens and closes (and on
   the screen near its right edge), each way of closing it and what leaves it open (§5), Escape's
-  steps (search, details, selection, Exit), a drag from a row's chevron, a drop on either column
+  steps (search, details, selection, the window), a drag from a row's chevron, a drop on either column
   taking an outfit off, the chevron by controller (Right from a row, Right again to the next
   column), its gap to a scroll bar, Open in Wardrobe, the labels' sort, and the preview; several drops in a row redressing
   once, about 0.5 s after the last (Live Preview on and off); Random Outfit on, picks at situation changes;
@@ -539,4 +540,4 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   the die of the row worn lit with its tooltip, a click picking anew, the same outfit at times (Live Preview on and off),
   the other dice unlit with their reasons;
   rename refused when empty or taken; Remove and its popup, the rows gone; Restore Presets brings it back empty; the
-  Exit, Escape and a tab right after an edit, saving before they go; the three skins.
+  Escape and a tab right after an edit, saving before they go; the three skins.

@@ -498,7 +498,8 @@ namespace CaptureWindow::Internal
 		}
 
 		// Over a storage table, in the small font, on one line: Search (Escape with text typed clears
-		// it, while no dropdown is open), Filter with its clear button, and Columns.
+		// it, while no dropdown is open), Filter with its clear button inside it while a row is
+		// ticked, and Columns.
 		void DrawTableControls(State& a_state, StorageBrowser::State& a_view)
 		{
 			constexpr float kSearchShare = 0.4f;  // of the line's width; Filter takes as much less Columns' share
@@ -542,22 +543,18 @@ namespace CaptureWindow::Internal
 			const Theme::FieldStyle filterStyle{ .look = filtering ? Theme::FieldLook::kHighlighted : Theme::FieldLook::kNormal,
 				.shape = Theme::FieldShape::kUnderlined,
 				.icon = Theme::FieldIcon::kFilter,
-				.previewIsHint = !filtering };
-			const float             side = Theme::FieldHeight(filterStyle);
-			ImGui::SetNextItemWidth((std::max)(0.0f, width * (1.0f - kSearchShare - kColumnsShare) - side - ImGui::GetStyle().ItemInnerSpacing.x));
+				.previewIsHint = !filtering,
+				.clearable = filtering };
+			ImGui::SetNextItemWidth(width * (1.0f - kSearchShare - kColumnsShare));
 			const bool open = Theme::BeginCombo("##filter", ImGuiComboFlags_HeightLargest, filterStyle);
 			if (open) {
 				changed = DrawFilterRows(a_state, a_view) || changed;
 			}
-			Theme::EndCombo(open, filtering ? FilterPreview(a_state, a_view).c_str() : Strings::Get(Text::kFilterByOutfit), filterStyle);
-			ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-			ImGui::BeginDisabled(!filtering);
-			if (Theme::ClearButton("##clearFilter", side)) {
+			if (Theme::EndCombo(open, filtering ? FilterPreview(a_state, a_view).c_str() : Strings::Get(Text::kFilterByOutfit), filterStyle)) {
 				QueueMenuSound(kFocusSound);
 				StorageBrowser::ClearFilter(a_view);
 				changed = true;
 			}
-			ImGui::EndDisabled();
 
 			// Columns
 			ImGui::SameLine(0.0f, gap);
@@ -869,7 +866,7 @@ namespace CaptureWindow::Internal
 
 	// --- Wardrobe page --------------------------------------------------------
 
-	bool DrawStorageLink(const State& a_state)
+	bool DrawStorageButton(const State& a_state)
 	{
 		const auto& request = a_state.request;
 		if (!request.offersStorage) {
@@ -880,7 +877,8 @@ namespace CaptureWindow::Internal
 			stored += item.count;
 		}
 		ImGui::BeginDisabled(!request.onStorageList);
-		const bool clicked = Theme::LeftLineLink(Strings::Format(Text::kManageStoredItems, stored).c_str());
+		Theme::SetNextButtonWidth(ImGui::GetContentRegionAvail().x);
+		const bool clicked = Theme::Button(Strings::Format(Text::kManageStoredItems, stored).c_str());
 		ImGui::EndDisabled();
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kManageStoredItemsTip));

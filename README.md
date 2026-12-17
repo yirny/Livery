@@ -46,7 +46,7 @@ By default you can dress your followers and spouse, and save what your friends w
 
 1. Open Livery on the NPC.
 2. Select the items you want them to wear. They change at once; selecting an item deselects those on the same body slot.
-3. **Exit**.
+3. Press **Esc** (controller: **B**).
 
 **Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC when you close Livery, switch characters, or apply an outfit, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
 
@@ -56,7 +56,7 @@ Items Livery put on stay on: the NPC no longer swaps them for better armor you g
 
 1. Open Livery on yourself or the NPC, wearing what you want to save.
 2. Press **Save to Wardrobe...**
-3. Name it, pick an icon, **Create**, then **Exit**.
+3. Name it, pick an icon, **Create**, then press **Esc**.
 
 To change an existing outfit, use the **Update Existing Outfit** tab. On a friend, Livery saves what they wear but can't change it.
 
@@ -64,7 +64,7 @@ To change an existing outfit, use the **Update Existing Outfit** tab. On a frien
 
 1. Pick the **Wardrobe** tab on the left edge of the window.
 2. Select an outfit. Deselect an item to leave it off for this character only.
-3. **Apply**, then **Exit**.
+3. **Apply**, then press **Esc**.
 
 Rename an outfit, change its icon or items, or remove it on the same page. Livery asks before every update and every removal.
 

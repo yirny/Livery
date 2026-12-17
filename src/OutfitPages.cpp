@@ -44,7 +44,8 @@
 //                  outfit they wear, when they agree in Apply outfit? (Yes), else the one they wear
 //                  it for or the Default (Apply outfit? first when it replaces a Default), through
 //                  onManageApply (the popup's body is shared with the Save page's Create and Wear,
-//                  ApplySubject); Exit closes the window
+//                  ApplySubject), in the page's button row with Manage Stored Items under the
+//                  outfit list; Escape closes the window
 //   Edit page    - the outfit itself (docs/wardrobe-edit.md §3), a session from Edit... to Done
 //                  (onEditBegin, onEditDone): Name / Icon, Category (written at once), its items
 //                  as the Dress page's item rows with the page's own ticks and item choice, its
@@ -139,35 +140,28 @@ namespace CaptureWindow::Internal
 		ImGui::PopStyleVar();
 	}
 
-	// Under the search: an underlined multi-select dropdown with a funnel,
-	// its rule in the accent while a row is ticked, narrowed by the clear
-	// button beside it so the button keeps clear of the skin's arrow. With
-	// nothing ticked it shows a greyed hint and the button is greyed out.
+	// Under the search: an underlined multi-select dropdown with a funnel, its rule in the accent
+	// while a row is ticked, with a clear button inside it right before the arrow then, as the
+	// search has. With nothing ticked it shows a greyed hint.
 	void DrawFilterField(OutfitBrowser::State& a_browser, BrowserInput& a_input)
 	{
 		const bool              filtering = OutfitBrowser::IsFiltering(a_browser);
 		const Theme::FieldStyle style{ .look = filtering ? Theme::FieldLook::kHighlighted : Theme::FieldLook::kNormal,
 			.shape = Theme::FieldShape::kUnderlined,
 			.icon = Theme::FieldIcon::kFilter,
-			.previewIsHint = !filtering };
-		const float             side = Theme::FieldHeight(style);
-		const float             gap = ImGui::GetStyle().ItemInnerSpacing.x;
-		ImGui::SetNextItemWidth((std::max)(0.0f, ImGui::GetContentRegionAvail().x - side - gap));
+			.previewIsHint = !filtering,
+			.clearable = filtering };
+		ImGui::SetNextItemWidth(-FLT_MIN);
 		const std::string preview = filtering ? OutfitBrowser::FilterPreview(a_browser) : "Filter by category";
 		const bool        open = Theme::BeginCombo("##filter", ImGuiComboFlags_HeightLargest, style);
 		if (open) {
 			DrawFilterRows(a_browser, a_input);
 		}
-		Theme::EndCombo(open, preview.c_str(), style);
-
-		ImGui::SameLine(0.0f, gap);
-		ImGui::BeginDisabled(!filtering);
-		if (Theme::ClearButton("##clearFilter", side)) {
+		if (Theme::EndCombo(open, preview.c_str(), style)) {
 			QueueMenuSound(kFocusSound);
 			OutfitBrowser::ClearFilter(a_browser);
 			a_input.changed = true;
 		}
-		ImGui::EndDisabled();
 	}
 
 	// Search over Filter (while kShowFilter), in the small font, with no labels, at the top
@@ -2106,14 +2100,12 @@ namespace CaptureWindow::Internal
 	// Right column (docs/wardrobe-edit.md §2.1): the selected outfit's icon and name, then under
 	// `Items for #{Name}` its pieces, ticked as the row they are for leaves them (a tick puts the
 	// preview right, and is saved shortly after the last one while that row holds the outfit,
-	// SaveManageTicks), over the count line; then DrawManageFormButtons, and Wear Now (on a group Apply to #{Name},
-	// ManageApplyRuns) as wide as the column, which needs Request::onManageApply (ApplyReason) and
-	// sets `*a_wear` when clicked. With no outfit selected, a hint alone. Returns what else was
-	// clicked; the page opens the popups in its own ID scope.
-	ManageFormClick DrawManageForm(State& a_state, bool* a_wear)
+	// SaveManageTicks), over the count line; then DrawManageFormButtons. Wear Now goes under it, in
+	// the page's button row (DrawWearNowButton). With no outfit selected, a hint alone. Returns
+	// what was clicked; the page opens the popups in its own ID scope.
+	ManageFormClick DrawManageForm(State& a_state)
 	{
 		auto& form = a_state.manage;
-		*a_wear = false;
 		if (!DrawSelectedName(a_state, form.outfit, kNeedOutfit)) {
 			return ManageFormClick::kNone;
 		}
@@ -2123,12 +2115,12 @@ namespace CaptureWindow::Internal
 		if (FocusStandIn("##itemsHelp") || helpHovered) {
 			DrawHelpTooltip(ManageTicksHelp(a_state).c_str());
 		}
-		// Under the list, its count line and the two button rows.
+		// Under the list, its count line and the buttons' row; ListBottom keeps room for the page's
+		// button row, Wear Now's.
 		Theme::PushSmallFont();
 		const float lines = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
-		const float spacing = ImGui::GetStyle().ItemSpacing.y;
-		const float under = lines + ButtonRowGap() + (Theme::ButtonHeight() + spacing) * 2.0f;
+		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
 		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 			if (SavesManageTicks(a_state)) {
@@ -2136,14 +2128,24 @@ namespace CaptureWindow::Internal
 			}
 		}
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
-		const auto  click = DrawManageFormButtons(a_state);
-		const char* label = a_state.manageApplyLabel.c_str();
-		const auto  runs = ManageApplyRuns(a_state);
+		return DrawManageFormButtons(a_state);
+	}
+
+	// Wear Now (on a group Apply to #{Name}, ManageApplyRuns) as wide as its cell, while an outfit
+	// is selected and its form shown, which needs Request::onManageApply (ApplyReason). Returns
+	// true when clicked.
+	bool DrawWearNowButton(State& a_state)
+	{
+		if (a_state.manage.outfit < 0 || a_state.folderForm.folder != 0) {
+			return false;
+		}
+		const auto runs = ManageApplyRuns(a_state);
 		ImGui::BeginDisabled(!a_state.request.onManageApply);
 		Theme::SetNextButtonWidth(ImGui::GetContentRegionAvail().x);
-		*a_wear = ReasonButton(label, ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm, nullptr, runs.Parts());
+		const bool wear = ReasonButton(a_state.manageApplyLabel.c_str(), ApplyReason(a_state), a_state.manageApplyTip.c_str(), Theme::HeadingIcon::kDressedForm, nullptr,
+			runs.Parts());
 		ImGui::EndDisabled();
-		return click;
+		return wear;
 	}
 
 	// Wear Now (on a group Apply to #{Name}) changes what the actor wears now
@@ -2276,15 +2278,6 @@ namespace CaptureWindow::Internal
 			return {};
 		}
 		return RunsOf(Text::kApplyToActor, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
-	}
-
-	// Exit centred below a gap; Escape too. Returns true when either is pressed.
-	// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
-	bool DrawManageButtons(bool a_escapeTaken)
-	{
-		BeginButtonRow({ Strings::Get(Text::kExit) });
-		const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-		return Theme::Button(Strings::Get(Text::kExit)) || escape;
 	}
 
 	void OpenEditPage(State& a_state);
@@ -2866,6 +2859,7 @@ namespace CaptureWindow::Internal
 		int                clicked = -1;
 		std::uint32_t      editFolder = 0;
 		bool               addFolder = false;
+		bool               storage = false;
 		bool               wear = false;
 		auto               formClick = ManageFormClick::kNone;
 		FolderEditorResult folderEditor;
@@ -2883,15 +2877,20 @@ namespace CaptureWindow::Internal
 			if (a_state.folderForm.folder != 0) {
 				folderEditor = DrawFolderEditor(a_state);
 			} else {
-				formClick = DrawManageForm(a_state, &wear);
+				formClick = DrawManageForm(a_state);
 			}
+			// The page's button row, in a row of the columns of its own, so the two line up
+			// whichever column is taller.
+			NextColumn();
+			storage = DrawStorageButton(a_state);
+			NextColumn();
+			wear = DrawWearNowButton(a_state);
 			EndColumns();
 		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}
-		const bool exit = DrawManageButtons(controls.escapeTaken);
-		const bool storage = DrawStorageLink(a_state);
+		const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !controls.escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 		EndButtonRow();
 		EndPageDisabled();
 

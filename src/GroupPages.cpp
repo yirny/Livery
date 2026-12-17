@@ -14,8 +14,8 @@
 //               dresses, what Restore Presets brings back), Restore presets? (what it changes),
 //               Clear group outfits? (DrawClearGroupPopup) on the selected group
 //   Page      - the list beside the selected group's editor (its Clear Group Outfits, Duplicate
-//               and Remove), then New Group... / Exit with Restore Presets (?) at the row's right
-//               end; the edits saved shortly after the last one, each other write handed to the
+//               and Remove), then New Group... with Restore Presets (?) at the row's right end;
+//               the edits saved shortly after the last one, each other write handed to the
 //               Request's handler once they are
 #include "PCH.h"
 
@@ -382,19 +382,18 @@ namespace CaptureWindow::Internal
 			return restore;
 		}
 
-		// New Group... and Exit centred, Restore Presets (?) at the row's right end
-		// (DrawGroupRestoreLink).
+		// New Group... centred, Restore Presets (?) at the row's right end (DrawGroupRestoreLink);
+		// Escape closes the window.
 		GroupAction DrawGroupButtons(const State& a_state)
 		{
 			constexpr Strings::Ref kNewGroup{ Text::kNewGroup };
 
 			const auto& request = a_state.request;
-			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople }, Strings::Get(Text::kExit) });
+			BeginButtonRow({ { kNewGroup, Theme::HeadingIcon::kPeople } });
 			BeginItemDisabled(a_state, !request.onGroupCreate);
 			const bool create = Theme::Button(Theme::HeadingIcon::kPeople, kNewGroup);
 			EndItemDisabled();
-			ImGui::SameLine();
-			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
+			const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 			const bool restore = DrawGroupRestoreLink(a_state);
 
 			if (create) {
@@ -558,7 +557,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Group List on the left, the selected group's editor on the right (DrawGroupEditor), then
-	// New Group... / Exit with Restore Presets (?) at the row's right end. A drag
+	// New Group... with Restore Presets (?) at the row's right end. A drag
 	// moves a group and the editor edits the selected one; both are saved shortly after the last
 	// edit, as another group is selected, as the page is left, or before a popup opens. No save
 	// is made while the name is typed or cannot be kept.

@@ -29,7 +29,7 @@
 //   Right pane      - the outfit list; beside it, while they are open, the selected outfit's details
 //                     with Open in Wardrobe, its pieces ticked as the row it was selected under wears
 //                     them; a drag from the Situation List dropped on either takes it off
-//   Buttons, popups - New Situation..., Exit, Refresh at the row's left end, Restore Presets (?) at
+//   Buttons, popups - New Situation..., Refresh at the row's left end, Restore Presets (?) at
 //                     its right; the New situation, Remove's and
 //                     Restore Presets' popups, each handing its write to the Request's handler;
 //                     the popup that asks before a drop replaces the Default's items;
@@ -2044,7 +2044,8 @@ namespace CaptureWindow::Internal
 		// It grows with the pieces, moving the page's buttons when taller than the Situation
 		// List; its pieces' list scrolls only to keep the window within kMaxWindowHeightRatio of
 		// the screen, as every list does (ListBottom). Escape, unless the outfit list's search
-		// took it (`a_escapeTaken`), closes it, and sets `a_escapeTaken` so it is not also Exit.
+		// took it (`a_escapeTaken`), closes it, and sets `a_escapeTaken` so it does not also close
+		// the window.
 		// Contract: called at the top of the third column.
 		OutfitViewAction DrawOutfitView(State& a_state, int a_viewed, bool& a_escapeTaken)
 		{
@@ -2091,27 +2092,27 @@ namespace CaptureWindow::Internal
 			kDuplicate
 		};
 
-		// New Situation... (while the page offers it, Request::customSituations) and Exit, centred
-		// as the other pages' buttons, then Restore Presets (?) at the row's right end, a link as
-		// the Edit situation popup's Remove Situation is, greyed while every preset is as installed,
-		// and Refresh after its icon at the row's left end, greyed for an NPC whose 3D is not loaded
-		// or a group whose preview was refused: nobody there to dress or preview.
-		// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
+		// New Situation... (while the page offers it, Request::customSituations), centred as the
+		// other pages' buttons, then Restore Presets (?) at the row's right end, a link as the Edit
+		// situation popup's Remove Situation is, greyed while every preset is as installed, and
+		// Refresh after its icon at the row's left end, greyed for an NPC whose 3D is not loaded or
+		// a group whose preview was refused: nobody there to dress or preview. Without New
+		// Situation... the links keep a row of a button's height.
+		// a_escapeTaken: the browser used this frame's Escape, which otherwise closes the window.
 		SituationAction DrawSituationButtons(const State& a_state, bool a_escapeTaken)
 		{
 			const auto& request = a_state.request;
 			bool        create = false;
 			if (request.customSituations) {
-				BeginButtonRow({ { kNewSituation, Theme::HeadingIcon::kStar }, Strings::Get(Text::kExit) });
+				BeginButtonRow({ { kNewSituation, Theme::HeadingIcon::kStar } });
 				BeginItemDisabled(a_state, !request.onSituationCreate);
 				create = Theme::Button(Theme::HeadingIcon::kStar, kNewSituation);
 				EndItemDisabled();
-				ImGui::SameLine();
 			} else {
-				BeginButtonRow({ Strings::Get(Text::kExit) });
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ButtonRowGap());
+				ImGui::Dummy(ImVec2(0.0f, Theme::ButtonHeight()));  // the line the links take
 			}
-			const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || escape;
+			const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 
 			const bool installed = request.restoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onRestorePresets);
@@ -3036,7 +3037,7 @@ namespace CaptureWindow::Internal
 	// selected outfit's details in a third column (SituationForm::detailsShown); a situation's
 	// settings in the Edit situation popup, opened by its heading's Edit. The details close as a
 	// popup opens; the selection stays. Escape steps back one at a time: the outfit list's search,
-	// the details, the selection, then Exit.
+	// the details, the selection, then the window.
 	// Every change is an edit, saved shortly after the last one, as the page is left, or once
 	// that popup closes; Remove and Restore Presets save them, then write after their popups.
 	// The preview shows the Dress page's ticks, or the outfit selected.
@@ -3106,8 +3107,8 @@ namespace CaptureWindow::Internal
 		if (form.heldDrop && !ImGui::IsPopupOpen(kReplaceItemsPopup)) {
 			ImGui::OpenPopup(kReplaceItemsPopup);
 		}
-		// While a write runs (Status::kSaving) only Escape, closing the details, deselecting or as
-		// Exit, gets past BeginDisabled; it does nothing then, as the greyed buttons do nothing.
+		// While a write runs (Status::kSaving) only Escape, closing the details, deselecting or
+		// closing the window, gets past BeginDisabled; it does nothing then, as the greyed buttons do nothing.
 		if (a_state.status != Status::kEditing) {
 			DrawSituationPopups(a_state);
 			return;

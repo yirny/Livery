@@ -458,8 +458,8 @@ tooltip, a "(?)" drawn as text, and the rows of the read-only item lists get a s
 takes it (`FocusStandIn`), so the tooltip shows and the list scrolls to the row; pressing it
 does nothing. A greyed item with no tooltip, and the page while a write runs, stay out.
 Navigation never claims the keyboard (`ConfigNavCaptureKeyboard` off), so W/A/S/D still move
-the camera. An Escape that ImGui spent closing a combo is not also the page's Back, Exit or
-Cancel (`HoldNavEscape`). A field that takes the focus itself (a name field, the spell search)
+the camera. An Escape that ImGui spent closing a combo is not also the page's Back, its close
+of the window or Cancel (`HoldNavEscape`). A field that takes the focus itself (a name field, the spell search)
 shows no focus frame unless one was shown already (`KeepFocusFrameHidden`), so a popup it sits
 in leaves none on the item under it. The right stick's return to the centre is handed over too, or the
 Cursor Menu keeps moving the cursor at the last tilt. sarrai-common's overlay drops the

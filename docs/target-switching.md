@@ -233,7 +233,7 @@ window gets no camera input, as at Open. Game thread.
   (`Request::onGroupTicks`, `WriteGroupTicks`); a tab leaves them. Their unticked items are left off there,
   as an actor's ticks leave them (`OutfitRows::ExcludedByTicks`; nothing for an outfit with
   none of its items ticked), `group-rows.json` written only for a change. Its other ticks give it
-  nothing; Exit or a switch with those changed asks `Discard your changes?`, naming the group
+  nothing; a close or a switch with those changed asks `Discard your changes?`, naming the group
   under it and how to give it the changes, and lists those changes alone
   (`UnappliedTicks`, docs/ui-redesign.md §1); the outfits' ticks go to the rows either way.
   A refused write is shown on the Dress page after the save and logged on a close or a switch. Its Update, shown while the preview

@@ -951,7 +951,7 @@ namespace CaptureWindow
 		std::function<void(const ViewInput& input)> onViewInput;
 
 		// Runs on the game thread once the window has closed, whatever closed it:
-		// Exit, the game hiding the menu, a load, or onRestore calling Close() where it cannot
+		// Escape, the game hiding the menu, a load, or onRestore calling Close() where it cannot
 		// turn the window to the actor again.
 		// Empty for nothing to do.
 		std::function<void()> onClose;

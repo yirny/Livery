@@ -40,6 +40,8 @@ ITEMS FOR {target}            (help: tooltip)
 [             Wear Now             ]
 ```
 
+- `Wear Now` is the page's button row, a row of the columns of its own, level with `Manage
+  Stored Items` under the outfit list (docs/wardrobe-storage.md §6).
 - Name, icon, category and the layer flags move to the Edit page (§3); the column shows the name
   and icon only.
 - `Duplicate` and `Remove` behave as before. `Edit...` replaces `Save` and opens the Edit page

@@ -52,7 +52,7 @@ its padding); a click opens the editor on that chest. `Create New Collection...`
 hover), `Create` (Enter) and `Cancel` (Escape); Create hands the name to `onChestCreate`, which
 adds an empty chest, and the list shows it. Create is greyed with no name (`kNeedName`) or one
 another chest has (ASCII case ignored): the field turns red as it is typed, `A chest named "X"
-already exists.` under it, and Enter does nothing (`ChestNameProblem`). `Exit` or Escape closes the window.
+already exists.` under it, and Enter does nothing (`ChestNameProblem`). Escape closes the window.
 
 ### Chest editor
 

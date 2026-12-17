@@ -27,7 +27,6 @@
 | kCancel | 各ポップアップの Cancel ボタン | Cancel | キャンセル | ボタン名。Escape 相当 |
 | kConfirm | Save ページ Update タブの確認ポップアップ / Wardrobe の Save ポップアップ（外す項目なし）の確定ボタン | Confirm | 確定 | ボタン名 |
 | kCreate | Save ページ Create タブの Create ボタン / New chest・New group・New situation ポップアップの Create ボタン | Create | 作成 | ボタン名。Enter でも押せる |
-| kExit | Dress・Wardrobe・Situations・Groups・Chests・Appearance ページ下部の Exit ボタン | Exit | 閉じる | ボタン名。ウィンドウを閉じる |
 | kRestore | Dress ページ Restore Outfit ポップアップ / Appearance の Restore Original Palette ポップアップ / Situations・Groups の Restore Presets ポップアップの確定ボタン | Restore | 元に戻す | ボタン名 |
 | kUpdate | Dress ページ Apply ポップアップ（着用中の衣装を更新）の確定ボタン / Save ページ Update タブで衣装未選択時のボタン名 | Update | 更新 | 衣装選択後は kUpdateOutfit「Update {0}」に替わる |
 | kSaveChanges | Wardrobe ページ離脱時の未保存アラートのボタン | Save Changes | 変更を保存 | ボタン名。Discard Changes / Back と並ぶ |

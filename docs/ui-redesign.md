@@ -71,15 +71,15 @@ dressing itself.
   `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
   its tick, and nothing else. Live Preview follows them.
 - Buttons: `Update` with the worn outfit's icon (§5; on a group the outfit its preview wears), `Save to Wardrobe...`
-  (needs a ticked piece; opens the Save page), `Exit` (Escape too: closes the window, and the
-  ticks go on as it closes). `Restore Outfit` at the right end of the Live Preview line: a borderless text
+  (needs a ticked piece; opens the Save page). Escape closes the window, and the ticks go on as
+  it closes. `Restore Outfit` at the right end of the Live Preview line: a borderless text
   button lit on hover, with a `(?)`, shown only while Livery dresses the actor. It ends
   Livery's dressing of them. Its `(?)`: "Takes Livery's outfit off #{Name} and forgets their
   situational outfits. Items moved from your inventory stay with them."
-- On a group target the ticks dress nobody. By Exit or Escape, by a switch or with a save that
+- On a group target the ticks dress nobody. By Escape, by a switch or with a save that
   dresses the group (docs/realtime-dress.md), the ticks of the outfit and the layer its preview
   shows leave their unticked items off on the group's rows (docs/target-switching.md §7), while
-  an item under that heading stays ticked; a tab leaves them as they are. Exit, Escape or a switch of the target (a pick in the target dropdown, the
+  an item under that heading stays ticked; a tab leaves them as they are. Escape or a switch of the target (a pick in the target dropdown, the
   Groups page's `Dress` and `Set Situations`), from any page, with the other ticks changed
   since they were shown (`HasUnappliedTicks`, `UnappliedTicks`), first asks `Discard your
   changes?`, then `You are dressing the group {0}.` / `To apply your changes to the group,
@@ -265,5 +265,5 @@ Checks: an item unticked on a dressed NPC comes off at once and stays listed, un
 the window closes and opens again; an item added over an outfit stays until their situation
 changes; Update while a Town outfit is worn updates that outfit and they wear it at once;
 Wear puts the outfit back as saved; on a group, an outfit's item unticked goes to the group's
-row as the window closes, and Exit with an item outside the outfits ticked asks `Discard your
+row as the window closes, and a close with an item outside the outfits ticked asks `Discard your
 changes?` with the group named under it.

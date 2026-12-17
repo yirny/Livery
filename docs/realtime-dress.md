@@ -8,7 +8,7 @@ docs point here for the Dress page's dressing.
 The Dress page has no Apply: a tick dresses the actor.
 
 - **When the ticks go on.** The preview shows them at once; they go on for real only as the
-  window closes (Exit, Escape), turns to another target, or with a save that dresses the target:
+  window closes (Escape), turns to another target, or with a save that dresses the target:
   Create and Wear, Update with Wear Now, an Update (the Dress page's, or the Save page's
   Update Existing Outfit) of the outfit they wear now as the base or the layer, the Edit page's
   Done on that outfit (docs/wardrobe-edit.md §4: the armor the session added ticked, the armor it
@@ -28,7 +28,7 @@ The Dress page has no Apply: a tick dresses the actor.
     `OutfitList::keepTicks`): the Dress page follows
     what they wear and carry now, each tick that differs from what they wore staying on the
     item with its values, wherever it went.
-  - Exit, Escape or a switch, from any page, while the ticks would move the player's items
+  - Escape or a switch, from any page, while the ticks would move the player's items
     (Player's Inventory) to an NPC who is not their follower now (`Request::follower`, the
     teammate flag at Open) asks first on the Dress page (`kGivePopup`, `LeaveGifts`): `Give items
     to X?`, the items, that X may not give them back, and, when a save would keep them in the
@@ -109,7 +109,7 @@ The Dress page has no Apply: a tick dresses the actor.
     the preview shows; `SaveRequest::groupTicks`, after the library write), the unticked items
     of the outfit and the layer the preview shows go to the group's rows they are shown for as
     `EXCL` does on an actor (`Request::onGroupTicks`, `WriteGroupTicks`; nothing for an outfit
-    with none of its items ticked; docs/npc-groups.md §4). A tab leaves them as they are. The Dress page has no Apply; Exit or a switch with its other ticks
+    with none of its items ticked; docs/npc-groups.md §4). A tab leaves them as they are. The Dress page has no Apply; a close or a switch with its other ticks
     changed asks `Discard your changes?`, under it `You are dressing the group {0}.` (the group
     after the Groups tab's icon) and `To apply your changes to the group, save them to the {0}
     and assign the outfit in {1}.` (Wardrobe and Situations, each after its tab's icon), then
