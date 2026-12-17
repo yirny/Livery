@@ -589,10 +589,12 @@ Save only keep one row per armor.
 - Rows: one per item of an armor in one place, those with the same values (player enchantment,
   tempering, name), favorite (`ExtraHotkey`) and loan to the window's actor once, the count after
   the name for two or more (`{0} ({1})`). The name is the one the player gave it, else the
-  armor's. Marks: enchantment and tempering as a piece's; a star in the text colour on a favorite,
-  with no hover text; a wardrobe on an item on loan to the window's actor (`On loan from the
-  Wardrobe.`); a dressed form on an item an outfit designates (§8.2; `Saved in {0}.`, the
-  outfits in quotes).
+  armor's. Marks, in the text colour but the first two: enchantment and tempering as a piece's; a
+  star on a favorite, with no hover text; a filled wardrobe (`Theme::HeadingIcon::kWardrobeFilled`)
+  on an item on loan to the window's actor (`From the Wardrobe.`); an outlined wardrobe on a copy
+  Livery added to them (`Provided for this outfit.`; `HeldItemsOf` lists it apart from their own
+  items alike); none on their own item, even of armor the Wardrobe knows; a dressed form on an
+  item an outfit designates (§8.2; `Saved in {0}.`, the outfits in quotes).
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
@@ -610,7 +612,12 @@ Save only keep one row per armor.
   mark after its name (`Worn by {0}.` or `Held by {0}.`) and can be ticked, but a plain one for
   an NPC; any other (on loan to the player, to an NPC whose 3D is not loaded, adding `Not
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
-  greyed with that text. A tick on one they wear asks first
+  greyed with that text. While a tick of the Dress page is on it (not the Edit page's), its person
+  mark is in the error colour and reads what the tick changes (`PieceItem::taking`):
+  `{0}: {1} will wear a copy instead.` or `{0}: {1} will no longer wear it.` for one they wear,
+  `Held by {0}.` for one they carry, then `The item moves when you close Livery, switch
+  characters, or apply an outfit.`; so does the Dress page's item dropdown on the entry that shows
+  the ticked item. A tick on one they wear asks first
   (`kTakeLentPopup`: `Take item from {0}?`; `{0}: {1} will wear a copy instead.` for a piece
   Livery put on them, else `{0}: {1} will no longer wear it.`; `The item moves when you close
   Livery, switch characters, or apply an outfit.`; Take / Back); one they carry is ticked at
@@ -1046,6 +1053,8 @@ stage of it is built, this file tells what the code does.
 - R5 (built): Add from Wardrobe... and Add from Collection... for the player with no copies, rows
   no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
 - R6 (built): items kept for the player's outfits (§8.9).
+- The marks of the revision (built): the filled and the outlined wardrobe, and the person mark in
+  the error colour while a tick would move its item (§8.3).
 
 ## 10. Texts awaiting translation
 
@@ -1055,7 +1064,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kTakeTip`, `kYourInventory`, `kNoStorableItems`, `kStorableItemsHelp`, `kPlainInWardrobe`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudPlainKept`, `kHudTookStored`, `kHudReturnedStored`,
 `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kDesignationTitle`, `kDesignationBody`,
-`kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kOnLoanFromWardrobe`, `kSavedIn`, `kWornBy`,
+`kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kSavedIn`, `kWornBy`,
 `kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kOnlyFollowersTake`, `kFollowersWearCopy`,
 `kItemsWillBeGiven`, `kStoreLog`,
 `kRetrieve`, `kStoreLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,

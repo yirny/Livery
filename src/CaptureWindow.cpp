@@ -2093,14 +2093,15 @@ namespace CaptureWindow::Internal
 	}
 
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
-	// star on a favorite, as SkyUI marks one (no hover text), a wardrobe on an item on loan from
-	// the Wardrobe, a person on one on loan to an NPC it may be taken from (PieceItem::holder) and a
-	// dressed form on one an outfit designates.
-	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item)
+	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
+	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
+	// it may be taken from (PieceItem::holder; in the error colour with PieceItem::taking while
+	// `a_taking`, the Dress page's tick on it) and a dressed form on one an outfit designates.
+	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking)
 	{
 		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
-		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
-			marks.marks[marks.count] = { a_icon, TextRgb() };
+		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text, std::uint32_t a_rgb = TextRgb()) {
+			marks.marks[marks.count] = { a_icon, a_rgb };
 			marks.texts[marks.count] = a_text;
 			++marks.count;
 		};
@@ -2108,9 +2109,14 @@ namespace CaptureWindow::Internal
 			add(Theme::HeadingIcon::kStar, nullptr);
 		}
 		if (!a_item.onLoan.empty()) {
-			add(Theme::HeadingIcon::kWardrobe, &a_item.onLoan);
+			add(Theme::HeadingIcon::kWardrobeFilled, &a_item.onLoan);
 		}
-		if (!a_item.holder.empty()) {
+		if (!a_item.copy.empty()) {
+			add(Theme::HeadingIcon::kWardrobe, &a_item.copy);
+		}
+		if (a_taking && !a_item.taking.empty()) {
+			add(Theme::HeadingIcon::kPerson, &a_item.taking, ErrorRgb());
+		} else if (!a_item.holder.empty()) {
 			add(Theme::HeadingIcon::kPerson, &a_item.holder);
 		}
 		if (!a_item.savedIn.empty()) {
@@ -3266,10 +3272,11 @@ namespace CaptureWindow::Internal
 		const std::string warning;  // a stand-in's warning mark's text, made only while it is hovered
 		// The piece's own row beside its items stands for a copy (SortPieces), which has no marks of theirs.
 		const bool        copyRow = !item && !standIn && !piece.items.empty();
-		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item) :
+		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
+		// Ticked on the Dress page, an item on loan to an NPC moves as the ticks go on (§8.3).
+		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item, ticked && !a_list.edit) :
 		                                                                    copyRow  ? PieceMarks{} :
 		                                                                               PieceMarksOf(piece);
-		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
 		const auto        cellsShown = std::span(cells).first(a_columnX.size());
 		bool              arrowClicked = false;
 		const bool        toggled = a_dropdown ? Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown(),

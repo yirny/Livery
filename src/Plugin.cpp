@@ -2652,8 +2652,8 @@ namespace
 	// --- The Dress page's items (docs/wardrobe-storage.md §8.3) ----------------
 
 	// The real items of one inventory as the Dress page lists them, those alike once (AddHeld):
-	// their values, whether the owner wears them, whether they are a favorite and whether they are
-	// on loan to the owner, and how many.
+	// their values, whether the owner wears them, whether they are a favorite, whether they are
+	// on loan to the owner and whether they are copies Livery added to the owner, and how many.
 	struct HeldItem
 	{
 		RE::TESObjectARMO*     armor = nullptr;
@@ -2661,6 +2661,7 @@ namespace
 		bool                   worn = false;
 		bool                   favorite = false;
 		bool                   onLoan = false;
+		bool                   copy = false;
 		std::size_t            count = 1;
 	};
 
@@ -2668,7 +2669,7 @@ namespace
 	{
 		const auto same = std::ranges::find_if(items, [&item](const HeldItem& listed) {
 			return listed.armor == item.armor && listed.worn == item.worn && listed.favorite == item.favorite && listed.onLoan == item.onLoan &&
-			       StorageRules::SameItem(listed.item, item.item);
+			       listed.copy == item.copy && StorageRules::SameItem(listed.item, item.item);
 		});
 		if (same != items.end()) {
 			same->count += item.count;
@@ -2680,7 +2681,8 @@ namespace
 	// The items `owner` holds of the armor of `armors`, made in a plugin (armor created in game is
 	// left to its piece's own row). The window's actor (`player` false): as CollectArmor lists their
 	// armor, their own outfit copies only while worn and non-playable armor only as a worn outfit
-	// item. The player in an NPC's window: as Player's Inventory offers their armor
+	// item, a copy Livery added to them marked so. The player in an NPC's window: as Player's
+	// Inventory offers their armor
 	// (OfferedPlayerArmor), no quest item, no copy Livery added, a favorite only with
 	// ProtectFavorites off and a worn item only with ShowPlayerWornPieces on.
 	// Contract: game thread; no preview on them, which dresses through the inventory.
@@ -2689,7 +2691,7 @@ namespace
 		std::vector<HeldItem> items;
 		const auto*           base = owner.GetActorBase();
 		const auto            outfit = !player && base && base->defaultOutfit ? base->defaultOutfit->GetFormID() : 0;
-		const auto            copies = player ? Assignments::AddedCopiesOf(owner.GetFormID()) : std::vector<Dressing::InstanceKey>{};
+		const auto            copies = Assignments::AddedCopiesOf(owner.GetFormID());
 		const bool            showWorn = !player || Settings::ShowPlayerWornPieces();
 		const bool            protectFavorites = player && Settings::ProtectFavorites();
 		const auto            ownerID = owner.GetFormID();
@@ -2711,14 +2713,20 @@ namespace
 					const bool  worn = extra->GetWorn();
 					const auto* mark = extra->GetByType<RE::ExtraOutfitItem>();
 					const bool  favorite = extra->HasType<RE::ExtraHotkey>();
-					if ((worn && !showWorn) || (!worn && mark && outfit != 0 && mark->id == outfit) || (nonPlayable && !(worn && mark)) ||
-						(player && Dressing::IsAddedCopy(*armor, extra, copies)) || (favorite && protectFavorites)) {
+					const bool  copy = Dressing::IsAddedCopy(*armor, extra, copies);
+					if ((worn && !showWorn) || (!worn && mark && outfit != 0 && mark->id == outfit) || (nonPlayable && !(worn && mark)) || (player && copy) ||
+						(favorite && protectFavorites)) {
 						continue;
 					}
 					auto       values = Storage::IdentityOf(*armor, extra);
 					const bool onLoan = Storage::IsLent(ownerID, values);
-					AddHeld(items,
-						{ .armor = armor, .item = std::move(values), .worn = worn, .favorite = favorite, .onLoan = onLoan, .count = static_cast<std::size_t>(extra->GetCount()) });
+					AddHeld(items, { .armor = armor,
+									   .item = std::move(values),
+									   .worn = worn,
+									   .favorite = favorite,
+									   .onLoan = onLoan,
+									   .copy = copy,
+									   .count = static_cast<std::size_t>(extra->GetCount()) });
 				}
 			}
 			if (count > listed && !nonPlayable) {
@@ -2971,6 +2979,10 @@ namespace
 				row.lentToName = label;
 				row.lentWorn = entry.worn;
 				row.copyInstead = entry.worn && Assignments::WearsOwnPiece(*borrower, entry.item.item);
+				// What a tick on it changes (kTakeLentPopup's lines), shown while it is ticked.
+				row.taking = entry.worn ? Strings::Format(row.copyInstead ? Strings::Text::kTakeWornCopy : Strings::Text::kTakeWornNoCopy, row.name, label) :
+				                          Strings::Format(Strings::Text::kHeldBy, label);
+				row.taking += "\n" + std::string{ Strings::Get(Strings::Text::kTakeLentWhen) };
 			} else {
 				row.unavailable = std::move(why);
 			}
@@ -3017,7 +3029,10 @@ namespace
 					row.worn = !ofPlayer && held[k].worn;
 					row.favorite = held[k].favorite;
 					if (held[k].onLoan) {
-						row.onLoan = Strings::Get(Strings::Text::kOnLoanFromWardrobe);
+						row.onLoan = Strings::Get(Strings::Text::kFromWardrobe);
+					}
+					if (held[k].copy) {
+						row.copy = Strings::Get(Strings::Text::kProvidedForOutfit);
 					}
 					row.primary = primary == k && ofPlayer == fromPlayer;
 					items[i].insert(row.primary ? items[i].begin() : items[i].end(), std::move(row));

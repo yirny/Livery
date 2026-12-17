@@ -485,13 +485,14 @@ namespace CaptureWindow::Internal
 			a_state.openStoreWhich = true;
 		}
 
-		// An entry's row: its label and the marks of the item it shows, greyed with its reason, else
-		// on hover who has a kind only on loan and that choosing it takes it from them. Returns true
+		// An entry's row: its label and the marks of the item it shows (as its row shows them while
+		// the Dress page's tick is on row `a_tickedRow`, -1 for none), greyed with its reason, else on
+		// hover who has a kind only on loan and that choosing it takes it from them. Returns true
 		// when clicked.
-		bool DrawEntry(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry)
+		bool DrawEntry(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry, int a_tickedRow)
 		{
 			const auto* shown = a_entry.shown >= 0 ? &a_piece.items[static_cast<std::size_t>(a_entry.shown)] : nullptr;
-			const auto  marks = shown ? ItemMarksOf(*shown) : PieceMarks{};
+			const auto  marks = shown ? ItemMarksOf(*shown, a_entry.shown == a_tickedRow) : PieceMarks{};
 			bool        ticked = a_entry.chosen;
 			ImGui::BeginDisabled(!a_entry.reason.empty());
 			const bool clicked = Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, Theme::HeadingIcon::kNone, marks.Shown());
@@ -652,13 +653,17 @@ namespace CaptureWindow::Internal
 			const std::size_t marks = ItemMarksOf(piece.items[static_cast<std::size_t>(entry.rows.front())]).count + 1;
 			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks) + ImGui::GetStyle().ItemSpacing.x + buttonWidth);
 		}
+		// The Dress page's item row ticked for the piece; as the Wardrobe page's and the collection
+		// editor's choices stand, nothing moves.
+		const bool                 dressPage = !at.wardrobe && !at.editor && a_state.pieceTicked && at.piece < a_state.pieceItem.size();
+		const int                  tickedRow = dressPage && a_state.pieceTicked[at.piece] ? a_state.pieceItem[at.piece] : -1;
 		const bool                 open = Theme::BeginRowDropdown(kItemDropdown, at.min.x, at.min.y, at.max.x, at.max.y, width);
 		std::optional<std::size_t> picked;
 		std::optional<std::size_t> stored;
 		if (open) {
 			for (std::size_t i = 0; i < entries.entries.size(); ++i) {
 				ImGui::PushID(static_cast<int>(i));
-				if (DrawEntry(piece, entries.entries[i])) {
+				if (DrawEntry(piece, entries.entries[i], tickedRow)) {
 					picked = i;
 				}
 				ImGui::PopID();

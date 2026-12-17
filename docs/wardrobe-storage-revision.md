@@ -70,15 +70,7 @@ Built with R6: docs/wardrobe-storage.md §8.9.
 
 ## 11. Marks and texts
 
-Marks on an item's row:
-
-- The wardrobe filled: a managed real item supplied from the Wardrobe (`From the Wardrobe.`).
-- The wardrobe in outline: a copy supplied for the outfit (`Provided for this outfit.`).
-- Neither: an own item, even of a base the Wardrobe knows.
-- The inventory mark after the name: where a candidate lies (the owner on hover).
-- The person mark: in use by someone else, in the text's colour; in the warning colour, with a
-  text naming whom it leaves and what that changes, only where the selection as it stands would
-  move it.
+The marks: built, docs/wardrobe-storage.md §8.3.
 
 Texts. Final: the first group. Drafts, written as they stand and confirmed by the user once R6 is
 built: the second.
