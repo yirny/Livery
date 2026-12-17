@@ -1,6 +1,26 @@
 # Memo: Wardrobe storage, open points
 
-Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
+Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md; decided and not
+built: docs/wardrobe-storage-revision.md.
+
+## Revision (docs/wardrobe-storage-revision.md)
+
+- Provisional: no control stores an NPC's own item on purpose (§14 there, with what opens it
+  again).
+- For R1's approval: an NPC's own item they carry unworn, saved in the window of one who is no
+  follower (the decision names what they wear; stored, it would not be lent back).
+- For R1's approval: a follower's plain item worn at a save that Livery did not put on, which no
+  copy may replace (docs/wardrobe-storage.md §4.1 keeps it on loan; the revision lends no managed
+  plain item to an NPC).
+- For R1's approval: an item a Create with Wear Now, or an update that dresses them, hands from
+  Player's Inventory to an NPC who is no follower (worn then, so theirs by §3: the word before a
+  gift should cover the save).
+- For R1's approval: whether the Update Outfit popup still asks for a piece the update did not
+  change.
+- For R5's approval: whether the player at Inventory only gets `Add from Wardrobe...` too.
+- The notice for a plain item the limit refuses: HUD, the window's line, or both; its text with
+  the place named.
+- Where the one-line rule of the items kept for the player's outfits is shown.
 
 ## Storage itself
 
@@ -8,9 +28,9 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   used; merging them or choosing one is not built.
 - A copy Livery added that is no longer tracked (one that left the inventory and came back, or
   one a refused equip left beside the actor's own items, docs/wardrobe-storage.md §8) looks like
-  a real item and can be stored; with the plain limit gone, nothing bounds how many. Direction:
-  close the sources, no limit by count. Two log lines tell what a removal that names no extra
-  list would take, the fact the first source's fix waits for: `Storage: armor ... left ... with
+  a real item and can be stored; until the plain limit of docs/wardrobe-storage-revision.md §2 is
+  built, nothing bounds how many. Direction: close the sources. Two log lines tell what a
+  removal that names no extra list would take, the fact the first source's fix waits for: `Storage: armor ... left ... with
   no extra list named: N on an extra list there before, M after` (a plain item moved beside
   others on extra lists; N = M: the engine took the one with none) and `An added copy of armor
   ... is left with ... untracked` (the refused copy's case itself). A copy taken in trade from an
@@ -22,16 +42,11 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Later stages
 
-- The designated item's place in an outfit's details, how it is chosen and cleared: the
-  Wardrobe and Situations pages' dropdown of an outfit's piece, and a row designation's tooltip
-  (`Individual selection for {0}` / `Outfit default: {1}`, drafts), after 3D's in-game checks.
-- A row designation's second state: a piece pinned to the item the outfit designates now, which
-  keeps it when the outfit's designation changes, beside following the outfit (picking the
-  outfit's item now gives the piece back to the outfit; docs/wardrobe-storage.md §8.3).
-- Storing from the collection editor (the user's spec 2026-12-08, §4.2): a `Store actual items in
-  the Wardrobe` tick where items are put into a collection, off at first, remembered. Not in the
-  stages yet; when it is built, decide whether its storing joins the last save's log and show
-  the log's line in the editor too (docs/wardrobe-storage.md §6.2).
+- The item dropdown on the Situations page's outfit details (docs/wardrobe-storage-revision.md §6
+  names the Dress page and the Wardrobe page's right column), and a tooltip for a piece with a
+  designation of the actor's own.
+- Whether the last save's log line shows in the collection editor once it stores
+  (docs/wardrobe-storage-revision.md §8, docs/wardrobe-storage.md §6.2).
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
@@ -40,8 +55,7 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - Group by Outfit in Manage Stored Items (plain sorts first).
 - From the user's spec 2026-12-08 §5.2, not in stage 4: the same column choice on the Dress page,
   the settings page's `Show Slot` removed with it; a Favorite column (a stored item is never a
-  favorite). Manage Stored Items: Select All and Deselect All (wording not settled).
-- A per-character Wardrobe together with this (the real items stay per save either way).
+  favorite).
 - Which settings move from the SKSE Menu Framework page into the window.
 
 ## Stage 1 limits

@@ -821,6 +821,11 @@ but Save only; never on the Edit page.
 
 Each stage is specified here as it is built.
 
+The revision decided after stage 6 and not built yet (stages R1 to R6: the plain limit, loans to
+followers alone, an update judging its changes alone, the item dropdown, Manage Stored Items'
+tabs, collections' storing, items kept for the player's outfits): docs/wardrobe-storage-revision.md.
+Until a stage of it is built, this file tells what the code does.
+
 ## 10. Texts awaiting translation
 
 `LIVERY_STRINGS_STORAGE` (`src/Strings.h`) has no line in `Livery_JAPANESE.txt` yet; the
