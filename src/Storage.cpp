@@ -12,7 +12,7 @@
 //   API       - Stored / Candidates / RefusesPlain / Store / Take / ReturnAll / Lend / TakeBack / Settle /
 //               EndLoansGone / Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
 //               Designations / KeepDesignations / KeepHeldDesignations / Undesignate / AddFirstDesignations /
-//               SavedItems / KeepSaved / StoreReplaced / Designate / LogPlayerEnchantments / Save / Load / Revert
+//               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
@@ -83,10 +83,6 @@ namespace
 	std::vector<OwnedEntry>                g_owned;
 	std::vector<StorageRules::Designation> g_designations;  // one per outfit and armor
 	bool                                   g_designatedOnce = false;
-
-	// Storage::LogPlayerEnchantments' last count of items per player enchantment, for this loaded
-	// game. Contract: game thread only.
-	std::vector<std::pair<RE::FormID, std::size_t>> g_loggedEnchantments;
 
 	// --- Items ----------------------------------------------------------------
 
@@ -1439,51 +1435,6 @@ namespace Storage
 		return added.size();
 	}
 
-	void LogPlayerEnchantments()
-	{
-		auto* player = RE::PlayerCharacter::GetSingleton();
-		if (!player) {
-			return;
-		}
-		// The armor of the items of each player enchantment, in the order first met.
-		std::vector<std::pair<RE::FormID, std::vector<RE::FormID>>> found;
-		for (const auto& instance : InstancesOf(*player)) {
-			const auto item = IdentityOf(instance);
-			if (item.enchantment == 0) {
-				continue;
-			}
-			auto entry = std::ranges::find(found, item.enchantment, [](const auto& a_entry) { return a_entry.first; });
-			if (entry == found.end()) {
-				entry = found.insert(found.end(), { item.enchantment, {} });
-			}
-			entry->second.push_back(item.item);
-		}
-		for (const auto& [id, armor] : found) {
-			auto logged = std::ranges::find(g_loggedEnchantments, id, [](const auto& a_entry) { return a_entry.first; });
-			if (logged != g_loggedEnchantments.end() && logged->second == armor.size()) {
-				continue;
-			}
-			if (logged == g_loggedEnchantments.end()) {
-				logged = g_loggedEnchantments.insert(g_loggedEnchantments.end(), { id, 0 });
-			}
-			logged->second = armor.size();
-			std::string effects;
-			if (const auto* enchantment = RE::TESForm::LookupByID<RE::EnchantmentItem>(id)) {
-				for (const auto* effect : enchantment->effects) {
-					if (effect) {
-						effects += std::format("{}{:08X} magnitude {:.2f} area {} duration {}", effects.empty() ? "" : "; ", effect->baseEffect ? effect->baseEffect->GetFormID() : 0,
-							effect->effectItem.magnitude, effect->effectItem.area, effect->effectItem.duration);
-					}
-				}
-			}
-			std::string items;
-			for (const auto item : armor) {
-				items += std::format("{}{:08X}", items.empty() ? "" : ", ", item);
-			}
-			logger::info("Storage check: player enchantment {:08X} on {} of your item(s) (armor {}); effects: {}", id, armor.size(), items, effects.empty() ? "none" : effects);
-		}
-	}
-
 	void Save(SKSE::SerializationInterface& a_intfc)
 	{
 		if (g_containerID != 0 && (!a_intfc.OpenRecord(kRecord, kVersion) || !a_intfc.WriteRecordData(g_containerID))) {
@@ -1563,6 +1514,5 @@ namespace Storage
 		g_owned.clear();
 		g_designations.clear();
 		g_designatedOnce = false;
-		g_loggedEnchantments.clear();
 	}
 }

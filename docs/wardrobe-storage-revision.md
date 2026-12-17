@@ -197,29 +197,33 @@ Each sentence of a tooltip is on its own line.
 
 ## 12. Stages
 
-Built in this order: R1, R3, then the checks of §13 in one session with R1's, then R2, R4, R5,
-R6. The user approved the run as a whole; it stops only for a choice of high impact that goes
+Built in this order: R1, R3, then the in-game checks of R1 and R3 in one session, then R2, R4,
+R5, R6 (the checks of §13 are done). The user approved the run as a whole; it stops only for a choice of high impact that goes
 against the design principles, a check whose result could undo much work, or my own judgment.
 
 - R1 (built), the boundaries: the plain limit on every storing path, no managed plain item lent
   to an NPC and loans to followers alone, explicit ones too, a save on an NPC who is no follower,
   an update judging its changes alone, ticks that designate nothing (§2 to §5).
-- R2: the check of §13, then the item dropdown with its Store (§5, §6).
+- R2: the item dropdown with its Store (§5, §6).
 - R3: Manage Stored Items' tabs (§7).
 - R4: collections' storing and representative, with its co-save record (§8).
 - R5: adding from the Wardrobe and a collection without copies (§9).
 - R6: items kept for the player's outfits (§10).
 
-## 13. Checks in game the stages wait for
+## 13. Checks in game
 
-- Before R2: whether two items the player enchanted alike have the same enchantment form, and
-  whether two of unlike strength or effects never do. §6 tells kinds apart by that form; if the
-  game makes a form per item, kinds are told by the enchantment's effects and magnitudes instead,
-  and `StorageRules::Identity` with them. The log tells it as the window opens: `Storage check:
-  player enchantment ........ on N of your item(s) (armor ...); effects: ...`, one line per
-  enchantment form on the player's armor, again when its count changes.
-- After R1: whether follower frameworks set the teammate flag on the followers they manage, and
-  when it falls (a dismissal, a follower told to wait).
+Both done (2026-12-17, build `v1.3.1-110-g1a7a6f8`); the facts are in docs/wardrobe-storage.md
+§3 and §8.1.
+
+- Enchantment form: items the player enchants alike share one form, across a save and load and
+  with items made later; unlike strength or effects get another. §6 tells kinds apart by that
+  form as designed, and `StorageRules::Identity` stays.
+- Teammate flag: Simple Follower Framework sets it as a follower is recruited, keeps it while one
+  is told to wait, and clears it only at a dismissal, so a waiting follower is a follower (§1).
+- For R2, not a stop: the game counts the uses of an enchantment it created
+  (`BGSCreatedObjectManager`); once no item carries one, its FormID may be given to another
+  enchantment later, so a kind kept by FormID alone (`DSGN`, `RDSG`, the representative of §8)
+  could come to name another one.
 
 ## 14. Provisional
 

@@ -5336,7 +5336,6 @@ namespace
 	void OpenNameWindow(RE::Actor& actor, const std::vector<InventoryArmor>& inventory, bool saveOnly, const Opening& opening)
 	{
 		Storage::FindLostContainer();
-		Storage::LogPlayerEnchantments();
 		CaptureWindow::Request request;
 		request.actorName = actor.GetName() ? actor.GetName() : Strings::Get(Strings::Text::kNpc);
 		if (const auto* player = RE::PlayerCharacter::GetSingleton(); player && player->GetName()) {

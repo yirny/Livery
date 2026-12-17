@@ -255,12 +255,6 @@ namespace Storage
 	// items saved, each for its outfit. Returns how many it added.
 	std::size_t Designate(std::span<const StorageRules::Designation> a_saved);
 
-	// The in-game check of docs/wardrobe-storage-revision.md §13: each player enchantment on the
-	// player's armor, with its FormID, its effects and the armor of the items that carry it, logged
-	// once per game session for each count of those items, so two items enchanted alike show
-	// whether the game gave them one enchantment form.
-	void LogPlayerEnchantments();
-
 	// The co-save records STOR, LOAN, OWND and DSGN, written and read with Assignments' records
 	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only
 	// while an item is on loan, OWND only while anyone has an item of their own recorded, DSGN

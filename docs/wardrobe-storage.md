@@ -56,7 +56,9 @@ the enchantment the player gave it (`ExtraEnchantment`, 0 for none), its temperi
 (`ExtraTextDisplayData` set by the player, without the tempering suffix; empty for none). Two
 items with the same values are the same item (`SameItem`); several may be stored, and a row
 stands for any one of them. A plain item (`IsPlain`) has none of the three: an enchantment that
-is part of the armor's own record leaves it plain.
+is part of the armor's own record leaves it plain. Verified in game (2026-12-17): items the
+player enchants alike share one enchantment form (`FF......`), also across a save and load and
+with items enchanted later, and unlike strength or effects get another; so items alike stack.
 
 An inventory is read one item at a time (`InstancesOf`): an extra list stands for as many items
 as its count, the rest of the entry's count are items with no extra data.
@@ -490,7 +492,9 @@ pick by the same order, from what the actor carries.
   follower at that dressing (`Actor::IsPlayerTeammate`, a quest's temporary teammate included),
   assigned by hand, on whom the hotkey gives Full management (`Assignments::SetMayBorrow`,
   `HasFullManagement` in `Plugin.cpp`). No setting. Never a spouse who is not following, any other
-  NPC with Full management, or a group's member, whose corpse would keep the item. Losing the
+  NPC with Full management, or a group's member, whose corpse would keep the item. Verified in
+  game with Simple Follower Framework (2026-12-17): the flag is set as a follower is recruited,
+  stays while one is told to wait, and falls only at a dismissal. Losing the
   status recalls nothing and undresses nobody: a loan they wear stays on until a dressing takes it
   off, then returns and is not lent again; their own items stored while they were a follower still
   come back with their own clothes and at their release. Following again starts no dressing.
@@ -874,10 +878,7 @@ stage of it is built, this file tells what the code does.
 
 - R1 (built): the plain limit (§3), loans to followers alone and no plain item lent to an NPC
   (§8.1, §8.3), a save in the window of an NPC who is no follower and an update judging its
-  changes alone (§4.1), ticks that designate nothing (§8.3), and the log line of the
-  revision's enchantment check (`Storage check: player enchantment ...` as the window opens,
-  `Storage::LogPlayerEnchantments`: per enchantment form on the player's armor, its item count,
-  armor and effects, once per loaded game for each count).
+  changes alone (§4.1), ticks that designate nothing (§8.3).
 - R2 to R6 (not built): the item dropdown, Manage Stored Items' tabs, collections' storing,
   adding from the Wardrobe without copies, items kept for the player's outfits.
 
