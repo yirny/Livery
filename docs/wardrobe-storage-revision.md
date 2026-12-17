@@ -100,23 +100,8 @@ item. A tempering is never designated.
 
 ## 7. Manage Stored Items
 
-One popup with two tabs in place of the popup and its Store Items popup:
-
-- `Stored Items` (the wardrobe): the stored items and those on loan, as built. `Take`.
-- `Your Inventory` (the inventory mark): the player's real items of a base an outfit or a
-  collection holds, whoever the window's target is; never an NPC's. `Store`.
-- `Done` closes it; no Back. Ticks, the count line, a double-click for one row and the tables'
-  search, filter, columns and sort work on both tabs. It opens on Stored Items with no filter. A
-  change of tab keeps the search and the filter and clears the ticks, so a button never moves a
-  row of the other tab.
-- Your Inventory lists no item of a base not held, and a line says what it lists (§11). A plain
-  item the limit refuses is listed greyed with the reason. Every Store goes through §2 and §3 of
-  docs/wardrobe-storage.md as a save's does; nothing stores every row at once.
-- An item changed since its Take (tempered, enchanted, renamed) is stored again here with no
-  outfit to look for; a base that left every outfit and collection can be taken but not stored.
-- Allowed at Inventory only: a Store there is the player's act. The item then waits for a Take,
-  as the player does not borrow.
-- After a move both tabs, their counts and the dropdown's entries are read again.
+Built with R3: docs/wardrobe-storage.md §6 (the tabs, Your Inventory) and §6.1 (Inventory only).
+Still to come: after a move the dropdown's entries (§6) are read again with the tabs.
 
 ## 8. Collections
 
@@ -205,7 +190,7 @@ against the design principles, a check whose result could undo much work, or my 
   to an NPC and loans to followers alone, explicit ones too, a save on an NPC who is no follower,
   an update judging its changes alone, ticks that designate nothing (§2 to §5).
 - R2: the item dropdown with its Store (§5, §6).
-- R3: Manage Stored Items' tabs (§7).
+- R3 (built): Manage Stored Items' tabs (§7).
 - R4: collections' storing and representative, with its co-save record (§8).
 - R5: adding from the Wardrobe and a collection without copies (§9).
 - R6: items kept for the player's outfits (§10).

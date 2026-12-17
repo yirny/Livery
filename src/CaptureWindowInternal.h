@@ -69,9 +69,9 @@ namespace CaptureWindow::Internal
 	constexpr float        kLinkRowGap = 4.0f;                   // pixels at 1080p, between those two links, on top of a next line's own gap
 	constexpr Strings::Ref kNoOutfits{ Strings::Text::kNoOutfits };
 	constexpr Strings::Ref kNoLoadedPiece{ Strings::Text::kNoLoadedPiece };
-	// Manage Stored Items, and Store Items inside it (StoragePages.cpp, docs/wardrobe-storage.md).
+	// Manage Stored Items, with its Stored Items and Your Inventory tabs (StoragePages.cpp,
+	// docs/wardrobe-storage.md).
 	constexpr const char* kStoredItemsPopup = "Stored items";
-	constexpr const char* kStoreItemsPopup = "Store items";
 	// Inside Manage Stored Items, before a Take of items NPCs wear (DrawTakeWornPopup).
 	constexpr const char* kTakeWornPopup = "Take worn items";
 	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
@@ -445,19 +445,19 @@ namespace CaptureWindow::Internal
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 	};
 
-	// The storage popups' ticks (docs/wardrobe-storage.md), one per row of request.storage's
-	// lists, and how each list is searched, filtered and sorted; a change a handler made
-	// (SetOutfits with the lists) unticks them all.
+	// Manage Stored Items' ticks (docs/wardrobe-storage.md §6), one per row of request.storage's
+	// lists, its tab, and how the tab's list is searched, filtered and sorted; a change a handler
+	// made (SetOutfits with the lists) unticks them all.
 	struct StorageForm
 	{
-		std::vector<bool>     takeTicks;     // Manage Stored Items': one per request.storage.stored
-		std::vector<bool>     storeTicks;    // Store Items': one per request.storage.storable
-		StorageBrowser::State storedView;    // Manage Stored Items' search, filter and order
-		StorageBrowser::State storableView;  // Store Items'
+		bool                  inventoryTab = false;  // Your Inventory shown, not Stored Items
+		std::vector<bool>     takeTicks;             // Stored Items': one per request.storage.stored
+		std::vector<bool>     storeTicks;            // Your Inventory's: one per request.storage.storable
+		StorageBrowser::State view;                  // the tab's search, filter and order: the search and the filter are both tabs'
 
 		std::vector<std::size_t> takeAsked;  // the rows of request.storage.stored the open kTakeWornPopup would take
-		// The lists or the request's outfits and collections changed (SetOutfits): both views are
-		// refreshed before they are drawn next.
+		// The lists, the tab or the request's outfits and collections changed (SetOutfits): the
+		// view is refreshed before it is drawn next.
 		bool refresh = true;
 		// Retrieve's: one per request.storeLog.items, the player's ticked as it opens.
 		std::vector<bool> retrieveTicks;
@@ -1085,8 +1085,8 @@ namespace CaptureWindow::Internal
 	// Contract: in the Wardrobe page's ID scope, as DrawStoragePopups.
 	void OpenStoredItems(State& a_state);
 
-	// Manage Stored Items (kStoredItemsPopup) with Store Items (kStoreItemsPopup) inside it; Take
-	// and Store go to Request::onTake and onStore, and the popup stays open over the wait.
+	// Manage Stored Items (kStoredItemsPopup), its Stored Items tab's Take to Request::onTake and
+	// its Your Inventory tab's Store to onStore; the popup stays open over the wait.
 	// Contract: drawn each frame by the Wardrobe page.
 	void DrawStoragePopups(State& a_state);
 

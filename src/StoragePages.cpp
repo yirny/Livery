@@ -7,20 +7,19 @@
 // FILE MAP
 //   Requests            - a popup's ticked rows handed to Request::onTake / onStore in an SKSE
 //                         task; the window waits (Status::kSaving) for SetOutfits or SetError
-//   Item tables         - Manage Stored Items' and Store Items' lists: Search, Filter and Columns
+//   Item tables         - the lists of Manage Stored Items' tabs: Search, Filter and Columns
 //                         over a sortable header (StorageBrowser), a tick row per item with its
 //                         columns, the marks after its name and its icon cells; a double-click
 //                         asks for that row alone
-//   Store Items         - inside Manage Stored Items: the items that may be stored, the player's
-//                         then the NPC's under a heading each; Store, greyed with none ticked,
-//                         closes it and asks for the move, a double-click asks for its row and
-//                         leaves it open, greyed while it waits / Back
 //   Take worn items     - inside Manage Stored Items: before a Take of items NPCs wear, who
 //                         wears each and whether a copy goes on in its place / Take, Back
-//   Manage Stored Items - the stored items and those on loan (an NPC's greyed while their 3D is
-//                         not loaded); Take, greyed with none ticked, Store Items..., Back. It
-//                         stays open over a request, greyed while it waits, and shows what a
-//                         request could not move.
+//   Manage Stored Items - two tabs as its title: Stored Items, the stored items and those on loan
+//                         (an NPC's greyed while their 3D is not loaded), Take; Your Inventory,
+//                         the player's items that may be stored (a plain one the plain limit
+//                         refuses greyed with the reason) under a line saying what it lists,
+//                         Store. Each button greyed with none ticked; Done. It stays open over a
+//                         request, greyed while it waits, and shows what a request could not
+//                         move.
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
 //   A save's storing    - the note of the items a save stores
 //   Designated items    - the popup that holds an update while a saved item differs from a piece's
@@ -59,7 +58,7 @@ namespace CaptureWindow::Internal
 	{
 		constexpr float kWidthInFonts = 24.0f;       // a storage popup's content width, in font sizes
 		constexpr float kRowsTall = 10.0f;           // a storage list's height in rows, whatever it holds
-		constexpr float kTableWidthInFonts = 44.0f;  // Manage Stored Items' and Store Items' width, in font sizes: room for their columns
+		constexpr float kTableWidthInFonts = 44.0f;  // Manage Stored Items' width, in font sizes: room for its tables' columns
 		constexpr float kTableRowsTall = 14.0f;      // their lists' height in rows
 
 		using MoveHandler = std::function<void(const std::vector<std::size_t>&)>;
@@ -309,8 +308,9 @@ namespace CaptureWindow::Internal
 		// A row of a storage table: its tick and its cells; after its name a person on one on loan
 		// (StorageItem::holder) and a broken link on one no outfit uses (`Not used in any outfit.`);
 		// in its icon cells the enchantment's and the tempering's marks and the outfits' icons. Each
-		// mark and icon shows its tooltip; elsewhere the cell cut short. `a_rowEnd`: where the last
-		// column ends, as a column's x (Theme::ColumnsWidth, read outside the list).
+		// mark and icon shows its tooltip; elsewhere the cell cut short, and on a row greyed for a
+		// refusal (StorageItem::refusal) the reason after it. `a_rowEnd`: where the last column
+		// ends, as a column's x (Theme::ColumnsWidth, read outside the list).
 		RowInput DrawTableRow(const State& a_state, const CaptureWindow::StorageItem& a_item, bool& a_ticked, std::span<const Column> a_columns,
 			std::span<const float> a_columnX, float a_rowEnd, const std::vector<std::size_t>& a_places)
 		{
@@ -397,15 +397,25 @@ namespace CaptureWindow::Internal
 			}
 			if (tip) {
 				Theme::Tooltip(tip->c_str());
+			} else if (!a_item.refusal.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+				Theme::Tooltip(AfterClippedText(a_item.refusal).c_str());
 			} else {
 				ShowClippedTip();
 			}
 			return input;
 		}
 
-		// Refreshes both views, as the request or the sort changed (StorageForm::refresh), each with
-		// the sort the player chose last (Settings::StoredItemView).
-		void RefreshViews(State& a_state)
+		// The list of the tab shown, and the other tab's.
+		std::span<const CaptureWindow::StorageItem> TabItems(const State& a_state, bool a_inventory)
+		{
+			const auto& storage = a_state.request.storage;
+			return a_inventory ? storage.storable : storage.stored;
+		}
+
+		// Refreshes the view, as the request, the tab or the sort changed (StorageForm::refresh),
+		// with the sort the player chose last (Settings::StoredItemView); the filter offers what
+		// both tabs' lists call for, so a change of tab keeps it.
+		void RefreshView(State& a_state)
 		{
 			auto& form = a_state.storage;
 			if (!std::exchange(form.refresh, false)) {
@@ -416,11 +426,8 @@ namespace CaptureWindow::Internal
 			for (std::size_t i = 0; i < view.sortKeys && i < view.sort.size(); ++i) {
 				keys.push_back({ .column = static_cast<Column>(view.sort[i].column), .descending = view.sort[i].descending });
 			}
-			for (auto* browser : { &form.storedView, &form.storableView }) {
-				StorageBrowser::SetSort(*browser, keys);
-			}
-			StorageBrowser::Refresh(form.storedView, a_state.request, a_state.request.storage.stored);
-			StorageBrowser::Refresh(form.storableView, a_state.request, a_state.request.storage.storable);
+			StorageBrowser::SetSort(form.view, keys);
+			StorageBrowser::Refresh(form.view, a_state.request, TabItems(a_state, form.inventoryTab), TabItems(a_state, !form.inventoryTab));
 		}
 
 		// The player's columns and `a_sort` as the view to keep (Settings::SetStoredItemView).
@@ -597,14 +604,12 @@ namespace CaptureWindow::Internal
 			Theme::CountText(text.c_str());
 		}
 
-		// A storage table: the column labels (a click sorts, StorageBrowser::Click, for both lists),
-		// then the rows `a_view` shows, a tick each, an item that cannot be taken greyed;
-		// `a_owners` puts the player's and the NPC's under a heading each (Store Items). Returns the
-		// row double-clicked, an index into `a_items`; nullopt for none.
+		// A storage table: the column labels (a click sorts, StorageBrowser::Click, for both tabs),
+		// then the rows `a_view` shows, a tick each, an item its tab's button may not move greyed.
+		// Returns the row double-clicked, an index into `a_items`; nullopt for none.
 		std::optional<std::size_t> DrawTable(State& a_state, StorageBrowser::State& a_view, std::span<const CaptureWindow::StorageItem> a_items, std::vector<bool>& a_ticks,
-			const char* a_id, const char* a_emptyHint, bool a_owners)
+			const char* a_id, const char* a_emptyHint)
 		{
-			using Group = CaptureWindow::PieceGroup;
 			const auto                     columns = ShownColumns(a_state);
 			const auto                     columnX = ColumnPositions(columns, a_items);
 			const float                    rowEnd = Theme::ColumnsWidth();
@@ -632,14 +637,8 @@ namespace CaptureWindow::Internal
 				if (a_items.empty() && a_emptyHint) {
 					DrawListHint(a_emptyHint);
 				}
-				for (std::size_t shown = 0; shown < a_view.visible.size(); ++shown) {
-					const auto  i = a_view.visible[shown];
+				for (const auto i : a_view.visible) {
 					const auto& item = a_items[i];
-					if (a_owners && (shown == 0 || item.fromPlayer != a_items[a_view.visible[shown - 1]].fromPlayer)) {
-						// The NPC's by name: the Dress page's own heading names the actor in view.
-						const auto heading = item.fromPlayer ? a_state.headings[GroupIndex(Group::kPlayer)] : Strings::Format(Text::kGroupPlayerInventory, a_state.request.actorName);
-						Theme::ListHeading(heading.c_str(), GroupIcon(item.fromPlayer ? Group::kPlayer : Group::kCarried));
-					}
 					ImGui::PushID(static_cast<int>(i));
 					ImGui::BeginDisabled(!item.takeable);
 					bool       ticked = a_ticks[i];
@@ -660,73 +659,6 @@ namespace CaptureWindow::Internal
 			ImGui::PopStyleVar();
 			Theme::EndList();
 			return doubleClicked;
-		}
-
-		// --- Store Items --------------------------------------------------------
-
-		// Store Items, inside Manage Stored Items. Returns the rows to store, the frame Store is
-		// pressed, which closes it, or a row is double-clicked (that row alone), which leaves it
-		// open over the request, greyed while it waits, with what the request could not move; empty
-		// otherwise.
-		// Contract: between Manage Stored Items' BeginModal and EndPopup, every frame.
-		std::vector<std::size_t> DrawStoreItemsPopup(State& a_state)
-		{
-			SetPopupWidth(kTableWidthInFonts);
-			if (!BeginModal(kStoreItemsPopup)) {
-				return {};
-			}
-			auto&       form = a_state.storage;
-			const auto& items = a_state.request.storage.storable;
-			auto&       ticks = form.storeTicks;
-			const bool  editing = a_state.status == Status::kEditing;
-			FitTicks(ticks, items.size());
-			RefreshViews(a_state);
-			Theme::PopupTitle(Strings::Get(Text::kStoreItems));
-			ImGui::PushTextWrapPos(0.0f);
-			if (items.empty()) {
-				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-				ImGui::TextUnformatted(Strings::Get(Text::kNoStorableItems));
-				ImGui::PopStyleColor();
-			} else {
-				ImGui::TextUnformatted(Strings::Get(Text::kStoreItemsHelp));
-			}
-			ImGui::PopTextWrapPos();
-			// Before anything is drawn: the Escape that closes a dropdown inside, or clears the
-			// search (DrawTableControls), is not Back's too. Not while a request is waited for.
-			const bool                 escape = editing && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) &&
-			                                    !StorageBrowser::IsSearching(form.storableView);
-			const auto                 rows = TickedRows(ticks);
-			std::optional<std::size_t> doubleClicked;
-			ImGui::BeginDisabled(!editing);
-			if (!items.empty()) {
-				DrawTableControls(a_state, form.storableView);
-				RefreshViews(a_state);
-				DrawTickedCount(form.storableView, ticks);
-				doubleClicked = DrawTable(a_state, form.storableView, items, ticks, "storable", nullptr, true);
-			}
-			if (!a_state.error.empty()) {
-				DrawError(a_state.error);
-			}
-
-			const char* storeLabel = Strings::Get(Text::kStore);
-			BeginButtonRow({ storeLabel, Strings::Get(Text::kBack) });
-			const bool store = ReasonButton(storeLabel, ReasonIf(rows.empty(), kNeedPiece));
-			ImGui::SameLine();
-			const bool back = Theme::Button(Strings::Get(Text::kBack)) || escape;
-			EndButtonRow();
-			ImGui::EndDisabled();
-			if (store || back) {
-				QueueMenuSound(back ? kCancelSound : kOkSound);
-				ImGui::CloseCurrentPopup();
-			} else if (doubleClicked) {
-				QueueMenuSound(kOkSound);
-			}
-			ImGui::EndPopup();
-			if (doubleClicked) {
-				return { *doubleClicked };
-			}
-			// The ticks as they were before this frame's clicks: Store is greyed without one.
-			return store ? rows : std::vector<std::size_t>{};
 		}
 
 		// --- Take worn items ----------------------------------------------------
@@ -793,6 +725,39 @@ namespace CaptureWindow::Internal
 			RequestMove(a_state, a_state.request.onTake, std::move(a_rows));
 		}
 
+		// The tabs as the popup's title. A change of tab keeps the search and the filter
+		// (RefreshView) and clears every tick, so a button never moves a row of the tab left, and the
+		// error line, which tells of that tab's requests.
+		void DrawStorageTabs(State& a_state)
+		{
+			auto&                                form = a_state.storage;
+			const std::array<Theme::TitleTab, 2> tabs{ { { Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kStoredItems) },
+				{ Theme::HeadingIcon::kBackpack, Strings::Get(Text::kYourInventory) } } };
+			const int                            clicked = Theme::PopupTitleTabs(tabs, form.inventoryTab ? 1 : 0);
+			if (clicked < 0 || (clicked == 1) == form.inventoryTab) {
+				return;
+			}
+			QueueMenuSound(kFocusSound);
+			form.inventoryTab = clicked == 1;
+			form.takeTicks.assign(form.takeTicks.size(), false);
+			form.storeTicks.assign(form.storeTicks.size(), false);
+			form.refresh = true;
+			a_state.error.clear();
+		}
+
+		// Your Inventory's line saying what it lists; on Stored Items as much room left empty, so the
+		// table and the buttons keep their place across a change of tab.
+		void DrawTabLine(bool a_inventory)
+		{
+			if (!a_inventory) {
+				ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
+				return;
+			}
+			ImGui::PushTextWrapPos(0.0f);
+			ImGui::TextUnformatted(Strings::Get(Text::kStorableItemsHelp));
+			ImGui::PopTextWrapPos();
+		}
+
 		void DrawStoredItemsPopup(State& a_state)
 		{
 			SetPopupWidth(kTableWidthInFonts);
@@ -802,61 +767,54 @@ namespace CaptureWindow::Internal
 			auto&       form = a_state.storage;
 			const auto& request = a_state.request;
 			FitTicks(form.takeTicks, request.storage.stored.size());
-			RefreshViews(a_state);
+			FitTicks(form.storeTicks, request.storage.storable.size());
+			RefreshView(a_state);
 
-			// Before anything is drawn: the Escape that closes Store Items or a dropdown inside is not
-			// Back's too, and that popup is gone once it is drawn; nor is one that clears the search
-			// (DrawTableControls). Not while a request is waited for.
+			// Before anything is drawn: the Escape that closes a dropdown inside is not Done's too, nor
+			// one that clears the search (DrawTableControls). Not while a request is waited for.
 			const bool escape = a_state.status == Status::kEditing && ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
-			                    !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !StorageBrowser::IsSearching(form.storedView);
+			                    !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && !StorageBrowser::IsSearching(form.view);
 
-			Theme::PopupTitle(Strings::Get(Text::kStoredItems));
 			ImGui::BeginDisabled(a_state.status != Status::kEditing);
-			DrawTableControls(a_state, form.storedView);
-			RefreshViews(a_state);
-			const auto rows = TickedRows(form.takeTicks);
-			DrawTickedCount(form.storedView, form.takeTicks);
-			const auto doubleClicked = DrawTable(a_state, form.storedView, request.storage.stored, form.takeTicks, "stored", Strings::Get(Text::kNoStoredItems), false);
+			DrawStorageTabs(a_state);
+			const bool inventory = form.inventoryTab;
+			auto&      ticks = inventory ? form.storeTicks : form.takeTicks;
+			DrawTabLine(inventory);
+			DrawTableControls(a_state, form.view);
+			RefreshView(a_state);
+			const auto rows = TickedRows(ticks);
+			DrawTickedCount(form.view, ticks);
+			const auto doubleClicked = DrawTable(a_state, form.view, TabItems(a_state, inventory), ticks, inventory ? "storable" : "stored",
+				Strings::Get(inventory ? Text::kNoStorableItems : Text::kNoStoredItems));
 			if (!a_state.error.empty()) {
 				DrawError(a_state.error);
 			}
 
-			const char* takeLabel = Strings::Get(Text::kTake);
-			const char* storeLabel = Strings::Get(Text::kStoreItemsLink);
-			const char* backLabel = Strings::Get(Text::kBack);
-			BeginButtonRow({ takeLabel, storeLabel, backLabel });
-			ImGui::BeginDisabled(!request.onTake);
-			const bool take = ReasonButton(takeLabel, ReasonIf(rows.empty(), kNeedPiece), Strings::Get(Text::kTakeTip));
+			const char* moveLabel = Strings::Get(inventory ? Text::kStore : Text::kTake);
+			const char* doneLabel = Strings::Get(Text::kDone);
+			BeginButtonRow({ moveLabel, doneLabel });
+			ImGui::BeginDisabled(!(inventory ? request.onStore : request.onTake));
+			const bool move = ReasonButton(moveLabel, ReasonIf(rows.empty(), kNeedPiece), inventory ? nullptr : Strings::Get(Text::kTakeTip));
 			ImGui::EndDisabled();
 			ImGui::SameLine();
-			ImGui::BeginDisabled(!request.onStore);
-			const bool store = Theme::Button(storeLabel);
-			ImGui::EndDisabled();
-			ImGui::SameLine();
-			const bool back = Theme::Button(backLabel) || escape;
+			const bool done = Theme::Button(doneLabel) || escape;
 			EndButtonRow();
 			ImGui::EndDisabled();
 
-			if (take) {
+			if (move || doubleClicked) {
 				QueueMenuSound(kOkSound);
-				TakeOrAsk(a_state, rows);
-			} else if (doubleClicked) {
-				QueueMenuSound(kOkSound);
-				TakeOrAsk(a_state, { *doubleClicked });  // that row alone, the ticks as they are
-			} else if (store) {
-				QueueMenuSound(kOkSound);
-				form.storeTicks.assign(request.storage.storable.size(), false);
-				a_state.error.clear();  // a Take's: Store Items shows only its own requests'
-				ImGui::OpenPopup(kStoreItemsPopup);
-			}
-			if (auto toStore = DrawStoreItemsPopup(a_state); !toStore.empty()) {
-				RequestMove(a_state, request.onStore, std::move(toStore));
+				auto asked = move ? rows : std::vector<std::size_t>{ *doubleClicked };  // a double-click's row alone, the ticks as they are
+				if (inventory) {
+					RequestMove(a_state, request.onStore, std::move(asked));
+				} else {
+					TakeOrAsk(a_state, std::move(asked));
+				}
 			}
 			if (auto toTake = DrawTakeWornPopup(a_state); !toTake.empty()) {
 				RequestMove(a_state, request.onTake, std::move(toTake));
 			}
-			if (back) {
-				QueueMenuSound(kCancelSound);
+			if (done) {
+				QueueMenuSound(kOkSound);
 				a_state.error.clear();  // a move's: the Wardrobe page under it has nothing to say of it
 				ImGui::CloseCurrentPopup();
 			}
@@ -894,6 +852,11 @@ namespace CaptureWindow::Internal
 		}
 		QueueMenuSound(kOkSound);
 		ImGui::OpenPopup(kStoredItemsPopup);
+		// On Stored Items with no filter; the search is kept while the window stays on the target.
+		auto& form = a_state.storage;
+		form.inventoryTab = false;
+		StorageBrowser::ClearFilter(form.view);
+		form.refresh = true;
 		// The lists as the game has them now; the popup is greyed until they come (SetOutfits).
 		a_state.status = Status::kSaving;
 		a_state.error.clear();

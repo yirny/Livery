@@ -166,7 +166,7 @@ namespace Settings
 	void SetOutfitSort(SortOrder a_order);
 	void SetItemSort(SortOrder a_order);
 
-	// How Manage Stored Items and Store Items show their lists ([Window] StoredItemColumns,
+	// How the tabs of Manage Stored Items show their lists ([Window] StoredItemColumns,
 	// StoredItemSort; docs/wardrobe-storage.md §6): the columns shown past Name, a bit each by
 	// StorageBrowser::Column, and the sort's keys, the one clicked last first, each SortOrder's
 	// column by StorageBrowser::Column.

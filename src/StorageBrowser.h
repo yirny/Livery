@@ -9,11 +9,11 @@
 #include <span>
 #include <vector>
 
-// Search, filter and sort of the Wardrobe's storage popups' lists, Manage Stored Items' and
-// Store Items' (docs/wardrobe-storage.md §6; see StorageBrowser.cpp), and their columns.
+// Search, filter and sort of the lists of Manage Stored Items' tabs, Stored Items' and Your
+// Inventory's (docs/wardrobe-storage.md §6; see StorageBrowser.cpp), and their columns.
 // Pure logic with no ImGui or SKSE, so the unit tests build it.
 //
-// Contract: a State belongs to one list of one Request; Refresh it with that list after the
+// Contract: a State belongs to the list shown of one Request; Refresh it with that list after the
 // list, the request's outfits or collections, the search, the filter or the sort changed.
 namespace StorageBrowser
 {
@@ -66,11 +66,13 @@ namespace StorageBrowser
 		std::vector<std::size_t>  visible;  // indices into the list that pass, in display order
 	};
 
-	// Rebuilds `options` from `a_items`, keeping the ticks of the options it still has, then
-	// `visible`: the items that match the search and, while an option is ticked, any ticked one,
-	// the player's (StorageItem::fromPlayer) before the NPC's, each sorted by `sort`'s keys in
-	// turn, then by name, then as listed.
-	void Refresh(State& a_state, const CaptureWindow::Request& a_request, std::span<const CaptureWindow::StorageItem> a_items);
+	// Rebuilds `options` from `a_items` and `a_others` (another tab's list, whose filter is the
+	// same), keeping the ticks of the options it still has, then `visible`: the items of
+	// `a_items` that match the search and, while an option is ticked, any ticked one, the
+	// player's (StorageItem::fromPlayer) before the NPC's, each sorted by `sort`'s keys in turn,
+	// then by name, then as listed.
+	void Refresh(State& a_state, const CaptureWindow::Request& a_request, std::span<const CaptureWindow::StorageItem> a_items,
+		std::span<const CaptureWindow::StorageItem> a_others = {});
 
 	// A click on column `a_column`'s label: the first key reverses when it is that column; else
 	// that column becomes the first key, ascending, the others following, kMaxSortKeys at most.

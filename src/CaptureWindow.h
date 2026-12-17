@@ -237,12 +237,12 @@ namespace CaptureWindow
 	};
 
 	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one on loan from it, or
-	// one that may go into it, listed on the Manage Stored Items and Store Items popups.
+	// one of the player's that may go into it, listed on Manage Stored Items' tabs.
 	struct StorageItem
 	{
 		Piece       piece;               // its name with its count, icon, marks, type and slots; `selected` and `group` are not read
 		std::string name;                // its name without the count: the one the player gave it, else the armor's (the search, the Name sort)
-		bool        fromPlayer = false;  // a storable item: in the player's inventory, not the NPC's
+		bool        fromPlayer = false;  // a logged item (StoreLog): the player's, not the NPC's
 		std::size_t count = 1;           // the items with the same values the row stands for (Storage::Item::count)
 		bool        lendable = false;    // in the storage with no player enchantment: a dressing of the player may borrow it for any outfit
 		float       health = 1.0f;       // its tempering (ExtraHealth), 1 for none
@@ -256,18 +256,22 @@ namespace CaptureWindow
 		// On loan (Manage Stored Items only): the hover text of its person mark, `Worn by {0}.` or
 		// `Held by {0}.`, with why it cannot be taken on a line of its own; "" for one in the storage.
 		std::string holder;
-		bool        takeable = true;  // Take may move it: not one on loan to an NPC whose 3D is not loaded
+		// Its tab's Take or Store may move it: not one on loan to an NPC whose 3D is not loaded, nor
+		// one the plain limit refuses (docs/wardrobe-storage.md §3), whose greyed row says so
+		// (`refusal`, "" for none).
+		bool        takeable = true;
+		std::string refusal;
 		// Worn by an NPC it is on loan to (`borrower`, their name): Take asks first, saying whether a
 		// copy goes on in its place (`copyInstead`, a piece Livery put on them) or they go without.
 		std::string borrower;
 		bool        copyInstead = false;
 	};
 
-	// The lists of those popups, as the game has them.
+	// The lists of Manage Stored Items' tabs, as the game has them.
 	struct StorageLists
 	{
-		std::vector<StorageItem> stored;
-		std::vector<StorageItem> storable;  // the player's first, then the NPC's
+		std::vector<StorageItem> stored;    // Stored Items: in the storage and on loan
+		std::vector<StorageItem> storable;  // Your Inventory: the player's that may be stored, whoever the window's target is
 	};
 
 	// The items the window's last save that stored one put into the Wardrobe's storage
@@ -655,8 +659,8 @@ namespace CaptureWindow
 		std::vector<std::size_t> variationTest;
 		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
 		// page's Manage Stored Items (never with `saveOnly`, on a group or for an NPC whose 3D is
-		// not loaded), its Store Items only with `onStore`. At Open `storage.stored` alone is
-		// filled, for the link's count; onStorageList fills both lists.
+		// not loaded). At Open `storage.stored` alone is filled, for the link's count;
+		// onStorageList fills both lists.
 		StorageLists storage;
 		bool         offersStorage = false;
 		// With `offersStorage`: the last save's stored items, as SetOutfits replaces them
@@ -875,9 +879,9 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t chest)>     onChestRemove;
 
 		// Run on the game thread from the Wardrobe page's storage popups (docs/wardrobe-storage.md):
-		// onStorageList as Manage Stored Items opens, onStore with the Store Items popup's ticked
+		// onStorageList as Manage Stored Items opens, onStore with its Your Inventory tab's ticked
 		// rows (indices into `storage.storable` as last handed over, ascending) and onTake with
-		// Manage Stored Items' (into `storage.stored`). A move takes one real item at a time and
+		// its Stored Items tab's (into `storage.stored`). A move takes one real item at a time and
 		// creates, copies or deletes none; one that did not take is named in OutfitList::error.
 		// Each must end by calling SetOutfits() with `storage` as the game has it then, or
 		// SetError(). Empty greys the button.

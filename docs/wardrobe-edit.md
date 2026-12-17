@@ -213,7 +213,8 @@ item ticked and unticked again inside the session changes nothing.
    but armor the other outfit they wear (the layer or the base) holds (`TicksAfterEdit`). For an
    NPC whose 3D is not loaded and whom the window shows wearing it, they go on their rows so
    (`WearTicksAway`). When the target does not wear it and Done stores an item, the ticks stay,
-   each following its item wherever it went (`OutfitList::keepTicks`, as Store Items).
+   each following its item wherever it went (`OutfitList::keepTicks`, as a Store of Manage
+   Stored Items).
 2. Real items: the pieces added and the pieces whose item changed to a real item are stored as
    the Save page's Update stores them (`StoreAtSave`, docs/wardrobe-storage.md §4.1), each the
    item the page chose (`EditDone::items`), with its HUD line and Retrieve log line. Not for a

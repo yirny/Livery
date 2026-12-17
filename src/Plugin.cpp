@@ -3574,7 +3574,7 @@ namespace
 			} else if (outfit != 0 && target && !unloaded && save.keepsItems) {
 				// No dressing: the preview, which dresses through the inventory, is off only while
 				// the items are read and moved, and only when the window saw one to keep. The Dress
-				// page then follows what they wear and carry, as after Store Items.
+				// page then follows what they wear and carry, as after a Store of Manage Stored Items.
 				std::vector<RE::TESObjectARMO*>                    given;
 				std::vector<std::optional<StorageRules::Identity>> givenItems;
 				redressed = DressCaptured(
@@ -3867,7 +3867,7 @@ namespace
 				std::vector<std::optional<StorageRules::Identity>> givenItems;
 				end.redressed = DressCaptured(
 					*target, [&] { end.storeError = StoreAtSave(*target, id, saved, g_offered, given, givenItems, {}, redesignate, items); }, armors, g_offered, nullptr, false);
-				end.keepTicks = true;  // nothing they wear changed: the ticks follow the items stored, as after Store Items
+				end.keepTicks = true;  // nothing they wear changed: the ticks follow the items stored, as after a Store of Manage Stored Items
 			}
 			if (flagsChanged && holds) {
 				Assignments::MarkPending(actorID);
@@ -4771,25 +4771,29 @@ namespace
 		};
 	}
 
-	// The storage popups' lists as the game has them now: the stored items, then what may be
-	// stored, the player's first, then the NPC's when the window is on one.
+	// The lists of Manage Stored Items' tabs as the game has them now (docs/wardrobe-storage.md §6):
+	// the stored items and those on loan, then the player's items that may be stored, whoever the
+	// window's target is, never an NPC's. A plain one the plain limit refuses (§3) is greyed with
+	// the reason.
 	// Contract: game thread, no preview on (Storage's contract: it dresses through the inventory).
-	CaptureWindow::StorageLists StorageListsNow(RE::Actor& actor)
+	CaptureWindow::StorageLists StorageListsNow()
 	{
 		CaptureWindow::StorageLists lists;
 		const auto                  uses = WardrobeUsesNow();
 		ListStored(lists, uses);
 		g_storableRows.clear();
-		const auto known = WardrobeArmor();
-		const auto list = [&lists, &known, &uses](RE::Actor& owner, bool fromPlayer) {
-			const auto ownerID = owner.GetFormID();
-			ListStorageItems(Storage::Candidates(owner, StorableFor(ownerID, known)), ownerID, fromPlayer, lists.storable, g_storableRows, uses);
-		};
-		if (auto* player = RE::PlayerCharacter::GetSingleton()) {
-			list(*player, true);
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player) {
+			return lists;
 		}
-		if (!actor.IsPlayerRef()) {
-			list(actor, false);
+		const auto known = WardrobeArmor();
+		const auto playerID = player->GetFormID();
+		ListStorageItems(Storage::Candidates(*player, StorableFor(playerID, known)), playerID, true, lists.storable, g_storableRows, uses);
+		for (std::size_t i = 0; i < lists.storable.size(); ++i) {
+			if (Storage::RefusesPlain(g_storableRows[i].identity)) {
+				lists.storable[i].takeable = false;
+				lists.storable[i].refusal = Strings::Get(Strings::Text::kPlainInWardrobe);
+			}
 		}
 		return lists;
 	}
@@ -4837,23 +4841,22 @@ namespace
 		return moves;
 	}
 
-	// Store Items' Store: each ticked row's item goes from its owner into the storage, one at a
-	// time, under the rules it was listed by (Storage::Store asks them again). A plain one the
-	// plain limit refuses, judged right before its move, stays with its owner: the player's told
-	// on the HUD, as a save tells it (docs/wardrobe-storage.md §3), an NPC's named as not stored.
+	// Your Inventory's Store: each ticked row's item goes from the player into the storage, one at
+	// a time, under the rules it was listed by (Storage::Store asks them again). A plain one the
+	// plain limit refuses, judged right before its move, stays with them, told on the HUD as a
+	// save tells it (docs/wardrobe-storage.md §3).
 	// Contract: as StorageListsNow's; `items` index g_storableRows.
 	StorageMoves StoreRows(const std::vector<std::size_t>& items)
 	{
 		StorageMoves moves;
 		const auto   known = WardrobeArmor();
-		const auto*  player = RE::PlayerCharacter::GetSingleton();
 		for (const auto index : items) {
 			if (index >= g_storableRows.size()) {
 				continue;
 			}
 			const auto& row = g_storableRows[index];
 			auto*       owner = RE::TESForm::LookupByID<RE::Actor>(row.owner);
-			if (owner && owner == player && Storage::RefusesPlain(row.identity)) {
+			if (owner && Storage::RefusesPlain(row.identity)) {
 				const auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(row.identity.item);
 				Notify(Strings::Format(Strings::Text::kHudPlainKept, armor ? DisplayName(*armor) : row.name));
 				continue;
@@ -4949,7 +4952,7 @@ namespace
 		if (moves.moved > 0) {
 			Notify(Strings::Format(move->hud, moves.moved));
 		}
-		auto        lists = StorageListsNow(*actor);
+		auto        lists = StorageListsNow();
 		std::size_t skipped = 0;
 		std::size_t substituted = 0;
 		const auto  inventory = CollectArmor(*actor, skipped, substituted);
@@ -4980,7 +4983,7 @@ namespace
 	}
 
 	// The Wardrobe page's storage popups (docs/wardrobe-storage.md): Manage Stored Items' lists,
-	// its Take and Store Items' Store, for the rows the user ticked. Each moves the player's real
+	// its tabs' Take and Store, for the rows the user ticked. Each moves the player's real
 	// items one at a time and creates, copies or deletes none (Storage); a move that did not take
 	// changes nothing else and is named to the user. No outfit, row or dressing changes.
 	// Contract: game thread; `armors` matches request.pieces index for index.

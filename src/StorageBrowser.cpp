@@ -111,11 +111,12 @@ namespace
 		return std::weak_ordering::equivalent;
 	}
 
-	// The options `a_items` call for, in the dropdown's order (State::options).
-	std::vector<FilterOption> OptionsOf(const CaptureWindow::Request& a_request, std::span<const StorageItem> a_items)
+	// The options `a_items` and `a_others` call for, in the dropdown's order (State::options).
+	std::vector<FilterOption> OptionsOf(const CaptureWindow::Request& a_request, std::span<const StorageItem> a_items, std::span<const StorageItem> a_others)
 	{
-		const auto uses = [&a_items](std::uint32_t a_id, auto a_member) {
-			return std::ranges::any_of(a_items, [&](const StorageItem& a_item) { return std::ranges::find(a_item.*a_member, a_id) != (a_item.*a_member).end(); });
+		const auto anyItem = [&](auto a_test) { return std::ranges::any_of(a_items, a_test) || std::ranges::any_of(a_others, a_test); };
+		const auto uses = [&anyItem](std::uint32_t a_id, auto a_member) {
+			return anyItem([&](const StorageItem& a_item) { return std::ranges::find(a_item.*a_member, a_id) != (a_item.*a_member).end(); });
 		};
 		std::vector<FilterOption> options;
 		const auto&               outfits = a_request.existingOutfits;
@@ -130,7 +131,7 @@ namespace
 				options.push_back({ .kind = FilterOption::Kind::kOutfit, .id = outfits[index].id });
 			}
 		}
-		if (std::ranges::any_of(a_items, [](const StorageItem& a_item) { return a_item.outfits.empty(); })) {
+		if (anyItem([](const StorageItem& a_item) { return a_item.outfits.empty(); })) {
 			options.push_back({ .kind = FilterOption::Kind::kNoOutfit });
 		}
 		for (const auto& chest : a_request.chests) {
@@ -178,9 +179,10 @@ namespace StorageBrowser
 {
 	// --- Browser ----------------------------------------------------------------
 
-	void Refresh(State& a_state, const CaptureWindow::Request& a_request, std::span<const CaptureWindow::StorageItem> a_items)
+	void Refresh(State& a_state, const CaptureWindow::Request& a_request, std::span<const CaptureWindow::StorageItem> a_items,
+		std::span<const CaptureWindow::StorageItem> a_others)
 	{
-		auto                      options = OptionsOf(a_request, a_items);
+		auto                      options = OptionsOf(a_request, a_items, a_others);
 		std::vector<std::uint8_t> ticked(options.size(), 0);
 		for (std::size_t i = 0; i < options.size(); ++i) {
 			for (std::size_t j = 0; j < a_state.options.size() && j < a_state.ticked.size(); ++j) {

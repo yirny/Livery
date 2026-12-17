@@ -107,6 +107,16 @@ TEST_CASE("StorageBrowser searches by name and filters by outfit or collection",
 		CHECK(state.ticked == std::vector<std::uint8_t>{ 0, 1 });
 		CHECK(StorageBrowser::IsFiltering(state));
 	}
+	SECTION("the other tab's items keep their options and ticks, and list nothing")
+	{
+		state.ticked[0] = 1;  // Bard
+		state.ticked[3] = 1;  // Rings
+		const auto other = std::vector{ Item("Hood") };
+		StorageBrowser::Refresh(state, request, other, items);
+		CHECK(state.options.size() == 5);
+		CHECK(state.ticked == std::vector<std::uint8_t>{ 1, 0, 0, 1, 0 });
+		CHECK(Names(state, other).empty());
+	}
 }
 
 TEST_CASE("StorageBrowser sorts by the columns clicked last, up to three", "[storage]")
