@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1 to 6, and stages R1 to R5 of the revision (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 6, and stages R1 to R6 of the revision (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -517,7 +517,8 @@ pick by the same order, from what the actor carries.
   off, then returns and is not lent again; their own items stored while they were a follower still
   come back with their own clothes and at their release. Following again starts no dressing.
 - Before the dressing (`Storage::Lend`), for each piece it puts on: the best stored item for the
-  piece moves to them when it outranks the best item they carry (`StorageRules::ShouldLend`); a
+  piece moves to them when it outranks the best item they carry (`StorageRules::ShouldLend`), for
+  an NPC never the last item the player's outfits need (§8.9); a
   stored item neither designated nor tempered only to the player (an NPC wears a copy). A plain
   item is never lent to an NPC, not even the one the Dress page ticked (`StorageRules::MayLend`):
   the stored item stays, and they wear one of their own of that armor, else a copy. The move is
@@ -939,6 +940,39 @@ stores the player's items of what it added.
   (§6.2). Never the editor's 0.5 s save of its edits, the Load page's round trip, or a close the
   window did not ask for; armor so left unstored is stored from Your Inventory.
 
+### 8.9 Items kept for the player's outfits
+
+A follower's dressing leaves in the storage the last item the player's outfits in use need, so
+followers do not take it automatically. No setting.
+
+- Asked only where a dressing would lend an NPC a managed item (`Storage::Lend` with
+  `Storage::Keep`, from `Assignments::Wear`), never otherwise: nothing is taken off anyone for
+  it, a change of the player's outfits recalls nothing, and an item that returns or becomes
+  available starts no dressing. The item a dressing was told to put on (a Dress page tick,
+  `PieceRule::exact`) is lent as ever.
+- The player's outfits in use (`Assignments::PlayerOutfitPieces`): the Default's row, and with
+  situations on the rows of the situations not removed; a random row's outfits with a chance
+  above 0, else a row's base and layer; less the items a row leaves off (`EXCL`). Each piece with
+  the item the row or the outfit designates (`StorageRules::DesignatedFor`). None while Livery
+  does not dress the player. An outfit only in the library, or a collection, keeps nothing.
+- Their needs (`StorageRules::NeedsOf`, unit-tested): per armor, the designated kind while the
+  player may have an item of it, else, or with none designated, any item with no player
+  enchantment, as their dressing would wear one in its place. One per armor and kind, however
+  many outfits want it. The player may have: their items, those on loan to them included, and the
+  stored ones (`Storage::KeepFor`); an item an NPC has is not.
+- At the lend (`StorageRules::KeptForPlayer`, unit-tested): the best stored item for the piece is
+  left when it is the last of those the player may have that a need fits; the dressing then lends
+  the best of the others, else the NPC wears one of their own or a copy (log `Storage: armor ...
+  stays in the storage for the player's outfits; not lent to ...`). The plain item counts as the
+  one that remains, so a tempered one may be lent while it is there: the best tempering is not
+  kept for the player.
+- In an NPC's window a stored item so kept (`PieceItem::kept`) reads on hover `Reserved for your
+  outfits.` / `Followers won't equip this item automatically.`; a tick still takes it. In the
+  Wardrobe page's item dropdown, whose choice dresses them at once, it counts as unavailable, and a
+  kind of only such items is greyed with that text. The Dress page's Stored Items help ends, for an
+  NPC who borrows, in `Followers won't automatically equip the last item you need for an
+  outfit.`.
+
 ## 9. Stages
 
 1. Storage core, manual Store and Take (built).
@@ -1011,7 +1045,7 @@ stage of it is built, this file tells what the code does.
 - R4 (built): collections' representatives and storing (§8.8).
 - R5 (built): Add from Wardrobe... and Add from Collection... for the player with no copies, rows
   no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
-- R6 (not built): items kept for the player's outfits.
+- R6 (built): items kept for the player's outfits (§8.9).
 
 ## 10. Texts awaiting translation
 
@@ -1034,7 +1068,8 @@ translation test fails for these until the pass before the release: `kManageStor
 `kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
 `kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp`, `kUseOutfitDefault`,
 `kNoPlayerEnchantment`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
-`kStoreWhichItem`, `kSomeItemsUnavailable`, `kOnlyAvailableEquipped`, `kNoneAvailable` (and
+`kStoreWhichItem`, `kSomeItemsUnavailable`, `kOnlyAvailableEquipped`, `kNoneAvailable`,
+`kReservedForYou`, `kFollowersWontEquip`, `kKeptForPlayerRule` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,

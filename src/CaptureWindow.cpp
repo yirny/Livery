@@ -3090,7 +3090,10 @@ namespace CaptureWindow::Internal
 		switch (a_source.kind) {
 		case ShownSource::Kind::kStorage:
 			if (DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe, a_fold, true, nullptr, "##storedHelp").help) {
-				DrawHelpTooltip(Strings::Get(Text::kStoredItemsHelp));
+				// For an NPC who borrows, the rule of the items kept for the player's outfits (§8.9).
+				const bool follower = !a_state.request.actorIsPlayer && a_state.request.borrowsStored;
+				DrawHelpTooltip(follower ? std::format("{}\n{}", Strings::Get(Text::kStoredItemsHelp), Strings::Get(Text::kKeptForPlayerRule)) :
+										   std::string{ Strings::Get(Text::kStoredItemsHelp) });
 			}
 			return false;
 		case ShownSource::Kind::kChest:
@@ -3283,6 +3286,8 @@ namespace CaptureWindow::Internal
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
+		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {
+			Theme::Tooltip(AfterClippedText(item->kept).c_str());  // kept for the player's outfits; a tick still takes it
 		} else {
 			ShowClippedTip();
 		}

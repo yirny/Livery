@@ -1146,7 +1146,9 @@ namespace
 			std::erase_if(lent, [&armor](const StorageRules::PieceRule& a_rule) {
 				return std::ranges::none_of(armor, [&a_rule](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_rule.armor; });
 			});
-			Storage::Lend(a_actor, lent, isPlayer);
+			// An NPC's leaves the player the last item their outfits need (docs/wardrobe-storage.md §8.9).
+			const auto keep = isPlayer ? Storage::Keep{} : Storage::KeepFor(Assignments::PlayerOutfitPieces());
+			Storage::Lend(a_actor, lent, isPlayer, isPlayer ? nullptr : &keep);
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
 		if (again) {
@@ -3732,6 +3734,47 @@ namespace Assignments
 			logger::info("Outfit {} no longer holds {} item(s): {} row(s) no longer leave them off or wear another item for them", a_outfit, a_armor.size(), rows);
 		}
 		return rows;
+	}
+
+	std::vector<StorageRules::Wanted> PlayerOutfitPieces()
+	{
+		std::vector<StorageRules::Wanted> wanted;
+		auto*                             player = RE::PlayerCharacter::GetSingleton();
+		const auto*                       assignment = player ? FindAssignment(player->GetFormID()) : nullptr;
+		if (!assignment) {
+			return wanted;
+		}
+		// The outfits a row puts on: with random, each with a chance; else its base and its layer.
+		const auto addRow = [&wanted](const OutfitRows::Row& a_row) {
+			std::vector<std::uint32_t> outfits;
+			if (a_row.random) {
+				std::ranges::copy_if(a_row.outfits, std::back_inserter(outfits), [&a_row](std::uint32_t a_id) { return OutfitRows::ChanceOf(a_row, a_id) > 0; });
+			} else {
+				outfits = { a_row.chosen, a_row.chosenLayer };
+			}
+			for (const auto id : outfits) {
+				const auto* outfit = id != 0 ? Library::Find(id) : nullptr;
+				if (!outfit) {
+					continue;
+				}
+				const auto excluded = OutfitRows::ExcludedOf(a_row, id);
+				for (const auto* piece : Library::LoadedPieces(*outfit)) {
+					const auto armor = piece->GetFormID();
+					if (std::ranges::find(excluded, armor) == excluded.end()) {
+						wanted.push_back({ .armor = armor, .designated = StorageRules::DesignatedFor(OutfitRows::DesignationOf(a_row, id, armor), Storage::Designated(id, armor)) });
+					}
+				}
+			}
+		};
+		addRow(std::as_const(assignment->rows)[OutfitRows::RowOf(Situation::kDefault)]);
+		if (Settings::SituationsEnabled()) {
+			for (const auto situation : Situations::Order()) {
+				if (!SituationStore::IsRemoved(situation)) {
+					addRow(std::as_const(assignment->rows)[OutfitRows::RowOf(situation)]);
+				}
+			}
+		}
+		return wanted;
 	}
 
 	std::vector<StorageRules::Designation> RowDesignations()

@@ -1063,15 +1063,70 @@ namespace Storage
 		return moved;
 	}
 
-	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo)
+	Keep KeepFor(std::span<const StorageRules::Wanted> a_wanted)
+	{
+		Keep  keep;
+		auto* player = RE::PlayerCharacter::GetSingleton();
+		if (!player || a_wanted.empty()) {
+			return keep;
+		}
+		const auto wanted = [&a_wanted](const RE::TESObjectARMO* a_armor) {
+			return std::ranges::any_of(a_wanted, [a_armor](const StorageRules::Wanted& a_piece) { return a_piece.armor == a_armor->GetFormID(); });
+		};
+		for (const auto& instance : InstancesOf(*player)) {
+			if (wanted(instance.armor)) {
+				keep.playerHas.push_back(IdentityOf(instance));
+			}
+		}
+		std::vector<Identity> available = keep.playerHas;
+		if (auto* container = Container()) {
+			for (const auto& instance : InstancesOf(*container)) {
+				if (wanted(instance.armor)) {
+					available.push_back(IdentityOf(instance));
+				}
+			}
+		}
+		keep.needs = StorageRules::NeedsOf(a_wanted, available);
+		return keep;
+	}
+
+	// The items the player may have for `a_keep`: theirs, and those of `a_stored` (the storage's now).
+	std::vector<Identity> AvailableToPlayer(const Keep& a_keep, const std::vector<Instance>& a_stored)
+	{
+		auto available = a_keep.playerHas;
+		for (const auto& instance : a_stored) {
+			available.push_back(IdentityOf(instance));
+		}
+		return available;
+	}
+
+	bool KeptForPlayer(const Keep& a_keep, const Identity& a_item)
+	{
+		auto* container = Container();
+		return container && !a_keep.needs.empty() && StorageRules::KeptForPlayer(a_item, a_keep.needs, AvailableToPlayer(a_keep, InstancesOf(*container)));
+	}
+
+	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo, const Keep* a_keep)
 	{
 		auto* container = Container();
 		if (!container) {
 			return;
 		}
 		for (const auto& piece : a_pieces) {
-			const auto stored = InstancesOf(*container);  // read again after each move
-			const auto offered = BestFor(stored, piece);
+			auto offered = std::optional<Best>{};
+			auto stored = InstancesOf(*container);  // read again after each move
+			offered = BestFor(stored, piece);
+			// The player's outfits keep the last item they need of a kind (docs/wardrobe-storage.md
+			// §8.9): the best of the others, but the item the dressing was told to put on.
+			if (offered && a_keep && !a_keep->needs.empty() && !offered->rank.exact) {
+				const auto available = AvailableToPlayer(*a_keep, stored);
+				const auto kept = [&](const Instance& a_instance) { return StorageRules::KeptForPlayer(IdentityOf(a_instance), a_keep->needs, available); };
+				if (kept(stored[offered->index])) {
+					logger::info("Storage: armor {:08X} stays in the storage for the player's outfits; not lent to {:08X}", piece.armor, a_actor.GetFormID());
+					std::erase_if(stored, kept);
+					offered = BestFor(stored, piece);
+				}
+			}
 			// A rule only for the item the dressing was told to put on lends nothing else.
 			if (!offered || (!piece.wardrobeOrder && !offered->rank.exact)) {
 				continue;

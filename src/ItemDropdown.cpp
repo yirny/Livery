@@ -97,7 +97,9 @@ namespace CaptureWindow::Internal
 		// dressing never hands over (AVAILABLE TO STORE lists them).
 		bool Wearable(const CaptureWindow::PieceItem& a_item, bool a_wardrobe)
 		{
-			return a_item.unavailable.empty() && a_item.lentTo == 0 && !(a_wardrobe && a_item.place == Place::kPlayer);
+			// On the Wardrobe page an item kept for the player's outfits is not either: its choice dresses
+			// them at once, which never lends it (docs/wardrobe-storage.md §8.9).
+			return a_item.unavailable.empty() && a_item.lentTo == 0 && !(a_wardrobe && (a_item.place == Place::kPlayer || !a_item.kept.empty()));
 		}
 
 		// The order a choice takes items of equal tempering in: the one the target wears, then theirs,
@@ -185,7 +187,10 @@ namespace CaptureWindow::Internal
 			entry.shown = entry.row >= 0 ? entry.row : entry.lentRow >= 0 ? entry.lentRow :
 			                                                                first;
 			if (entry.row < 0 && entry.lentRow < 0) {
-				entry.reason = first >= 0 ? a_piece.items[static_cast<std::size_t>(first)].unavailable : std::string{};
+				const auto* item = first >= 0 ? &a_piece.items[static_cast<std::size_t>(first)] : nullptr;
+				entry.reason = !item ? std::string{} : !item->unavailable.empty() ? item->unavailable :
+				                                   a_wardrobe                     ? item->kept :
+				                                                                    std::string{};
 				if (entry.reason.empty()) {
 					entry.reason = Strings::Get(Text::kSavedItemNotFound);
 				}

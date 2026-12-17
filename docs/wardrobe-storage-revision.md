@@ -66,22 +66,7 @@ Built with R5: docs/wardrobe-storage.md §6.1 and §8.4.
 
 ## 10. Items kept for the player's outfits
 
-The last stage, on its own.
-
-- Asked as a dressing would lend an NPC a managed item, never otherwise: nothing is taken off
-  anyone for it, a change of the player's outfits recalls nothing, and an item that returns or
-  becomes available starts no dressing.
-- The player's outfits in use: the Default's, those on an enabled situation's row, each random
-  candidate with a weight, the layers, and what they wear now; less the items a row leaves off
-  (`EXCL`). An outfit only in the library, or a collection, keeps nothing.
-- For each base and kind those outfits would wear (§5's pick), one available item stays for the
-  player: stored, or on loan to the player. An item an NPC has, or one of an actor whose 3D is
-  not loaded, is not available.
-- While a designated kind is not available, the item with no player enchantment the player's
-  dressing would wear instead is kept. One item per base and kind, however many outfits want it.
-- The plain item counts as the one that remains, so a tempered one may be lent while it is
-  there: the best tempering is not kept for the player.
-- No setting. Where a row is greyed for it, its tooltip says so (§11).
+Built with R6: docs/wardrobe-storage.md §8.9.
 
 ## 11. Marks and texts
 
@@ -128,7 +113,7 @@ against the design principles, a check whose result could undo much work, or my 
 - R3 (built): Manage Stored Items' tabs (§7).
 - R4 (built), collections' storing and representative, with its co-save record (§8).
 - R5 (built), adding from the Wardrobe and a collection without copies (§9).
-- R6: items kept for the player's outfits (§10).
+- R6 (built), items kept for the player's outfits (§10).
 
 ## 13. Checks in game
 

@@ -407,7 +407,10 @@
 	X(kStoreWhichItem, "Store which item?")                                                                                                                                                                                                                                                                                     \
 	X(kSomeItemsUnavailable, "Some items are unavailable.")                                                                                                                                                                                                                                                                     \
 	X(kOnlyAvailableEquipped, "Only available items will be equipped.")                                                                                                                                                                                                                                                         \
-	X(kNoneAvailable, "None of its items is available.")
+	X(kNoneAvailable, "None of its items is available.")                                                                                                                                                                                                                                                                        \
+	X(kReservedForYou, "Reserved for your outfits.")                                                                                                                                                                                                                                                                            \
+	X(kFollowersWontEquip, "Followers won't equip this item automatically.")                                                                                                                                                                                                                                                    \
+	X(kKeptForPlayerRule, "Followers won't automatically equip the last item you need for an outfit.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

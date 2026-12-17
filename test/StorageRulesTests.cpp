@@ -313,3 +313,43 @@ TEST_CASE("StorageRules: the item dropdown's pick is the one a dressing puts on"
 	CHECK(StorageRules::PickedFor(others, enchanted) == 0u);
 	CHECK(StorageRules::PickedFor(others, named) == 0u);
 }
+
+TEST_CASE("StorageRules: the player's outfits need their designated kind while one is available, else an unenchanted item", "[storage-rules]")
+{
+	using StorageRules::Need;
+	using StorageRules::Wanted;
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.2f };
+	const Identity plain{ .item = kCuirass };
+
+	const std::vector<Wanted>   wanted{ { kCuirass, enchanted }, { kCuirass, enchanted }, { kBoots, std::nullopt } };
+	const std::vector<Identity> withIt{ enchanted, plain };
+	const auto                  needs = StorageRules::NeedsOf(wanted, withIt);
+	REQUIRE(needs.size() == 2);  // once per armor and kind
+	CHECK(needs[0] == Need{ .armor = kCuirass, .kind = Identity{ .item = kCuirass, .enchantment = kEnchantment } });
+	CHECK(needs[1] == Need{ .armor = kBoots });
+
+	// The designated kind away: its stand-in, an unenchanted item, is what they need.
+	const std::vector<Identity> without{ plain };
+	CHECK(StorageRules::NeedsOf(wanted, without).front() == Need{ .armor = kCuirass });
+}
+
+TEST_CASE("StorageRules: an NPC's dressing leaves the last item the player needs", "[storage-rules]")
+{
+	using StorageRules::Need;
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity tempered{ .item = kCuirass, .health = 1.3f };
+	const Identity plain{ .item = kCuirass };
+	const Need     needEnchanted{ .armor = kCuirass, .kind = enchanted };
+	const Need     needUnenchanted{ .armor = kCuirass };
+
+	// The last of the designated kind stays; with a second one, one may go.
+	const std::vector<Need> designated{ needEnchanted };
+	CHECK(StorageRules::KeptForPlayer(enchanted, designated, std::vector<Identity>{ enchanted, plain }));
+	CHECK_FALSE(StorageRules::KeptForPlayer(enchanted, designated, std::vector<Identity>{ enchanted, enchanted }));
+	// The plain item counts as the one that remains, so a tempered one may go while it is there.
+	const std::vector<Need> unenchanted{ needUnenchanted };
+	CHECK_FALSE(StorageRules::KeptForPlayer(tempered, unenchanted, std::vector<Identity>{ tempered, plain }));
+	CHECK(StorageRules::KeptForPlayer(tempered, unenchanted, std::vector<Identity>{ tempered, enchanted }));
+	// No need of that armor: nothing stays.
+	CHECK_FALSE(StorageRules::KeptForPlayer(enchanted, std::vector<Need>{ { .armor = kBoots } }, std::vector<Identity>{ enchanted }));
+}

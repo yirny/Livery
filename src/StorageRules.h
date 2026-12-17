@@ -255,6 +255,65 @@ namespace StorageRules
 		return best;
 	}
 
+	// --- Items kept for the player's outfits (§8.9) ---
+
+	// A piece of one of the player's outfits in use: its armor, and the item the outfit or their
+	// row designates for it (as DesignatedFor gives it; nullopt for none).
+	struct Wanted
+	{
+		std::uint32_t           armor = 0;
+		std::optional<Identity> designated;
+	};
+
+	// What the player's outfits need of an armor: the designated kind (`kind`), or with none
+	// designated, or none of it available, any item with no player enchantment (nullopt), which
+	// their dressing wears in its place.
+	struct Need
+	{
+		std::uint32_t           armor = 0;
+		std::optional<Identity> kind;
+
+		friend bool operator==(const Need&, const Need&) = default;
+	};
+
+	// Whether item `a_item` answers need `a_need`.
+	inline bool Fits(const Need& a_need, const Identity& a_item)
+	{
+		return a_need.armor == a_item.item && (a_need.kind ? Designates(*a_need.kind, a_item) : a_item.enchantment == 0);
+	}
+
+	// The needs of `a_wanted`, each once: the designated kind while one of `a_available` (the
+	// items the player may have: stored, on loan to them, theirs) is of it, else any item with no
+	// player enchantment.
+	inline std::vector<Need> NeedsOf(std::span<const Wanted> a_wanted, std::span<const Identity> a_available)
+	{
+		std::vector<Need> needs;
+		for (const auto& wanted : a_wanted) {
+			Need need{ .armor = wanted.armor };
+			if (wanted.designated && !IsPlainKind(*wanted.designated)) {
+				auto kind = KindOf(*wanted.designated);
+				kind.item = wanted.armor;
+				if (std::ranges::any_of(a_available, [&kind](const Identity& a_item) { return Designates(kind, a_item); })) {
+					need.kind = std::move(kind);
+				}
+			}
+			if (std::ranges::find(needs, need) == needs.end()) {
+				needs.push_back(std::move(need));
+			}
+		}
+		return needs;
+	}
+
+	// Whether item `a_item`, one of `a_available`, is the last of them a need of the player's fits:
+	// a dressing of an NPC leaves it in the storage. The plain item counts as one, so a tempered
+	// one may go while it is there.
+	inline bool KeptForPlayer(const Identity& a_item, std::span<const Need> a_needs, std::span<const Identity> a_available)
+	{
+		return std::ranges::any_of(a_needs, [&](const Need& a_need) {
+			return Fits(a_need, a_item) && std::ranges::count_if(a_available, [&a_need](const Identity& a_other) { return Fits(a_need, a_other); }) <= 1;
+		});
+	}
+
 	// --- A save of a Wardrobe outfit (§4) ---
 
 	// What a save does with the item a saved piece stands for.

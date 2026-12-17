@@ -2911,10 +2911,15 @@ namespace
 			return found != armors.end() ? std::optional{ static_cast<std::size_t>(found - armors.begin()) } : std::nullopt;
 		};
 		const auto refusal = StorageRefusal(target);
+		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.9).
+		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Storage::KeepFor(Assignments::PlayerOutfitPieces()) : Storage::Keep{};
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
 				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage, saved);
 				row.unavailable = !refusal.empty() ? refusal : PlainRefusal(target, stored.identity);
+				if (row.unavailable.empty() && Storage::KeptForPlayer(keep, stored.identity)) {
+					row.kept = std::format("{}\n{}", Strings::Get(Strings::Text::kReservedForYou), Strings::Get(Strings::Text::kFollowersWontEquip));
+				}
 				row.storage.item = stored.identity;
 				items[*index].push_back(std::move(row));
 			}

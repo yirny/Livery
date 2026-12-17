@@ -119,6 +119,10 @@ namespace CaptureWindow
 		std::string  onLoan;            // the hover text of the mark of an item on loan to the window's actor from the Wardrobe; "" for none
 		std::string  savedIn;           // the hover text of the mark of an item an outfit designates (`Saved in {0}.`); "" for none
 		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
+		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.9), in an NPC's
+		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
+		// automatically.`), which a tick still takes; "" for none.
+		std::string  kept;
 		PieceStorage storage;           // what a save does with it, as Piece::storage
 		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
 		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by

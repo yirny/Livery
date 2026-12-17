@@ -217,6 +217,13 @@ namespace Assignments
 	// Contract: game thread.
 	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
 
+	// The pieces of the player's outfits in use (docs/wardrobe-storage.md §8.9): the Default's,
+	// with situations on those of the situations not removed, each random row's outfits with a
+	// chance, else each row's base and layer; less the items a row leaves off (`EXCL`); each with
+	// the item the row or the outfit designates for it. Empty while Livery does not dress them.
+	// Contract: game thread.
+	std::vector<StorageRules::Wanted> PlayerOutfitPieces();
+
 	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
 	// this session has (not those it keeps for situations it lacks): what Manage Stored Items
 	// counts as an outfit using an item with a player enchantment.
