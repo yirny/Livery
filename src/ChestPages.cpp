@@ -424,7 +424,7 @@ namespace CaptureWindow::Internal
 		ImGui::SameLine();
 		const bool back = Theme::Button(Strings::Get(Text::kBack)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
 		ImGui::BeginDisabled(!a_state.request.onChestRemove);
-		const bool remove = Theme::LineLink(Strings::Get(Text::kRemove));
+		const bool remove = Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
 		ImGui::EndDisabled();
 		if (dress) {
 			return ChestAction::kDress;

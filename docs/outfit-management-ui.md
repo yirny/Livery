@@ -314,8 +314,9 @@ page (docs/wardrobe-edit.md §1).
     the Dress page's. The pieces are the Dress page's tick rows (`Theme::TickRow`, with their
     icons); the last ticked piece cannot be unticked.
   - the count line `x of y items selected`, y the listed pieces.
-  - below the room above every button row (`ButtonRowGap`), `Duplicate`, `Edit...` and
-    `Remove`, each a third of the column (`Theme::SetNextButtonWidth`), then `Wear Now`
+  - below the room above every button row (`ButtonRowGap`), `Edit...` centred, the links
+    `Duplicate` (copy icon) at the line's left end and `Remove` (minus icon) at its right end, as
+    the Groups page's; then, in the page's button row 24px under the taller column, `Wear Now`
     (dressed form before its label) as wide as the column. `Edit...` opens the Edit page
     (tooltip `Edit the outfit itself.` / `Changes affect everyone who uses it.`), the ticks
     waiting saved first; greyed for an outfit with none of its pieces loaded (`None of this

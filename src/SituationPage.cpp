@@ -1428,7 +1428,7 @@ namespace CaptureWindow::Internal
 			if (SituationRules::NothingSelected(a_row) && Theme::LabelWarningMark()) {
 				Theme::Tooltip(Strings::Get(Text::kNothingSelectedTip));
 			}
-			const bool removed = Theme::LabelLineLink(Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
+			const bool removed = Theme::LabelLineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
 
 			const bool time = a_row.kind == SituationRules::Kind::kTimeOfDay;
 			bool       changed = false;
@@ -2117,7 +2117,7 @@ namespace CaptureWindow::Internal
 			const bool installed = request.restoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onRestorePresets);
 			bool       helpHovered = false;
-			const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestorePresets), &helpHovered);
+			const bool restore = Theme::LineHelpLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestorePresets), &helpHovered);
 			bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
 			if (installed && FocusStandIn("##restorePresets")) {
@@ -2847,11 +2847,11 @@ namespace CaptureWindow::Internal
 			BeginButtonRow({ Strings::Get(Text::kDone) });
 			const auto nameProblem = NameEditProblem(a_state, selected);
 			const bool done = ReasonButton(Strings::Get(Text::kDone), nameProblem.empty() ? nullptr : nameProblem.c_str());
-			const bool remove = selected > 0 && Theme::LineLink(Strings::Get(Text::kRemoveSituation));
+			const bool remove = selected > 0 && Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemoveSituation));
 			bool       duplicate = false;
 			if (conditions) {
 				BeginItemDisabled(a_state, !a_state.request.onSituationDuplicate);
-				duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateSituation));
+				duplicate = Theme::LeftLineLink(Theme::LinkIcon::kCopy, Strings::Get(Text::kDuplicateSituation));
 				EndItemDisabled();
 			}
 			EndButtonRow();

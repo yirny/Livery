@@ -36,12 +36,16 @@ ITEMS FOR {target}            (help: tooltip)
 [ ] Item B
 ...
 
-[ Duplicate ] [ Edit... ] [ Remove ]
+Duplicate        [ Edit... ]        Remove
+
 [             Wear Now             ]
 ```
 
+- `Duplicate` and `Remove` are links at the line's ends, with their icons, as the Groups page's;
+  `Edit...` is the centred button.
 - `Wear Now` is the page's button row, a row of the columns of its own, level with `Manage
-  Stored Items` under the outfit list (docs/wardrobe-storage.md §6).
+  Stored Items` under the outfit list (docs/wardrobe-storage.md §6), 24px under the taller
+  column.
 - Name, icon, category and the layer flags move to the Edit page (§3); the column shows the name
   and icon only.
 - `Duplicate` and `Remove` behave as before. `Edit...` replaces `Save` and opens the Edit page
@@ -157,7 +161,9 @@ N items are not loaded.  Clean Up
   an outfit loaded (its pieces ticked, each on the item its heading lists), a collection, or
   Stored Items (the Load page offers it from the Edit page too). Duplicates are allowed: each
   heading lists every item it holds, the outfit's own included, and every row of the same item
-  ticks together.
+  ticks together. The one exception: while the target wears the outfit edited, the worn outfit's
+  heading leaves out the rows the outfit's own heading lists, and is left out with none left
+  (`ListSections`).
 - Ticking an item on loan to an NPC asks nothing (`kTakeLentPopup` is the Dress page's): the page
   only chooses which item the outfit names. No heading has Reset or Wear, and there is no Recently
   Saved. The headings fold as the Dress page's; the target's share their folds with it.

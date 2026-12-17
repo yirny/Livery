@@ -2012,7 +2012,7 @@ namespace CaptureWindow::Internal
 		const auto count = std::ranges::count(a_state.request.existingOutfits, form.folder, &CaptureWindow::ExistingOutfit::folder);
 		Theme::CountText(Strings::Format(Text::kCategoryOutfitsCount, count).c_str(), false);
 		ImGui::BeginDisabled(!a_state.request.onFolderRemove);
-		result.remove = Theme::LineLink(Strings::Get(Text::kRemove));
+		result.remove = Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
 		ImGui::EndDisabled();
 		return result;
 	}
@@ -2061,33 +2061,27 @@ namespace CaptureWindow::Internal
 		return Strings::Format(group ? Text::kItemsForHelpApply : Text::kItemsForHelpWearNow, name);
 	}
 
-	// Duplicate, Edit... and Remove a third of the column each, which need their Request handler
-	// (onManageDuplicate, onEditSave, onManageRemove); Edit... is greyed too, with why on hover, for
-	// an outfit with no item loaded, which has nothing the Edit page could list. Returns what was
-	// clicked.
+	// Edit... centred, Duplicate at that line's left end and Remove at its right end, as the Groups
+	// page's, each needing its Request handler (onEditSave, onManageDuplicate, onManageRemove);
+	// Edit... is greyed too, with why on hover, for an outfit with no item loaded, which has
+	// nothing the Edit page could list. Returns what was clicked.
 	ManageFormClick DrawManageFormButtons(const State& a_state)
 	{
-		const float width = ImGui::GetContentRegionAvail().x;
-		const float third = (width - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
-		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ButtonRowGap());
+		const char* editLabel = Strings::Get(Text::kEditOutfit);
+		BeginButtonRow({ editLabel });
+		const bool noneLoaded = OutfitAt(a_state, a_state.manage.outfit).pieces.empty();
+		ImGui::BeginDisabled(!a_state.request.onEditSave);
+		const bool edit = ReasonButton(editLabel, ReasonIf(noneLoaded, Strings::Get(Text::kEditNoneLoaded)), Strings::Get(Text::kEditOutfitTip));
+		ImGui::EndDisabled();
+		ImGui::BeginDisabled(!a_state.request.onManageRemove);
+		const bool remove = Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
+		ImGui::EndDisabled();
 		ImGui::BeginDisabled(!a_state.request.onManageDuplicate);
-		Theme::SetNextButtonWidth(third);
-		const bool duplicate = Theme::Button(Strings::Get(Text::kDuplicateOutfit));
+		const bool duplicate = Theme::LeftLineLink(Theme::LinkIcon::kCopy, Strings::Get(Text::kDuplicateOutfit));
 		ImGui::EndDisabled();
 		if (ImGui::IsItemHovered()) {
 			Theme::Tooltip(Strings::Get(Text::kDuplicateOutfitTip));
 		}
-		ImGui::SameLine();
-		const bool noneLoaded = OutfitAt(a_state, a_state.manage.outfit).pieces.empty();
-		ImGui::BeginDisabled(!a_state.request.onEditSave);
-		Theme::SetNextButtonWidth(third);
-		const bool edit = ReasonButton(Strings::Get(Text::kEditOutfit), ReasonIf(noneLoaded, Strings::Get(Text::kEditNoneLoaded)), Strings::Get(Text::kEditOutfitTip));
-		ImGui::EndDisabled();
-		ImGui::SameLine();
-		ImGui::BeginDisabled(!a_state.request.onManageRemove);
-		Theme::SetNextButtonWidth(third);
-		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
-		ImGui::EndDisabled();
 		if (duplicate) {
 			return ManageFormClick::kDuplicate;
 		}
@@ -2854,6 +2848,8 @@ namespace CaptureWindow::Internal
 	// The ticks, or the category editor's edits, are saved shortly after the last change.
 	void DrawManagePage(State& a_state)
 	{
+		constexpr float kPageRowGap = 24.0f;  // pixels at 1080p, above the page's button row, from the taller column's last item
+
 		BeginPageDisabled(a_state);
 		BrowserControls    controls;
 		int                clicked = -1;
@@ -2880,10 +2876,14 @@ namespace CaptureWindow::Internal
 				formClick = DrawManageForm(a_state);
 			}
 			// The page's button row, in a row of the columns of its own, so the two line up
-			// whichever column is taller.
+			// whichever column is taller. The cells' padding under the row above and over this one
+			// counts toward its gap; ListBottom keeps room for a button row's.
+			const float gap = (std::max)(0.0f, kPageRowGap * Theme::Scale() - ImGui::GetStyle().CellPadding.y * 2.0f);
 			NextColumn();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
 			storage = DrawStorageButton(a_state);
 			NextColumn();
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
 			wear = DrawWearNowButton(a_state);
 			EndColumns();
 		}
@@ -3273,7 +3273,7 @@ namespace CaptureWindow::Internal
 			ImGui::Dummy(ImVec2(0.0f, 0.0f));
 		}
 		BeginItemDisabled(a_state, !a_state.request.onEditRevert || !HasEditChanges(a_state));
-		const bool clicked = Theme::LeftLineLink(Strings::Get(Text::kRevertChanges));
+		const bool clicked = Theme::LeftLineLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRevertChanges));
 		const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		EndItemDisabled();
 		// After EndDisabled, so the tooltip is not drawn faded.

@@ -367,7 +367,7 @@ namespace CaptureWindow::Internal
 			const bool  installed = request.groupRestoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onGroupRestorePresets);
 			bool       helpHovered = false;
-			const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestorePresets), &helpHovered);
+			const bool restore = Theme::LineHelpLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestorePresets), &helpHovered);
 			bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
 			if (installed && FocusStandIn("##restoreGroups")) {

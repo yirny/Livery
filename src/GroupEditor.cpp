@@ -358,7 +358,7 @@ namespace CaptureWindow::Internal
 			if (GroupRules::NothingSelected(row) && Theme::LabelWarningMark()) {
 				Theme::Tooltip(Strings::Get(Text::kNothingSelectedTip));
 			}
-			const bool removed = Theme::LabelLineLink(Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
+			const bool removed = Theme::LabelLineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
 
 			AlignTextToField();
 			ImGui::TextUnformatted(Strings::Get(text.subject));
@@ -729,10 +729,10 @@ namespace CaptureWindow::Internal
 			const bool toSituations = ReasonButton(situations.label, nullptr, Strings::Get(Text::kGroupSituationsTip), situations.icon);
 			EndItemDisabled();
 			BeginItemDisabled(a_state, !request.onGroupRemove);
-			a_result.remove = Theme::LineLink(Strings::Get(Text::kRemove));
+			a_result.remove = Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
 			EndItemDisabled();
 			BeginItemDisabled(a_state, !request.onGroupDuplicate);
-			a_result.duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateGroup));
+			a_result.duplicate = Theme::LeftLineLink(Theme::LinkIcon::kCopy, Strings::Get(Text::kDuplicateGroup));
 			EndItemDisabled();
 			if (ImGui::IsItemHovered()) {
 				Theme::Tooltip(Strings::Get(Text::kDuplicateGroupTip));

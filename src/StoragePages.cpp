@@ -1107,7 +1107,7 @@ namespace CaptureWindow::Internal
 			Theme::CountText(Strings::Format(Text::kStoreLog, count).c_str(), false);
 			const float textTop = ImGui::GetItemRectMin().y;
 			const bool  hovered = ImGui::IsItemHovered();
-			const bool  retrieve = Theme::InlineLink(Strings::Get(Text::kRetrieve)) && request.onRetrieve;
+			const bool  retrieve = Theme::InlineLink(Theme::LinkIcon::kDownload, Strings::Get(Text::kRetrieve)) && request.onRetrieve;
 			ImGui::EndDisabled();
 			form.logOffset = textTop - top.y;
 			form.logHeight = ImGui::GetItemRectMax().y - textTop;

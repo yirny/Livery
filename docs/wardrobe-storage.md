@@ -750,7 +750,7 @@ but Save only; never on the Edit page.
   (a copy), left out while it fades as not carried (`FadesNotCarried`), as nothing would go on.
 - Ticks as on any heading (§8.3, §8.4): the same row under another heading ticks alike; a tick
   that takes an item from an NPC asks first.
-- Heading: no icon; a "(?)" (`kVariationsHelp`); folds (`State::variationsFolded`), open at
+- Heading: four dots in a diamond (`HeadingIcon::kFourDots`); a "(?)" (`kVariationsHelp`); folds (`State::variationsFolded`), open at
   first, as left until the game closes.
 - Cost: made, or its rows found again, only when the ticks, the outfits, the collections, the
   items or the list's order changed (`RefreshVariations`, at each frame of the Dress page, which

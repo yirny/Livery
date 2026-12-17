@@ -104,8 +104,9 @@ namespace CaptureWindow::Internal
 	constexpr float kBottomGap = 12.0f;  // pixels at 1080p, under the last button row on top of the window padding (EndButtonRow)
 	constexpr float kColumnGap = 36.0f;  // pixels at 1080p, between a page's columns (BeginColumns)
 	// Of the screen height: what the Groups page is wider than the other two-column pages by, all
-	// of it its editor's, so a Sex condition's values fit on its line.
-	constexpr float kGroupsExtraWidthRatio = 0.11f;
+	// of it its editor's, so a Sex condition's values fit on its line, and Duplicate and Remove
+	// with their icons beside Dress and Set Situations in Vanilla's larger font.
+	constexpr float kGroupsExtraWidthRatio = 0.15f;
 
 	// --- State ----------------------------------------------------------------
 
@@ -1166,28 +1167,37 @@ namespace CaptureWindow::Internal
 	// Load listed in load order (AddSourceSection), then on the Dress page Recently Saved and
 	// Variations (as RefreshVariations found it last), an item listed under more than one; on the
 	// Edit page its first source, the edited outfit as the page opened, comes before the groups
-	// (docs/wardrobe-edit.md §3.2). A heading with no row is left out.
+	// (docs/wardrobe-edit.md §3.2), and while the actor wears that outfit, the worn outfit's heading
+	// leaves out the rows the edited outfit's lists. A heading with no row is left out.
 	std::vector<ListSection> ListSections(const State& a_state, const PieceList& a_list)
 	{
 		using Group = CaptureWindow::PieceGroup;
-		const auto               sourceCount = ListSources(a_state, a_list).size();
-		const std::size_t        first = a_list.edit ? (std::min)(sourceCount, std::size_t{ 1 }) : 0;  // sources before the groups
+		const auto&              sources = ListSources(a_state, a_list);
+		const std::size_t        first = a_list.edit ? (std::min)(sources.size(), std::size_t{ 1 }) : 0;  // sources before the groups
 		std::vector<ListSection> sections;
 		for (std::size_t i = 0; i < first; ++i) {
 			AddSourceSection(a_state, a_list, i, sections);
 		}
+		const bool editedWorn = first > 0 && sources.front().kind == ShownSource::Kind::kOutfit && sources.front().id == a_state.edit.start.id &&
+		                        a_state.request.wornOutfit == a_state.edit.start.id;
+
 		std::array<std::vector<PieceRow>, kPieceGroupCount> groups;
 		for (const auto& row : a_state.rowOrder) {
-			if (const auto group = GroupOf(a_state, row); group != Group::kStorage && group != Group::kNotCarried) {
-				groups[GroupIndex(group)].push_back(row);
+			const auto group = GroupOf(a_state, row);
+			if (group == Group::kStorage || group == Group::kNotCarried) {
+				continue;
 			}
+			if (group == Group::kLiveryOutfit && editedWorn && SourceLists(a_state, a_list, sources.front(), row)) {
+				continue;
+			}
+			groups[GroupIndex(group)].push_back(row);
 		}
 		for (std::size_t i = 0; i < groups.size(); ++i) {
 			if (!groups[i].empty()) {
 				sections.push_back({ .group = static_cast<Group>(i), .rows = std::move(groups[i]) });
 			}
 		}
-		for (std::size_t i = first; i < sourceCount; ++i) {
+		for (std::size_t i = first; i < sources.size(); ++i) {
 			AddSourceSection(a_state, a_list, i, sections);
 		}
 		if (auto recent = a_list.edit ? std::vector<PieceRow>{} : RecentRows(a_state); !recent.empty()) {
@@ -3118,11 +3128,11 @@ namespace CaptureWindow::Internal
 		return false;
 	}
 
-	// Variations' heading (docs/wardrobe-storage.md §8.6), with no icon and a "(?)" saying what it
+	// Variations' heading (docs/wardrobe-storage.md §8.6), with four dots and a "(?)" saying what it
 	// lists.
 	void DrawVariationsHeading(HeadingFold* a_fold)
 	{
-		if (DrawPieceHeading(Strings::Get(Text::kVariations), Theme::HeadingIcon::kNone, a_fold, true).help) {
+		if (DrawPieceHeading(Strings::Get(Text::kVariations), Theme::HeadingIcon::kFourDots, a_fold, true).help) {
 			DrawHelpTooltip(Strings::Get(Text::kVariationsHelp));
 		}
 	}
@@ -3439,7 +3449,7 @@ namespace CaptureWindow::Internal
 				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 				ImGui::Dummy(ImVec2(0.0f, 0.0f));
 			}
-			links.unequipAll = Theme::LeftLineLink(Strings::Get(Text::kUnequipAll));
+			links.unequipAll = Theme::LeftLineLink(Theme::LinkIcon::kShirtOff, Strings::Get(Text::kUnequipAll));
 			if (ImGui::IsItemHovered()) {
 				Theme::Tooltip(Strings::Get(Text::kUnequipAllTip));
 			}
@@ -3472,7 +3482,7 @@ namespace CaptureWindow::Internal
 			return false;
 		}
 		bool       hovered = false;
-		const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestoreOutfit), &hovered);
+		const bool restore = Theme::LineHelpLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestoreOutfit), &hovered);
 		if (hovered) {
 			DrawHelpTooltip(a_state.request.actorIsPlayer ? Strings::Get(Text::kRestoreOutfitHelpYou) :
 															Strings::Format(Text::kRestoreOutfitHelp, a_state.request.actorName));
@@ -5061,7 +5071,7 @@ namespace CaptureWindow::Internal
 		if (!palettes.labels.empty()) {
 			DrawWindowSkin(palettes, kSource);
 			if (palettes.edited) {
-				restore = Theme::LineLink(Strings::Get(Text::kRestoreOriginalPalette));
+				restore = Theme::LineLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestoreOriginalPalette));
 				if (ImGui::IsItemHovered()) {
 					Theme::Tooltip(Strings::Get(Text::kRestoreOriginalPaletteTooltip));
 				}
