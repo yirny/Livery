@@ -10,11 +10,15 @@
 //   Entries  - what a piece's dropdown lists, read from its items (Piece::items): Use Outfit
 //              Default, No Player Enchantment, one entry per kind (StorageRules::KindsOf) with the
 //              best item of it the target may wear now, greyed with its reason when there is
-//              none, and under AVAILABLE TO STORE the player's kinds a Store would offer
+//              none, and under AVAILABLE TO STORE the player's kinds a Store would offer; a
+//              collection's row (§8.8) has no Use Outfit Default and no Store
+//   Collections - the item a collection's row shows: its kind's best, else a stand-in
 //   Choosing - a choice: on the Dress page the row is written (Request::onDesignate) and the
 //              piece ticked on the item it wears, the move at the ticks' commit; on the Wardrobe
 //              page the row is written and the target dressed at once (onSituationsSave); a kind
-//              only an NPC has on loan asks first (kTakeLentPopup)
+//              only an NPC has on loan asks first (kTakeLentPopup); in the collection editor the
+//              collection's kind is recorded (onChestRepresent); on a collection's row of the
+//              Dress page the tick alone changes
 //   Popup    - the dropdown under its row, Store on AVAILABLE TO STORE, and the question of which
 //              item to store when the player has several of the kind
 //
@@ -81,6 +85,12 @@ namespace CaptureWindow::Internal
 			std::size_t                           choices = 0;  // the entries but Use Outfit Default that can be chosen
 			std::optional<StorageRules::Identity> designation;  // the row's now
 		};
+
+		// Whether `a_left` and `a_right` are one row's dropdown: the same piece, page and collection.
+		bool SameDropdown(const ItemDropdownAt& a_left, const ItemDropdownAt& a_right)
+		{
+			return a_left.piece == a_right.piece && a_left.wardrobe == a_right.wardrobe && a_left.chest == a_right.chest && a_left.editor == a_right.editor;
+		}
 
 		// Whether the target may wear item row `a_item` as the page hands items over: not greyed, not on
 		// loan to an NPC (a choice asks first), and on the Wardrobe page not the player's, which its
@@ -210,19 +220,32 @@ namespace CaptureWindow::Internal
 		ItemEntries EntriesOf(const State& a_state, const ItemDropdownAt& a_at)
 		{
 			using What = KindEntry::What;
-			const auto& request = a_state.request;
-			const auto& piece = request.pieces[a_at.piece];
-			ItemEntries entries;
-			entries.designation = OutfitRows::DesignationOf(request.assigned[a_at.row].row, a_at.outfit, piece.armor);
-			const auto* outfitDefault = DesignatedFor(a_state, a_at.outfit, a_at.piece);
-			const auto  defaultKind = outfitDefault ? std::optional{ outfitDefault->item } : std::nullopt;
+			const auto&                           request = a_state.request;
+			const auto&                           piece = request.pieces[a_at.piece];
+			ItemEntries                           entries;
+			const bool                            collection = a_at.chest != 0;
+			std::optional<StorageRules::Identity> defaultKind;
+			if (collection) {
+				// The collection editor's choice is the collection's kind; the Dress page's, the kind of the
+				// item its row shows.
+				const int shown = a_at.editor ? -1 : CollectionItemOf(a_state, a_at.chest, a_at.piece);
+				entries.designation = a_at.editor ? RepresentativeOf(a_state, a_at.chest, piece.armor) :
+				                      shown >= 0  ? std::optional{ StorageRules::KindOf(piece.items[static_cast<std::size_t>(shown)].item) } :
+				                                    std::nullopt;
+			} else {
+				entries.designation = OutfitRows::DesignationOf(request.assigned[a_at.row].row, a_at.outfit, piece.armor);
+				const auto* outfitDefault = DesignatedFor(a_state, a_at.outfit, a_at.piece);
+				defaultKind = outfitDefault ? std::optional{ outfitDefault->item } : std::nullopt;
+			}
 			const auto  wearable = WearableRows(piece, a_at.wardrobe);
 			const bool  copies = !request.actorIsPlayer || !request.carriedOnly;  // where no item fits: an NPC's copy, the player's with Items and copies
 			const auto& designation = entries.designation;
 			const bool  designatesPlain = designation && StorageRules::IsPlainKind(*designation);
 			auto&       list = entries.entries;
 
-			list.push_back({ .what = What::kOutfitDefault, .label = Strings::Get(Text::kUseOutfitDefault), .row = PickedRow(piece, wearable, defaultKind), .chosen = !designation });
+			if (!collection) {
+				list.push_back({ .what = What::kOutfitDefault, .label = Strings::Get(Text::kUseOutfitDefault), .row = PickedRow(piece, wearable, defaultKind), .chosen = !designation });
+			}
 			KindEntry plain{ .what = What::kNoEnchantment, .values = { .item = piece.armor }, .label = Strings::Get(Text::kNoPlayerEnchantment), .chosen = designatesPlain };
 			plain.row = PickedRow(piece, wearable, std::nullopt);
 			plain.shown = plain.row;
@@ -253,16 +276,20 @@ namespace CaptureWindow::Internal
 			if (a_at.wardrobe && !request.actorIsPlayer && request.borrowsStored && request.onStoreItem) {
 				entries.store = StoreEntriesOf(piece, kinds);
 			}
-			entries.choices = static_cast<std::size_t>(std::ranges::count_if(list.begin() + 1, list.end(), [](const KindEntry& a_entry) {
-				return a_entry.reason.empty() && (a_entry.row >= 0 || a_entry.lentRow >= 0 || a_entry.what == What::kNoEnchantment);
+			entries.choices = static_cast<std::size_t>(std::ranges::count_if(list, [](const KindEntry& a_entry) {
+				return a_entry.what != What::kOutfitDefault && a_entry.reason.empty() && (a_entry.row >= 0 || a_entry.lentRow >= 0 || a_entry.what == What::kNoEnchantment);
 			}));
 			return entries;
 		}
 
-		// It opens with two choices or more, a kind to store, or a designation of the row's to end
-		// (Use Outfit Default stays usable whatever the other entries).
-		bool Opens(const ItemEntries& a_entries)
+		// An outfit's opens with two choices or more, a kind to store, or a designation of the row's
+		// to end (Use Outfit Default stays usable whatever the other entries); a collection's with two
+		// choices or more, or in the editor with a kind recorded.
+		bool Opens(const ItemDropdownAt& a_at, const ItemEntries& a_entries)
 		{
+			if (a_at.chest != 0) {
+				return a_entries.choices >= 2 || (a_at.editor && a_entries.designation.has_value());
+			}
 			return a_entries.choices >= 2 || !a_entries.store.empty() || a_entries.designation.has_value();
 		}
 
@@ -316,8 +343,52 @@ namespace CaptureWindow::Internal
 			HandTicksSave(a_state, std::move(save), ManagedPreview(a_state));
 		}
 
+		// The collection editor's choice: the kind recorded at once (Request::onChestRepresent), the
+		// piece noted as chosen in this visit, whose leave stores an item of it.
+		// Contract: the handler ends with SetOutfits or SetError, which ends the wait this starts.
+		void SendRepresentative(State& a_state, const ItemDropdownAt& a_at, const StorageRules::Identity& a_kind)
+		{
+			auto& chosen = a_state.chest.chosen;
+			if (std::ranges::find(chosen, a_at.piece) == chosen.end()) {
+				chosen.push_back(a_at.piece);
+			}
+			a_state.status = Status::kSaving;
+			a_state.quietSave = true;
+			a_state.error.clear();
+			SKSE::GetTaskInterface()->AddTask(
+				[onRepresent = a_state.request.onChestRepresent, chest = a_at.chest, armor = a_state.request.pieces[a_at.piece].armor, a_kind] { onRepresent(chest, armor, a_kind); });
+		}
+
+		// A collection's choice: in the editor its kind; on the Dress page the tick alone, for that
+		// wearing, an item on loan to an NPC after the word a tick on it asks (LentAsk), the piece's
+		// own row for a copy.
+		void ChooseForCollection(State& a_state, const ItemDropdownAt& a_at, const KindEntry& a_entry)
+		{
+			if (a_at.editor) {
+				SendRepresentative(a_state, a_at, a_entry.values);
+				return;
+			}
+			if (a_entry.row < 0 && a_entry.lentRow >= 0) {
+				const auto& item = a_state.request.pieces[a_at.piece].items[static_cast<std::size_t>(a_entry.lentRow)];
+				if (item.lentWorn) {
+					a_state.lentAsk = LentAsk{ .piece = a_at.piece, .item = item.item, .lentTo = item.lentTo };
+					a_state.openLentAsk = true;
+					return;
+				}
+			}
+			const int row = a_entry.row >= 0 ? a_entry.row : a_entry.lentRow;
+			TickItemRow(a_state, InventoryPieces(a_state), a_at.piece, row);
+			if (row < 0) {
+				SortPieces(a_state);
+			}
+		}
+
 		void Choose(State& a_state, const ItemDropdownAt& a_at, const KindEntry& a_entry)
 		{
+			if (a_at.chest != 0) {
+				ChooseForCollection(a_state, a_at, a_entry);
+				return;
+			}
 			const auto&                    piece = a_state.request.pieces[a_at.piece];
 			CaptureWindow::ItemDesignation choice{ .outfit = a_at.outfit, .armor = piece.armor, .row = a_state.request.situations[a_at.row].situation };
 			if (a_entry.what != KindEntry::What::kOutfitDefault) {
@@ -478,13 +549,53 @@ namespace CaptureWindow::Internal
 			return std::nullopt;
 		}
 		const ItemDropdownAt at{ .piece = a_piece, .outfit = a_outfit, .row = *row, .wardrobe = a_wardrobe };
-		return Opens(EntriesOf(a_state, at)) ? std::optional{ at } : std::nullopt;
+		return Opens(at, EntriesOf(a_state, at)) ? std::optional{ at } : std::nullopt;
+	}
+
+	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor)
+	{
+		const auto& request = a_state.request;
+		const int   chest = IndexOfChest(a_state, a_chest);
+		if (!ListsRealItems(a_state) || chest < 0 || a_piece >= request.pieces.size() || (a_editor && !request.onChestRepresent) ||
+			!std::ranges::binary_search(ChestAt(a_state, chest).pieces, a_piece)) {
+			return std::nullopt;
+		}
+		const ItemDropdownAt at{ .piece = a_piece, .chest = a_chest, .editor = a_editor };
+		return Opens(at, EntriesOf(a_state, at)) ? std::optional{ at } : std::nullopt;
+	}
+
+	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor)
+	{
+		const int chest = IndexOfChest(a_state, a_chest);
+		if (chest < 0) {
+			return std::nullopt;
+		}
+		const auto& kinds = ChestAt(a_state, chest).representatives;
+		const auto  found = std::ranges::find(kinds, a_armor, &StorageRules::Identity::item);
+		return found != kinds.end() ? std::optional{ *found } : std::nullopt;
+	}
+
+	int CollectionItemOf(const State& a_state, std::uint32_t a_chest, std::size_t a_piece)
+	{
+		const auto& piece = a_state.request.pieces[a_piece];
+		const auto  rows = WearableRows(piece, false);  // as a tick takes them at once (TickableAtOnce)
+		if (const auto kind = RepresentativeOf(a_state, a_chest, piece.armor)) {
+			if (const int best = BestRow(piece, rows, *kind); best >= 0) {
+				return best;
+			}
+		}
+		if (const int plain = PickedRow(piece, rows, std::nullopt); plain >= 0) {
+			return plain;
+		}
+		const auto values = ValuesOf(piece, rows);
+		const auto best = std::ranges::max_element(values, {}, &StorageRules::Identity::health);  // the first of equals
+		return best != values.end() ? rows[static_cast<std::size_t>(best - values.begin())] : DefaultItemOf(piece);
 	}
 
 	bool IsItemDropdownOpen(const State& a_state, const ItemDropdownAt& a_at)
 	{
 		const auto& open = a_state.itemDropdown;
-		return open && open->piece == a_at.piece && open->wardrobe == a_at.wardrobe;
+		return open && SameDropdown(*open, a_at);
 	}
 
 	void ClickItemDropdown(State& a_state, ItemDropdownAt a_at)
@@ -492,7 +603,7 @@ namespace CaptureWindow::Internal
 		// A press on the arrow of the dropdown open closed it as it began (a click outside it): this
 		// click leaves it closed.
 		const auto closed = std::exchange(a_state.itemDropdownClosedByPress, std::nullopt);
-		if (closed && closed->piece == a_at.piece && closed->wardrobe == a_at.wardrobe) {
+		if (closed && SameDropdown(*closed, a_at)) {
 			return;
 		}
 		QueueMenuSound(kFocusSound);
@@ -515,7 +626,8 @@ namespace CaptureWindow::Internal
 		}
 		const auto  at = *a_state.itemDropdown;
 		const auto& request = a_state.request;
-		if (at.piece >= request.pieces.size() || at.row >= request.assigned.size() || at.row >= request.situations.size()) {
+		const bool  rowGone = at.chest == 0 && (at.row >= request.assigned.size() || at.row >= request.situations.size());
+		if (at.piece >= request.pieces.size() || rowGone || (at.chest != 0 && IndexOfChest(a_state, at.chest) < 0)) {
 			a_state.itemDropdown.reset();
 			return;
 		}

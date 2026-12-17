@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1 to 6, and stages R1 to R3 of the revision (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 6, and stages R1 to R4 of the revision (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -247,6 +247,12 @@ longer holds as the library has it goes (`Storage::KeepHeldDesignations`, docs/w
 record of another version is skipped with a log line; a Livery
 without `OWND` drops it at its next save, and nobody then gets an item of their own back from the
 storage.
+
+Record `CREP`, version 1, written while a collection has a representative (§8.8): the count,
+then per entry the collection's id (chests.json's) and the kind's values without the tempering,
+as `DSGN` holds them. An entry of a plugin not loaded is dropped as it is read, and one of armor
+its collection no longer holds once every record is read. A Livery that does not know `CREP`
+drops it: the collections show their items as they come.
 
 Record `RDSG`, version 1, written by Assignments' co-save callbacks while a row has a row
 designation (§8.3): the count, then per entry the actor's FormID, the row's situation by its key
@@ -891,6 +897,44 @@ enchantment's form (§3), not by the text shown.
   all gone may come to name a new enchantment of the player's on the same armor; it is then worn
   as designated. Accepted: it needs the old kind gone for good and a new one made on that armor.
 
+### 8.8 Collections
+
+A collection (docs/chest-ui.md) shows each of its armor by a kind, and a visit of its editor
+stores the player's items of what it added.
+
+- The representative (`Storage::Represent`, co-save `CREP`, §5): per collection and armor, the
+  kind last chosen in the collection editor's item dropdown, in this game save (chests.json is
+  every save's). Never an item or a tempering. It goes with its armor at the editor's save
+  (`Storage::KeepRepresentatives`), with the collection at its Remove, and at each co-save load
+  for armor its collection no longer holds (`KeepHeldRepresentatives`; a collection chests.json
+  does not have keeps its own). It never reaches a dressing Livery makes by itself.
+- The item a collection's row shows (`CollectionItemOf`), in the editor's In Chest list and under
+  its heading on the Dress page: the most tempered of its kind the target may have at once (as a
+  tick takes it: not greyed, not on loan to an NPC), else the most tempered with no player
+  enchantment, else the most tempered other real item, a stand-in never written back; the
+  piece's own row with none. On the Dress page a piece ticked shows its ticked item there.
+- The editor's In Chest rows show that item's name (the player's, else the armor's) and its
+  enchantment and tempering marks, and, where two kinds or more can be chosen or a kind is
+  recorded, a chevron pointing down (`Theme::RowChevron::kDown`) that opens the item dropdown
+  (§8.7) with No Player Enchantment and one entry per kind, no Use Outfit Default and no Store. A
+  choice records the kind at once (`Request::onChestRepresent`) and marks the piece chosen in
+  this visit. A click elsewhere on the row takes the item out, as before.
+- On the Dress page a collection's row has the same dropdown, the kind of the item it shows
+  ticked; a choice there ticks the best of the kind for that wearing (an item on loan to an NPC
+  they wear after the word a tick on it asks, the piece's own row for a copy) and leaves the
+  representative. `Add from Collection...` lists and ticks nothing; a tick wears what the row
+  shows.
+- Storing (`RequestChestStore`, `Request::onChestStore`, `StoreCollectionItems` in `Plugin.cpp`):
+  a leave of the editor the user asked for (Back or Escape, Dress with Collection..., the
+  window's close; `Leave`), after its edits were saved, sends the armor the chest holds as
+  written that the visit added (not in it as the editor opened from the Chests page) or whose
+  kind it chose. For each, one of the player's items of that armor that may be stored (§3) goes
+  in: the most tempered of the representative's kind, else (none recorded) as the row would show
+  one; under the plain limit (`Livery: {0} stays in your inventory. ...`); none at Inventory
+  only (§6.1). HUD and error line as Store's; what went in is the last save's log with Retrieve
+  (§6.2). Never the editor's 0.5 s save of its edits, the Load page's round trip, or a close the
+  window did not ask for; armor so left unstored is stored from Your Inventory.
+
 ## 9. Stages
 
 1. Storage core, manual Store and Take (built).
@@ -960,8 +1004,9 @@ stage of it is built, this file tells what the code does.
   Your Inventory lists the player's items alone, a plain one the plain limit refuses greyed with
   the reason (§6).
 - R2 (built): the item dropdown with its Store (§8.7).
-- R4 to R6 (not built): collections' storing, adding from the Wardrobe without copies, items kept
-  for the player's outfits.
+- R4 (built): collections' representatives and storing (§8.8).
+- R5, R6 (not built): adding from the Wardrobe without copies, items kept for the player's
+  outfits.
 
 ## 10. Texts awaiting translation
 

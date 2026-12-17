@@ -447,6 +447,13 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        pieces;     // its items as edited: indices into request.pieces, ascending
 		std::vector<std::size_t>        takenOut;   // items taken out that nobody carries, listed left under their own heading until the page is left; ascending
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
+		// The editor's visit (docs/wardrobe-storage.md §8.8), from its opening on the Chests page to
+		// the page's leave: the chest's id (0 for none), its items as the visit began, and those
+		// whose kind it chose; a leave the user asked for stores an item of the armor added and
+		// chosen (RequestChestStore).
+		std::uint32_t            visitChest = 0;
+		std::vector<std::size_t> visitPieces;
+		std::vector<std::size_t> chosen;
 	};
 
 	// Manage Stored Items' ticks (docs/wardrobe-storage.md §6), one per row of request.storage's
@@ -605,6 +612,11 @@ namespace CaptureWindow::Internal
 		bool          wardrobe = false;
 		ImVec2        min{};
 		ImVec2        max{};
+		// A collection's row (§8.8) in place of an outfit's: its id (0 for none), and whether it is
+		// the collection editor's, whose choice is the collection's kind, else the Dress page's,
+		// whose choice is a tick for that wearing.
+		std::uint32_t chest = 0;
+		bool          editor = false;
 	};
 
 	// The item dropdown's Store of a kind of which the player has several items told apart (its
@@ -1779,6 +1791,20 @@ namespace CaptureWindow::Internal
 	// something to offer; nullopt where the row has none (a group, a group's member, an NPC whose
 	// 3D is not loaded, Save only, an outfit they do not wear).
 	std::optional<ItemDropdownAt> ItemDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, bool a_wardrobe);
+	// The dropdown of piece `a_piece`'s row of collection `a_chest` (docs/wardrobe-storage.md §8.8):
+	// in the collection editor (`a_editor`), or under its heading on the Dress page; nullopt where
+	// the window lists no real items or the list has fewer than two kinds to choose.
+	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor);
+	// The item row collection `a_chest` shows piece `a_piece` by (§8.8): the best of its kind the
+	// target may have at once, else one with no player enchantment, else another real item, a
+	// stand-in never written back; DefaultItemOf's with none of those.
+	int CollectionItemOf(const State& a_state, std::uint32_t a_chest, std::size_t a_piece);
+	// The kind collection `a_chest` shows its armor `a_armor` by in this save
+	// (ChestInfo::representatives); nullopt for none.
+	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor);
+	// A leave of the collection editor the user asked for (Leave): the armor its visit added and
+	// that whose kind it chose go to Request::onChestStore; the visit ends.
+	void RequestChestStore(State& a_state);
 	// Whether the dropdown `a_at` names is open, for its row's arrow (Theme::RowArrow::open).
 	bool IsItemDropdownOpen(const State& a_state, const ItemDropdownAt& a_at);
 	// The arrow of the row laid out last was clicked: its dropdown `a_at` opens under the row, or
@@ -1792,6 +1818,8 @@ namespace CaptureWindow::Internal
 
 	// Shared with ItemDropdown.cpp (CaptureWindow.cpp, OutfitPages.cpp).
 	const CaptureWindow::DesignatedItem* DesignatedFor(const State& a_state, std::uint32_t a_id, std::size_t a_piece);
+	PieceMarks                           EnchantMarks(const std::string& a_enchantment, const std::string& a_temper, bool a_byPlayer);
+	bool                                 TickableAtOnce(const CaptureWindow::PieceItem& a_item);
 	bool                                 ListsRealItems(const State& a_state);
 	void                                 TickItemRow(State& a_state, const PieceList& a_list, std::size_t a_piece, int a_item);
 	void                                 SortPieces(State& a_state);

@@ -77,7 +77,9 @@ as a link at the row's right end, as the Wardrobe page's:
   Wardrobe and put its items in the chest.` and `Put another chest's items in this chest.` on
   hover.
 - Right, `In Chest` (the chest icon before the label): the chest's items as edited, in the same order, over a count line that
-  counts the items not loaded and lists them on hover, as an outfit's does. A click takes the item out.
+  counts the items not loaded and lists them on hover, as an outfit's does. A click takes the item out. Each shows the
+  item the collection shows it by, with a chevron that opens the item dropdown where a kind can be chosen, and a leave
+  the user asked for stores the player's items of what the visit added or chose (docs/wardrobe-storage.md §8.8).
 - Saving: each edit (an item put in or taken out, the Load page's `Add`, a name entered) starts
   the wait of `kAutosaveDelay` (0.5 s) again (`ScheduleAutosave`); then the name and items go to
   `onChestUpdate`, the page taking no input while the write runs but keeping its look, and the editor stays on the chest as

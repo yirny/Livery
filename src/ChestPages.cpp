@@ -18,7 +18,10 @@
 //                  Dress page with the chest loaded), Back, Remove (Remove chest?,
 //                  onChestRemove) at the row's right end. An edit is saved shortly after the
 //                  last one, or as the page is left (onChestUpdate). Nothing here dresses
-//                  anyone.
+//                  anyone. Its items show the kind the collection shows them by, chosen in each
+//                  one's item dropdown (onChestRepresent); a leave the user asked for stores an item
+//                  of the armor the visit added or chose (onChestStore, docs/wardrobe-storage.md
+//                  §8.8).
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -212,6 +215,11 @@ namespace CaptureWindow::Internal
 
 		if (clicked >= 0) {
 			FillChestForm(a_state, clicked);
+			// The editor's visit begins (docs/wardrobe-storage.md §8.8).
+			auto& form = a_state.chest;
+			form.visitChest = ChestAt(a_state, clicked).id;
+			form.visitPieces = form.pieces;
+			form.chosen.clear();
 			GoToPage(a_state, Page::kChestEdit);
 		} else if (create) {
 			QueueMenuSound(kOkSound);
@@ -374,8 +382,40 @@ namespace CaptureWindow::Internal
 		return clicked;
 	}
 
+	// An item of the chest: the item the collection shows it by (CollectionItemOf), its name and its
+	// enchantment and tempering marks, else the armor's name, and with a kind to choose the item
+	// dropdown's chevron (docs/wardrobe-storage.md §8.8), whose click opens it. Returns true when
+	// the row is clicked.
+	bool DrawInsideRow(State& a_state, std::size_t a_piece)
+	{
+		const auto&              piece = a_state.request.pieces[a_piece];
+		const auto               chestId = a_state.chest.chest >= 0 ? ChestAt(a_state, a_state.chest.chest).id : 0;
+		const int                shown = chestId != 0 && ListsRealItems(a_state) ? CollectionItemOf(a_state, chestId, a_piece) : -1;
+		const auto*              item = shown >= 0 ? &piece.items[static_cast<std::size_t>(shown)] : nullptr;
+		const auto               name = item && !item->item.name.empty() ? item->item.name : piece.name;
+		const auto               marks = item ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) : PieceMarks{};
+		const auto               dropdown = chestId != 0 ? CollectionDropdownFor(a_state, a_piece, chestId, true) : std::nullopt;
+		bool                     arrowClicked = false;
+		const Theme::OutfitMarks rowMarks{ .chevron = dropdown ? Theme::RowChevron::kDown : Theme::RowChevron::kNone,
+			.chevronClicked = &arrowClicked,
+			.nameMarks = marks.Shown() };
+		const Theme::RowIcon     icon{ piece.icon, piece.iconColor };
+		ImGui::PushID(static_cast<int>(a_piece));
+		const bool clicked = Theme::OutfitRow(name.c_str(), false, rowMarks, Theme::Grip::kFlush, &icon);
+		if (const auto* hint = HoveredMarkText(marks)) {
+			Theme::Tooltip(hint->c_str());
+		} else {
+			ShowClippedTip();
+		}
+		if (arrowClicked) {
+			ClickItemDropdown(a_state, *dropdown);
+		}
+		ImGui::PopID();
+		return clicked && !arrowClicked;
+	}
+
 	// Right column: the chest's items in the Dress page's order. Returns the item clicked.
-	std::optional<std::size_t> DrawItemsInside(const State& a_state, float a_height)
+	std::optional<std::size_t> DrawItemsInside(State& a_state, float a_height)
 	{
 		const auto&                inside = a_state.chest.pieces;
 		std::optional<std::size_t> clicked;
@@ -388,7 +428,7 @@ namespace CaptureWindow::Internal
 				if (!std::ranges::binary_search(inside, i)) {
 					continue;
 				}
-				if (DrawItemRow(a_state, i)) {
+				if (DrawInsideRow(a_state, i)) {
 					clicked = i;
 				}
 			}
@@ -447,6 +487,34 @@ namespace CaptureWindow::Internal
 		CaptureWindow::ChestEdit edit{ .chest = ChestAt(a_state, form.chest).id, .name = Trimmed(form.name.data()), .pieces = form.pieces };
 		auto                     onUpdate = a_state.request.onChestUpdate;
 		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(edit)] { onUpdate(edit); });
+	}
+
+	void RequestChestStore(State& a_state)
+	{
+		auto&       form = a_state.chest;
+		const auto  visit = std::exchange(form.visitChest, 0);
+		const auto  start = std::exchange(form.visitPieces, {});
+		const auto  chosen = std::exchange(form.chosen, {});
+		const int   chest = IndexOfChest(a_state, visit);
+		const auto& request = a_state.request;
+		if (chest < 0 || !request.onChestStore) {
+			return;
+		}
+		// The chest as written: the leave saved its edits first, or gave up those refused.
+		std::vector<CaptureWindow::ChestStoreItem> items;
+		for (const auto piece : ChestAt(a_state, chest).pieces) {
+			if (std::ranges::binary_search(start, piece) && std::ranges::find(chosen, piece) == chosen.end()) {
+				continue;
+			}
+			const auto armor = request.pieces[piece].armor;
+			items.push_back({ .armor = armor, .kind = RepresentativeOf(a_state, visit, armor) });
+		}
+		if (items.empty()) {
+			return;
+		}
+		a_state.status = Status::kSaving;
+		a_state.error.clear();
+		SKSE::GetTaskInterface()->AddTask([onStore = request.onChestStore, items = std::move(items)] { onStore(items); });
 	}
 
 	// Hands the chest to onChestRemove. Contract: as RequestChestCreate's.
@@ -566,6 +634,7 @@ namespace CaptureWindow::Internal
 			takeOut = DrawItemsInside(a_state, height);
 			EndColumns();
 		}
+		DrawItemDropdown(a_state);  // greyed with the page while a write runs
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);
 		}

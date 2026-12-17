@@ -40,6 +40,7 @@
 #include "Assignments.h"
 
 #include "CaptureWindow.h"
+#include "Chests.h"
 #include "Dressing.h"
 #include "Library.h"
 #include "SceneMods.h"
@@ -3015,6 +3016,15 @@ namespace
 		const auto designations = Storage::KeepHeldDesignations(holds);
 		if (rows > 0 || designations > 0) {
 			logger::info("Dropped {} row entr(ies) and {} designated item(s) for armor their outfits no longer hold", rows, designations);
+		}
+		// The collections' representatives likewise (docs/wardrobe-storage.md §8.8); a collection
+		// chests.json does not have keeps its own, as its id is never given again.
+		const auto represented = Storage::KeepHeldRepresentatives([](std::uint32_t a_chest, RE::FormID a_armor) {
+			const auto* chest = Chests::Find(a_chest);
+			return !chest || std::ranges::any_of(Chests::LoadedPieces(*chest), [a_armor](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_armor; });
+		});
+		if (represented > 0) {
+			logger::info("Dropped {} collection representative(s) for armor their collections no longer hold", represented);
 		}
 	}
 

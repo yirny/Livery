@@ -945,10 +945,16 @@ namespace CaptureWindow::Internal
 	// The item row a loaded outfit or chest lists for piece `a_piece`: for an outfit the item it
 	// designates (ExistingOutfit::designated) while that can be ticked at once, or while the piece is
 	// ticked on it on loan to an NPC (TakenLentRow), else the one the piece's row stands for
-	// (DefaultItemOf), a dressing's pick, which StandInFor marks.
+	// (DefaultItemOf), a dressing's pick, which StandInFor marks; for a collection the item its
+	// kind shows (CollectionItemOf, docs/wardrobe-storage.md §8.8), while the piece is not ticked
+	// on another item of it, which a tick or its dropdown chose for that wearing.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
 	{
 		const auto& piece = a_state.request.pieces[a_piece];
+		if (a_source.kind == ShownSource::Kind::kChest && ListsRealItems(a_state)) {
+			const int ticked = a_state.pieceTicked && a_state.pieceTicked[a_piece] ? a_state.pieceItem[a_piece] : -2;
+			return ticked != -2 ? ticked : CollectionItemOf(a_state, a_source.id, a_piece);
+		}
 		const auto* designated = a_source.kind == ShownSource::Kind::kOutfit ? DesignatedFor(a_state, a_source.id, a_piece) : nullptr;
 		int         row = designated ? DesignatedItemRow(piece, *designated, true) : -1;
 		if (row < 0 && designated) {
@@ -1664,6 +1670,11 @@ namespace CaptureWindow::Internal
 			a_state.leave = pending;
 			a_state.openLeave = true;
 			return;
+		}
+		// The collection editor left as the user asked: its visit's items are stored
+		// (docs/wardrobe-storage.md §8.8), before a close or a switch is queued.
+		if (a_state.page == Page::kChestEdit) {
+			RequestChestStore(a_state);
 		}
 		// A group target's ticks go on its rows before the close or the switch is queued
 		// (Request::onGroupTicks), an actor's in the close's or the switch's own handler
@@ -3295,12 +3306,20 @@ namespace CaptureWindow::Internal
 
 	// The item dropdown of each of `a_section`'s rows (docs/wardrobe-storage.md §8.7): under the
 	// Dress page's heading of the outfit the target wears or of its layer, one per piece, on its
-	// ticked row, else on its first (ItemDropdownFor); none elsewhere.
+	// ticked row, else on its first (ItemDropdownFor); under a collection's, each row's (§8.8,
+	// CollectionDropdownFor); none elsewhere.
 	std::vector<std::optional<ItemDropdownAt>> ItemDropdownRows(const State& a_state, const PieceList& a_list, const ListSection& a_section)
 	{
 		using Group = CaptureWindow::PieceGroup;
 		const auto&                                rows = a_section.rows;
 		std::vector<std::optional<ItemDropdownAt>> arrows(rows.size());
+		if (!a_list.edit && a_section.source >= 0) {
+			const auto& source = ListSources(a_state, a_list)[static_cast<std::size_t>(a_section.source)];
+			for (std::size_t r = 0; source.kind == ShownSource::Kind::kChest && r < rows.size(); ++r) {
+				arrows[r] = CollectionDropdownFor(a_state, rows[r].piece, source.id, false);
+			}
+			return arrows;
+		}
 		const bool                                 worn = a_section.source < 0 && !a_section.recent && !a_section.variations && (a_section.group == Group::kLiveryOutfit || a_section.group == Group::kLiveryLayer);
 		if (a_list.edit || !worn) {
 			return arrows;

@@ -12,13 +12,16 @@
 //   API       - Stored / Candidates / RefusesPlain / Store / Take / ReturnAll / Lend / TakeBack / Settle /
 //               EndLoansGone / Release / ForgetDead / IsLent / EndPlayerLoan / TakeLoan / Recall / Designated /
 //               Designations / KeepDesignations / KeepHeldDesignations / Undesignate / AddFirstDesignations /
-//               SavedItems / KeepSaved / StoreReplaced / Designate / Save / Load / Revert
+//               SavedItems / KeepSaved / StoreReplaced / Designate / Representatives / Represent /
+//               KeepRepresentatives / KeepHeldRepresentatives / Save / Load / Revert
 //
 // Co-save record STOR, version 1: the container's reference FormID. What is stored is the
 // container's contents, read from the game each time: no list is kept here. Record LOAN,
 // version 1: the items on loan, each with whom it is on loan to. Record OWND, version 1: the
 // items of their own a save stored or kept on loan (an NPC's, and those the player wore), each
 // with whose it was and whether they wore it. Record DSGN, version 1: whether the first designations ran, then the designated items.
+// Record CREP, version 1: the collections' representatives, each kind by its collection's id and
+// its armor (docs/wardrobe-storage.md §8.8).
 #include "PCH.h"
 
 #include "Storage.h"
@@ -41,6 +44,8 @@ namespace
 	constexpr std::uint32_t kOwnedVersion = 1;
 	constexpr std::uint32_t kDesignationsRecord = 'DSGN';
 	constexpr std::uint32_t kDesignationsVersion = 1;
+	constexpr std::uint32_t kRepresentativesRecord = 'CREP';
+	constexpr std::uint32_t kRepresentativesVersion = 1;
 
 	// The container's base: MS01CIldenesWardrobe, a wardrobe that holds nothing and does not
 	// respawn. ContainerBase checks both at run time, as a plugin may have changed the record.
@@ -78,11 +83,14 @@ namespace
 		StorageRules::Owned owned;
 	};
 
-	// Contract: game thread only, all four.
+	// Contract: game thread only, all five.
 	std::vector<Loan>                      g_loans;
 	std::vector<OwnedEntry>                g_owned;
 	std::vector<StorageRules::Designation> g_designations;  // one per outfit and armor
 	bool                                   g_designatedOnce = false;
+	// The collections' representatives, one per collection and armor: `outfit` names the
+	// collection's id (Chests::Chest::id), `item` the kind (no tempering).
+	std::vector<StorageRules::Designation> g_representatives;
 
 	// --- Items ----------------------------------------------------------------
 
@@ -812,6 +820,37 @@ namespace
 		}
 	}
 
+	void SaveRepresentatives(SKSE::SerializationInterface& a_intfc)
+	{
+		bool written = a_intfc.OpenRecord(kRepresentativesRecord, kRepresentativesVersion) && a_intfc.WriteRecordData(static_cast<std::uint32_t>(g_representatives.size()));
+		for (const auto& entry : g_representatives) {
+			written = written && a_intfc.WriteRecordData(entry.outfit) && WriteItem(a_intfc, entry.item, false);
+		}
+		if (!written) {
+			logger::error("Could not write the co-save record of the collections' representatives");
+		}
+	}
+
+	void LoadRepresentatives(SKSE::SerializationInterface& a_intfc)
+	{
+		std::uint32_t count = 0;
+		if (a_intfc.ReadRecordData(count) != sizeof(count)) {
+			logger::error("Could not read the co-save record of the collections' representatives");
+			return;
+		}
+		for (std::uint32_t i = 0; i < count; ++i) {
+			StorageRules::Designation entry;
+			bool                      resolved = false;
+			if (a_intfc.ReadRecordData(entry.outfit) != sizeof(entry.outfit) || !ReadItem(a_intfc, entry.item, false, resolved)) {
+				logger::error("Co-save record CREP ends early; {} of {} representative(s) read", i, count);
+				return;
+			}
+			if (resolved) {
+				g_representatives.push_back(std::move(entry));
+			}
+		}
+	}
+
 	void LoadDesignations(SKSE::SerializationInterface& a_intfc)
 	{
 		std::uint8_t  once = 0;
@@ -1313,6 +1352,52 @@ namespace Storage
 		return std::erase_if(g_designations, [&a_holds](const StorageRules::Designation& a_designation) { return !a_holds(a_designation.outfit, a_designation.item.item); });
 	}
 
+	std::vector<Identity> Representatives(std::uint32_t a_chest)
+	{
+		std::vector<Identity> kinds;
+		for (const auto& entry : g_representatives) {
+			if (entry.outfit == a_chest) {
+				kinds.push_back(entry.item);
+			}
+		}
+		return kinds;
+	}
+
+	bool Represent(std::uint32_t a_chest, RE::FormID a_armor, const std::optional<Identity>& a_kind)
+	{
+		const auto              same = [&](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_chest && a_entry.item.item == a_armor; };
+		const auto              found = std::ranges::find_if(g_representatives, same);
+		const auto              before = found != g_representatives.end() ? std::optional{ found->item } : std::nullopt;
+		std::optional<Identity> kind;
+		if (a_kind) {
+			kind = StorageRules::KindOf(*a_kind);
+			kind->item = a_armor;
+		}
+		if (before == kind) {
+			return false;
+		}
+		std::erase_if(g_representatives, same);
+		if (kind) {
+			g_representatives.push_back({ .outfit = a_chest, .item = *kind });
+			logger::info("Storage: collection {} shows armor {:08X} with enchantment {:08X} (name \"{}\")", a_chest, a_armor, kind->enchantment, kind->name);
+		} else {
+			logger::info("Storage: collection {} shows armor {:08X} as its items come", a_chest, a_armor);
+		}
+		return true;
+	}
+
+	void KeepRepresentatives(std::uint32_t a_chest, std::span<RE::TESObjectARMO* const> a_pieces)
+	{
+		std::erase_if(g_representatives, [&](const StorageRules::Designation& a_entry) {
+			return a_entry.outfit == a_chest && std::ranges::none_of(a_pieces, [&](const RE::TESObjectARMO* a_piece) { return a_piece && a_piece->GetFormID() == a_entry.item.item; });
+		});
+	}
+
+	std::size_t KeepHeldRepresentatives(const std::function<bool(std::uint32_t, RE::FormID)>& a_holds)
+	{
+		return std::erase_if(g_representatives, [&a_holds](const StorageRules::Designation& a_entry) { return !a_holds(a_entry.outfit, a_entry.item.item); });
+	}
+
 	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors)
 	{
 		return std::erase_if(g_designations, [&](const StorageRules::Designation& a_designation) {
@@ -1450,6 +1535,9 @@ namespace Storage
 		if (g_designatedOnce || !g_designations.empty()) {
 			SaveDesignations(a_intfc);
 		}
+		if (!g_representatives.empty()) {
+			SaveRepresentatives(a_intfc);
+		}
 	}
 
 	bool Load(SKSE::SerializationInterface& a_intfc, std::uint32_t a_type, std::uint32_t a_version)
@@ -1477,6 +1565,14 @@ namespace Storage
 				return true;
 			}
 			LoadDesignations(a_intfc);
+			return true;
+		}
+		if (a_type == kRepresentativesRecord) {
+			if (a_version != kRepresentativesVersion) {
+				logger::warn("Co-save record CREP version {} is not {}; no collection has a representative", a_version, kRepresentativesVersion);
+				return true;
+			}
+			LoadRepresentatives(a_intfc);
 			return true;
 		}
 		if (a_type != kRecord) {
@@ -1514,5 +1610,6 @@ namespace Storage
 		g_owned.clear();
 		g_designations.clear();
 		g_designatedOnce = false;
+		g_representatives.clear();
 	}
 }

@@ -200,6 +200,24 @@ namespace Storage
 	// Returns how many went.
 	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors);
 
+	// --- Collections' representatives (docs/wardrobe-storage.md §8.8) ---
+
+	// The kinds collection `a_chest` shows its armor by (the armor is each one's `item`), one per
+	// armor at most; empty for none.
+	std::vector<Identity> Representatives(std::uint32_t a_chest);
+
+	// From now on collection `a_chest` shows its armor `a_armor` by the kind `a_kind` names (its
+	// tempering left out); nullopt by none. Returns whether it changed.
+	bool Represent(std::uint32_t a_chest, RE::FormID a_armor, const std::optional<Identity>& a_kind);
+
+	// Collection `a_chest` changed: its representatives of armor not in `a_pieces` (its loaded
+	// items now) go; with none (the collection removed), all of them.
+	void KeepRepresentatives(std::uint32_t a_chest, std::span<RE::TESObjectARMO* const> a_pieces);
+
+	// At a co-save load: the representatives keep only the armor `a_holds(collection, armor)`
+	// says their collection still holds. Returns how many went.
+	std::size_t KeepHeldRepresentatives(const std::function<bool(std::uint32_t, RE::FormID)>& a_holds);
+
 	// Whether this save had its first designations (AddFirstDesignations); a save written before
 	// the order came had not.
 	bool DesignatedOnce();
@@ -255,11 +273,11 @@ namespace Storage
 	// items saved, each for its outfit. Returns how many it added.
 	std::size_t Designate(std::span<const StorageRules::Designation> a_saved);
 
-	// The co-save records STOR, LOAN, OWND and DSGN, written and read with Assignments' records
-	// (Assignments.cpp's callbacks). Save writes STOR only while there is a container, LOAN only
-	// while an item is on loan, OWND only while anyone has an item of their own recorded, DSGN
-	// once the first designations ran or a save designated an item. Load returns whether the
-	// record was this module's.
+	// The co-save records STOR, LOAN, OWND, DSGN and CREP, written and read with Assignments'
+	// records (Assignments.cpp's callbacks). Save writes STOR only while there is a container,
+	// LOAN only while an item is on loan, OWND only while anyone has an item of their own
+	// recorded, DSGN once the first designations ran or a save designated an item, CREP while a
+	// collection has a representative. Load returns whether the record was this module's.
 	void Save(SKSE::SerializationInterface& a_intfc);
 	bool Load(SKSE::SerializationInterface& a_intfc, std::uint32_t a_type, std::uint32_t a_version);
 	void Revert();

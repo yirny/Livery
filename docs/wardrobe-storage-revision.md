@@ -29,10 +29,9 @@ The Wardrobe stays one for every actor of the save.
 
 ## 2. What becomes managed
 
-Built with R1 and R2: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an update),
-§8.1 (who borrows), §8.7 (the dropdown's Store). Still to come: a normal leave of the collection
-editor (§8) also starts management, under the plain limit as a Store is; wearing, ticking or
-carrying an item never does.
+Built with R1, R2 and R4: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an
+update), §8.1 (who borrows), §8.7 (the dropdown's Store), §8.8 (a collection editor's leave).
+Wearing, ticking or carrying an item never starts management.
 
 ## 3. Who is lent managed items
 
@@ -59,20 +58,7 @@ only) and §8.7 (the dropdown's entries read again after a move).
 
 ## 8. Collections
 
-- Storing: a normal leave of the collection editor (Done, a change of page, the window's close
-  by the user) stores the items of the armor the visit added and of the pieces whose item it
-  chose, under the plain limit; at Inventory only none of the player's. Never the 0.5 s save of the edits, and
-  never a forced close: armor those left registered and unstored is stored from Your Inventory
-  (§7). What was stored joins the last save's log with Retrieve.
-- The representative: per collection and base, the kind last chosen for it in the editor, kept
-  in a co-save record of its own (chests.json is every save's). Never an item or a tempering.
-- A collection's row, in the editor and loaded on the Dress page, has the dropdown of §6 and
-  shows the representative's best tempered available item; with the kind away, an available item
-  with no player enchantment, else another available real item, shown as a substitute and never
-  written back.
-- `Add from Collection...` only lists. A tick on a row wears what it shows, for that wearing
-  (§5); another kind chosen on the Dress page is for that wearing too and leaves the
-  representative. The representative never reaches a dressing Livery makes by itself.
+Built with R4: docs/wardrobe-storage.md §8.8.
 
 ## 9. Adding from the Wardrobe without copies
 
@@ -145,7 +131,7 @@ against the design principles, a check whose result could undo much work, or my 
   an update judging its changes alone, ticks that designate nothing (§2 to §5).
 - R2 (built), the item dropdown with its Store (§5, §6).
 - R3 (built): Manage Stored Items' tabs (§7).
-- R4: collections' storing and representative, with its co-save record (§8).
+- R4 (built), collections' storing and representative, with its co-save record (§8).
 - R5: adding from the Wardrobe and a collection without copies (§9).
 - R6: items kept for the player's outfits (§10).
 
