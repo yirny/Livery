@@ -65,7 +65,7 @@ Report the three results in the session that continues this; if 1 or 2 fails, go
 ## 4. Open design, once §3 passes
 
 - Telling a replica from the real one. Dressing ranks an enchanted copy first (design.md §2
-  step 1, `RankOf` in `src/Plugin.cpp`), and a replica carries an `ExtraEnchantment`, so it
+  step 1, `RankOf` in `src/Dressing.cpp` and `src/Plugin.cpp`), and a replica carries an `ExtraEnchantment`, so it
   must be recognised (by its enchantment form or its instance key) and ranked below the real
   artifact, and marked as a replica in the window instead of as enchanted.
 - Artifacts whose effect does not come from the enchantment (a script on the base record, a
@@ -112,7 +112,7 @@ Read from `complete crafting overhaul_remastered.esp` (Nexus SSE 28608, file dat
   Aetherial Crown and Shield.
 - The nine `JewelryCharm*Replica_CCO` amulets of the Divines belong to another option
   (`CCO_OptionUnenchantedVersions`) and are not artifact replicas.
-- It also has replica weapons (`Replica*_CCO`, 19 WEAP); Livery dresses armor only.
+- It also has replica weapons (`Replica*_CCO`, 18 WEAP); Livery dresses armor only.
 
 Local FormIDs in the ESP (a full plugin, not ESL; they may move in another version), by
 EditorID. The artifact's id is given where a recipe condition names it.
