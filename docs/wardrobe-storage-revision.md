@@ -62,12 +62,7 @@ Built with R4: docs/wardrobe-storage.md §8.8.
 
 ## 9. Adding from the Wardrobe without copies
 
-- The player at Actual items only has `Add from Wardrobe...` and `Add from Collection...` as
-  every other target, and `Add Stored Items` goes (Stored Items is on the Load page).
-- A row no real item can fill is greyed with its reason, never filled by a copy. The Load page's
-  `Add` is greyed with a reason while the selection has nothing wearable. `Wear` on a loaded
-  outfit's heading ticks the wearable rows alone, and tells so (§11).
-- At Inventory only a collection's rows are wearable from the player's own items alone.
+Built with R5: docs/wardrobe-storage.md §6.1 and §8.4.
 
 ## 10. Items kept for the player's outfits
 
@@ -132,7 +127,7 @@ against the design principles, a check whose result could undo much work, or my 
 - R2 (built), the item dropdown with its Store (§5, §6).
 - R3 (built): Manage Stored Items' tabs (§7).
 - R4 (built), collections' storing and representative, with its co-save record (§8).
-- R5: adding from the Wardrobe and a collection without copies (§9).
+- R5 (built), adding from the Wardrobe and a collection without copies (§9).
 - R6: items kept for the player's outfits (§10).
 
 ## 13. Checks in game

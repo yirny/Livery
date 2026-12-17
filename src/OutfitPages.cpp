@@ -1164,16 +1164,34 @@ namespace CaptureWindow::Internal
 
 	// Load (Add from the Dress page and the chest editor) and Back. Load is greyed while nothing is
 	// selected or none of the selection's items is loaded.
+	// Whether the Dress page could fill none of `a_source`'s rows with a real item: each is the
+	// piece's own row, faded for one who gets no copies (FadesNotCarried; docs/wardrobe-storage.md
+	// §8.4).
+	bool NothingWearable(const State& a_state, const ShownSource& a_source)
+	{
+		return !a_source.pieces.empty() &&
+		       std::ranges::all_of(a_source.pieces, [&](std::size_t a_piece) { return SourceItemOf(a_state, a_source, a_piece) < 0 && FadesNotCarried(a_state, a_piece); });
+	}
+
 	LoadAction DrawLoadButtons(const State& a_state, bool a_escapeTaken)
 	{
 		const char* label = Strings::Get(a_state.loadTarget == LoadTarget::kEdit ? Text::kLoad : Text::kAdd);
 		const char* noLoad = LoadsChests(a_state) ? kNeedChest : kNeedOutfit;
+		const bool  toDress = a_state.loadTarget == LoadTarget::kInventory;
 		if (LoadsStored(a_state)) {
 			noLoad = StoredItemsRefusal(a_state);
 		} else if (LoadsChests(a_state) && a_state.previewedChest >= 0) {
-			noLoad = ReasonIf(ChestAt(a_state, a_state.previewedChest).pieces.empty(), kNoLoadedPiece);
+			const auto& chest = ChestAt(a_state, a_state.previewedChest);
+			noLoad = ReasonIf(chest.pieces.empty(), kNoLoadedPiece);
+			if (!noLoad && toDress && NothingWearable(a_state, { .kind = ShownSource::Kind::kChest, .id = chest.id, .pieces = chest.pieces })) {
+				noLoad = Strings::Get(Text::kNoneAvailable);
+			}
 		} else if (!LoadsChests(a_state) && a_state.previewedOutfit >= 0) {
-			noLoad = ReasonIf(OutfitAt(a_state, a_state.previewedOutfit).pieces.empty(), kNoLoadedPiece);
+			const auto& outfit = OutfitAt(a_state, a_state.previewedOutfit);
+			noLoad = ReasonIf(outfit.pieces.empty(), kNoLoadedPiece);
+			if (!noLoad && toDress && NothingWearable(a_state, { .kind = ShownSource::Kind::kOutfit, .id = outfit.id, .pieces = outfit.pieces })) {
+				noLoad = Strings::Get(Text::kNoneAvailable);
+			}
 		}
 		BeginButtonRow({ label, Strings::Get(Text::kBack) });
 		const bool load = ReasonButton(label, noLoad);

@@ -113,8 +113,6 @@
 	X(kCollection, "Collection")                                                                                                                          \
 	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
 	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
-	X(kAddStoredItemsTip, "Add items stored in the Wardrobe.")                                                                                            \
-	X(kAlreadyAdded, "Already added.")                                                                                                                    \
 	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
 	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                      \
 	X(kUnequipAll, "Unequip All")                                                                                                                         \
@@ -296,20 +294,19 @@
 	X(kCategoryNoLongerExists, "The category no longer exists.")
 
 // The Chests page, its New chest and Remove popups, and the chest editor.
-#define LIVERY_STRINGS_CHESTS(X)                                                                       \
-	X(kNoOtherChests, "No other collections.")                                                         \
-	X(kChestsCount, "{0} collections")                                                                 \
-	X(kNameNewChest, "Name the new collection.")                                                       \
-	X(kChestName, "Collection Name")                                                                   \
-	X(kCreateNewChest, "Create New Collection...")                                                     \
-	X(kSelectChestToOpen, "Select a collection to open")                                               \
-	X(kTakenOutOfChest, "Removed from Collection")                                                     \
-	X(kNoItemsToPutIn, "No items to add.")                                                             \
-	X(kEmpty, "Empty.")                                                                                \
-	X(kDressWithChest, "Dress with Collection...")                                                     \
-	X(kNotWhileInventoryOnly, "Available only with \"Player equipment\" set to \"Items and copies\".") \
-	X(kRemoveChest, "Remove {0}?")                                                                     \
-	X(kChestItems, "Items")                                                                            \
+#define LIVERY_STRINGS_CHESTS(X)                         \
+	X(kNoOtherChests, "No other collections.")           \
+	X(kChestsCount, "{0} collections")                   \
+	X(kNameNewChest, "Name the new collection.")         \
+	X(kChestName, "Collection Name")                     \
+	X(kCreateNewChest, "Create New Collection...")       \
+	X(kSelectChestToOpen, "Select a collection to open") \
+	X(kTakenOutOfChest, "Removed from Collection")       \
+	X(kNoItemsToPutIn, "No items to add.")               \
+	X(kEmpty, "Empty.")                                  \
+	X(kDressWithChest, "Dress with Collection...")       \
+	X(kRemoveChest, "Remove {0}?")                       \
+	X(kChestItems, "Items")                              \
 	X(kInChest, "In Collection")
 
 // The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link,
@@ -407,7 +404,10 @@
 	X(kAvailableToStore, "Available to Store")                                                                                                                                                                                                                                                                                  \
 	X(kChoosingTakesIt, "Choosing it takes the item from them.")                                                                                                                                                                                                                                                                \
 	X(kNoUnenchantedAvailable, "None available without a player enchantment.")                                                                                                                                                                                                                                                  \
-	X(kStoreWhichItem, "Store which item?")
+	X(kStoreWhichItem, "Store which item?")                                                                                                                                                                                                                                                                                     \
+	X(kSomeItemsUnavailable, "Some items are unavailable.")                                                                                                                                                                                                                                                                     \
+	X(kOnlyAvailableEquipped, "Only available items will be equipped.")                                                                                                                                                                                                                                                         \
+	X(kNoneAvailable, "None of its items is available.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a

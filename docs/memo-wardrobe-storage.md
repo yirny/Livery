@@ -7,7 +7,6 @@ built: docs/wardrobe-storage-revision.md.
 
 - Provisional: no control stores an NPC's own item on purpose (§14 there, with what opens it
   again).
-- For R5: whether the player at Inventory only gets `Add from Wardrobe...` too.
 - For R6: where the one-line rule of the items kept for the player's outfits is shown.
 
 ## Storage itself

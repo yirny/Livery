@@ -849,7 +849,6 @@ namespace CaptureWindow::Internal
 	{
 		bool wardrobe = false;
 		bool chest = false;
-		bool stored = false;  // Add Stored Items (Request::offersStoredItems), which opens no page
 		bool unequipAll = false;
 	};
 
@@ -1799,6 +1798,9 @@ namespace CaptureWindow::Internal
 	// target may have at once, else one with no player enchantment, else another real item, a
 	// stand-in never written back; DefaultItemOf's with none of those.
 	int CollectionItemOf(const State& a_state, std::uint32_t a_chest, std::size_t a_piece);
+	// The item row a loaded outfit or collection lists piece `a_piece` on (CaptureWindow.cpp); -1
+	// for the piece's own row.
+	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece);
 	// The kind collection `a_chest` shows its armor `a_armor` by in this save
 	// (ChestInfo::representatives); nullopt for none.
 	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor);

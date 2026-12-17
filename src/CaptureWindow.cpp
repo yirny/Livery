@@ -2968,13 +2968,21 @@ namespace CaptureWindow::Internal
 		if (a_source.kind != ShownSource::Kind::kOutfit || a_state.request.saveOnly || IndexOfOutfit(a_state, a_source.id) < 0) {
 			return std::nullopt;
 		}
-		std::vector<PieceRow> rows;
+		// A row no real item fills is left out (docs/wardrobe-storage.md §8.4): the heading's tooltip
+		// says so (WearLeavesOut).
+		std::vector<PieceRow>    rows;
+		std::vector<std::size_t> pieces;
 		for (const auto piece : a_source.pieces) {
-			rows.push_back({ .piece = piece, .item = SourceItemOf(a_state, a_source, piece) });
+			const auto row = PieceRow{ .piece = piece, .item = SourceItemOf(a_state, a_source, piece) };
+			if (row.item < 0 && FadesNotCarried(a_state, piece)) {
+				continue;
+			}
+			rows.push_back(row);
+			pieces.push_back(piece);
 		}
-		const bool already = TickedPieces(a_state) == a_source.pieces &&
+		const bool already = TickedPieces(a_state) == pieces &&
 		                     std::ranges::all_of(rows, [&a_state](const PieceRow& a_row) { return a_state.pieceItem[a_row.piece] == a_row.item; });
-		return already ? std::nullopt : std::optional{ std::move(rows) };
+		return already || rows.empty() ? std::nullopt : std::optional{ std::move(rows) };
 	}
 
 	// Reset and Wear: the list's ticks become `a_rows`' pieces, each change to onPieceToggled (the
@@ -3049,7 +3057,7 @@ namespace CaptureWindow::Internal
 
 	// A heading's Wear link (Reset on the worn outfit's), which names outfit `a_outfit` on hover.
 	// Returns true when it is clicked.
-	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit, HeadingFold* a_fold)
+	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit, HeadingFold* a_fold, bool a_leavesOut)
 	{
 		const auto hover = DrawPieceHeading(a_heading.c_str(), a_icon, a_fold, false, Strings::Get(Text::kReset));
 		const bool wear = hover.linkClicked;
@@ -3057,9 +3065,20 @@ namespace CaptureWindow::Internal
 			Theme::BeginTooltip();
 			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
 			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
+			if (a_leavesOut) {  // rows no real item fills (WearRows)
+				ImGui::TextUnformatted(Strings::Get(Text::kSomeItemsUnavailable));
+				ImGui::TextUnformatted(Strings::Get(Text::kOnlyAvailableEquipped));
+			}
 			Theme::EndTooltip();
 		}
 		return wear;
+	}
+
+	// Whether Wear on loaded outfit `a_source`'s heading leaves out a row no real item fills
+	// (WearRows).
+	bool WearLeavesOut(const State& a_state, const ShownSource& a_source)
+	{
+		return std::ranges::any_of(a_source.pieces, [&](std::size_t a_piece) { return SourceItemOf(a_state, a_source, a_piece) < 0 && FadesNotCarried(a_state, a_piece); });
 	}
 
 	// A loaded source's heading (ListSections): an outfit's with the bare form, ending in Wear
@@ -3084,7 +3103,7 @@ namespace CaptureWindow::Internal
 			DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kBareForm, a_fold);
 			return false;
 		}
-		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id), a_fold);
+		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id), a_fold, WearLeavesOut(a_state, a_source));
 	}
 
 	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), with the history's clock and ending
@@ -3121,7 +3140,7 @@ namespace CaptureWindow::Internal
 		const auto& heading = a_state.headings[GroupIndex(a_group)];
 		const auto  icon = GroupIcon(a_group);
 		if (a_group == CaptureWindow::PieceGroup::kLiveryOutfit && a_reset) {
-			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit), a_fold);
+			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit), a_fold, false);  // Reset: what they wear
 		}
 		if (a_group != CaptureWindow::PieceGroup::kPlayer) {
 			DrawPieceHeading(heading.c_str(), icon, a_fold);
@@ -3231,11 +3250,13 @@ namespace CaptureWindow::Internal
 		                                                                               piece.name;
 		const std::array<const char*, 3> cells{ name.c_str(), piece.type.c_str(), piece.slotText.c_str() };
 		// Save only: the row takes no click and shows no hover, yet does not grey (DisabledAlpha 1).
-		ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, locked ? 1.0f : ImGui::GetStyle().DisabledAlpha);
-		ImGui::BeginDisabled(locked || unavailable);
 		// Times the current alpha: a page greyed by BeginDisabled stays greyer still. An item row is
-		// someone's item, never faded.
+		// someone's item, never faded. On the Dress page a row no real item fills is greyed too
+		// (docs/wardrobe-storage.md §8.4), but while ticked, so its tick can go.
 		const bool faded = !item && FadesNotCarried(a_state, i);
+		const bool unfilled = faded && !a_list.edit && !(a_list.ticked[i] && ItemChoices(a_state, a_list)[i] == a_row.item);
+		ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, locked ? 1.0f : ImGui::GetStyle().DisabledAlpha);
+		ImGui::BeginDisabled(locked || unavailable || unfilled);
 		if (faded) {
 			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 		}
@@ -3258,7 +3279,7 @@ namespace CaptureWindow::Internal
 			Theme::Tooltip(hint == &warning ? StandInWarning(a_state, a_row, *standIn).c_str() : hint->c_str());
 		} else if (unavailable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(item->unavailable).c_str());
-		} else if (faded && ImGui::IsItemHovered()) {
+		} else if (faded && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
@@ -3503,12 +3524,6 @@ namespace CaptureWindow::Internal
 					Theme::LinkLine::kNext);
 				chestLine = true;
 			}
-		} else if (a_state.request.offersStoredItems && !a_list.edit) {
-			const bool  listed = std::ranges::any_of(a_state.inventorySources, [](const ShownSource& a_source) { return a_source.kind == ShownSource::Kind::kStorage; });
-			const auto* noStored = ReasonIf(!HasStoredRows(a_state), Strings::Get(Text::kNoStoredItems));
-			const auto* reason = noStored ? noStored : ReasonIf(listed, Strings::Get(Text::kAlreadyAdded));
-			links.stored = DrawCountLink(a_state, Strings::Get(Text::kStoredItems), reason, Strings::Get(Text::kAddStoredItemsTip), Theme::HeadingIcon::kWardrobe,
-				Theme::LinkLine::kSame, Strings::Get(Text::kAdd));
 		}
 		if (a_unequipAll) {
 			if (!chestLine) {
@@ -4240,11 +4255,6 @@ namespace CaptureWindow::Internal
 		if (links.unequipAll) {
 			QueueMenuSound(kFocusSound);
 			UntickAll(a_state, list);
-		}
-		// Add Stored Items lists them as the Load page's Add would, with no page between.
-		if (links.stored) {
-			QueueMenuSound(kFocusSound);
-			AddListSource(a_state, list, { .kind = ShownSource::Kind::kStorage });
 		}
 		if (!a_state.error.empty()) {
 			DrawError(a_state.error);

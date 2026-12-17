@@ -447,18 +447,12 @@ namespace CaptureWindow::Internal
 	};
 
 	// Dress with Chest... and Back centred, Remove a link at the row's right end, as the
-	// Wardrobe page's. Dress is greyed while the chest as edited has no loaded item, and while the
-	// Dress page offers no Add from Chest... (the player dressing from their inventory only).
+	// Wardrobe page's. Dress is greyed while the chest as edited has no loaded item.
 	ChestAction DrawChestButtons(const State& a_state)
 	{
 		const char* dressWithChest = Strings::Get(Text::kDressWithChest);
 
-		const char* noDress = nullptr;
-		if (!a_state.request.offersWardrobe) {
-			noDress = Strings::Get(Text::kNotWhileInventoryOnly);
-		} else if (a_state.chest.pieces.empty()) {
-			noDress = kNoLoadedPiece;
-		}
+		const char* noDress = a_state.chest.pieces.empty() ? static_cast<const char*>(kNoLoadedPiece) : nullptr;
 		BeginButtonRow({ { dressWithChest, Theme::HeadingIcon::kBareForm }, Strings::Get(Text::kBack) });
 		const bool dress = ReasonButton(dressWithChest, noDress, nullptr, Theme::HeadingIcon::kBareForm);
 		ImGui::SameLine();

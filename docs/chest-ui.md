@@ -91,9 +91,7 @@ as a link at the row's right end, as the Wardrobe page's:
   `onChestRemove`; the editor returns to the Chests page.
 - `Dress with Collection...` leaves as `Back` does (`PendingLeave::loadChest`), but for the Dress
   page with the chest as written loaded there, as its `Add from Collection...` and `Load` would. Greyed
-  with `None of its items is loaded.` while the chest as edited has no loaded item, and with
-  `Available only with "Player equipment" set to "Items and copies".` while the Dress page hides its links
-  (`Request::offersWardrobe` off).
+  with `None of its items is loaded.` while the chest as edited has no loaded item.
 - The editor dresses nobody and changes no tick: the preview keeps showing the Dress page's
   ticks. Dressing from inventory only (`Request::carriedOnly`) does not apply here.
 
@@ -103,8 +101,8 @@ as a link at the row's right end, as the Wardrobe page's:
   `offersChests`, `Add from Collection...` (greyed with `No collections yet.`) is right-aligned on the
   line below it (`Theme::LinkLine::kNext`, 4px further apart). Each link has its icon before
   the last word, `[+] Add from <icon> Wardrobe...` (`Theme::LabelLink`'s `icon` and `afterIcon`):
-  the Wardrobe tab's wardrobe, the chest. On the Dress page both are hidden for the
-  player while they dress from their inventory only, as before. The chest link opens
+  the Wardrobe tab's wardrobe, the chest. For the player who gets no copies, the rows no real
+  item fills are greyed (docs/wardrobe-storage.md §8.4). The chest link opens
   the Load page with the chests listed (`LoadSource::kChests`): a list by name, each after the
   chest icon, the selected one marked in the mark's column, on the
   left, the selected chest's name and items on the right, no preview change, its button (`Add`

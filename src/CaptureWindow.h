@@ -717,13 +717,10 @@ namespace CaptureWindow
 		// Armor of the player's is left out of PieceGroup::kPlayer only because all they have of it
 		// are copies Livery added to them, which never move (Dressing::IsAddedCopy).
 		bool copiesLeftOut = false;
-		// The Dress page's count line ends in `Add from Wardrobe...`; off for the player while no
-		// copies are made for them (Settings::PlayerAddsMissingPieces).
+		// The Dress page's count line ends in `Add from Wardrobe...` (and `Add from Collection...`);
+		// off only for Save only. With no copies for the player a row no real item fills is greyed
+		// (docs/wardrobe-storage.md §8.4).
 		bool offersWardrobe = true;
-		// In its place `Add Stored Items`, which lists the stored items at once
-		// (docs/wardrobe-storage.md §8.4): the player while they borrow but get no copies (`Player
-		// equipment` at Actual items); collections stay off for them.
-		bool offersStoredItems = false;
 		// A group's member's outfits worn now (docs/npc-groups.md §6); nullopt for one who is no
 		// member.
 		std::optional<MemberWear> member;

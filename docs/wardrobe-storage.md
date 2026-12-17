@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1 to 6, and stages R1 to R4 of the revision (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 6, and stages R1 to R5 of the revision (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -385,9 +385,10 @@ part:
 
 - Copies: `Settings::PlayerAddsMissingPieces`. Without them (`Request::carriedOnly`) the piece
   lists fade what the player would not get; a stored item they may borrow counts as carried
-  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`). With no copies the Dress
-  page offers no outfit or collection to add from; at Actual items it offers `Add Stored Items`
-  (§8.4).
+  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`). The Dress page greys such a
+  row and never fills it with a copy (§8.4); its Add from Wardrobe... and Add from Collection...
+  are offered at every value, a collection's rows at Inventory only filled from the player's own
+  items alone.
 - InventoryOnly (`KeptFromStorage` in `Plugin.cpp`): a save neither stores nor keeps on loan an
   item of the player's, in their window or an NPC's, nor one it hands to an NPC from Player's
   Inventory (Create with Wear Now, an update that dresses them: the armor of those ticks), which
@@ -713,13 +714,16 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   greys greyed with their reason; the preview keeps the ticks. Greyed with `Stored items are not
   available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
-- The player at Actual items (§6.1), who borrows but gets no copies, has no Add from Wardrobe... or
-  Add from Collection... (`Request::offersWardrobe`); the count line ends in `Add Stored Items`
-  instead (`Request::offersStoredItems`: the plus mark, `Add`, the wardrobe, `Stored Items`,
-  as the Add from links draw it), which lists Stored Items at once with no Load page, as its Add
-  would; tooltip `Add items stored in the Wardrobe.`, greyed with `No items are stored.` while
-  Stored Items would list no row, else with `Already added.` while the list has its heading. At
-  Inventory only it is not shown.
+- Every target but Save only has Add from Wardrobe... and Add from Collection...
+  (`Request::offersWardrobe`), the player who gets no copies (§6.1) too, Stored Items on the Load
+  page. For them a row no real item fills (the piece's own row, faded: `FadesNotCarried`) is
+  greyed on the Dress page, its hover `kNotCarriedHint`, never filled by a copy; one ticked stays
+  clickable, so its tick can go. The Load page's `Add` is greyed with `None of its items is
+  available.` while none of the selected outfit's or collection's rows would be filled
+  (`NothingWearable`). `Wear` on a loaded outfit's heading ticks the filled rows alone
+  (`WearRows`), and while it leaves one out its tooltip ends in `Some items are unavailable.` /
+  `Only available items will be equipped.`; with none filled it is not offered. The Edit page,
+  which chooses an outfit's items, greys none.
 - The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
   page and the collection editor it keeps the actor's name.
@@ -1005,8 +1009,9 @@ stage of it is built, this file tells what the code does.
   the reason (§6).
 - R2 (built): the item dropdown with its Store (§8.7).
 - R4 (built): collections' representatives and storing (§8.8).
-- R5, R6 (not built): adding from the Wardrobe without copies, items kept for the player's
-  outfits.
+- R5 (built): Add from Wardrobe... and Add from Collection... for the player with no copies, rows
+  no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
+- R6 (not built): items kept for the player's outfits.
 
 ## 10. Texts awaiting translation
 
@@ -1029,7 +1034,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
 `kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp`, `kUseOutfitDefault`,
 `kNoPlayerEnchantment`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
-`kStoreWhichItem` (and
+`kStoreWhichItem`, `kSomeItemsUnavailable`, `kOnlyAvailableEquipped`, `kNoneAvailable` (and
 `kTakeTip`, given a second line); in
 `LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
 `kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,

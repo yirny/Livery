@@ -3616,10 +3616,9 @@ namespace
 		request.movesFromPlayer = !unloaded;
 		request.follower = actor.IsPlayerTeammate();
 		request.protectsFavorites = Settings::ProtectFavorites();
-		request.offersWardrobe = !actor.IsPlayerRef() || Settings::PlayerAddsMissingPieces();
+		request.offersWardrobe = true;  // with no copies for the player, rows no real item fills are greyed (docs/wardrobe-storage.md §8.4)
 		request.carriedOnly = DressesFromCarried(actor);
 		request.borrowsStored = BorrowsStored(actor);
-		request.offersStoredItems = !request.offersWardrobe && request.borrowsStored;  // the player at Actual items
 		request.member = MemberWearOf(actorID);
 		// The ticks dress them (docs/realtime-dress.md): handed over as they change, and
 		// dressed in for real as the window leaves them (LeaveTarget: a close or a switch) or with
