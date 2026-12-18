@@ -103,7 +103,7 @@ as a link at the row's right end, as the Wardrobe page's:
   `onChestRemove`; the editor returns to the Chests page.
 - `Dress with Collection...` leaves as `Back` does (`PendingLeave::loadChest`), but for the Dress
   page with the chest as written loaded there, as its `Add from Collection...` and `Load` would. Greyed
-  with `None of its items is loaded.` while the chest as edited has no loaded item.
+  with `None of its items are loaded.` while the chest as edited has no loaded item.
 - The editor dresses nobody and changes no tick: the preview keeps showing the Dress page's
   ticks. Dressing from inventory only (`Request::carriedOnly`) does not apply here.
 

@@ -215,7 +215,7 @@ window gets no camera input, as at Open. Game thread.
   dressing wears when the Default is due with that outfit and layer; over their own clothes or
   the Default's items the ticks become the Default's items (`AssignAway`). Update and Wear
   work as on a near actor. The ticks, the Wardrobe page's Wear Now (its tooltip `#{Name} is not
-  nearby.` / `They change into #{Outfit} when you next meet.`) and Save, `Create and Wear`
+  nearby.` / `They will change into #{Outfit} when you next meet.`) and Save, `Create and Wear`
   and the Situations page's save write their rows at once (`Assignments::AssignAway`,
   `ChangeAway`, `SetRows` with `MarkPending`) and put nothing on them. The HUD is hidden while the window is open, so the line under their name says it
   while the dressing waits (`Choices::pending`): it ends `until they are next nearby.`, or

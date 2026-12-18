@@ -137,7 +137,7 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
   colour, as its icon fields do. Edits are
   saved shortly after the last one and as the editor is left; never while the name is empty,
   taken or reserved, which gives way to the category's own name as the editor is left.
-- **Remove**: a popup, `Remove #{Category}?` / `Its outfits become uncategorized.`, `Remove`,
+- **Remove**: a popup, `Remove #{Category}?` / `Its outfits will move to Uncategorized.`, `Remove`,
   `Cancel`. Its outfits go to None after those already there, in their order. No outfit is
   removed and nobody is redressed.
 
