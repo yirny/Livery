@@ -380,6 +380,7 @@ namespace CaptureWindow
 		Situations::Situation situation = Situations::Situation::kDefault;  // its key, which the handlers take
 		std::string           name;
 		bool                  user = false;  // one the user defined (docs/custom-situations.md), not a preset
+		std::string           color;         // an OutfitIcons palette key; "" for the Default, which has no star
 		SituationRules::Rules rules;         // every situation's but the Default's, which the page edits with Request::customSituations
 		// Who has outfits on its list in this save, one line each, for the Remove situation? popup:
 		// "Lydia: 2 outfits", the actor's FormID when not in memory. Empty for the Default.
@@ -392,6 +393,7 @@ namespace CaptureWindow
 		Situations::Situation                situation = Situations::Situation::kDefault;
 		std::string                          name;   // trimmed, non-empty
 		std::optional<SituationRules::Rules> rules;  // when they changed; nullopt keeps them. Never the Default's
+		std::optional<std::string>           color;  // a palette key, when it changed; nullopt keeps it. Never the Default's
 	};
 
 	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
@@ -415,7 +417,7 @@ namespace CaptureWindow
 	// What the Situations page saves.
 	struct SituationSave
 	{
-		std::vector<SituationEdit> edits;  // the situations whose name or rules changed; empty for none
+		std::vector<SituationEdit> edits;  // the situations whose name, colour or rules changed; empty for none
 		// The situations of Request::situations after the Default, in the order the user left
 		// them, when it changed; else empty.
 		std::vector<Situations::Situation> order;
@@ -596,6 +598,7 @@ namespace CaptureWindow
 		std::string   iconKey;            // OutfitIcons::Icon::key
 		bool          iconBadge = false;  // the icon is a layer's: under its badge, `outfit` in the layer's colour
 		std::string   situation;
+		std::string   situationColor;              // the situation's palette key; "" with the Default
 		bool          situationIsDefault = false;  // marked with the Default's form, not the situations' star
 		std::string   gaps;                        // `, 1 item not worn`, `, 2 extra items worn`, both, or ""
 		// With `outfit`: the NPC group it is from, the actor being the group's member, named on a

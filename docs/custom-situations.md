@@ -187,7 +187,7 @@ row change.
 
 situations.json is written as version 1 while version 1 holds it all
 (`SituationTable::FitsVersion1`): no user-defined situation ever made (`nextKey` 1), every
-preset's rules and `Allow during combat` as installed, the installed order; so a Livery without
+preset's rules, colour and `Allow during combat` as installed, the installed order; so a Livery without
 user situations still reads it. Anything else writes version 2; once a user's situation was
 made, `nextKey` keeps it there. The parser reads version 1 (presets' names and removed flags
 only) as version 2 with the presets as installed, in the installed order. The array is the
@@ -206,7 +206,10 @@ the file was written against; a file without it was written against revision 1 (
 and before). As such a file is read (`Detail::UpdatePresetRules`), a preset whose conditions
 are still revision 1's as installed takes the next revision's: Cold's one Weather row gains
 Outdoors (§3). Only in the table: the next write keeps it, with the revision, so a row the
-user removes after that stays off. A newer revision is read as this one. Shape (version 2):
+user removes after that stays off. A newer revision is read as this one. Each entry but the
+Default carries `color`, an outfit-colour key (`SituationIcon`). Left out, a preset keeps the
+colour it was installed with and a user's situation is bone white; a key not in the palette
+cannot be read. Shape (version 2):
 
 ```json
 {
@@ -218,6 +221,7 @@ user removes after that stays off. A newer revision is read as this one. Shape (
       "key": "Town",
       "name": "City",
       "removed": false,
+      "color": "snowberry-red",
       "applyInCombat": false,
       "conditions": [{ "kind": "locationType", "not": false, "values": ["town"] }]
     },
@@ -452,7 +456,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
 - The editor's edits save once its popup closes (the page's autosave waits while a popup is
   open) or as the page is left, the file first. The captured actor is dressed for the changed conditions at once when another row or outfit is due; for the others the poll, which waits
   while the window is open, follows them once it closes.
-- While a situation is never worn (§8a), its Edit situation popup says so under the name, after a field's
+- While a situation is never worn (§8a), its Edit situation popup says so under Situation Color, after a field's
   gap, in the error colour, each sentence wrapped (`Theme::RunTextWrapped`): `Never worn:
   <name> takes priority whenever this situation applies.` / `Add a condition, edit <name>, or
   change their order.`, naming the nearest after its star, both in the

@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+#include "OutfitIcons.h"
+#include "SituationIcon.h"
 #include "SituationRules.h"
 #include "SituationTable.h"
 #include "Strings.h"
@@ -141,8 +143,13 @@ TEST_CASE("Parse replaces the presets' fields an entry has and ignores the other
 		{ "key": "Default", "description": 3 } ] })",
 		table);
 	REQUIRE_FALSE(problem);
-	CHECK(At(table, Situation::kTown) == SituationTable::Entry{ .name = "City", .rules = SituationTable::PresetRules(Situation::kTown) });
-	CHECK(At(table, Situation::kHome) == SituationTable::Entry{ .name = "Home", .removed = true, .rules = SituationTable::PresetRules(Situation::kHome) });
+	// A colour the entry leaves out stays the one the preset was installed with.
+	auto town = SituationTable::Preset(Situation::kTown);
+	town.name = "City";
+	auto home = SituationTable::Preset(Situation::kHome);
+	home.removed = true;
+	CHECK(At(table, Situation::kTown) == town);
+	CHECK(At(table, Situation::kHome) == home);
 	CHECK(At(table, Situation::kSleep) == SituationTable::Preset(Situation::kSleep));
 	CHECK(At(table, Situation::kDefault) == SituationTable::Preset(Situation::kDefault));
 
@@ -284,7 +291,7 @@ namespace
 	// A user's situation's entry, as SituationStore::Create and Parse add it.
 	SituationTable::Entry User(std::uint32_t a_number, std::string a_name, Rules a_rules = {})
 	{
-		return { .name = std::move(a_name), .key = SituationTable::UserKey(a_number), .rules = std::move(a_rules) };
+		return { .name = std::move(a_name), .key = SituationTable::UserKey(a_number), .rules = std::move(a_rules), .color = std::string{ OutfitIcons::kDefaultColor } };
 	}
 
 	// Adds a user's situation last, in the table and its order, as SituationStore::Create does.
@@ -1081,4 +1088,62 @@ TEST_CASE("Never worn: a place within another, and a place whose every location 
 	const Row notBreezehome{ .kind = Kind::kPlace, .negated = true, .places = { place(kBreezehome) } };
 	CHECK(CoveredBy(RulesOf({ notWhiterun }), RulesOf({ notBreezehome }), facts));
 	CHECK_FALSE(CoveredBy(RulesOf({ notBreezehome }), RulesOf({ notWhiterun }), facts));
+}
+
+TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]")
+{
+	auto table = SituationTable::Presets();
+	CHECK(At(table, Situation::kTown).color == "snowberry-red");
+	CHECK(At(table, Situation::kDefault).color.empty());
+	CHECK(SituationTable::Serialize(table).find("color") == std::string::npos);
+
+	At(table, Situation::kTown).color = "jazbay-blue";
+	const auto text = SituationTable::Serialize(table);
+	CHECK(text.find("\"version\": 2") != std::string::npos);
+	CHECK(text.find("\"color\": \"jazbay-blue\"") != std::string::npos);
+	SituationTable::Table read;
+	REQUIRE_FALSE(SituationTable::Parse(text, read));
+	CHECK(read == table);
+	CHECK(SituationTable::RestoreChanges(table) == Lines{ "Town: icon color reset" });
+
+	REQUIRE_FALSE(SituationTable::Parse(R"({ "version": 2, "nextKey": 1, "situations": [
+		{ "key": "Town", "name": "Town", "removed": false, "applyInCombat": false,
+		  "conditions": [ { "kind": "locationType", "values": ["town"] } ] } ] })",
+		read));
+	CHECK(At(read, Situation::kTown).color == "snowberry-red");
+
+	CHECK(SituationTable::Parse(R"({ "version": 2, "nextKey": 2, "situations": [
+		{ "key": "user:1", "name": "Night", "color": "no-such", "applyInCombat": false, "conditions": [] } ] })",
+		read));
+	CHECK(read == SituationTable::Presets());
+}
+
+TEST_CASE("Situation faces follow the colour's turn", "[situations]")
+{
+	const auto faces = SituationIcon::Faces("snowberry-red");
+	CHECK(faces[0].key == SituationIcon::kOuter);
+	CHECK(faces[0].rgb == 0xAC3E70);
+	CHECK(faces[1].key == SituationIcon::kInner);
+	CHECK(faces[1].rgb == 0xAC3E5D);
+	CHECK(faces[2].key == SituationIcon::kTop);
+	CHECK(faces[2].rgb == 0xB5414F);
+
+	const auto pink = SituationIcon::Faces("sheogorath-pink");
+	CHECK(pink[0].rgb == 0xB557BA);
+	CHECK(pink[1].rgb == 0xBA577D);
+	CHECK(pink[2].rgb == 0xC45CA7);
+
+	const auto bone = SituationIcon::Faces("bone-white");
+	CHECK(bone[0].rgb == 0xC7C7C7);
+	CHECK(bone[1].rgb == 0xD3D3D3);
+	CHECK(bone[2].rgb == 0xEAEAEA);
+
+	const auto ink = SituationIcon::Faces("ink-black");
+	CHECK(ink[0].rgb == 0x343542);
+	CHECK(ink[1].rgb == 0x373845);
+	CHECK(ink[2].rgb == 0x3A3B49);
+
+	CHECK(SituationIcon::Faces("not-a-color")[0].rgb == SituationIcon::Faces("bone-white")[0].rgb);
+	CHECK(SituationIcon::Faces("not-a-color")[2].rgb == 0xEAEAEA);
+	CHECK(SituationIcon::Faces("snowberry-red-light")[0].rgb != SituationIcon::Faces("snowberry-red")[0].rgb);
 }

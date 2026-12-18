@@ -124,8 +124,10 @@ The co-save keeps the rows in the `ASGN` record (version 6, situations by key; t
 - `key` is a preset's (`Default`, `Town`, `Castle`, `Home`, `Sleep`, `Cold`) or a user's
   situation's (`user:<n>`), never shown or changed. Version 1, shown here, holds only the
   presets that differ from installed, and is written while nothing else differs
-  (`SituationTable::FitsVersion1`); version 2 holds every situation in the window's order
-  with its conditions, and version 3 Unequip weapons too while a situation has it on
+  (`SituationTable::FitsVersion1`, the presets' colours included); version 2 holds every
+  situation in the window's order with its conditions and its `color` (an outfit-colour key;
+  left out, a preset keeps the colour it was installed with and a user's situation is bone
+  white), and version 3 Unequip weapons too while a situation has it on
   (docs/custom-situations.md §6). A missing or empty file (nothing but
   whitespace) means every preset as installed and is not written at load. An entry's other
   fields are ignored, and a rewrite drops them.
@@ -191,7 +193,7 @@ outfit for Town any more`.
   (docs/custom-situations.md §1). (The order: docs/custom-situations.md §8.)
 - The Default's heading first, pinned, under it the rule of
   docs/custom-situations.md §7, then one heading per situation not removed in
-  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: the star of the Situations tab (none for the Default, whose name starts in its place), a square 4px short of the name's line height in the name's colour, in Modern 14px in from the row's left edge (in Vanilla and Nordic at the list's indent; outfit-management-ui.md), then 6px on the name in the outfit list's row style,
+  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: that situation's coloured star (none for the Default, whose name starts in its place; `SituationIcon`, three masks in its colour), a square 4px short of the name's line height, in Modern 14px in from the row's left edge (in Vanilla and Nordic at the list's indent; outfit-management-ui.md), then 6px on the name in the outfit list's row style,
   which leaves the select mark its room; with
   random on, `(n)`, the length of `outfits`, in the small heading style in the name's colour (green while worn, faded with it), `ItemInnerSpacing.x`
   after the name; with random on and anything showing under it, a chevron, pointing
@@ -345,7 +347,7 @@ the Wardrobe page with the outfit selected and on the preview, once the page's e
 (§6).
 
 The Edit situation popup, a modal dressed and placed as docs/custom-situations.md §7 says:
-the heading `Edit` and the situation's name after its star (the Default's form for the
+the heading `Edit` and the situation's name after its coloured star (the Default's form for the
 Default; `Theme::HeadingRunText`), the name as last entered, not while it is typed; no
 subtitle. Its left column holds the situation's settings, its fields evenly spaced with no
 headings; with `Enable custom situations`, every situation but the Default has a right column,
@@ -361,6 +363,11 @@ weapons, the selection weights, the conditions) are saved once it closes (§6). 
   for a preset situation.`) and Done is greyed with it (`SituationNameProblem`). Enter or the field losing focus ends the edit, and the name
   is saved as any edit is; no save starts while it is being typed. Under the Default's, after
   `SectionGap`, `This is #{Name}'s default outfit.` (`Theme::RunText`).
+- `Situation Color`, every situation's but the Default's: its coloured star (`Theme::IconField`).
+  A click opens the outfit colours. OK keeps the choice and saves it as any edit is; Cancel and
+  Escape close the popup alone. A new situation starts bone white. The installed colours are
+  Town snowberry red, Castle dwarven gold, Home spriggan green, Sleep deathbell purple, Cold
+  coldharbour cyan. Restore Presets puts a changed one back (`Town: icon color reset`).
 - `Applies`: every situation's but the Default's is the Applies text with its links and the
   label's help of docs/custom-situations.md §7; the Default's, read only and greyed, with no
   help, is two lines `Worn where no ★situation applies,` and `and in
@@ -446,12 +453,12 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   saved first, and a refused save opens no popup. Restore writes `situations.json` (a refused
   or failed write changes nothing and shows the error) and keeps the selection.
 - Saving: each edit (a drop, Random Outfit, a tick of an outfit's details, a selection
-  weight, a name entered, a condition, Allow during combat, Unequip weapons, a situation moved in the order)
+  weight, a name entered, a colour, a condition, Allow during combat, Unequip weapons, a situation moved in the order)
   starts the wait of `kAutosaveDelay` (0.5 s) again, so a burst of edits writes and redresses
   once (`ScheduleAutosave`, `TakeAutosaveDue`). A drag, an open popup (the Edit situation
   popup's edits wait for it to close) or a name being typed holds the save until it ends. The page takes no input while a save runs but keeps its look
   (`BeginPageDisabled`, `State::quietSave`), and the HUD says nothing
-  of a rename (the log does); the redress has its usual HUD message. A save writes the global edits (names, conditions, the order; `SituationStore::Apply`, one write) to `situations.json` first, when there are any; a
+  of a rename (the log does); the redress has its usual HUD message. A save writes the global edits (names, colours, conditions, the order; `SituationStore::Apply`, one write) to `situations.json` first, when there are any; a
   refused or failed write changes no row and shows the error. Then, when a row changed, it
   replaces the captured actor's rows at once (`Assignments::SetRows`, so the page shows them
   even before the redress) and dresses them once (`Assignments::Refresh`), unless the save left

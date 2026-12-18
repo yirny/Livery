@@ -6,7 +6,7 @@
 //   File      - write through a temporary file
 //   Adding    - the checks and the write that Create and Duplicate share
 //   Forms     - the FormIDs of the Place and Spell rows' forms in this game's load order
-//   API       - Load / WasLoaded / Name / IsRemoved / Offered / RulesOf / Apply / Create /
+//   API       - Load / WasLoaded / Name / IsRemoved / Offered / RulesOf / Color / Apply / Create /
 //               Duplicate / Remove / RestorePresets / RestoreChanges
 //
 // The file's format and rules are in SituationTable.h.
@@ -236,6 +236,16 @@ namespace SituationStore
 		return index > 0 && index < g_table.size() ? &g_table[index].rules : nullptr;
 	}
 
+	std::string_view Color(Situations::Situation a_situation)
+	{
+		const auto index = SituationTable::IndexOf(a_situation);
+		if (index == 0 || index >= g_table.size()) {
+			return {};
+		}
+		const auto& color = g_table[index].color;
+		return color.empty() ? OutfitIcons::kDefaultColor : std::string_view{ color };
+	}
+
 	// Contract: every refusal is checked before the write, so a refused edit changes nothing;
 	// the registry takes the order only after the write took.
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const Situations::Situation> a_order)
@@ -244,13 +254,13 @@ namespace SituationStore
 			return Unreadable();
 		}
 		auto table = g_table;
-		for (const auto& [situation, name, rules] : a_edits) {
+		for (const auto& [situation, name, rules, color] : a_edits) {
 			const auto index = SituationTable::IndexOf(situation);
 			auto&      entry = table[index];
 			if (entry.removed) {
 				return Strings::Format(Strings::Text::kSituationRemoved, SituationTable::DisplayName(entry, index));
 			}
-			if (rules && situation == Situations::Situation::kDefault) {
+			if ((rules || color) && situation == Situations::Situation::kDefault) {
 				return Strings::Get(Strings::Text::kDefaultNoConditions);
 			}
 			auto stored = SituationTable::StoredName(index, name);
@@ -262,6 +272,9 @@ namespace SituationStore
 			entry.name = std::move(stored);
 			if (rules) {
 				entry.rules = *rules;
+			}
+			if (color && OutfitIcons::ColorOrder(*color) < OutfitIcons::kColors.size()) {
+				entry.color = *color;
 			}
 		}
 		if (auto problem = SituationTable::CheckNames(table)) {
@@ -316,7 +329,7 @@ namespace SituationStore
 			return problem;
 		}
 		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), source.rules, a_source);
+		auto key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), source.rules, a_source, source.color);
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 

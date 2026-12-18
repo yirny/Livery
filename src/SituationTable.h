@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "OutfitIcons.h"
 #include "SituationRules.h"
 #include "Situations.h"
 #include "Strings.h"
@@ -22,7 +23,7 @@
 #include <vector>
 
 // The situations as situations.json keeps them (docs/situation-management-ui.md §2,
-// docs/custom-situations.md §6): every situation's name, removed flag and rules, their order,
+// docs/custom-situations.md §6): every situation's name, colour, removed flag and rules, their order,
 // and the rules that need no game: the presets as installed, the file's parse and write, the
 // name rules, Restore Presets' change lines, a reorder of the window's list. SituationStore keeps
 // the table and writes the file; the unit tests reach this header.
@@ -52,9 +53,30 @@ namespace SituationTable
 		bool                  removed = false;
 		std::string           key;    // a user's situation's (`user:<n>`); "" for a preset, keyed by Situations::Name
 		SituationRules::Rules rules;  // every situation's but the Default's, which has none
+		std::string           color;  // an OutfitIcons palette key; "" for the Default, which has no star
 
 		friend bool operator==(const Entry&, const Entry&) = default;
 	};
+
+	// The colour a preset is installed with. "" for the Default, which has no star.
+	inline std::string_view InstalledColor(Situations::Situation a_situation)
+	{
+		using Situation = Situations::Situation;
+		switch (a_situation) {
+		case Situation::kTown:
+			return "snowberry-red";
+		case Situation::kCastle:
+			return "dwarven-gold";
+		case Situation::kHome:
+			return "spriggan-green";
+		case Situation::kSleep:
+			return "deathbell-purple";
+		case Situation::kCold:
+			return "coldharbour-cyan";
+		default:
+			return {};
+		}
+	}
 
 	inline bool IsUser(const Entry& a_entry)
 	{
@@ -110,10 +132,10 @@ namespace SituationTable
 		}
 	}
 
-	// As Livery installs it: named as its key, with its rules as installed.
+	// As Livery installs it: named as its key, in its colour, with its rules as installed.
 	inline Entry Preset(Situations::Situation a_situation)
 	{
-		return { .name = Situations::Name(a_situation), .rules = PresetRules(a_situation) };
+		return { .name = Situations::Name(a_situation), .rules = PresetRules(a_situation), .color = std::string{ InstalledColor(a_situation) } };
 	}
 
 	inline Table Presets()
@@ -179,11 +201,11 @@ namespace SituationTable
 	}
 
 	// Adds a user's situation to `a_table` under the next key (UserKey, NextKeyNumber with
-	// `a_start`), named `a_name`, with `a_rules`: in the order right after `a_after`, or last
-	// without it, as Situations::AddUser puts it. Its id is the table's size before, as AddUser
-	// gives it. Returns its key.
+	// `a_start`), named `a_name`, with `a_rules`, in `a_color` (bone white when left out): in the
+	// order right after `a_after`, or last without it, as Situations::AddUser puts it. Its id is
+	// the table's size before, as AddUser gives it. Returns its key.
 	inline std::string AddUserEntry(Table& a_table, std::uint32_t a_start, std::string a_name, SituationRules::Rules a_rules,
-		std::optional<Situations::Situation> a_after = std::nullopt)
+		std::optional<Situations::Situation> a_after = std::nullopt, std::string a_color = std::string{ OutfitIcons::kDefaultColor })
 	{
 		const auto situation = static_cast<Situations::Situation>(a_table.size());
 		const auto number = NextKeyNumber(a_table.nextKey, a_start);
@@ -191,7 +213,7 @@ namespace SituationTable
 		auto       key = UserKey(number);
 		const auto after = a_after ? std::ranges::find(a_table.order, *a_after) : a_table.order.end();
 		a_table.order.insert(after == a_table.order.end() ? after : after + 1, situation);
-		a_table.entries.push_back({ .name = std::move(a_name), .key = key, .rules = std::move(a_rules) });
+		a_table.entries.push_back({ .name = std::move(a_name), .key = key, .rules = std::move(a_rules), .color = std::move(a_color) });
 		return key;
 	}
 
@@ -346,6 +368,31 @@ namespace SituationTable
 			return std::nullopt;
 		}
 
+		// `color`, an OutfitIcons key. Left out, `a_color` stays (a preset's installed colour, bone
+		// white for a user's situation). A value of another type, or a key not in the palette,
+		// cannot be read: a rewrite would drop it.
+		inline std::optional<std::string> ReadColor(const nlohmann::json& a_json, std::size_t a_position, std::string& a_color)
+		{
+			const auto found = a_json.find("color");
+			if (found == a_json.end()) {
+				return std::nullopt;
+			}
+			if (!found->is_string()) {
+				return std::format("Situation {} has a color that is not text.", a_position);
+			}
+			auto text = found->get<std::string>();
+			for (char& letter : text) {
+				if (letter >= 'A' && letter <= 'Z') {
+					letter = static_cast<char>(letter - 'A' + 'a');
+				}
+			}
+			if (OutfitIcons::ColorOrder(text) >= OutfitIcons::kColors.size()) {
+				return std::format("Situation {} has the unknown color \"{}\".", a_position, text);
+			}
+			a_color = std::move(text);
+			return std::nullopt;
+		}
+
 		// A preset's entry: its name and removed flag; from version 2 its rules too, and its place in
 		// the order, the Default's excepted.
 		inline std::optional<std::string> ParsePreset(const nlohmann::json& a_json, const std::string& a_key, int a_version, std::size_t a_position,
@@ -363,6 +410,11 @@ namespace SituationTable
 			auto& entry = a_table[index];
 			if (!ReadOptional(a_json, "name", entry.name) || !ReadOptional(a_json, "removed", entry.removed)) {
 				return std::format("Situation {} has a name that is not text, or a removed that is not true or false.", a_position);
+			}
+			if (*situation != Situations::Situation::kDefault) {
+				if (auto problem = ReadColor(a_json, a_position, entry.color)) {
+					return problem;
+				}
 			}
 			if (a_version < 2 || *situation == Situations::Situation::kDefault) {
 				return std::nullopt;
@@ -394,6 +446,10 @@ namespace SituationTable
 				return std::format("Situation {} has a removed that is not true or false.", a_position);
 			}
 			if (auto problem = ParseRules(a_json, a_position, true, entry.rules)) {
+				return problem;
+			}
+			entry.color = std::string{ OutfitIcons::kDefaultColor };
+			if (auto problem = ReadColor(a_json, a_position, entry.color)) {
 				return problem;
 			}
 			a_table.order.push_back(static_cast<Situations::Situation>(a_table.size()));
@@ -528,14 +584,15 @@ namespace SituationTable
 	}
 
 	// Whether version 1 holds `a_table` whole: no user's situation was ever made, every preset
-	// has its rules as installed, and the order is the installed one.
+	// has its rules and its colour as installed, and the order is the installed one.
 	inline bool FitsVersion1(const Table& a_table)
 	{
 		if (a_table.nextKey > 1 || !std::ranges::equal(a_table.order, Situations::kInstalledOrder)) {
 			return false;
 		}
 		for (std::size_t i = 0; i < Situations::kPresetCount && i < a_table.size(); ++i) {
-			if (a_table[i].rules != PresetRules(static_cast<Situations::Situation>(i))) {
+			const auto situation = static_cast<Situations::Situation>(i);
+			if (a_table[i].rules != PresetRules(situation) || a_table[i].color != InstalledColor(situation)) {
 				return false;
 			}
 		}
@@ -583,6 +640,7 @@ namespace SituationTable
 			if (!IsUser(entry)) {
 				json["removed"] = entry.removed;
 			}
+			json["color"] = entry.color;
 			json["applyInCombat"] = entry.rules.applyInCombat;
 			if (weapons) {
 				json["unequipWeapons"] = entry.rules.unequipWeapons;
@@ -595,8 +653,8 @@ namespace SituationTable
 		return json.dump(kIndent, ' ', false, nlohmann::ordered_json::error_handler_t::replace) + '\n';
 	}
 
-	// `a_table` with every preset as installed: its name, removed flag and rules; the order and
-	// the user's situations stay as they are.
+	// `a_table` with every preset as installed: its name, colour, removed flag and rules; the
+	// order and the user's situations stay as they are.
 	inline Table RestorePresets(Table a_table)
 	{
 		for (std::size_t i = 0; i < Situations::kPresetCount && i < a_table.size(); ++i) {
@@ -608,9 +666,9 @@ namespace SituationTable
 	// What Restore Presets changes, one line per preset that differs from as installed, the
 	// Default first, each under its name now (DisplayName): "Town: restored" for a removed one,
 	// else "Home: name reset", "Cold: conditions reset" or "Home: name and conditions reset"
-	// (Allow during combat counts as a condition), then a line of its own for an Unequip weapons
-	// that is on, "Cold: Unequip weapons off": no preset is installed with it.
-	// Empty while every preset is as installed.
+	// (Allow during combat counts as a condition), then "Town: icon color reset" when its colour
+	// differs, then a line of its own for an Unequip weapons that is on, "Cold: Unequip weapons
+	// off": no preset is installed with it. Empty while every preset is as installed.
 	inline std::vector<std::string> RestoreChanges(const Table& a_table)
 	{
 		using Strings::Text;
@@ -630,6 +688,9 @@ namespace SituationTable
 				lines.push_back(Strings::Format(Text::kRestoreLineName, DisplayName(entry, i)));
 			} else if (ruled) {
 				lines.push_back(Strings::Format(Text::kRestoreLineConditions, DisplayName(entry, i)));
+			}
+			if (entry.color != preset.color) {
+				lines.push_back(Strings::Format(Text::kRestoreLineColor, DisplayName(entry, i)));
 			}
 			if (entry.rules.unequipWeapons != preset.rules.unequipWeapons) {
 				lines.push_back(Strings::Format(Text::kRestoreLineUnequipWeapons, DisplayName(entry, i)));

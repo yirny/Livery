@@ -306,7 +306,7 @@
 	X(kChestsCountOne, "{0} collection")                 \
 	X(kNameNewChest, "Name the new collection.")         \
 	X(kChestName, "Collection Name")                     \
-	X(kCollectionColor, "Collection Color")              \
+	X(kCollectionColor, "Icon Color")                    \
 	X(kCreateNewChest, "Create New Collection...")       \
 	X(kSelectChestToOpen, "Select a collection to open") \
 	X(kTakenOutOfChest, "Removed from Collection")       \
@@ -473,6 +473,7 @@
 	X(kRestoreBringsBackNoOutfits, "Restore Presets can bring it back, but not their outfits.")                                                                                                                                                                       \
 	X(kNameNewSituation, "Name the new situation.")                                                                                                                                                                                                                   \
 	X(kSituationNameHint, "Situation Name")                                                                                                                                                                                                                           \
+	X(kSituationColor, "Situation Color")                                                                                                                                                                                                                             \
 	X(kUnnamedSituation, "Unnamed Situation")                                                                                                                                                                                                                         \
 	X(kNameLabel, "Name")                                                                                                                                                                                                                                             \
 	X(kNeverWorn, "Never worn: {0} takes priority whenever this situation applies.")                                                                                                                                                                                  \
@@ -699,7 +700,8 @@
 	X(kRestoreLineName, "{0}: name reset")                                                                                                                                                                                                              \
 	X(kRestoreLineConditions, "{0}: conditions reset")                                                                                                                                                                                                  \
 	X(kRestoreLineBoth, "{0}: name and conditions reset")                                                                                                                                                                                               \
-	X(kRestoreLineUnequipWeapons, "{0}: Unequip weapons off")
+	X(kRestoreLineUnequipWeapons, "{0}: Unequip weapons off")                                                                                                                                                                                           \
+	X(kRestoreLineColor, "{0}: icon color reset")
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
 // Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'
@@ -715,7 +717,7 @@
 	X(kDuplicateGroup, "Duplicate")                                                                                                                                            \
 	X(kDuplicateGroupTip, "Create a copy of this group, with its conditions and outfits.")                                                                                     \
 	X(kGroupNameHint, "Group Name")                                                                                                                                            \
-	X(kGroupColor, "Group Color")                                                                                                                                              \
+	X(kGroupColor, "Icon Color")                                                                                                                                               \
 	X(kGroupsCount, "{0} groups")                                                                                                                                              \
 	X(kNoGroups, "No groups yet.")                                                                                                                                             \
 	X(kGroupNoOutfit, "No outfit")                                                                                                                                             \
