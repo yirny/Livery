@@ -404,6 +404,40 @@ namespace StorageRules
 		return paired;
 	}
 
+	// --- The Dress page's marks (§8.3) ---
+
+	// Items alike that one actor holds, listed once.
+	struct Held
+	{
+		Identity    item;
+		bool        worn = false;
+		std::size_t count = 1;
+	};
+
+	// How many of each of `a_held`, one actor's items, stand for `a_loans`, their loans: one per
+	// loan with their values (SameItem), the worn ones first, as the storage counts them
+	// (LentUnworn in Storage.cpp). Items alike cannot be told apart, so the loans are counted out,
+	// never marked on every item with their values.
+	inline std::vector<std::size_t> LentCounts(std::span<const Held> a_held, std::span<const Identity> a_loans)
+	{
+		std::vector<std::size_t> lent(a_held.size(), 0);
+		std::vector<bool>        used(a_loans.size(), false);
+		for (const bool worn : { true, false }) {
+			for (std::size_t i = 0; i < a_held.size(); ++i) {
+				if (a_held[i].worn != worn) {
+					continue;
+				}
+				for (std::size_t j = 0; j < a_loans.size() && lent[i] < a_held[i].count; ++j) {
+					if (!used[j] && SameItem(a_loans[j], a_held[i].item)) {
+						used[j] = true;
+						++lent[i];
+					}
+				}
+			}
+		}
+		return lent;
+	}
+
 	// --- The Dress page's Recently Saved (§8.5) ---
 
 	// How many outfits Recently Saved lists.
