@@ -39,6 +39,21 @@ cmake --build --preset release-windows --target deploy
 ./scripts/deploy.sh
 ```
 
+## Parallel worktrees
+
+Each agent works in a worktree of its own (CLAUDE.md §3 Parallel work). The submodules come from the shared tree's copies, with no download:
+
+```bash
+git worktree add ../Livery-<topic> -b <type>/<topic> main
+cd ../Livery-<topic>
+git submodule update --init --reference C:/Dev/Skyrim/Livery/lib/commonlibsse-ng lib/commonlibsse-ng
+(cd lib/commonlibsse-ng && git -c protocol.file.allow=always -c submodule.extern/openvr.url=C:/Dev/Skyrim/Livery/lib/commonlibsse-ng/extern/openvr submodule update --init extern/openvr)
+git -c protocol.file.allow=always submodule update --init --reference C:/Dev/Skyrim/sarrai-common lib/sarrai-common
+git -c protocol.file.allow=always -c submodule.lib/vcpkg.url=C:/Dev/Skyrim/Livery/lib/vcpkg submodule update --init lib/vcpkg
+```
+
+A fresh configure and build takes about 3 minutes. Without `DEPLOY_DIR_OVERRIDE` (the worktree has no `.env`), the deploy target copies to the worktree's own `build/msvc/deploy/`. Remove the worktree and its branch once merged (`git worktree remove ../Livery-<topic>`, `git branch -d <type>/<topic>`).
+
 ## Tests
 
 Unit tests in `test/` use [Catch2](https://github.com/catchorg/Catch2) and build without CommonLibSSE, so only pure-logic code (no `RE::` / `SKSE::` APIs) can be tested. `test-windows` takes Catch2 from vcpkg; `test-linux` uses the system Catch2 3 package.
