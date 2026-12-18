@@ -222,8 +222,11 @@ before the save.
   with a save that dresses the outfit (Create with Wear Now, an Update of the outfit they wear, the
   Dress page's Update) only a plain item in an NPC's window, as the dressing puts the others on and
   they stay on loan; none the save gives an NPC who is no follower (`GiftPieces`); none the plain
-  limit refuses. No line for none. Its tooltip tells what moves now, what stays on, what a copy
-  replaces on an NPC Livery dresses, and Manage Stored Items.
+  limit refuses. No line for none; `{0} item will be stored in the Wardrobe.` for one. Under it, while
+  the save keeps a worn item on loan that the count leaves out (`KeepsWornOnLoan`: `SaveMove::
+  kKeepOnLoan`, not given, never an NPC's plain one), `Equipped items stay on and will be stored
+  at the next outfit change.`. Both lines' tooltip: `Use Manage Stored Items on the Wardrobe page
+  to take items back.`.
 
 ## 5. Co-save
 
@@ -316,8 +319,7 @@ list, as wide as its column and level with Wear Now, N the stored items.
   (§6.1).
 - Both tabs' tables are 44 font sizes wide and 14 rows tall (`kTableWidthInFonts`,
   `kTableRowsTall`), so the popup keeps its size as items move. Over the table, in the small font:
-  `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter by outfit`
-  (while a row is ticked, a cross inside it right before its arrow clears it; `Theme::FieldStyle::
+  `Search by name` (ASCII case ignored; Escape with text typed clears it), `Filter` (while a row is ticked, a cross inside it right before its arrow clears it; `Theme::FieldStyle::
   clearable`) and `Columns`. The search and the filter are both tabs' (the filter offers what
   either tab's list calls for, `StorageBrowser::Refresh`'s `a_others`), the search kept until the
   window leaves the target; the columns and the sort are both tabs', kept in Livery.ini.
@@ -417,16 +419,13 @@ part:
   log's order); a row at 0 leaves for good, so a lent item returned later does not come back.
 - The line, under the button rows of the Dress, Save and Wardrobe pages while
   `Request::offersStorage` and the log has a row (`DrawStoreLog` in `src/StoragePages.cpp`):
-  `{0} items stored in the Wardrobe.` (the items), then the inline link `Retrieve`. On hover its
-  items with their icons, then `Retrieve moves them to your inventory.`. As a save replaces the
+  `{0} items stored in the Wardrobe.` (the items; `{0} item stored in the Wardrobe.` for one), then the inline link `Retrieve`. On hover its items with their icons, then `Use Retrieve to move these items to your inventory.`. As a save replaces the
   log, the line's fill lights and fades over `kLightSeconds`, as a condition opened from the
   Applies text does.
 - The kept line, in the log line's place while the log has no row (the HUD is hidden under the
   window): the player's items the plain limit kept (§3) from the last save, Store (Manage Stored
   Items, the item dropdown) or collection editor's leave that kept one (`g_keptLog`, `LogKept`;
-  a save that stores an item clears it, so does the close), `{0} items kept in your inventory.`
-  (the items, `StoreLog::keptCount`); on hover their names, those alike once with their count,
-  then `The Wardrobe already has unmodified versions of these items.`. It lights as the log
+  a save that stores an item clears it, so does the close), `{0} items kept in your inventory.` (the items, `StoreLog::keptCount`; `{0} item kept in your inventory.` for one); on hover their names, those alike once with their count, then `The Wardrobe already has unmodified versions of these items.` (for one, `The Wardrobe already has an unmodified version of this item.`). It lights as the log
   line does; no link.
 - Retrieve's popup (`kRetrievePopup`): `Retrieve Items`, `Select the items to move to your
   inventory.`, the count of the ticked rows, the rows as Manage Stored Items draws them (10 rows
@@ -436,12 +435,9 @@ part:
   items, as many as it counts, go to the player by `Storage::Take`, which ends an NPC's record
   of one as theirs (`RetrieveRows`, through `RunStorageRequest`; HUD and error as Take's), and
   the log counts them no more. `Back` and Escape close it.
-- The popup that explains the storage once (`kStorageIntroPopup`): after the first save that
-  put an item into the storage while `[Window] StorageExplained` is not 1
+- The popup that explains the storage once (`kStorageIntroPopup`): after the first save that put an item into the storage or kept a worn one on loan (`g_keptOnLoanNew`), or the first leave of the collection editor that stored one, while `[Window] StorageExplained` is not 1
   (`Settings::StorageExplained`, written at once by `SetStorageExplained`; not in the INI
-  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual
-  items`, what a save does and where to get the items back, with Player equipment at Inventory
-  only that the player's own items stay in their inventory, then `OK` (Enter, Escape).
+  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual items`, then `Items you add to outfits or collections are automatically stored in the Wardrobe.` / `Use Retrieve at the bottom of the window to take back recently stored items, or Manage Stored Items on the Wardrobe page to access them all.`, with Player equipment at Inventory only `While "Player equipment" is set to "Inventory only", your own items stay in your inventory.`, then `OK` (Enter, Escape). It does not say when a save stores what: the save's note lines do (§4.1).
 
 ## 7. Release
 
@@ -612,10 +608,7 @@ Save only keep one row per armor.
   else (`ItemPlace::kStorage`; those on loan as the next item says), listed only under `Stored
   Items` once it is loaded (§8.4); the armor of every one is read from the opening
   (`AddStoredPieces`), in an outfit or not. The stored items are greyed for one who never borrows
-  (§8.1, `StorageRefusal`): the player with Inventory only (`Not available while Player equipment
-  is set to Inventory only.`), a group's member (`Members of a group don't take items from the
-  Wardrobe.`), an NPC who is no follower (`Only followers take items from the Wardrobe.`); and for
-  an NPC a plain one (`Followers wear a copy of unmodified items instead.`, `PlainRefusal`). The way
+  (§8.1, `StorageRefusal`): the player with Inventory only (`Not available while "Player equipment" is set to "Inventory only".`), a group's member (`Group members cannot use stored items.`), an NPC who is no follower (`Only followers can use stored items.`); and for an NPC a plain one (`Followers wear copies of unmodified items instead.`, `PlainRefusal`). The way
   to give a non-follower a stored item is Take, then Player's Inventory in their window.
 - Items on loan to someone else (`PieceItem::lentTo`): one on loan to an NPC whose 3D is loaded,
   for a window's actor who borrows (`BorrowsStored`, as `Request::borrowsStored`), has a person
@@ -626,12 +619,10 @@ Save only keep one row per armor.
   one. While a tick of the Dress page is on it (not the Edit page's), its person
   mark is in the caution colour and reads what the tick changes (`PieceItem::taking`):
   `{0}: {1} will wear a copy instead.` or `{0}: {1} will no longer wear it.` for one they wear,
-  `Held by {0}.` for one they carry, then `The item moves when you close Livery, switch
-  characters, or apply an outfit.`; so does the Dress page's item dropdown on the entry that shows
+  `Held by {0}.` for one they carry, then `The item will be transferred when you close Livery, switch targets, or apply an outfit.`; so does the Dress page's item dropdown on the entry that shows
   the ticked item. A tick on one they wear asks first
-  (`kTakeLentPopup`: `Take item from {0}?`; `{0}: {1} will wear a copy instead.` for a piece
-  Livery put on them, else `{0}: {1} will no longer wear it.`; `The item moves when you close
-  Livery, switch characters, or apply an outfit.`; Take / Back); one they carry is ticked at
+  (`kTakeLentPopup`: `Take this item from {0}?`; `{0}: {1} will wear a copy instead.` for a piece
+  Livery put on them, else `{0}: {1} will no longer wear it.`; `The item will be transferred when you close Livery, switch targets, or apply an outfit.`; Take / Back); one they carry is ticked at
   once. Nothing moves at the tick: as the ticks go on (the close, a switch, Create with Wear Now, an
   update that dresses them; `RecallTicked` right before the dressing) the item comes back into
   the storage from them (`Storage::Recall`, log `Storage: recalled from its borrower armor ...`;
@@ -697,8 +688,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   row per armor (`SourceItemOf`): the outfit's designated item (§8.2) while it can be ticked at
   once (`TickableAtOnce`: not greyed, not on loan to an NPC) or while the piece is ticked on it on
   loan to an NPC (`TakenLentRow`), else the piece's own row's item (`DefaultItemOf`). Stored
-  Items (the wardrobe, its (?) `Selected items come out of the Wardrobe when you close Livery,
-  switch characters, or apply an outfit.` / `They go back when no longer worn.`) lists every
+  Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
   on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
@@ -737,11 +727,9 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   (`Request::offersWardrobe`), the player who gets no copies (§6.1) too, Stored Items on the Load
   page. For them a row no real item fills (the piece's own row, faded: `FadesNotCarried`) is
   greyed on the Dress page, its hover `kNotCarriedHint`, never filled by a copy; one ticked stays
-  clickable, so its tick can go. The Load page's `Add` is greyed with `None of its items is
-  available.` while none of the selected outfit's or collection's rows would be filled
+  clickable, so its tick can go. The Load page's `Add` is greyed with `None of its items are available.` while none of the selected outfit's or collection's rows would be filled
   (`NothingWearable`). `Wear` on a loaded outfit's heading ticks the filled rows alone
-  (`WearRows`), and while it leaves one out its tooltip ends in `Some items are unavailable.` /
-  `Only available items will be equipped.`; with none filled it is not offered. The Edit page,
+  (`WearRows`), and while it leaves one out its tooltip ends in `Only available items will be equipped.`; with none filled it is not offered. The Edit page,
   which chooses an outfit's items, greys none.
 - The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
@@ -891,8 +879,8 @@ enchantment's form (§3), not by the text shown.
     page of an NPC, the player's under Player's Inventory, which the ticks hand over; of equal
     tempering the one they wear, then theirs, then a stored one, then the player's. With none,
     one on loan to an NPC it may be taken from (§8.3), its person mark naming who has it and the
-    hover adding `Choosing it takes the item from them.`; else greyed with its items' reason
-    (`Only followers take items from the Wardrobe.`, `Worn by {0}.` with `Not available until
+    hover adding `Selecting this item will take it from them.`; else greyed with its items' reason
+    (`Only followers can use stored items.`, `Worn by {0}.` with `Not available until
     they are nearby.`). The row's own kind and the outfit's are listed while no item stands for
     them, greyed with `The item saved with this outfit could not be found.`.
   - The row's designation ticked. Choosing a kind is a designation of it even when the outfit
@@ -903,7 +891,7 @@ enchantment's form (§3), not by the text shown.
   inventory.`), the link `Store` (`Theme::LineLink`, no icon) at the right end. Store stores that item at once (`Request::onStoreItem`,
   `StorePlayerItem` in `Plugin.cpp`), under the plain limit and Store's rules (§3, §4), the
   window greyed while it runs; with several items of the kind (another tempering) it asks first
-  (`Store which item?`, one row each after the piece's icon, `Store` / `Cancel`). The list stays open and is read again;
+  (`Choose an item to store.`, one row each after the piece's icon, `Store` / `Cancel`). The list stays open and is read again;
   the designation is unchanged until the user picks an entry. A Store made stays when the
   page's ticks are given up. The Dress page lists none: there the player's items are entries
   (handed over), and in the player's own window their items are.
@@ -996,7 +984,7 @@ followers do not take it automatically. No setting.
   one that remains, so a tempered one may be lent while it is there: the best tempering is not
   kept for the player.
 - In an NPC's window a stored item so kept (`PieceItem::kept`) reads on hover `Reserved for your
-  outfits.` / `Followers won't equip this item automatically.`; a tick still takes it. In the
+  outfits.` / `Followers won't automatically equip this item.`; a tick still takes it. In the
   Wardrobe page's item dropdown, whose choice dresses them at once, it counts as unavailable, and a
   kind of only such items is greyed with that text. The Dress page's Stored Items help ends, for an
   NPC who borrows, in `Followers won't automatically equip the last item you need for an
@@ -1080,36 +1068,9 @@ stage of it is built, this file tells what the code does.
 
 ## 10. Texts awaiting translation
 
-`LIVERY_STRINGS_STORAGE` (`src/Strings.h`) has no line in `Livery_JAPANESE.txt` yet; the
-translation test fails for these until the pass before the release: `kManageStoredItems`,
-`kManageStoredItemsTip`, `kStoredItems`, `kStoredItemCount`, `kNoStoredItems`, `kStorageSelected`, `kTake`,
-`kTakeTip`, `kYourInventory`, `kNoStorableItems`, `kStoredItemsTabHelp`, `kStorableItemsHelp`, `kPlainInWardrobe`, `kStore`,
-`kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudPlainKept`, `kHudTookStored`, `kHudReturnedStored`,
-`kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kDesignationTitle`, `kDesignationBody`,
-`kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kWornBy`,
-`kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kOnlyFollowersTake`, `kFollowersWearCopy`,
-`kItemsWillBeGiven`, `kStoreLog`,
-`kRetrieve`, `kStoreLogTip`, `kKeptLog`, `kKeptLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,
-`kRetrieveNpcItems`, `kStorageIntroTitle`, `kStorageIntroBody`, `kStorageIntroInventoryOnly`,
-`kColumnEnchantment`, `kColumnImprovement`, `kColumnClass`, `kColumnOutfits`, `kClassLight`,
-`kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,
-`kNoOutfit`, `kStorageSelectedHidden`, `kMoreIcons`, `kWornByYou`, `kInYourInventory`,
-`kEnchantedByYou`, `kNotUsedInOutfit`, `kTakeWornQuestion`, `kTakeWornCopy`, `kTakeWornNoCopy`,
-`kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip`,
-`kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
-`kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp`, `kUseOutfitDefault`,
-`kWearsUnenchanted`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
-`kStoreWhichItem`, `kSomeItemsUnavailable`, `kOnlyAvailableEquipped`, `kNoneAvailable`,
-`kReservedForYou`, `kFollowersWontEquip`, `kKeptForPlayerRule` (and
-`kTakeTip`, given a second line); in
-`LIVERY_STRINGS_DRESS`, `kGiveItemsQuestion`, `kGiveItemsBody`, `kGiveItemsNotFollower`,
-`kGive`, `kAddFromTitle`, `kCollection`; and in `LIVERY_STRINGS_SETTINGS`, `kSetPlayerEquipment`,
-`kSetItemsAndCopies`, `kSetActualItemsOnly`, `kSetInventoryOnly` (once the label of a tick, its
-old Japanese line removed) and `kSetPlayerEquipmentTip`. In
-`LIVERY_STRINGS_SAVE`, `kApplyNowUpdateHelp` and `kApplyNowWornHelp` have none either, nor has
-`kPlayerHelpNoCopies` in `LIVERY_STRINGS_DRESS`, and
-`kPlayerHelpMove`'s Japanese line still has the wording from before the ticks stopped going on
-as the Dress page is left (the test does not see it).
+The texts added or changed since 1.3.1, these of the storage among them, have no Japanese line
+yet; the translation test fails for them until the pass before the release. Their list, with
+where each shows, is `docs/memo-strings-review-1.4.md`.
 
 ## 11. In-game checks
 
@@ -1176,10 +1137,10 @@ Stage 2 (checks 12-23 passed on 2026-12-09; 21-23 check the fixes they led to):
 Stage 3A (covered by the batch of 2026-12-16):
 
 26. On the player: tick an unworn tempered item and a worn player-enchanted one, then Save to
-    Wardrobe...: the note reads `1 items will be stored in the Wardrobe.`. Create with Wear Now
+    Wardrobe...: the note reads `1 item will be stored in the Wardrobe.`, then the equipped items' line. Create with Wear Now
     off: the unworn one leaves the inventory (`Storage: stored armor ...`), the worn one stays on
     (`Storage: kept on loan armor ...`, `Storage: outfit N wears armor ... with enchantment ...
-    (name "...") as designated by a save`); the HUD reads `Livery: stored 1 items in the Wardrobe.`; `Manage Stored Items (N)` goes
+    (name "...") as designated by a save`); the HUD reads `Livery: stored 1 item in the Wardrobe.`; `Manage Stored Items (N)` goes
     up by one. With Wear Now on, the note is gone (both go on and stay on loan).
 27. Apply another outfit to the player: the item kept on loan goes into the storage
     (`Storage: returned armor ...`).
@@ -1227,8 +1188,7 @@ When the Dress page's ticks go on (covered by the batch of 2026-12-16):
 
 42. On a follower, tick an item under Player's Inventory, open the Wardrobe tab and come back:
     no `moved` HUD message, the item still under Player's Inventory and ticked, the preview
-    showing it. Its heading's (?) reads `Selected items move to ... when you close Livery,
-    switch characters, or apply an outfit.`.
+    showing it. Its heading's (?) reads `Selected items move to ... when you close Livery, switch targets, or apply an outfit.`.
 43. As 42, then Escape: the item moves (HUD), and the follower wears it.
 44. As 42, then Save to Wardrobe... and Create with Wear Now off: the outfit is saved, the
     Dress page's ticks are back to what they wear, the preview shows that; the item goes into the
@@ -1343,7 +1303,7 @@ The Dress page's items (covered by the batch of 2026-12-16):
 74. An item lent to a follower: the player's Stored Items rows show it greyed, `Worn by
     {follower}.` on hover; once the follower carries it unworn, `Held by {follower}.`.
 75. With Player equipment at Inventory only: the player's Stored Items rows are greyed with
-    `Not available while Player equipment is set to Inventory only.`.
+    `Not available while "Player equipment" is set to "Inventory only".`.
 76. Save and load after 71: no `RDSG` line in the log, and the follower still wears Stamina after
     a change of situation.
 77. As 71, with a third follower ticked to a Magicka ring the same way: tick Stamina on the first
@@ -1366,7 +1326,7 @@ The last save's stored items and the word before a gift (covered by the batch of
     for a moment; the HUD reads `Livery: stored 2 items in the Wardrobe.`; the `Your Wardrobe now
     stores actual items` popup opens once, and the INI then has `[Window] StorageExplained=1`.
     Another such save, in this game session or after a restart: no popup.
-82. Hover the line: both items with their icons, then `Retrieve moves them to your inventory.`.
+82. Hover the line: both items with their icons, then `Use Retrieve to move these items to your inventory.`.
     The Wardrobe page and the Save page show the line too; the Situations page does not.
 83. Retrieve: both rows ticked; untick one, Retrieve: that item is back in the inventory (HUD
     `took 1 items`), the line reads `1 items ...`, and Retrieve offers the other one alone.

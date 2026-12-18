@@ -3078,7 +3078,6 @@ namespace CaptureWindow::Internal
 			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
 			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
 			if (a_leavesOut) {  // rows no real item fills (WearRows)
-				ImGui::TextUnformatted(Strings::Get(Text::kSomeItemsUnavailable));
 				ImGui::TextUnformatted(Strings::Get(Text::kOnlyAvailableEquipped));
 			}
 			Theme::EndTooltip();
@@ -3096,16 +3095,17 @@ namespace CaptureWindow::Internal
 	// A loaded source's heading (ListSections): an outfit's with the bare form, ending in Wear
 	// while `a_wear` (WearRows) offers it; a chest's with the chest; Stored Items with the
 	// Wardrobe tab's wardrobe and its "(?)", which tells when the stored items ticked go on and come
-	// back. Returns true when Wear is clicked.
-	bool DrawSourceHeading(const State& a_state, const ShownSource& a_source, bool a_wear, HeadingFold* a_fold)
+	// back, or on the Edit page (`a_edit`), where a tick adds to the outfit and moves nothing, when
+	// they leave the Wardrobe. Returns true when Wear is clicked.
+	bool DrawSourceHeading(const State& a_state, const ShownSource& a_source, bool a_wear, bool a_edit, HeadingFold* a_fold)
 	{
 		switch (a_source.kind) {
 		case ShownSource::Kind::kStorage:
 			if (DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe, a_fold, true, nullptr, "##storedHelp").help) {
 				// For an NPC who borrows, the rule of the items kept for the player's outfits (§8.9).
-				const bool follower = !a_state.request.actorIsPlayer && a_state.request.borrowsStored;
-				DrawHelpTooltip(follower ? std::format("{}\n{}", Strings::Get(Text::kStoredItemsHelp), Strings::Get(Text::kKeptForPlayerRule)) :
-										   std::string{ Strings::Get(Text::kStoredItemsHelp) });
+				const bool  follower = !a_state.request.actorIsPlayer && a_state.request.borrowsStored;
+				const char* help = Strings::Get(a_edit ? Text::kStoredItemsEditHelp : Text::kStoredItemsHelp);
+				DrawHelpTooltip(follower ? std::format("{}\n{}", help, Strings::Get(Text::kKeptForPlayerRule)) : std::string{ help });
 			}
 			return false;
 		case ShownSource::Kind::kChest:
@@ -3445,7 +3445,7 @@ namespace CaptureWindow::Internal
 					}
 					const auto& shown = ListSources(a_state, a_list)[*source];
 					auto        sourceWear = a_list.edit ? std::nullopt : WearRows(a_state, shown);
-					if (DrawSourceHeading(a_state, shown, sourceWear.has_value(), &fold)) {
+					if (DrawSourceHeading(a_state, shown, sourceWear.has_value(), a_list.edit, &fold)) {
 						wear = std::move(sourceWear);
 					}
 				} else {
@@ -4722,8 +4722,11 @@ namespace CaptureWindow::Internal
 		ImGui::TextDisabled("(?)");
 		const bool helpHovered = ImGui::IsItemHovered();
 		if (FocusStandIn("##applyNowHelp") || helpHovered) {
-			DrawHelpTooltip(Strings::Get(!update ? Text::kApplyNowHelp : worn ? Text::kApplyNowWornHelp :
-																				Text::kApplyNowUpdateHelp));
+			const bool group = a_state.request.groupTarget;
+			DrawHelpTooltip(Strings::Get(!update ? (group ? Text::kApplyNowGroupHelp : Text::kApplyNowHelp) :
+										 worn    ? Text::kApplyNowWornHelp :
+										 group   ? Text::kApplyNowUpdateGroupHelp :
+												   Text::kApplyNowUpdateHelp));
 		}
 	}
 

@@ -685,7 +685,7 @@ namespace CaptureWindow::Internal
 			RequestListDrop(a_state, *drop);
 		}
 		if (visible.size() == outfits.size()) {
-			Theme::CountText(Strings::Format(Text::kOutfitsInWardrobe, outfits.size()).c_str(), false);
+			Theme::CountText(Strings::Format(outfits.size() == 1 ? Text::kOutfitsInWardrobeOne : Text::kOutfitsInWardrobe, outfits.size()).c_str(), false);
 		} else {
 			Theme::CountText(Strings::Format(Text::kOutfitsShown, visible.size(), outfits.size()).c_str(), false);
 		}
@@ -715,7 +715,7 @@ namespace CaptureWindow::Internal
 	std::string PieceCountText(std::size_t a_loaded, std::size_t a_unloaded)
 	{
 		const auto total = a_loaded + a_unloaded;
-		return a_unloaded ? Strings::Format(Text::kItemsCountUnloaded, total, a_unloaded) : Strings::Format(Text::kItemsCount, total);
+		return a_unloaded ? Strings::Format(Text::kItemsCountUnloaded, total, a_unloaded) : Strings::Format(total == 1 ? Text::kItemsCountOne : Text::kItemsCount, total);
 	}
 
 	// The pieces that are not loaded, each plugin's name over its pieces: the count line's
@@ -1070,14 +1070,14 @@ namespace CaptureWindow::Internal
 	}
 
 	// Why Stored Items cannot be selected or added, shown on hover: the actor's items are not read
-	// for an NPC whose 3D is not loaded (no Piece::items), or nothing is stored or on loan; nullptr
+	// for an NPC whose 3D is not loaded (no Piece::items), or nothing is stored or on loan; empty
 	// when it can.
-	const char* StoredItemsRefusal(const State& a_state)
+	std::string StoredItemsRefusal(const State& a_state)
 	{
 		if (a_state.request.unloaded) {
-			return Strings::Get(Text::kStoredItemsFarAway);
+			return Strings::Format(Text::kStoredItemsFarAway, a_state.request.actorName);
 		}
-		return StoredRows(a_state).empty() ? Strings::Get(Text::kNoStoredItems) : nullptr;
+		return StoredRows(a_state).empty() ? std::string{ Strings::Get(Text::kNoStoredItems) } : std::string{};
 	}
 
 	// Stored Items over the outfit list, as an outfit row of its own with the Wardrobe tab's
@@ -1085,28 +1085,28 @@ namespace CaptureWindow::Internal
 	// Returns true when it is clicked.
 	bool DrawStoredItemsEntry(const State& a_state)
 	{
-		const char* reason = StoredItemsRefusal(a_state);
+		const auto reason = StoredItemsRefusal(a_state);
 		// No gap under the row, as the outfit list has none (Theme::OutfitRow).
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 		const float rowHeight = Theme::OutfitRowHeight();
 		bool        clicked = false;
 		if (Theme::BeginList("storedItems", FittedListHeight(rowHeight, rowHeight))) {
 			const Theme::RowIcon icon{ .line = Theme::HeadingIcon::kWardrobe };
-			BeginItemDisabled(a_state, reason != nullptr);
+			BeginItemDisabled(a_state, !reason.empty());
 			clicked = Theme::OutfitRow(Strings::Get(Text::kStoredItems), LoadsStored(a_state), {}, Theme::Grip::kNone, &icon);
 			bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
-			if (reason && FocusStandIn("##storedItems")) {
+			if (!reason.empty() && FocusStandIn("##storedItems")) {
 				hovered = true;
 			}
 			// After EndDisabled, so the tooltip is not drawn faded.
-			if (reason && hovered) {
-				Theme::Tooltip(reason);
+			if (!reason.empty() && hovered) {
+				Theme::Tooltip(reason.c_str());
 			}
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
-		return clicked && !reason;
+		return clicked && reason.empty();
 	}
 
 	// The right column with Stored Items selected, as an outfit's (DrawOutfitDetails): its name with
@@ -1119,7 +1119,7 @@ namespace CaptureWindow::Internal
 		Theme::OutfitNameText(Strings::Get(Text::kStoredItems), { .line = Theme::HeadingIcon::kWardrobe });
 		Theme::AfterFieldGap();
 		const auto rows = StoredRows(a_state);
-		DrawCountLine(Strings::Format(Text::kItemsCount, rows.size()).c_str(), {});
+		DrawCountLine(Strings::Format(rows.size() == 1 ? Text::kItemsCountOne : Text::kItemsCount, rows.size()).c_str(), {});
 		const std::array<float, 1> columnX{ Theme::RowIconRoom() };
 		PushListRowSpacing();                                                               // as the outfit list beside it
 		const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
@@ -1178,8 +1178,10 @@ namespace CaptureWindow::Internal
 		const char* label = Strings::Get(a_state.loadTarget == LoadTarget::kEdit ? Text::kLoad : Text::kAdd);
 		const char* noLoad = LoadsChests(a_state) ? kNeedChest : kNeedOutfit;
 		const bool  toDress = a_state.loadTarget == LoadTarget::kInventory;
+		std::string storedRefusal;  // outlives noLoad
 		if (LoadsStored(a_state)) {
-			noLoad = StoredItemsRefusal(a_state);
+			storedRefusal = StoredItemsRefusal(a_state);
+			noLoad = storedRefusal.empty() ? nullptr : storedRefusal.c_str();
 		} else if (LoadsChests(a_state) && a_state.previewedChest >= 0) {
 			const auto& chest = ChestAt(a_state, a_state.previewedChest);
 			noLoad = ReasonIf(chest.pieces.empty(), kNoLoadedPiece);
@@ -2036,7 +2038,7 @@ namespace CaptureWindow::Internal
 		result.changed = form.name != before;
 		Theme::AfterFieldGap();
 		const auto count = std::ranges::count(a_state.request.existingOutfits, form.folder, &CaptureWindow::ExistingOutfit::folder);
-		Theme::CountText(Strings::Format(Text::kCategoryOutfitsCount, count).c_str(), false);
+		Theme::CountText(Strings::Format(count == 1 ? Text::kCategoryOutfitsCountOne : Text::kCategoryOutfitsCount, count).c_str(), false);
 		ImGui::BeginDisabled(!a_state.request.onFolderRemove);
 		result.remove = Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
 		ImGui::EndDisabled();
@@ -2230,7 +2232,7 @@ namespace CaptureWindow::Internal
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit).name;
 		if (const int paired = PairedIndex(a_state); paired >= 0) {
 			if (request.groupTarget) {
-				return Strings::Get(Text::kWardrobeApplyBoth);
+				return Strings::Format(Text::kWardrobeApplyBoth, name);
 			}
 			const auto& other = OutfitAt(a_state, paired).name;
 			const bool  layer = a_state.manage.layer;
@@ -2241,7 +2243,7 @@ namespace CaptureWindow::Internal
 		}
 		const bool layer = a_state.manage.layer;
 		const auto row = OfferedRow(a_state, ManagedOutfitId(a_state), layer).value_or(DirectApplyRow(a_state, layer));
-		return row != 0 ? Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row)) : std::string(Strings::Get(Text::kWardrobeApplyGroup));
+		return row != 0 ? Strings::Format(Text::kWardrobeApplyFor, name, RowName(a_state, row)) : Strings::Format(Text::kWardrobeApplyGroup, name);
 	}
 
 	// Whether Apply would change nothing for ApplyIndices' outfit `a_index`: the actor wears it
@@ -2412,10 +2414,10 @@ namespace CaptureWindow::Internal
 			// A layer goes over the row's outfit: `Wear A over their Default outfit?`
 			const auto texts = std::array{ Text::kOfferOver, Text::kOfferOverCreate, Text::kOfferOverEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
-		} else if (a_state.request.groupTarget && row == 0) {
-			// `Apply A as this group's Default?`: the title names the group (no possessive of its name).
+		} else if (a_state.request.groupTarget) {
+			// `Set A as the Default outfit for Bandits?`, for any row: no possessive of a group's name.
 			const auto texts = std::array{ Text::kApplyAsGroup, Text::kApplyAsGroupCreate, Text::kApplyAsGroupEdits };
-			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row) });
+			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, row), TextRun(name.c_str()) });
 		} else {
 			const auto texts = std::array{ Text::kApplyAs, Text::kApplyAsCreate, Text::kApplyAsEdits };
 			RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), TextRun(name.c_str()), RowRun(a_state, row) });

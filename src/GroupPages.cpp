@@ -258,7 +258,7 @@ namespace CaptureWindow::Internal
 			const auto& group = a_state.request.groups[*selected];
 			RunLine(Text::kRemoveGroupQuestion, { { .text = group.name.c_str(), .icon = Theme::HeadingIcon::kPeople } });
 			if (group.members > 0) {
-				ImGui::TextUnformatted(Strings::Format(Text::kGroupWornBy, group.members).c_str());
+				ImGui::TextUnformatted(Strings::Format(group.members == 1 ? Text::kGroupWornByOne : Text::kGroupWornBy, group.members).c_str());
 			}
 			if (group.preset) {
 				ImGui::TextUnformatted(Strings::Get(group.hasOutfit ? Text::kRestoreGroupBringsBack : Text::kRestoreBringsBack));

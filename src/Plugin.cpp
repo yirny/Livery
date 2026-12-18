@@ -1086,7 +1086,7 @@ namespace
 	{
 		std::vector<std::string> lines;
 		for (const auto& holder : Assignments::HoldersOf(situation)) {
-			lines.push_back(Strings::Format(Strings::Text::kHolderLine, ActorLabel(holder.actor), holder.outfits));
+			lines.push_back(Strings::Format(holder.outfits == 1 ? Strings::Text::kHolderLineOne : Strings::Text::kHolderLine, ActorLabel(holder.actor), holder.outfits));
 		}
 		return lines;
 	}
@@ -1806,7 +1806,8 @@ namespace
 		for (const auto* armor : notMoved) {
 			left += (left.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + DisplayName(*armor);
 		}
-		const auto message = notMoved.empty() ? Strings::Text::kHudMoved : Strings::Text::kHudMovedNotAll;
+		const auto message = !notMoved.empty() ? Strings::Text::kHudMovedNotAll : moving.size() == 1 ? Strings::Text::kHudMovedOne :
+		                                                                                               Strings::Text::kHudMoved;
 		Notify(Strings::Format(message, moving.size() - notMoved.size(), moving.size(), who, left));
 		return notMoved;
 	}
@@ -2350,6 +2351,9 @@ namespace
 	std::vector<LoggedItem> g_storeLog;
 	std::string             g_storeLogNpc;          // whose the NPC's items in it were, by name
 	bool                    g_storeLogNew = false;  // replaced since the window last got it (the kept line too)
+	// A save kept a worn item on loan since the window last got the lists: it goes into the storage
+	// at the next outfit change, so the storage is explained as after a save that stored one.
+	bool                    g_keptOnLoanNew = false;
 	std::vector<LoggedItem> g_storeLogShown;
 	// The player's items the plain limit kept from the last save or Store that kept one, named as
 	// the HUD named each (LogKept); cleared as a save stores an item (LogStored) and as the window
@@ -2501,10 +2505,12 @@ namespace
 				failed += (failed.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + DisplayName(*saved[i]);
 			} else if (items[i]->saved.move != StorageRules::SaveMove::kKeepOnLoan) {
 				stored.push_back({ .identity = items[i]->saved.item, .owner = items[i]->owner });
+			} else {
+				g_keptOnLoanNew = true;
 			}
 		}
 		if (!stored.empty()) {
-			Notify(Strings::Format(Strings::Text::kHudStored, stored.size()));
+			Notify(Strings::Format(stored.size() == 1 ? Strings::Text::kHudStoredOne : Strings::Text::kHudStored, stored.size()));
 		}
 		LogStored(actor, stored);
 		LogKept(std::move(kept));
@@ -3479,8 +3485,10 @@ namespace
 			list.storeLog = StoreLogNow();
 			const bool newLog = std::exchange(g_storeLogNew, false);
 			list.newStoreLog = newLog && (!list.storeLog->items.empty() || !list.storeLog->kept.empty());
-			// The first save ever that stored an item: the window explains the storage once.
-			if (newLog && !list.storeLog->items.empty() && !Settings::StorageExplained()) {
+			// The first save ever that stored an item or kept a worn one on loan: the window
+			// explains the storage once.
+			const bool keptOnLoan = std::exchange(g_keptOnLoanNew, false);
+			if (((newLog && !list.storeLog->items.empty()) || keptOnLoan) && !Settings::StorageExplained()) {
 				Settings::SetStorageExplained();
 				list.explainStorage = true;
 			}
@@ -4042,7 +4050,9 @@ namespace
 				logger::warn("group-rows.json still lists the removed outfit {} on a group's row: {}", outfit, *error);
 			}
 			GroupMembers::OnOutfitsChanged();  // the groups' rows give their members something else, or nothing
-			Notify(Strings::Format(users > 0 ? Strings::Text::kHudRemovedOutfitFrom : Strings::Text::kHudRemovedOutfit, name, users));
+			const auto text = users == 0 ? Strings::Text::kHudRemovedOutfit : users == 1 ? Strings::Text::kHudRemovedOutfitFromOne :
+			                                                                               Strings::Text::kHudRemovedOutfitFrom;
+			Notify(Strings::Format(text, name, users));
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			for (const auto id : wearing) {
@@ -4357,7 +4367,9 @@ namespace
 				return;
 			}
 			const auto wearing = Assignments::ForgetSituation(situation);
-			Notify(Strings::Format(holders > 0 ? Strings::Text::kHudRemovedSituationFrom : Strings::Text::kHudRemovedSituation, name, holders));
+			const auto text = holders == 0 ? Strings::Text::kHudRemovedSituation : holders == 1 ? Strings::Text::kHudRemovedSituationFromOne :
+			                                                                                      Strings::Text::kHudRemovedSituationFrom;
+			Notify(Strings::Format(text, name, holders));
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			for (const auto id : wearing) {
@@ -5085,7 +5097,8 @@ namespace
 	struct StorageMove
 	{
 		std::function<StorageMoves()> run;
-		Strings::Text                 hud;
+		Strings::Text                 hud;     // the HUD message for the items moved
+		Strings::Text                 hudOne;  // the same for one item
 		Strings::Text                 failed;
 	};
 
@@ -5112,7 +5125,7 @@ namespace
 		}
 		const auto moves = move ? move->run() : StorageMoves{};
 		if (moves.moved > 0) {
-			Notify(Strings::Format(move->hud, moves.moved));
+			Notify(Strings::Format(moves.moved == 1 ? move->hudOne : move->hud, moves.moved));
 		}
 		auto        lists = StorageListsNow();
 		std::size_t skipped = 0;
@@ -5154,11 +5167,11 @@ namespace
 		ListStored(request.storage);  // for the link's count; the popup asks for both lists
 		request.onStorageList = [handle = actor.GetHandle(), name = request.actorName, armors] { RunStorageRequest(handle, name, armors, nullptr); };
 		request.onStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& items) {
-			const StorageMove move{ [&items] { return StoreRows(items); }, Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
+			const StorageMove move{ [&items] { return StoreRows(items); }, Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		request.onTake = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& items) {
-			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
+			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kHudTookStoredOne, Strings::Text::kCouldNotTake };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The item dropdown (docs/wardrobe-storage.md §8.7): the Dress page's choice is written to the
@@ -5168,7 +5181,7 @@ namespace
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
 		request.onStoreItem = [handle = actor.GetHandle(), name = request.actorName, armors](const StorageRules::Identity& item) {
-			const StorageMove move{ [&item] { return StorePlayerItem(item); }, Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
+			const StorageMove move{ [&item] { return StorePlayerItem(item); }, Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The collection editor (docs/wardrobe-storage.md §8.8): its dropdown records the kind a
@@ -5183,13 +5196,13 @@ namespace
 									   const auto actor = handle.get();
 									   return actor ? StoreCollectionItems(*actor, items) : StorageMoves{};
 								   },
-				Strings::Text::kHudStored, Strings::Text::kCouldNotStore };
+				Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The last save's stored items (docs/wardrobe-storage.md §6.2), kept across a switch.
 		request.storeLog = StoreLogNow();
 		request.onRetrieve = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::size_t>& rows) {
-			const StorageMove move{ [&rows] { return RetrieveRows(rows); }, Strings::Text::kHudTookStored, Strings::Text::kCouldNotTake };
+			const StorageMove move{ [&rows] { return RetrieveRows(rows); }, Strings::Text::kHudTookStored, Strings::Text::kHudTookStoredOne, Strings::Text::kCouldNotTake };
 			RunStorageRequest(handle, name, armors, &move);
 		};
 	}
@@ -5457,6 +5470,7 @@ namespace
 		g_storeLogShown.clear();
 		g_keptLog.clear();
 		g_storeLogNew = false;
+		g_keptOnLoanNew = false;
 		AllowSaving();
 		Settings::SaveSorts();
 		Settings::SaveCollapsedCategories();
@@ -6331,7 +6345,7 @@ namespace
 	void ReturnStoredItems()
 	{
 		if (const auto returned = Storage::ReturnAll(); returned > 0) {
-			NotifyAlways(Strings::Format(Strings::Text::kHudReturnedStored, returned));
+			NotifyAlways(Strings::Format(returned == 1 ? Strings::Text::kHudReturnedStoredOne : Strings::Text::kHudReturnedStored, returned));
 		}
 	}
 

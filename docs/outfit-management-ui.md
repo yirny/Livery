@@ -107,8 +107,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   it), `Default Outfit` on the bare form, `For Town, Cold` (`OutfitBrowser::State::situations`,
   computed at Rebuild). The form and the star side by side when both apply. Farthest from
   the name, a warning triangle in the text colour for an outfit with pieces of plugins that
-  are not loaded: `Some of its items are not loaded.`; with none of its pieces loaded the
-  mark has no tooltip of its own, the row's `None of its items is loaded.` showing over it
+  are not loaded: `Some items in this outfit could not be loaded.`; with none of its pieces loaded the
+  mark has no tooltip of its own, the row's `None of its items are loaded.` showing over it
   too, and the row is faded as a piece row nobody carries.
 - On the Situations and the Wardrobe page, while the player dresses from their inventory
   only, a dot nearest the name: green when the player carries all the outfit's items,
@@ -304,7 +304,7 @@ page (docs/wardrobe-edit.md §1).
   - `Items for #{Name}` with a `(?)` (`Theme::LabelHelpMark`): `Choose which items #{Name}
     wears from this outfit.` / `Changes affect only #{Name}.`; while the row the ticks are for
     does not hold the outfit, the second line is `Changes apply when you press Wear Now.`. On a
-    group: `Choose which items this group wears from this outfit.` / `Changes affect only this
+    group: `Choose which items group members wear from this outfit.` / `Changes affect only this
     group.` (`... Apply to #{Group}.`).
   - its pieces under `Name` and `Type` column labels (`Theme::HeaderRow`), which sort them as
     the Dress page's do: a click sorts by the column, a second reverses it, from the item sort
@@ -312,7 +312,7 @@ page (docs/wardrobe-edit.md §1).
     only and shared with the Situations page's outfit details (`OutfitPieceOrder`), apart from
     the Dress page's. The pieces are the Dress page's tick rows (`Theme::TickRow`, with their
     icons); the last ticked piece cannot be unticked.
-  - the count line `x of y items selected`, y the listed pieces.
+  - the count line `x of y selected`, y the listed pieces.
   - below the room above every button row (`ButtonRowGap`), `Edit...` centred, the links
     `Duplicate` (copy icon) at the line's left end and `Remove` (minus icon) at its right end, as
     the Groups page's; then, in the page's button row 24px under the taller column, `Wear Now`
@@ -368,7 +368,7 @@ page (docs/wardrobe-edit.md §1).
     `Set #{Outfit} as #{Name}'s Default?`, then `This replaces C.`; buttons `Wear Now` /
     `Cancel`. With nothing to say it dresses at once.
   - Its tooltip: `Have #{Name} wear #{Outfit} now.`; for an NPC whose 3D is not loaded
-    `#{Name} is not nearby.` / `They change into #{Outfit} when you next meet.`, and only their
+    `#{Name} is not nearby.` / `They will change into #{Outfit} when you next meet.`, and only their
     rows change (`ChangeAway`). On a group the button is `Apply to #{Group}`, the group's name
     after the Groups tab's people in the label's colour and no dressed form
     (`ManageApplyRuns`, `Theme::Button(id, parts)`), the popup's `Apply`, and the tooltip
@@ -451,7 +451,7 @@ The outfit itself, for everyone who wears it (docs/wardrobe-edit.md §3, §4): a
 
 - `Remove` on the Wardrobe page, enabled with an outfit selected (greyed with `kNeedOutfit` on
   hover without one). A popup names the outfit, then for an outfit with none of its pieces
-  loaded `None of its items is loaded.`, and
+  loaded `None of its items are loaded.`, and
   lists who uses it among Livery's assignments in this save, under `Used by:`: each actor
   (their FormID when not in memory) with the rows that hold it (`Lydia: Default, Town`),
   then `Situations using it fall back to the default outfit. Default outfits made from it keep their

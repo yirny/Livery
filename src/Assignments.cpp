@@ -3399,7 +3399,9 @@ namespace Assignments
 			}
 		}
 		SyncManaged();
-		NotifyAlways(Strings::Format(released == total ? Strings::Text::kHudReleased : Strings::Text::kHudReleasedSome, released, total));
+		const auto text = released != total ? Strings::Text::kHudReleasedSome : released == 1 ? Strings::Text::kHudReleasedOne :
+		                                                                                        Strings::Text::kHudReleased;
+		NotifyAlways(Strings::Format(text, released, total));
 	}
 
 	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, const std::vector<StorageRules::Identity>& a_items)

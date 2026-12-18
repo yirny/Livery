@@ -347,7 +347,7 @@ namespace CaptureWindow::Internal
 				unused = Strings::Get(Text::kNotUsedInOutfit);
 			}
 			PieceMarks marks;
-			const auto        add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
+			const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
 				marks.marks[marks.count] = { a_icon, TextRgb() };
 				marks.texts[marks.count] = a_text;
 				++marks.count;
@@ -904,18 +904,41 @@ namespace CaptureWindow::Internal
 				return storage.item && std::ranges::find(gifts, a_piece) == gifts.end() && StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc);
 			}));
 		}
+
+		// Whether the save keeps a worn item on its wearer, on loan from the storage, which goes into
+		// it at their next outfit change (docs/wardrobe-storage.md §4.1): one StoredCount leaves out,
+		// never an NPC's plain one (theirs, unmanaged: KeepSavedItems).
+		bool KeepsWornOnLoan(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
+		{
+			const bool npc = !a_state.request.actorIsPlayer;
+			const auto gifts = a_dresses ? GiftPieces(a_state, a_pieces) : std::vector<std::size_t>{};
+			return std::ranges::any_of(a_pieces, [&](std::size_t a_piece) {
+				const auto& storage = ChosenStorage(a_state, a_piece);
+				return storage.item && storage.move == StorageRules::SaveMove::kKeepOnLoan && std::ranges::find(gifts, a_piece) == gifts.end() &&
+				       !StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc) && !(npc && StorageRules::IsPlain(*storage.item));
+			});
+		}
+
+		// A note line with the way to take items back on hover (keyboard focus too).
+		void DrawStoreNoteLine(const std::string& a_text, const char* a_focusId)
+		{
+			ImGui::TextUnformatted(a_text.c_str());
+			const bool hovered = ImGui::IsItemHovered();
+			if (FocusStandIn(a_focusId) || hovered) {
+				Theme::Tooltip(Strings::Get(Text::kItemsWillBeStoredTip));
+			}
+		}
 	}
 
 	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
 	{
-		const auto count = StoredCount(a_state, a_pieces, a_dresses);
-		if (count == 0) {
-			return;
+		if (const auto count = StoredCount(a_state, a_pieces, a_dresses); count > 0) {
+			DrawStoreNoteLine(Strings::Format(count == 1 ? Text::kItemsWillBeStoredOne : Text::kItemsWillBeStored, count), "##storeNote");
 		}
-		ImGui::TextUnformatted(Strings::Format(Text::kItemsWillBeStored, count).c_str());
-		const bool hovered = ImGui::IsItemHovered();
-		if (FocusStandIn("##storeNote") || hovered) {
-			Theme::Tooltip(Strings::Get(Text::kItemsWillBeStoredTip));
+		// The equipped items the count leaves out, which the save puts under the Wardrobe's
+		// management all the same.
+		if (KeepsWornOnLoan(a_state, a_pieces, a_dresses)) {
+			DrawStoreNoteLine(Strings::Get(Text::kEquippedStoredLater), "##equippedNote");
 		}
 	}
 
@@ -1079,7 +1102,7 @@ namespace CaptureWindow::Internal
 			const ImVec2 top = ImGui::GetCursorScreenPos();
 			LightStoreLog(form, top, ImGui::GetContentRegionAvail().x);
 			ImGui::BeginDisabled(a_state.status != Status::kEditing);
-			Theme::CountText(Strings::Format(Text::kStoreLog, count).c_str(), false);
+			Theme::CountText(Strings::Format(count == 1 ? Text::kStoreLogOne : Text::kStoreLog, count).c_str(), false);
 			const float textTop = ImGui::GetItemRectMin().y;
 			const bool  hovered = ImGui::IsItemHovered();
 			const bool  retrieve = Theme::InlineLink(Theme::LinkIcon::kDownload, Strings::Get(Text::kRetrieve)) && request.onRetrieve;
@@ -1108,7 +1131,8 @@ namespace CaptureWindow::Internal
 			const ImVec2 top = ImGui::GetCursorScreenPos();
 			LightStoreLog(form, top, ImGui::GetContentRegionAvail().x);
 			ImGui::BeginDisabled(a_state.status != Status::kEditing);
-			Theme::CountText(Strings::Format(Text::kKeptLog, request.storeLog.keptCount).c_str(), false);
+			const auto kept = request.storeLog.keptCount;
+			Theme::CountText(Strings::Format(kept == 1 ? Text::kKeptLogOne : Text::kKeptLog, kept).c_str(), false);
 			const bool hovered = ImGui::IsItemHovered();
 			ImGui::EndDisabled();
 			form.logOffset = ImGui::GetItemRectMin().y - top.y;
@@ -1118,7 +1142,8 @@ namespace CaptureWindow::Internal
 				for (const auto& name : request.storeLog.kept) {
 					ImGui::TextUnformatted(name.c_str());
 				}
-				ImGui::TextUnformatted(Strings::Get(Text::kKeptLogTip));
+				// One item reads as the Your Inventory row it would be.
+				ImGui::TextUnformatted(Strings::Get(kept == 1 ? Text::kPlainInWardrobe : Text::kKeptLogTip));
 				Theme::EndTooltip();
 			}
 		}

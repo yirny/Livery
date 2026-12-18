@@ -253,10 +253,8 @@ outfit for Town any more`.
   many of its items the player has, those `PieceGroup::kNotCarried` missing: here only those
   the row puts on (the items it leaves off out), elsewhere all; none to put on, no dot. All: the
   palette's `Good` colour, tooltip `All items in this outfit are in your inventory.`. Some:
-  `Caution`, tooltip `kOutfitNotCarriedHint` (`You don't have some items in this outfit, so
-  they won't be equipped.` and a line on Player equipment). None: no dot; tooltip
-  `kOutfitNoneCarriedHint` (`You don't have any items in this outfit, so nothing will be
-  equipped.` and the same line), and the whole row faded as an item
+  `Caution`, tooltip `kOutfitNotCarriedHint` (`Some items in this outfit are unavailable and won't be equipped.` and a line on Player equipment). None: no dot; tooltip
+  `kOutfitNoneCarriedHint` (`None of this outfit's items are available.` and the same line), and the whole row faded as an item
   list's rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown
   anywhere on the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and
   drags as any other. Each tooltip's sentences a line each.

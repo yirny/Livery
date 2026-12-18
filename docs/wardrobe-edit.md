@@ -99,17 +99,15 @@ Replaces `Apply to {target}` at the page's bottom; a full-width button under the
 - Greyed when worn as is (`WearsManagedAsIs`), as today.
 - Group target: label `Apply to {group}` with the Groups tab's people before the name, in the
   label's colour, and no dressed form (`Theme::Button(id, parts)`); it writes the group's row
-  (`GiveGroupRows`) and dresses nobody. Its tooltip names that row: `Dress {group} in this
-  outfit for {situation}.` / `Set this outfit as this group's default outfit.`
+  (`GiveGroupRows`) and dresses nobody. Its tooltip names that row: `Assign this outfit to {group} for {situation}.` / `Assign this outfit to {group} as the default outfit.`
 - NPC whose 3D is not loaded: rows only, dressed when next loaded with the window closed. Tooltip:
-  `{0} is not nearby.` / `They change into {1} when you next meet.`
+  `{0} is not nearby.` / `They will change into {1} when you next meet.`
 - A base and a layer selected together (§2.1): Wear Now gives both, each to its own row by the
   rule above, and dresses the target once (`Assignments::Change` with both changes, one HUD
   message naming each). The items-not-carried popup lists each outfit's under its name; the Apply
   popup shows the lines of each outfit that asks (the base's first), then `Wear Now` / `Cancel`.
   Greyed only when the target wears both as is, or when either has no item loaded. Tooltip:
-  `Have {0} wear {1} with {2} over it now.` (not nearby: `{0} is not nearby.` / `They change
-  into {1} with {2} over it when you next meet.`); on a group `Give both outfits to this group.`,
+  `Have {0} wear {1} with {2} over it now.` (not nearby: `{0} is not nearby.` / `They will change into {1} with {2} over it when you next meet.`); on a group `Assign both outfits to {group}.`,
   written in one write of `group-rows.json` (`GiveGroupRows`).
 
 ### 2.4 Add Category...
@@ -132,7 +130,7 @@ OUTFIT heading: the outfit's items
 Inventory / Player's Inventory / Stored Items / added outfits and collections ...
 [ ] Item D
 ...
-x of y items selected                 [+] Add from Wardrobe...
+x of y selected                 [+] Add from Wardrobe...
 Revert Changes                        [+] Add from Collection...
 N items are not loaded.  Clean Up
 
@@ -193,7 +191,7 @@ N items are not loaded.  Clean Up
   did then; after a drop of another outfit it keeps its place, so no other moves); each piece goes
   back to the item it had as the page
   opened (with only an item chosen anew, nothing is written). Greyed while nothing changed. It
-  asks first: `Revert changes?` / `{outfit} goes back to how it was when you opened this page.`,
+  asks first: `Revert changes?` / `{outfit} will return to how it was when you opened this page.`,
   `Revert` / `Cancel`.
 - `Done` (was `Back`) ends the session (`Request::onEditDone`, with what still waits to be
   written) and returns to the Wardrobe page; Escape does the same. A refused write keeps the page
@@ -287,11 +285,11 @@ Wearing an outfit now says Wear; other acts keep their verbs. Internal names sta
 | `Apply` / `Save and Apply` (the Apply popup's button) | `Wear Now` / `Save and Wear` |
 | `Apply Now` (Save page's Create and Update tabs) | `Wear Now` |
 | `Create and Apply` | `Create and Wear` |
-| `Apply {0} as {1}'s {2}?` (and its Create / Edits forms) | `Set {0} as {1}'s {2}?` |
+| `Apply {0} as {1}'s {2}?` (and its Create / Edits forms) | `Set {0} as {1}'s {2} outfit?` |
 | `Wear` (the Dress page's heading link) | unchanged |
 
 On a group these acts dress nobody, so they keep Apply: `Apply to {group}`, `Apply Now`,
-`Create and Apply`, `Apply` / `Save and Apply`, `Apply {0} as this group's {1}?`.
+`Create and Apply`, `Apply` / `Save and Apply`; the question naming the row reads `Set {0} as the {1} outfit for {2}?` ({2} the group).
 
 Each new or changed text is shown to the user for approval in the step that adds it.
 
