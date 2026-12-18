@@ -956,7 +956,10 @@ followers do not take it automatically. No setting.
   `Storage::Keep`, from `Assignments::Wear`), never otherwise: nothing is taken off anyone for
   it, a change of the player's outfits recalls nothing, and an item that returns or becomes
   available starts no dressing. The item a dressing was told to put on (a Dress page tick,
-  `PieceRule::exact`) is lent as ever.
+  `PieceRule::exact`) is lent as ever. A dressing of what they wear already gives up a copy
+  Livery added ahead of it only for an item it would lend by the same rule (`WouldBeLent`).
+- Nothing is kept while the player never borrows (`Player equipment` at Inventory only;
+  `Assignments::KeepForPlayer`).
 - The player's outfits in use (`Assignments::PlayerOutfitPieces`): the Default's row, and with
   situations on the rows of the situations not removed; a random row's outfits with a chance
   above 0, else a row's base and layer; less the items a row leaves off (`EXCL`). Each piece with
@@ -966,7 +969,8 @@ followers do not take it automatically. No setting.
   player may have an item of it, else, or with none designated, any item with no player
   enchantment, as their dressing would wear one in its place. One per armor and kind, however
   many outfits want it. The player may have: their items, those on loan to them included, and the
-  stored ones (`Storage::KeepFor`); an item an NPC has is not.
+  stored ones (`Storage::KeepFor`, read once per dressing or list); an item an NPC has is not, nor
+  a copy Livery added to the player (`Dressing::IsAddedCopy`).
 - At the lend (`StorageRules::KeptForPlayer`, unit-tested): the best stored item for the piece is
   left when it is the last of those the player may have that a need fits; the dressing then lends
   the best of the others, else the NPC wears one of their own or a copy (log `Storage: armor ...

@@ -104,22 +104,26 @@ namespace Storage
 	// Nothing while there is no container. An item of an NPC's own lent to someone else is theirs
 	// no more.
 	// The items kept for the player's outfits in use (docs/wardrobe-storage.md §8.9): their needs
-	// (StorageRules::NeedsOf), and the items the player has (on loan to them, or theirs) that may
-	// answer one. Empty: nothing kept.
+	// (StorageRules::NeedsOf), the items the player has (on loan to them, or theirs) that may
+	// answer one, and those with the storage's as KeepFor read them. Empty: nothing kept.
 	struct Keep
 	{
 		std::vector<StorageRules::Need> needs;
 		std::vector<Identity>           playerHas;
+		std::vector<Identity>           available;  // playerHas and the stored items, as KeepFor read them
 	};
 
+	// Whether an item the player carries is no item of theirs (a copy Livery added to them).
+	using NotTheirs = std::function<bool(const RE::TESObjectARMO&, const RE::ExtraDataList*)>;
+
 	// The Keep of `a_wanted`, the pieces of the player's outfits in use (Assignments::
-	// PlayerOutfitPieces), as the player's inventory and the storage hold their items now.
+	// PlayerOutfitPieces), as the player's inventory, less those `a_notTheirs` names, and the
+	// storage hold their items now (Assignments::KeepForPlayer).
 	// Contract: game thread; no preview on the player.
-	Keep KeepFor(std::span<const StorageRules::Wanted> a_wanted);
+	Keep KeepFor(std::span<const StorageRules::Wanted> a_wanted, const NotTheirs& a_notTheirs);
 
 	// Whether stored item `a_item` is kept for the player by `a_keep` (StorageRules::KeptForPlayer),
-	// the stored items read now.
-	// Contract: game thread.
+	// the items as KeepFor read them: a list built with one Keep reads the storage once.
 	bool KeptForPlayer(const Keep& a_keep, const Identity& a_item);
 
 	// With `a_keep` (an NPC's dressing), an item the player's outfits need that is the last one

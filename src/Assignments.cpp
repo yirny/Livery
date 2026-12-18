@@ -932,31 +932,43 @@ namespace
 
 	// Whether Storage::Lend would lend an item for `a_rule` to someone who carries none that may
 	// be worn for it, by the rules Lend goes by: the best of `a_stored` (Storage::Stored) for the
-	// piece, a plain one only with `a_plainToo`.
-	bool WouldBeLent(const std::vector<Storage::Item>& a_stored, const StorageRules::PieceRule& a_rule, bool a_plainToo)
+	// piece, a plain one only with `a_plainToo`; with `a_keep` (an NPC's), the best of the others
+	// when that one is kept for the player's outfits, but the item the rule names (`exact`).
+	bool WouldBeLent(const std::vector<Storage::Item>& a_stored, const StorageRules::PieceRule& a_rule, bool a_plainToo, const Storage::Keep* a_keep)
 	{
-		std::optional<StorageRules::Rank> offered;
-		const Storage::Item*              best = nullptr;
-		for (const auto& item : a_stored) {
-			if (item.identity.item != a_rule.armor) {
-				continue;
+		struct Best
+		{
+			std::optional<StorageRules::Rank> rank;
+			const Storage::Item*              item = nullptr;
+		};
+		const auto bestOf = [&](bool a_leaveKept) {
+			Best best;
+			for (const auto& item : a_stored) {
+				if (item.identity.item != a_rule.armor || (a_leaveKept && Storage::KeptForPlayer(*a_keep, item.identity))) {
+					continue;
+				}
+				if (const auto rank = StorageRules::RankFor(item.identity, a_rule); rank && (!best.rank || StorageRules::Outranks(*rank, *best.rank))) {
+					best = { rank, &item };
+				}
 			}
-			if (const auto rank = StorageRules::RankFor(item.identity, a_rule); rank && (!offered || StorageRules::Outranks(*rank, *offered))) {
-				offered = rank;
-				best = &item;
-			}
+			return best;
+		};
+		auto best = bestOf(false);
+		if (best.rank && a_keep && !best.rank->exact && Storage::KeptForPlayer(*a_keep, best.item->identity)) {
+			best = bestOf(true);
 		}
-		return offered && (a_rule.wardrobeOrder || offered->exact) && StorageRules::MayLend(best->identity, a_plainToo) &&
+		const auto& offered = best.rank;
+		return offered && (a_rule.wardrobeOrder || offered->exact) && StorageRules::MayLend(best.item->identity, a_plainToo) &&
 		       StorageRules::ShouldLend(*offered, std::nullopt, a_plainToo);
 	}
 
 	// The copies Livery added that a dressing of what they wear already gives up before it (Wear):
 	// each of `a_pieces` still plain, of armor the dressing puts on (`a_armor`), in whose place
 	// another item goes on once it is gone: one they carry (CarriesAnother), or with `a_borrows`
-	// one the storage lends for its rule (WouldBeLent). Every other copy stays on through the
-	// dressing.
+	// one the storage lends for its rule (WouldBeLent, `a_keep` as Lend's). Every other copy stays
+	// on through the dressing.
 	std::vector<Dressing::Piece> CopiesToGiveUp(RE::Actor& a_actor, const std::vector<Dressing::Piece>& a_pieces, const std::vector<RE::TESObjectARMO*>& a_armor,
-		const Dressing::Rules& a_rules, bool a_borrows)
+		const Dressing::Rules& a_rules, bool a_borrows, const Storage::Keep* a_keep)
 	{
 		std::vector<Dressing::Piece>              given;
 		std::optional<std::vector<Storage::Item>> stored;  // read once, for the first piece that asks
@@ -972,7 +984,7 @@ namespace
 				if (!stored) {
 					stored = Storage::Stored();
 				}
-				replaced = WouldBeLent(*stored, *rule, a_actor.IsPlayerRef());
+				replaced = WouldBeLent(*stored, *rule, a_actor.IsPlayerRef(), a_keep);
 			}
 			if (replaced) {
 				given.push_back({ .key = piece.key, .added = true });  // its lock is off already
@@ -1126,11 +1138,14 @@ namespace
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
 		const auto rules = RulesFor(a_assignment, a_due, a_items);
 		const bool borrows = !rules.empty() && MayBorrow(a_assignment, a_actor);
+		// An NPC's leaves the player the last item their outfits need (docs/wardrobe-storage.md §8.9).
+		const auto  keep = borrows && !isPlayer ? Assignments::KeepForPlayer() : Storage::Keep{};
+		const auto* keepFor = isPlayer ? nullptr : &keep;
 
 		std::vector<Dressing::InstanceKey> givenUp;  // the copies given up that left them
 		if (again) {
 			// Ahead of Lend, which counts a copy still on them as an item they carry for the piece.
-			if (const auto given = CopiesToGiveUp(a_actor, a_assignment.pieces, armor, rules, borrows); !given.empty()) {
+			if (const auto given = CopiesToGiveUp(a_actor, a_assignment.pieces, armor, rules, borrows, keepFor); !given.empty()) {
 				Dressing::Release(a_actor, given, true);
 				for (const auto& piece : given) {
 					if (!Dressing::IdentityOf(a_actor, piece.key)) {
@@ -1146,9 +1161,7 @@ namespace
 			std::erase_if(lent, [&armor](const StorageRules::PieceRule& a_rule) {
 				return std::ranges::none_of(armor, [&a_rule](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID() == a_rule.armor; });
 			});
-			// An NPC's leaves the player the last item their outfits need (docs/wardrobe-storage.md §8.9).
-			const auto keep = isPlayer ? Storage::Keep{} : Storage::KeepFor(Assignments::PlayerOutfitPieces());
-			Storage::Lend(a_actor, lent, isPlayer, isPlayer ? nullptr : &keep);
+			Storage::Lend(a_actor, lent, isPlayer, keepFor);
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
 		if (again) {
@@ -3775,6 +3788,18 @@ namespace Assignments
 			}
 		}
 		return wanted;
+	}
+
+	Storage::Keep KeepForPlayer()
+	{
+		auto*       player = RE::PlayerCharacter::GetSingleton();
+		const auto* assignment = player ? FindAssignment(player->GetFormID()) : nullptr;
+		if (!assignment || !MayBorrow(*assignment, *player)) {
+			return {};
+		}
+		const auto copies = AddedCopiesOf(player->GetFormID());
+		return Storage::KeepFor(PlayerOutfitPieces(),
+			[&copies](const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra) { return Dressing::IsAddedCopy(a_armor, a_extra, copies); });
 	}
 
 	std::vector<StorageRules::Designation> RowDesignations()

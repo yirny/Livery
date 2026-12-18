@@ -1063,7 +1063,7 @@ namespace Storage
 		return moved;
 	}
 
-	Keep KeepFor(std::span<const StorageRules::Wanted> a_wanted)
+	Keep KeepFor(std::span<const StorageRules::Wanted> a_wanted, const NotTheirs& a_notTheirs)
 	{
 		Keep  keep;
 		auto* player = RE::PlayerCharacter::GetSingleton();
@@ -1074,19 +1074,19 @@ namespace Storage
 			return std::ranges::any_of(a_wanted, [a_armor](const StorageRules::Wanted& a_piece) { return a_piece.armor == a_armor->GetFormID(); });
 		};
 		for (const auto& instance : InstancesOf(*player)) {
-			if (wanted(instance.armor)) {
+			if (wanted(instance.armor) && !a_notTheirs(*instance.armor, instance.extra)) {
 				keep.playerHas.push_back(IdentityOf(instance));
 			}
 		}
-		std::vector<Identity> available = keep.playerHas;
+		keep.available = keep.playerHas;
 		if (auto* container = Container()) {
 			for (const auto& instance : InstancesOf(*container)) {
 				if (wanted(instance.armor)) {
-					available.push_back(IdentityOf(instance));
+					keep.available.push_back(IdentityOf(instance));
 				}
 			}
 		}
-		keep.needs = StorageRules::NeedsOf(a_wanted, available);
+		keep.needs = StorageRules::NeedsOf(a_wanted, keep.available);
 		return keep;
 	}
 
@@ -1102,8 +1102,7 @@ namespace Storage
 
 	bool KeptForPlayer(const Keep& a_keep, const Identity& a_item)
 	{
-		auto* container = Container();
-		return container && !a_keep.needs.empty() && StorageRules::KeptForPlayer(a_item, a_keep.needs, AvailableToPlayer(a_keep, InstancesOf(*container)));
+		return !a_keep.needs.empty() && StorageRules::KeptForPlayer(a_item, a_keep.needs, a_keep.available);
 	}
 
 	void Lend(RE::Actor& a_actor, std::span<const StorageRules::PieceRule> a_pieces, bool a_plainToo, const Keep* a_keep)

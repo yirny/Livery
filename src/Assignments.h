@@ -4,6 +4,7 @@
 #include "Dressing.h"
 #include "OutfitRows.h"
 #include "Situations.h"
+#include "Storage.h"
 
 #include <array>
 #include <cstddef>
@@ -223,6 +224,12 @@ namespace Assignments
 	// the item the row or the outfit designates for it. Empty while Livery does not dress them.
 	// Contract: game thread.
 	std::vector<StorageRules::Wanted> PlayerOutfitPieces();
+
+	// What an NPC's dressing leaves in the storage for the player's outfits in use
+	// (Storage::KeepFor of PlayerOutfitPieces): the copies Livery added to the player are no items
+	// of theirs, and nothing is kept while the player never borrows (Inventory only).
+	// Contract: game thread; no preview on the player.
+	Storage::Keep KeepForPlayer();
 
 	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
 	// this session has (not those it keeps for situations it lacks): what Manage Stored Items

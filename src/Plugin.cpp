@@ -2920,7 +2920,7 @@ namespace
 		};
 		const auto refusal = StorageRefusal(target);
 		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.9).
-		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Storage::KeepFor(Assignments::PlayerOutfitPieces()) : Storage::Keep{};
+		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Assignments::KeepForPlayer() : Storage::Keep{};
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
 				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage, saved);
@@ -4240,12 +4240,6 @@ namespace
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			auto                                      pending = g_dressTicks;  // DressCaptured drops them
 			const auto                                wearBefore = pending ? std::optional{ ShownWearOf(actorID) } : std::nullopt;
-			// The Wardrobe page's item dropdown chose a kind only an NPC has on loan: it comes back
-			// first, so the dressing below lends it (docs/wardrobe-storage.md §8.7). The window's
-			// preview is on its own actor alone, never on that NPC (RecallTicked's contract).
-			if (target && !unloaded && !save.recall.empty()) {
-				RecallTicked(LentItemsOf(save.recall));
-			}
 			if (target && unloaded) {
 				// No die is a button for them (Request::unloaded), so `reroll` is unset. The Dress page
 				// follows their Default as saved.
@@ -4258,6 +4252,13 @@ namespace
 				const auto before = save.rows.empty() || save.reroll || save.refresh ? std::nullopt : WornBeforeSave(actorID);
 				auto       picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
 				                                       Assignments::SetRows(*target, RowsWith(actorID, save.rows));
+				// The Wardrobe page's item dropdown chose a kind only an NPC has on loan: once the rows
+				// took, it comes back first, so the dressing below lends it (docs/wardrobe-storage.md
+				// §8.7). The window's preview is on its own actor alone, never on that NPC (RecallTicked's
+				// contract).
+				if (picks && !save.recall.empty()) {
+					RecallTicked(LentItemsOf(save.recall));
+				}
 				if (picks && save.reroll) {
 					picks = Assignments::PickAnother(actorID, *save.reroll);  // after SetRows, from the rows as saved
 				}
