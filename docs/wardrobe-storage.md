@@ -604,8 +604,7 @@ Save only keep one row per armor.
   never on every item alike (`MarkLoans`; `From the Wardrobe.`); an outlined wardrobe on a copy
   Livery added to them (`Provided for this outfit.`; `HeldItemsOf` lists it apart from their own
   items alike); none on their own item, even of armor the Wardrobe knows, and neither wardrobe
-  under Recently Saved (§8.5); a dressed form on an item an outfit designates (§8.2; `Saved in
-  {0}.`, the outfits in quotes).
+  under Recently Saved (§8.5).
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
@@ -1087,7 +1086,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kTakeTip`, `kYourInventory`, `kNoStorableItems`, `kStoredItemsTabHelp`, `kStorableItemsHelp`, `kPlainInWardrobe`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudPlainKept`, `kHudTookStored`, `kHudReturnedStored`,
 `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kDesignationTitle`, `kDesignationBody`,
-`kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kSavedIn`, `kWornBy`,
+`kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kWornBy`,
 `kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kOnlyFollowersTake`, `kFollowersWearCopy`,
 `kItemsWillBeGiven`, `kStoreLog`,
 `kRetrieve`, `kStoreLogTip`, `kKeptLog`, `kKeptLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,

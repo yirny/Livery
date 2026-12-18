@@ -2808,49 +2808,16 @@ namespace
 		return items;
 	}
 
-	// What every library outfit designates, the outfit's name in quotes, for the rows' `Saved in
-	// {0}.` (Storage::Designations).
-	struct SavedDesignation
-	{
-		StorageRules::Identity item;
-		std::string            outfit;
-	};
-
-	std::vector<SavedDesignation> SavedDesignations()
-	{
-		std::vector<SavedDesignation> saved;
-		for (const auto& outfit : Library::Outfits()) {
-			for (auto& item : Storage::Designations(outfit.id)) {
-				saved.push_back({ std::move(item), Strings::Format(Strings::Text::kQuotedName, outfit.name) });
-			}
-		}
-		return saved;
-	}
-
 	// An item row of `armor` (CaptureWindow::PieceItem) for `count` items with the values `item`
 	// in `place`: the name the player gave it, else the armor's, the count after it for two or
-	// more, its enchantment's mark (the player's, else the armor's own) and its tempering's, and
-	// the outfits that designate it (`saved`).
-	CaptureWindow::PieceItem MakePieceItem(RE::TESObjectARMO& armor, const StorageRules::Identity& item, std::size_t count, CaptureWindow::ItemPlace place,
-		const std::vector<SavedDesignation>& saved)
+	// more, its enchantment's mark (the player's, else the armor's own) and its tempering's.
+	CaptureWindow::PieceItem MakePieceItem(RE::TESObjectARMO& armor, const StorageRules::Identity& item, std::size_t count, CaptureWindow::ItemPlace place)
 	{
 		CaptureWindow::PieceItem row{ .item = item, .place = place };
 		const auto               name = item.name.empty() ? DisplayName(armor) : item.name;
 		row.name = count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, name, count) : name;
 		row.enchantment = EnchantmentText(item.enchantment != 0 ? RE::TESForm::LookupByID<RE::EnchantmentItem>(item.enchantment) : armor.formEnchanting, item.enchantment != 0);
 		row.temper = TemperText(armor, item.health);
-		if (item.enchantment == 0 && item.name.empty()) {
-			return row;  // a designation names a player enchantment or a name
-		}
-		std::string outfits;
-		for (const auto& designation : saved) {
-			if (StorageRules::Designates(designation.item, item)) {
-				outfits += (outfits.empty() ? "" : Strings::Get(Strings::Text::kListSeparator)) + designation.outfit;
-			}
-		}
-		if (!outfits.empty()) {
-			row.savedIn = Strings::Format(Strings::Text::kSavedIn, outfits);
-		}
 		return row;
 	}
 
@@ -2981,8 +2948,7 @@ namespace
 	// window's actor never borrows, as a stored one, else with `Not available until they are
 	// nearby.` for an NPC whose 3D is not loaded, else with the reason the window's actor may not
 	// have it.
-	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors,
-		const std::vector<SavedDesignation>& saved)
+	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors)
 	{
 		using Place = CaptureWindow::ItemPlace;
 		const auto indexOf = [&armors](const RE::TESObjectARMO* armor) -> std::optional<std::size_t> {
@@ -2994,7 +2960,7 @@ namespace
 		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Assignments::KeepForPlayer() : Storage::Keep{};
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
-				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage, saved);
+				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage);
 				row.unavailable = !refusal.empty() ? refusal : PlainRefusal(target, stored.identity);
 				if (row.unavailable.empty() && Storage::KeptForPlayer(keep, stored.identity)) {
 					row.kept = std::format("{}\n{}", Strings::Get(Strings::Text::kReservedForYou), Strings::Get(Strings::Text::kFollowersWontEquip));
@@ -3031,7 +2997,7 @@ namespace
 		}
 		const bool borrows = refusal.empty() && BorrowsStored(target);
 		for (const auto& entry : lent) {
-			auto       row = MakePieceItem(*armors[entry.index], entry.item, entry.count, Place::kStorage, saved);
+			auto       row = MakePieceItem(*armors[entry.index], entry.item, entry.count, Place::kStorage);
 			auto*      borrower = RE::TESForm::LookupByID<RE::Actor>(entry.actor);
 			const bool npc = borrower && !borrower->IsPlayerRef();
 			const auto label = ActorLabel(entry.actor);
@@ -3085,7 +3051,6 @@ namespace
 		if (player && !target.IsPlayerRef() && Settings::ShowPlayerInventory()) {
 			sortIn(players, HeldItemsOf(*player, true, armors));
 		}
-		const auto saved = SavedDesignations();
 		const auto rules = Assignments::RulesNow(target.GetFormID());
 		for (std::size_t i = 0; i < armors.size(); ++i) {
 			const auto  found = std::ranges::find(rules, armors[i]->GetFormID(), &StorageRules::PieceRule::armor);
@@ -3096,7 +3061,7 @@ namespace
 			for (const bool ofPlayer : { false, true }) {
 				const auto& held = ofPlayer ? players[i] : theirs[i];
 				for (std::size_t k = 0; k < held.size(); ++k) {
-					auto row = MakePieceItem(*armors[i], held[k].item, held[k].count, ofPlayer ? Place::kPlayer : Place::kTarget, saved);
+					auto row = MakePieceItem(*armors[i], held[k].item, held[k].count, ofPlayer ? Place::kPlayer : Place::kTarget);
 					row.worn = !ofPlayer && held[k].worn;
 					row.favorite = held[k].favorite;
 					if (held[k].onLoan) {
@@ -3111,7 +3076,7 @@ namespace
 			}
 		}
 		SetItemsStorage(target, items, armors);
-		AddStoredItems(items, target, armors, saved);
+		AddStoredItems(items, target, armors);
 		return items;
 	}
 
