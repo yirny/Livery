@@ -868,14 +868,20 @@ enchantment's form (§3), not by the text shown.
   (`ItemDropdownFor`). The arrow shows only where the list opens: two entries or more to choose
   beside Use Outfit Default, a kind to store, or a designation of the row's to end.
 - Entries (`EntriesOf`), read from the piece's item rows (§8.3) each frame it is open, so they
-  follow a Store, a Take or a dressing:
-  - `Use Outfit Default`: ends the row's designation, the piece then follows what the outfit
-    designates (§8.2) as it changes. Always offered; ticked while the row designates nothing.
-  - `No Player Enchantment`: the kind with neither a player enchantment nor a name, a designation
-    that holds when the outfit designates an enchanted item (`StorageRules::DesignatedFor`: the
-    most tempered item with no player enchantment is worn). Greyed for the player who gets no
-    copies (`Player equipment` not at Items and copies) while no such item is theirs to wear
-    (`None available without a player enchantment.`); an NPC gets a copy.
+  follow a Store, a Take or a dressing. Each but Use Outfit Default starts with the piece's icon
+  (`Theme::DropdownRowLook`):
+  - `Use Outfit Default ({0})`: ends the row's designation, the piece then follows what the
+    outfit designates (§8.2) as it changes. Always offered; ticked while the row designates
+    nothing. `{0}` is the piece's icon with the marks of the item the outfit designates (its
+    enchantment; a designation has no tempering), the icon alone while it designates none; the
+    hover shows that item's icon and name (the armor's with none) and, on the next line, its
+    enchantment.
+  - The plain kind, named as the armor: the kind with neither a player enchantment nor a name, a
+    designation that holds when the outfit designates an enchanted item
+    (`StorageRules::DesignatedFor`: the most tempered item with no player enchantment is worn),
+    hover `Wears an item you have not enchanted.`. Greyed for the player who gets no copies
+    (`Player equipment` not at Items and copies) while no such item is theirs to wear (`None
+    available without a player enchantment.`); an NPC gets a copy.
   - One per other kind (`StorageRules::KindsOf`, the order first met), named as its items (the
     player's name, else the armor's), with the marks of the best of it the target may wear now
     (`StorageRules::BestOfKind`): theirs, a stored one they may borrow (§8.1) or, on the Dress
@@ -890,17 +896,17 @@ enchantment's form (§3), not by the text shown.
     designates the same: it no longer follows the outfit's.
 - `Available to Store` (on the Wardrobe page, for an NPC who borrows, §8.1): the player's items of
   a kind with a player enchantment or a name that no entry offers (a favorite and an item on loan
-  to the player left out), greyed, with their marks and the inventory mark after them (`In your
+  to the player left out), greyed, after the piece's icon, with their marks and the inventory mark after them (`In your
   inventory.`), the link `Store` (`Theme::LineLink`, no icon) at the right end. Store stores that item at once (`Request::onStoreItem`,
   `StorePlayerItem` in `Plugin.cpp`), under the plain limit and Store's rules (§3, §4), the
   window greyed while it runs; with several items of the kind (another tempering) it asks first
-  (`Store which item?`, one row each, `Store` / `Cancel`). The list stays open and is read again;
+  (`Store which item?`, one row each after the piece's icon, `Store` / `Cancel`). The list stays open and is read again;
   the designation is unchanged until the user picks an entry. A Store made stays when the
   page's ticks are given up. The Dress page lists none: there the player's items are entries
   (handed over), and in the player's own window their items are.
 - A choice on the Dress page (`Request::onDesignate`, `Assignments::Designate`): the row is
   written at once and nobody is dressed; the piece is ticked on the item the choice wears
-  (`TickItemRow`): the entry's item, else for Use Outfit Default and No Player Enchantment what a
+  (`TickItemRow`): the entry's item, else for Use Outfit Default and the plain kind what a
   dressing would pick (`StorageRules::PickedFor`), else the piece's own row, listed beside its
   items while ticked (`SortPieces`; hover `A copy will be worn instead.`). It goes on with the
   ticks (the close, a switch, a save that dresses them). A kind only on loan to an NPC asks first
@@ -937,7 +943,7 @@ stores the player's items of what it added.
 - The editor's In Chest rows show that item's name (the player's, else the armor's) and its
   enchantment and tempering marks, and, where two kinds or more can be chosen or a kind is
   recorded, a chevron pointing down (`Theme::RowChevron::kDown`) that opens the item dropdown
-  (§8.7) with No Player Enchantment and one entry per kind, no Use Outfit Default and no Store. A
+  (§8.7) with the plain kind and one entry per kind, no Use Outfit Default and no Store. A
   choice records the kind at once (`Request::onChestRepresent`) and marks the piece chosen in
   this visit. A click elsewhere on the row takes the item out, as before.
 - On the Dress page a collection's row has the same dropdown, the kind of the item it shows
@@ -1089,7 +1095,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kNotAvailableUntilNearby`, `kStoredItemsFarAway`, `kRecentlySaved`, `kClearRecentTip`,
 `kSavedItemNotFound`, `kAnotherItemInstead`, `kCopyInstead`, `kTakeLentQuestion`, `kTakeLentWhen`,
 `kWearAnotherItem`, `kWearACopy`, `kVariations`, `kVariationsHelp`, `kUseOutfitDefault`,
-`kNoPlayerEnchantment`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
+`kWearsUnenchanted`, `kAvailableToStore`, `kChoosingTakesIt`, `kNoUnenchantedAvailable`,
 `kStoreWhichItem`, `kSomeItemsUnavailable`, `kOnlyAvailableEquipped`, `kNoneAvailable`,
 `kReservedForYou`, `kFollowersWontEquip`, `kKeptForPlayerRule` (and
 `kTakeTip`, given a second line); in
