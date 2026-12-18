@@ -599,7 +599,8 @@ Save only keep one row per armor.
   the name for two or more (`{0} ({1})`). The name is the one the player gave it, else the
   armor's. Marks, in the text colour but the first two: enchantment and tempering as a piece's; a
   star on a favorite, with no hover text; a filled wardrobe (`Theme::HeadingIcon::kWardrobeFilled`)
-  on an item on loan to the window's actor (`From the Wardrobe.`); an outlined wardrobe on a copy
+  on as many items as are on loan to the window's actor with those values, the worn ones first,
+  never on every item alike (`MarkLoans`; `From the Wardrobe.`); an outlined wardrobe on a copy
   Livery added to them (`Provided for this outfit.`; `HeldItemsOf` lists it apart from their own
   items alike); none on their own item, even of armor the Wardrobe knows; a dressed form on an
   item an outfit designates (§8.2; `Saved in {0}.`, the outfits in quotes).

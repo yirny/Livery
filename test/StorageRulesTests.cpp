@@ -261,6 +261,28 @@ TEST_CASE("StorageRules: each item of an NPC's own answers one loan of it", "[st
 	CHECK(StorageRules::PairOwned(changed, once).loans == std::vector<bool>{ false });
 }
 
+TEST_CASE("StorageRules: the loans mark as many items as they count, the worn ones first", "[storage-rules]")
+{
+	using StorageRules::Held;
+	const Identity plain{ .item = kCuirass };
+	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
+
+	// One loan of a plain cuirass: the worn one stands for it, not the two carried alike.
+	const std::vector<Held>     held{ { plain, false, 2 }, { plain, true, 1 } };
+	const std::vector<Identity> one{ plain };
+	CHECK(StorageRules::LentCounts(held, one) == std::vector<std::size_t>{ 0, 1 });
+
+	// Two loans: the worn one, then one of those carried.
+	const std::vector<Identity> two{ plain, plain };
+	CHECK(StorageRules::LentCounts(held, two) == std::vector<std::size_t>{ 1, 1 });
+
+	// No loan with their values marks nothing; a row with no items takes none.
+	const std::vector<Identity> other{ enchanted };
+	CHECK(StorageRules::LentCounts(held, other) == std::vector<std::size_t>{ 0, 0 });
+	const std::vector<Held> none{ { plain, true, 0 }, { plain, false, 1 } };
+	CHECK(StorageRules::LentCounts(none, one) == std::vector<std::size_t>{ 0, 1 });
+}
+
 TEST_CASE("StorageRules: Recently Saved puts the outfit saved first, once, and keeps the newest three", "[storage-rules]")
 {
 	using Ids = std::vector<std::uint32_t>;

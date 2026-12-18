@@ -2681,8 +2681,9 @@ namespace
 	// --- The Dress page's items (docs/wardrobe-storage.md §8.3) ----------------
 
 	// The real items of one inventory as the Dress page lists them, those alike once (AddHeld):
-	// their values, whether the owner wears them, whether they are a favorite, whether they are
-	// on loan to the owner and whether they are copies Livery added to the owner, and how many.
+	// their values, whether the owner wears them, whether they are a favorite, whether they stand
+	// for loans to the owner (MarkLoans) and whether they are copies Livery added to the owner, and
+	// how many.
 	struct HeldItem
 	{
 		RE::TESObjectARMO*     armor = nullptr;
@@ -2697,8 +2698,8 @@ namespace
 	void AddHeld(std::vector<HeldItem>& items, HeldItem&& item)
 	{
 		const auto same = std::ranges::find_if(items, [&item](const HeldItem& listed) {
-			return listed.armor == item.armor && listed.worn == item.worn && listed.favorite == item.favorite && listed.onLoan == item.onLoan &&
-			       listed.copy == item.copy && StorageRules::SameItem(listed.item, item.item);
+			return listed.armor == item.armor && listed.worn == item.worn && listed.favorite == item.favorite && listed.copy == item.copy &&
+			       StorageRules::SameItem(listed.item, item.item);
 		});
 		if (same != items.end()) {
 			same->count += item.count;
@@ -2707,13 +2708,54 @@ namespace
 		}
 	}
 
+	// Marks as on loan to `owner` as many of `items`, theirs, as they have loans with their values,
+	// the worn ones first (StorageRules::LentCounts), `unlistedWorn` (worn items `items` leaves
+	// out) counted among them; a row only partly on loan becomes two, the marked part first. A
+	// copy Livery added to them is never the item lent.
+	void MarkLoans(std::vector<HeldItem>& items, const std::vector<HeldItem>& unlistedWorn, RE::FormID owner)
+	{
+		std::vector<StorageRules::Identity> loans;
+		for (auto& loan : Storage::Loans()) {
+			if (loan.actor == owner) {
+				loans.push_back(std::move(loan.item));
+			}
+		}
+		if (loans.empty()) {
+			return;
+		}
+		std::vector<StorageRules::Held> held;
+		held.reserve(items.size() + unlistedWorn.size());
+		for (const auto* list : { &std::as_const(items), &unlistedWorn }) {
+			for (const auto& item : *list) {
+				held.push_back({ .item = item.item, .worn = item.worn, .count = item.copy ? 0 : item.count });
+			}
+		}
+		const auto            lent = StorageRules::LentCounts(held, loans);
+		std::vector<HeldItem> marked;
+		marked.reserve(items.size());
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			if (lent[i] > 0) {
+				auto part = items[i];
+				part.onLoan = true;
+				part.count = lent[i];
+				marked.push_back(std::move(part));
+			}
+			if (items[i].count > lent[i]) {
+				items[i].count -= lent[i];
+				marked.push_back(std::move(items[i]));
+			}
+		}
+		items = std::move(marked);
+	}
+
 	// The items `owner` holds of the armor of `armors`, made in a plugin (armor created in game is
 	// left to its piece's own row). The window's actor (`player` false): as CollectArmor lists their
 	// armor, their own outfit copies only while worn and non-playable armor only as a worn outfit
 	// item, a copy Livery added to them marked so. The player in an NPC's window: as Player's
 	// Inventory offers their armor
 	// (OfferedPlayerArmor), no quest item, no copy Livery added, a favorite only with
-	// ProtectFavorites off and a worn item only with ShowPlayerWornPieces on.
+	// ProtectFavorites off and a worn item only with ShowPlayerWornPieces on. Loans marked by count
+	// (MarkLoans), never on every item with their values.
 	// Contract: game thread; no preview on them, which dresses through the inventory.
 	std::vector<HeldItem> HeldItemsOf(RE::Actor& owner, bool player, const std::vector<RE::TESObjectARMO*>& armors)
 	{
@@ -2723,7 +2765,7 @@ namespace
 		const auto            copies = Assignments::AddedCopiesOf(owner.GetFormID());
 		const bool            showWorn = !player || Settings::ShowPlayerWornPieces();
 		const bool            protectFavorites = player && Settings::ProtectFavorites();
-		const auto            ownerID = owner.GetFormID();
+		std::vector<HeldItem> unlistedWorn;  // MarkLoans: a loan stands for these first
 		const auto            inventory = owner.GetInventory([](RE::TESBoundObject& item) { return item.IsArmor(); });
 		for (const auto& [object, itemData] : inventory) {
 			const auto& [count, entry] = itemData;
@@ -2745,25 +2787,24 @@ namespace
 					const bool  copy = Dressing::IsAddedCopy(*armor, extra, copies);
 					if ((worn && !showWorn) || (!worn && mark && outfit != 0 && mark->id == outfit) || (nonPlayable && !(worn && mark)) || (player && copy) ||
 						(favorite && protectFavorites)) {
+						if (worn && !copy) {
+							AddHeld(unlistedWorn, { .armor = armor, .item = Storage::IdentityOf(*armor, extra), .worn = true, .count = static_cast<std::size_t>(extra->GetCount()) });
+						}
 						continue;
 					}
-					auto       values = Storage::IdentityOf(*armor, extra);
-					const bool onLoan = Storage::IsLent(ownerID, values);
 					AddHeld(items, { .armor = armor,
-									   .item = std::move(values),
+									   .item = Storage::IdentityOf(*armor, extra),
 									   .worn = worn,
 									   .favorite = favorite,
-									   .onLoan = onLoan,
 									   .copy = copy,
 									   .count = static_cast<std::size_t>(extra->GetCount()) });
 				}
 			}
 			if (count > listed && !nonPlayable) {
-				auto       values = Storage::IdentityOf(*armor, nullptr);
-				const bool onLoan = Storage::IsLent(ownerID, values);
-				AddHeld(items, { .armor = armor, .item = std::move(values), .onLoan = onLoan, .count = static_cast<std::size_t>(count - listed) });
+				AddHeld(items, { .armor = armor, .item = Storage::IdentityOf(*armor, nullptr), .count = static_cast<std::size_t>(count - listed) });
 			}
 		}
+		MarkLoans(items, unlistedWorn, owner.GetFormID());
 		return items;
 	}
 
