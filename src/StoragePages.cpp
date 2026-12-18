@@ -13,11 +13,11 @@
 //                         asks for that row alone
 //   Take worn items     - inside Manage Stored Items: before a Take of items NPCs wear, who
 //                         wears each and whether a copy goes on in its place / Take, Back
-//   Manage Stored Items - two tabs as its title: Stored Items, the stored items and those on loan
-//                         (an NPC's greyed while their 3D is not loaded), Take; Your Inventory,
-//                         the player's items that may be stored (a plain one the plain limit
-//                         refuses greyed with the reason) under a line saying what it lists,
-//                         Store. Each button greyed with none ticked; Done. It stays open over a
+//   Manage Stored Items - two tabs as its heading, each with a subtitle saying what it lists:
+//                         Stored Items, the stored items and those on loan (an NPC's greyed while
+//                         their 3D is not loaded), Take; Your Inventory, the player's items that
+//                         may be stored (a plain one the plain limit refuses greyed with the
+//                         reason), Store. Each button greyed with none ticked; Done. It stays open over a
 //                         request, greyed while it waits, and shows what a request could not
 //                         move.
 //   Wardrobe page       - the Manage Stored Items (N) link and what opens the popup
@@ -729,15 +729,21 @@ namespace CaptureWindow::Internal
 			RequestMove(a_state, a_state.request.onTake, std::move(a_rows));
 		}
 
-		// The tabs as the popup's title. A change of tab keeps the search and the filter
-		// (RefreshView) and clears every tick, so a button never moves a row of the tab left, and the
-		// error line, which tells of that tab's requests.
+		// The tabs as the popup's heading, as the Save page's (DrawSaveTabs), with a subtitle saying
+		// what the tab lists. A change of tab keeps the search and the filter (RefreshView) and
+		// clears every tick, so a button never moves a row of the tab left, and the error line,
+		// which tells of that tab's requests.
 		void DrawStorageTabs(State& a_state)
 		{
-			auto&                                form = a_state.storage;
-			const std::array<Theme::TitleTab, 2> tabs{ { { Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kStoredItems) },
-				{ Theme::HeadingIcon::kBackpack, Strings::Get(Text::kYourInventory) } } };
-			const int                            clicked = Theme::PopupTitleTabs(tabs, form.inventoryTab ? 1 : 0);
+			auto&                            form = a_state.storage;
+			const std::array<const char*, 2> tabs{ Strings::Get(Text::kStoredItems), Strings::Get(Text::kYourInventory) };
+			Theme::BeginHeadingTabs(tabs);
+			int clicked = Theme::TextTab(tabs[0], !form.inventoryTab) ? 0 : -1;
+			Theme::HeadingTabSeparator();
+			if (Theme::TextTab(tabs[1], form.inventoryTab)) {
+				clicked = 1;
+			}
+			Theme::EndHeadingTabs(Strings::Get(form.inventoryTab ? Text::kStorableItemsHelp : Text::kStoredItemsTabHelp));
 			if (clicked < 0 || (clicked == 1) == form.inventoryTab) {
 				return;
 			}
@@ -747,19 +753,6 @@ namespace CaptureWindow::Internal
 			form.storeTicks.assign(form.storeTicks.size(), false);
 			form.refresh = true;
 			a_state.error.clear();
-		}
-
-		// Your Inventory's line saying what it lists; on Stored Items as much room left empty, so the
-		// table and the buttons keep their place across a change of tab.
-		void DrawTabLine(bool a_inventory)
-		{
-			if (!a_inventory) {
-				ImGui::Dummy(ImVec2(0.0f, ImGui::GetTextLineHeight()));
-				return;
-			}
-			ImGui::PushTextWrapPos(0.0f);
-			ImGui::TextUnformatted(Strings::Get(Text::kStorableItemsHelp));
-			ImGui::PopTextWrapPos();
 		}
 
 		void DrawStoredItemsPopup(State& a_state)
@@ -783,7 +776,6 @@ namespace CaptureWindow::Internal
 			DrawStorageTabs(a_state);
 			const bool inventory = form.inventoryTab;
 			auto&      ticks = inventory ? form.storeTicks : form.takeTicks;
-			DrawTabLine(inventory);
 			DrawTableControls(a_state, form.view);
 			RefreshView(a_state);
 			const auto rows = TickedRows(ticks);

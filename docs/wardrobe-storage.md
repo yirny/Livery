@@ -275,9 +275,9 @@ only, a group target or an NPC whose 3D is not loaded. With it
 the Wardrobe page's button row has `Manage Stored Items (N)` (`DrawStorageButton`) under the outfit
 list, as wide as its column and level with Wear Now, N the stored items.
 
-- Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): two tabs as its title
-  (`Theme::PopupTitleTabs`), `Stored Items` with the wardrobe and `Your Inventory` with the
-  backpack, each a table with one row for the items with the same values, the count after the
+- Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): two tabs as its heading,
+  drawn as the Save page's (`Theme::BeginHeadingTabs`), `Stored Items` and `Your Inventory`, the
+  tab's subtitle under them (`Theme::EndHeadingTabs`), each a table with one row for the items with the same values, the count after the
   name for two or more (`{0} ({1})`, `kStoredItemCount`); a tick per row, the count line `{0}
   selected`, or `{0} selected ({1} hidden)` while the search or the filter hides ticked rows; the
   tab's button (greyed with none ticked), then `Done` (Escape too), which closes it; no Back. A
@@ -289,7 +289,9 @@ list, as wide as its column and level with Wear Now, N the stored items.
   counts the items, stored and on loan, not the rows.
 - Stored Items: the stored items and those on loan (§8.1; on loan, one row for those lent to one
   actor and worn, or carried, by them alike); `Take`. A row on loan to an NPC whose 3D is not
-  loaded is greyed, its person mark's hover adding `Not available until they are nearby.`.
+  loaded is greyed, its person mark's hover adding `Not available until they are nearby.`. Its
+  subtitle: `Retrieving actual items does not remove their entries from saved outfits.`
+  (`kStoredItemsTabHelp`).
 - Take (`TakeStoredRows` in `Plugin.cpp`): a stored item goes to the player (`Storage::Take`); one
   on loan to the player stays where it is, a worn one on, and is no longer on loan
   (`Storage::EndPlayerLoan`, log `Storage: ended the loan of armor ...`). One on loan to an NPC
@@ -303,9 +305,8 @@ list, as wide as its column and level with Wear Now, N the stored items.
   off and moved with its slot left to them (refused while a lock keeps it on; it goes on again
   when the move does not take). Their model is rebuilt while the game is halted.
 - Your Inventory: the player's items that may be stored (§3), whoever the window's target is,
-  never an NPC's (`StorageListsNow`), under the line `Only items used in outfits or collections
-  can be stored here.` (on Stored Items its room is left empty, so the table keeps its place);
-  `Store` (`Request::onStore`, `StoreRows`). A plain item the plain limit refuses (§3) is greyed,
+  never an NPC's (`StorageListsNow`), its subtitle `Only items used in outfits or collections can
+  be stored here.` (`kStorableItemsHelp`); `Store` (`Request::onStore`, `StoreRows`). A plain item the plain limit refuses (§3) is greyed,
   its hover giving the reason (`The Wardrobe already has an unmodified version of this item.`,
   `StorageItem::refusal`); one the limit came to refuse after the list was read is judged again
   right before its move and stays, with the HUD notice. An item changed since its Take
@@ -1074,7 +1075,7 @@ stage of it is built, this file tells what the code does.
 `LIVERY_STRINGS_STORAGE` (`src/Strings.h`) has no line in `Livery_JAPANESE.txt` yet; the
 translation test fails for these until the pass before the release: `kManageStoredItems`,
 `kManageStoredItemsTip`, `kStoredItems`, `kStoredItemCount`, `kNoStoredItems`, `kStorageSelected`, `kTake`,
-`kTakeTip`, `kYourInventory`, `kNoStorableItems`, `kStorableItemsHelp`, `kPlainInWardrobe`, `kStore`,
+`kTakeTip`, `kYourInventory`, `kNoStorableItems`, `kStoredItemsTabHelp`, `kStorableItemsHelp`, `kPlainInWardrobe`, `kStore`,
 `kCouldNotStore`, `kCouldNotTake`, `kHudStored`, `kHudPlainKept`, `kHudTookStored`, `kHudReturnedStored`,
 `kItemsWillBeStored`, `kItemsWillBeStoredTip`, `kDesignationTitle`, `kDesignationBody`,
 `kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kSavedIn`, `kWornBy`,
