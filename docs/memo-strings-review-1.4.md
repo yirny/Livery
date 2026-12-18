@@ -1,6 +1,6 @@
 # Livery UI 新設文言一覧（v1.3.1 以降）
 
-`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と現在の作業ツリー（main 6e23457 と未コミット 1 件）の比較。新設 152 件、英文が変わった既存の文言 8 件（最後の節）、削除 39 件（一覧なし）。
+`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と現在の作業ツリー（main 6e23457 と未コミット 1 件）の比較。新設 151 件、英文が変わった既存の文言 8 件（最後の節）、削除 39 件（一覧なし）。
 新設分の日本語訳は `Livery_JAPANESE.txt` にまだ 1 件もない（リリース前に一括で翻訳する方針）ので、日本語列はすべて —。
 形式は docs/memo-strings-review.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
 
@@ -172,7 +172,7 @@
 |---|---|---|---|---|
 | kCollectionColor | New collection ポップアップ・コレクション編集ページの名前欄左の色アイコンのツールチップ | Collection Color | — | ラベル・短く。クリックで色選択ポップアップ。kOutfitIcon「Outfit Icon」・kChestName「Collection Name」と同じ Title Case。作業ツリーのみ（未コミット） |
 
-## Wardrobe の保管（本物のアイテム）（93 件）
+## Wardrobe の保管（本物のアイテム）（92 件）
 
 <sub>The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, Manage Stored Items with its two tabs, and their HUD messages; then a save's note of what it stores ({0}: how many) and the popup before an update whose saved item differs from a piece's designated one; then the Dress page's item rows (§8.3): the Stored Items heading's help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC), the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the NPC whose items they were) and the popup that explains the storage once; then Manage Stored Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its Clear (§8.5); last the Dress page's Variations heading and its help (§8.6). An error's {0} is the names of the items that did not move.</sub>
 
@@ -234,7 +234,6 @@
 | kStoredItemsHelp | Dress ページのアイテム一覧、読み込んだ Stored Items 見出しの (?) ツールチップ（Edit ページの同じ見出しにも出る） | Selected items come out of the Wardrobe when you close Livery, switch characters, or apply an outfit.⏎ They go back when no longer worn. | — | 2文、各行改行。フォロワーの NPC の窓では3行目に kKeptForPlayerRule が付く。「close Livery, switch characters, or apply an outfit」は kTakeLentWhen と同じ列挙 |
 | kFromWardrobe | Dress・Edit ページのアイテム行（アイテムドロップダウン、Load ページの Stored Items 右列も）の塗りつぶした衣装棚マークのホバー | From the Wardrobe. | — | 全文。窓の相手に Wardrobe から貸出中のアイテム |
 | kProvidedForOutfit | ↑の枠線だけの衣装棚マークのホバー | Provided for this outfit. | — | 全文。Livery が衣装のために足したコピー（相手自身のアイテムではない） |
-| kSavedIn | ↑の着衣の人形マークのホバー | Saved in {0}. | — | 全文。{0} = このアイテムを登録している衣装名（kQuotedName で引用符付き、複数は kListSeparator で連結）。プレイヤーの付呪品・改名品だけ |
 | kWornBy | Dress・Edit ページの Stored Items 下の行（ほかの人に貸出中）の人物マークのホバー、灰色の行の理由、代役行の警告マークのホバー / アイテムドロップダウンの灰色項目 / Manage Stored Items の Stored Items タブの人物マークのホバー | Worn by {0}. | — | 全文。{0} = 着ている人の名前（記憶にない人は FormID）。Dress ページでは NPC の窓でプレイヤーへの貸出時にプレイヤーキャラの名前も入る。Manage Stored Items のプレイヤー分は kWornByYou。NPC の 3D がないときは次の行に kNotAvailableUntilNearby |
 | kHeldBy | ↑と同じ（着ずに持っているとき） / Dress ページでその行をチェック中の人物マーク（注意色）のホバー | Held by {0}. | — | 全文。{0} = ↑と同じ。kWornBy と対。Manage Stored Items のプレイヤー分は kInYourInventory。Manage Stored Items では Dress ページの未反映のチェックで外れる着用品もこちら |
 | kNotWithInventoryOnly | Dress・Edit ページの Stored Items 下の行の灰色化理由（ホバー） / Load ページの Stored Items 右列の灰色の行 / アイテムドロップダウンの灰色項目 | Not available while Player equipment is set to Inventory only. | — | 全文。プレイヤーの窓で設定 Player equipment が Inventory only のとき。「Player equipment」「Inventory only」は設定ページのラベル kSetPlayerEquipment と値 kSetInventoryOnly に一致させる |
