@@ -666,7 +666,7 @@ namespace SituationTable
 	// What Restore Presets changes, one line per preset that differs from as installed, the
 	// Default first, each under its name now (DisplayName): "Town: restored" for a removed one,
 	// else "Home: name reset", "Cold: conditions reset" or "Home: name and conditions reset"
-	// (Allow during combat counts as a condition), then "Town: color reset" when its colour
+	// (Allow during combat counts as a condition), then "Town: icon color reset" when its colour
 	// differs, then a line of its own for an Unequip weapons that is on, "Cold: Unequip weapons
 	// off": no preset is installed with it. Empty while every preset is as installed.
 	inline std::vector<std::string> RestoreChanges(const Table& a_table)

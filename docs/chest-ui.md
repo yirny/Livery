@@ -57,7 +57,7 @@ Under `Select a chest to open` the page lists the chests by name over a count li
 its own cards (`ChestIcon`: front in its colour, the two behind turned +30° and +60° of hue,
 red toward yellow; a grey stays one grey), at the list's left edge (`Theme::Grip::kFlush`: Modern keeps
 its padding); a click opens the editor on that chest. `Create New Collection...` (the outline chest icon before its label) opens the `New chest` popup: `Name / Icon`, the cards
-before the name (`Collection Color` on the icon, `Collection Name` on the name). The icon opens
+before the name (`Icon Color` on the icon, `Collection Name` on the name). The icon opens
 the colour popup (the outfit palette, the cards above the swatches in the colour under the
 mouse, else the choice). It opens on `bone-white`. OK keeps the choice; Cancel or Escape closes
 only that popup. Hover writes nothing. `Create` (Enter) and `Cancel` (Escape); Create hands the
@@ -70,7 +70,7 @@ under it, and Enter does nothing (`ChestNameProblem`). Escape closes the window.
 
 Reached from the Chests page; no tab column. Title `Edit <cards> #{Chest}`
 (`Theme::HeadingRunText`): the collection's cards in their own colours, the name in the palette's emphasis; the name follows the
-field once it is entered, by Enter or the field losing focus. The name field is the New chest popup's (`Name / Icon`, the cards, `Collection Color`). OK on a colour that changed is saved as any edit is (`ScheduleAutosave`); a half-typed name still holds that save. A name left empty, or one another
+field once it is entered, by Enter or the field losing focus. The name field is the New chest popup's (`Name / Icon`, the cards, `Icon Color`). OK on a colour that changed is saved as any edit is (`ScheduleAutosave`); a half-typed name still holds that save. A name left empty, or one another
 chest has (ASCII case ignored), gives way to the name as saved; while one another chest has is
 typed, the field is red with the reason under it, as the New chest popup's. Both lists' rows start at the list's left edge
 (`Theme::Grip::kFlush`), level with the group headings. The name field, then two

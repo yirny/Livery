@@ -306,7 +306,7 @@
 	X(kChestsCountOne, "{0} collection")                 \
 	X(kNameNewChest, "Name the new collection.")         \
 	X(kChestName, "Collection Name")                     \
-	X(kCollectionColor, "Collection Color")              \
+	X(kCollectionColor, "Icon Color")                    \
 	X(kCreateNewChest, "Create New Collection...")       \
 	X(kSelectChestToOpen, "Select a collection to open") \
 	X(kTakenOutOfChest, "Removed from Collection")       \
@@ -701,7 +701,7 @@
 	X(kRestoreLineConditions, "{0}: conditions reset")                                                                                                                                                                                                  \
 	X(kRestoreLineBoth, "{0}: name and conditions reset")                                                                                                                                                                                               \
 	X(kRestoreLineUnequipWeapons, "{0}: Unequip weapons off")                                                                                                                                                                                           \
-	X(kRestoreLineColor, "{0}: color reset")
+	X(kRestoreLineColor, "{0}: icon color reset")
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
 // Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'

@@ -367,7 +367,7 @@ weapons, the selection weights, the conditions) are saved once it closes (§6). 
   A click opens the outfit colours. OK keeps the choice and saves it as any edit is; Cancel and
   Escape close the popup alone. A new situation starts bone white. The installed colours are
   Town snowberry red, Castle dwarven gold, Home spriggan green, Sleep deathbell purple, Cold
-  coldharbour cyan. Restore Presets puts a changed one back (`Town: color reset`).
+  coldharbour cyan. Restore Presets puts a changed one back (`Town: icon color reset`).
 - `Applies`: every situation's but the Default's is the Applies text with its links and the
   label's help of docs/custom-situations.md §7; the Default's, read only and greyed, with no
   help, is two lines `Worn where no ★situation applies,` and `and in

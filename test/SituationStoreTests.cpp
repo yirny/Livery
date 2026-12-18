@@ -1104,7 +1104,7 @@ TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]
 	SituationTable::Table read;
 	REQUIRE_FALSE(SituationTable::Parse(text, read));
 	CHECK(read == table);
-	CHECK(SituationTable::RestoreChanges(table) == Lines{ "Town: color reset" });
+	CHECK(SituationTable::RestoreChanges(table) == Lines{ "Town: icon color reset" });
 
 	REQUIRE_FALSE(SituationTable::Parse(R"({ "version": 2, "nextKey": 1, "situations": [
 		{ "key": "Town", "name": "Town", "removed": false, "applyInCombat": false,
