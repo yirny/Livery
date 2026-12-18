@@ -1815,9 +1815,9 @@ namespace CaptureWindow::Internal
 			}
 			return false;
 		}
-		const auto               name = request.groupTarget ? Theme::SubtitleRun{ .text = request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } : TextRun(request.actorName.c_str());
+		const auto               name = request.groupTarget ? GroupRun(request.actorName, request.groupColor) : TextRun(request.actorName.c_str());
 		const auto               title = RunsOf(situations ? Text::kSituationalOutfits : Text::kDressFor, { name });
-		const Theme::SubtitleRun group{ .text = summary.memberOf.c_str(), .icon = Theme::HeadingIcon::kPeople };
+		const Theme::SubtitleRun group = GroupRun(summary.memberOf, summary.memberColor);
 		const auto               memberLine = RunsOf(Text::kSummaryMemberOf, { group });
 		const bool               member = !summary.memberOf.empty() && !summary.outfit.empty();
 		if (!summary.previewingOn.empty()) {
@@ -1857,15 +1857,20 @@ namespace CaptureWindow::Internal
 			DrawTargetHeading(a_state);
 			return;
 		}
-		const CaptureWindow::TargetChoice                  own{ .name = request.actorName, .current = true };
+		const CaptureWindow::TargetChoice                  own{ .name = request.actorName, .color = request.groupTarget ? request.groupColor : std::string{}, .current = true };
 		const std::span<const CaptureWindow::TargetChoice> rows = a_state.targetsAnswered ? std::span(a_state.targets) : std::span(&own, 1);
-		// A group's row has the Groups tab's icon; the window's target is a group with groupTarget.
-		const auto iconOf = [&request](const CaptureWindow::TargetChoice& a_row) {
-			return !a_row.group.empty() || (a_row.current && request.groupTarget) ? Theme::HeadingIcon::kPeople : Theme::HeadingIcon::kNone;
+		// A group's row has its own figures; the window's target is a group with groupTarget.
+		const auto lookOf = [&request](const CaptureWindow::TargetChoice& a_row) {
+			const bool             group = !a_row.group.empty() || (a_row.current && request.groupTarget);
+			Theme::DropdownRowLook look;
+			if (group) {
+				look.icon = GroupRowIcon(a_row.color.empty() ? request.groupColor : a_row.color);
+			}
+			return look;
 		};
 		float rowsWidth = 0.0f;
 		for (const auto& row : rows) {
-			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false, iconOf(row)));
+			rowsWidth = (std::max)(rowsWidth, Theme::DropdownRowWidth(row.name.c_str(), false, lookOf(row)));
 		}
 
 		BeginPageDisabled(a_state);
@@ -1888,7 +1893,7 @@ namespace CaptureWindow::Internal
 					ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 				}
 				bool chosen = rows[i].current;
-				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false, iconOf(rows[i])) && !rows[i].current) {
+				if (Theme::DropdownRow(rows[i].name.c_str(), &chosen, false, lookOf(rows[i])) && !rows[i].current) {
 					picked = rows[i];
 					ImGui::CloseCurrentPopup();
 				}
@@ -3943,12 +3948,12 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearGroup, key = std::move(a_key)] { onClear(key); });
 	}
 
-	bool DrawClearGroupPopup(const std::string& a_name)
+	bool DrawClearGroupPopup(const std::string& a_name, std::string_view a_color)
 	{
 		if (!BeginModal(kClearGroupPopup)) {
 			return false;
 		}
-		RunLine(Text::kClearOutfitsOf, { Theme::SubtitleRun{ .text = a_name.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+		RunLine(Text::kClearOutfitsOf, { GroupRun(a_name, a_color) });
 		ImGui::TextUnformatted(Strings::Get(Text::kClearEveryOutfit));
 		ImGui::TextUnformatted(Strings::Get(Text::kClearMembersGoBack));
 		const char* clearLabel = Strings::Get(Text::kClear);
@@ -4084,7 +4089,7 @@ namespace CaptureWindow::Internal
 		if (a_state.request.groupTarget) {
 			// The ticks dress nobody on a group (docs/realtime-dress.md): the pages that give it
 			// an outfit, each after its tab's icon.
-			RunLine(Text::kDiscardGroupTarget, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+			RunLine(Text::kDiscardGroupTarget, { GroupRun(a_state.request.actorName, a_state.request.groupColor) });
 			RunLine(Text::kDiscardGroupHowTo, { Theme::SubtitleRun{ .text = Strings::Get(Text::kPageWardrobe), .icon = Theme::HeadingIcon::kWardrobe },
 												  Theme::SubtitleRun{ .text = Strings::Get(Text::kPageSituations), .icon = Theme::HeadingIcon::kStar } });
 		}
@@ -4298,7 +4303,7 @@ namespace CaptureWindow::Internal
 		if (DrawRestorePopup(a_state)) {
 			RequestRestore(a_state);
 		}
-		if (DrawClearGroupPopup(a_state.request.actorName)) {
+		if (DrawClearGroupPopup(a_state.request.actorName, a_state.request.groupColor)) {
 			RequestClearGroup(a_state, a_state.request.targetGroup);
 		}
 		if (DrawApplyChangesPopup(a_state) == LeaveChoice::kDiscard) {
@@ -4569,7 +4574,7 @@ namespace CaptureWindow::Internal
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
 	// keeps the outfit's icon) it only shows the icon. Without either, it has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon, bool* a_edited, bool* a_active)
 	{
 		const bool hasIcon = a_customIcon != nullptr || a_icon != nullptr;
 		if (hasIcon) {
@@ -4607,6 +4612,12 @@ namespace CaptureWindow::Internal
 		const bool              refused = !a_problem.empty();
 		const Theme::FieldStyle style{ .look = failed || refused ? Theme::FieldLook::kError : Theme::FieldLook::kNormal };
 		const bool              enter = Theme::InputText("##name", a_name.data(), a_name.size(), ImGuiInputTextFlags_EnterReturnsTrue, kNeedName, style);
+		if (a_edited) {
+			*a_edited = ImGui::IsItemEdited();
+		}
+		if (a_active) {
+			*a_active = ImGui::IsItemActive();
+		}
 		if (failed) {
 			if (ImGui::IsItemEdited()) {
 				a_state.error.clear();
@@ -5560,6 +5571,9 @@ namespace CaptureWindow
 		if (!a_list.targetName.empty() && a_list.targetName != request.actorName) {
 			request.actorName = std::move(a_list.targetName);
 			SetTargetTexts(state);
+		}
+		if (request.groupTarget && !a_list.targetColor.empty()) {
+			request.groupColor = std::move(a_list.targetColor);
 		}
 		request.dressed = a_list.dressed;
 		request.piecesNotWorn = a_list.piecesNotWorn;

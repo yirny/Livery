@@ -316,6 +316,7 @@ namespace CaptureWindow
 		bool        hasOutfit = false;  // an outfit in at least one row
 		std::string unable;             // why it dresses no one, a short note; "" when it can
 		std::size_t members = 0;        // the NPCs it dresses now, for Remove's popup
+		std::string color;              // an OutfitIcons palette key
 		// Its conditions as groups.json has them, their forms' FormIDs resolved
 		// (GroupRules::Form::formID), which the Groups page's editor edits.
 		std::vector<GroupRules::Row> conditions;
@@ -327,6 +328,7 @@ namespace CaptureWindow
 		std::string                                 key;
 		std::string                                 name;        // as shown: trimmed, non-empty
 		std::optional<std::vector<GroupRules::Row>> conditions;  // nullopt while they are as groups.json has them
+		std::string                                 color;       // an OutfitIcons palette key
 	};
 
 	// A faction or race the Groups page's editor names, and its picker offers (docs/npc-groups.md §9).
@@ -350,6 +352,7 @@ namespace CaptureWindow
 		std::uint32_t actor = 0;  // their FormID, handed to Request::onSwitchTarget; 0 for a group
 		std::string   group;      // a group's key (GroupInfo::key), handed to Request::onSwitchTarget; "" for an actor
 		std::string   name;
+		std::string   color;             // a group's palette key; "" for an actor
 		bool          current = false;   // the window's target now
 		bool          unloaded = false;  // an actor whose 3D is not loaded (docs/target-switching.md §7): greyed in the list
 	};
@@ -599,6 +602,7 @@ namespace CaptureWindow
 		// line of its own under the Dress page's line and as the Situations page's subtitle; "" for
 		// none.
 		std::string memberOf;
+		std::string memberColor;  // that group's palette key; "" with no memberOf
 		// A group target's (docs/target-switching.md §6): the actor in view the preview dresses as
 		// its member, named on a line of its own, `Previewing on #{Name}`, over the Dress page's
 		// line (the outfit and the situation, or `lead` saying why the group gives them nothing)
@@ -642,6 +646,8 @@ namespace CaptureWindow
 		// The target group's key (GroupInfo::key), so the Groups page's Dress and Set Situations
 		// only turn the page for it; "" unless `groupTarget`.
 		std::string targetGroup;
+		// The target group's colour (an OutfitIcons palette key) while `groupTarget`; "" otherwise.
+		std::string groupColor;
 		// The target is an NPC whose 3D is not loaded (docs/target-switching.md §7): the window shows
 		// them as a dressing for the Default alone would leave them (`wornOutfit` and `wornLayer` the
 		// Default's), and nothing they wear changes while it is open, so a random row's die is no
@@ -955,7 +961,7 @@ namespace CaptureWindow
 		std::function<void()> onClearRecent;
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
-		// the New group popup's name (a group at the bottom with no conditions and no outfit),
+		// the New group popup's name and colour (a group at the bottom with no conditions and no outfit),
 		// onGroupDuplicate with the group Duplicate was pressed on and the copy's name (its
 		// conditions and rows, right after it); OutfitList::createdGroup names the new group,
 		// onGroupsSave with the page's edits, shortly after the last one, as another group is
@@ -966,7 +972,7 @@ namespace CaptureWindow
 		// Each writes groups.json first (Duplicate and Remove group-rows.json after it); a refused
 		// or failed write changes nothing. Each must end by calling SetOutfits(), with `groups` as
 		// written, or SetError(). Empty greys the button.
-		std::function<void(const std::string& name)>                                                     onGroupCreate;
+		std::function<void(const std::string& name, const std::string& color)>                           onGroupCreate;
 		std::function<void(const std::string& key, const std::string& name)>                             onGroupDuplicate;
 		std::function<void(const std::optional<GroupEdit>& edit, const std::vector<std::string>& order)> onGroupsSave;
 		std::function<void(const std::string& key)>                                                      onGroupRemove;
@@ -1116,6 +1122,8 @@ namespace CaptureWindow
 		// The target's name (Request::actorName) when a group target was renamed since, on the
 		// Groups page or by Restore Presets; "" leaves it as it is.
 		std::string targetName;
+		// The target group's colour while one is the target; "" leaves Request::groupColor as it is.
+		std::string targetColor;
 		// A refusal the window shows with the list (the Groups page's Remove of the target group,
 		// when the window cannot turn back to the actor it opened on; a group's Default that
 		// group-rows.json did not take after the library write took); "" shows none.

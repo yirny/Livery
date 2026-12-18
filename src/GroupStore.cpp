@@ -325,14 +325,14 @@ namespace GroupStore
 		return g_hostile;
 	}
 
-	std::optional<std::string> Create(const std::string& a_name, std::string& a_created)
+	std::optional<std::string> Create(const std::string& a_name, std::string_view a_color, std::string& a_created)
 	{
 		auto name = std::string(ExampleMod::TrimWhitespace(a_name));
 		if (GroupTable::IsReservedName({}, name)) {
 			return Strings::Format(Strings::Text::kGroupPresetNameReserved, name);
 		}
 		auto table = g_table;
-		auto key = GroupTable::AddUser(table, SituationTable::DrawFirstKey(), std::move(name));
+		auto key = GroupTable::AddUser(table, SituationTable::DrawFirstKey(), std::move(name), std::string{ a_color });
 		if (auto problem = Commit(std::move(table))) {
 			return problem;
 		}
@@ -364,20 +364,21 @@ namespace GroupStore
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order)
 	{
 		auto table = g_table;
-		for (const auto& [key, name, conditions] : a_edits) {
-			auto* entry = GroupTable::Find(table, key);
+		for (const auto& edit : a_edits) {
+			auto* entry = GroupTable::Find(table, edit.key);
 			if (!entry || entry->removed) {
 				return Strings::Get(Strings::Text::kGroupNoLongerExists);
 			}
-			const auto shown = std::string(ExampleMod::TrimWhitespace(name));
-			auto       stored = GroupTable::StoredName(key, shown);
+			const auto shown = std::string(ExampleMod::TrimWhitespace(edit.name));
+			auto       stored = GroupTable::StoredName(edit.key, shown);
 			// Only a name being given is refused for a preset's: one the file holds stays.
-			if (!ExampleMod::CaseInsensitiveEqual(stored, entry->name) && GroupTable::IsReservedName(key, stored)) {
+			if (!ExampleMod::CaseInsensitiveEqual(stored, entry->name) && GroupTable::IsReservedName(edit.key, stored)) {
 				return Strings::Format(Strings::Text::kGroupPresetNameReserved, shown);
 			}
 			entry->name = std::move(stored);
-			if (conditions) {
-				entry->conditions = *conditions;
+			entry->color = GroupTable::KeptColor(edit.color);
+			if (edit.conditions) {
+				entry->conditions = *edit.conditions;
 			}
 		}
 		if (!a_order.empty() && !GroupTable::Reorder(table, a_order)) {

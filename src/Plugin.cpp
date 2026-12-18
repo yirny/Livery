@@ -1330,6 +1330,7 @@ namespace
 				.hasOutfit = GroupTable::HasOutfit(table, entry.key),
 				.unable = UnableNote(table, entry, hostileAllowed),
 				.members = Assignments::CountMembers(entry.key),
+				.color = entry.color,
 				.conditions = entry.conditions });
 		}
 		return groups;
@@ -1668,12 +1669,27 @@ namespace
 		return found != entries.end() ? GroupTable::DisplayName(*found) : std::string{};
 	}
 
-	// The name of the NPC group a member wears a library outfit from now, for the line under
-	// their summary: the group giving the base of the row they wear it for, else the one giving
-	// the layer (GroupMembers::FindGiver); "" for someone assigned by hand, or with no library
-	// outfit of a group on them.
+	// The group's colour as stored, or "" when the list no longer holds it.
+	// Contract: game thread.
+	std::string GroupColor(const std::string& key)
+	{
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, key, &GroupTable::Entry::key);
+		return found != entries.end() ? found->color : std::string{};
+	}
+
+	// The name and colour of the NPC group a member wears a library outfit from now, for the line
+	// under their summary: the group giving the base of the row they wear it for, else the one
+	// giving the layer (GroupMembers::FindGiver); empty for someone assigned by hand, or with no
+	// library outfit of a group on them.
 	// Contract: game thread; read only as the window builds the summary, so normal play pays nothing.
-	std::string MemberGroupName(RE::FormID actor, const Assignments::Choices& choices)
+	struct MemberGroup
+	{
+		std::string name;
+		std::string color;
+	};
+
+	MemberGroup MemberGroupOf(RE::FormID actor, const Assignments::Choices& choices)
 	{
 		const auto groups = Assignments::MemberGroups(actor);
 		if (!groups || groups->empty() || !choices.dressed) {
@@ -1685,7 +1701,12 @@ namespace
 		} else if (choices.layer != 0 && choices.layerRow && Library::Find(choices.layer)) {
 			giver = GroupMembers::FindGiver(*groups, *choices.layerRow, true);
 		}
-		return giver ? GroupName(*giver) : std::string{};
+		if (!giver) {
+			return {};
+		}
+		const auto& entries = GroupStore::Table().entries;
+		const auto  found = std::ranges::find(entries, *giver, &GroupTable::Entry::key);
+		return found != entries.end() ? MemberGroup{ GroupTable::DisplayName(*found), found->color } : MemberGroup{};
 	}
 
 	// The line under the actor's name: what Livery has on them now and what for, `Wearing X
@@ -1702,7 +1723,7 @@ namespace
 	// on them shows the change.
 	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
 	// you wear tells you nothing, as you change it yourself.
-	// A group's member (`actor`) has the group named under that line (MemberGroupName).
+	// A group's member (`actor`) has the group named under that line (MemberGroupOf).
 	CaptureWindow::ActorSummary DescribeAssignment(RE::FormID actor, const Assignments::Choices& choices, const WornGaps& gaps, bool player)
 	{
 		using Strings::Text;
@@ -1728,6 +1749,7 @@ namespace
 		const auto row = base ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
 		const bool isDefault = row == Situations::Situation::kDefault;
 		const bool wearing = gaps.notWorn == 0;
+		const auto member = player ? MemberGroup{} : MemberGroupOf(actor, choices);
 		return { .text = isDefault ? (wearing ? Text::kSummaryWearingAs : Text::kSummaryAssignedAs) : (wearing ? Text::kSummaryWearingFor : Text::kSummaryAssignedFor),
 			.outfit = base && layer ? Strings::Format(Text::kOutfitOver, layer->name, baseName) : (base ? baseName : layer->name),
 			.iconKey = stored ? stored->icon.key : (layer ? layer->icon.key : std::string{}),
@@ -1735,7 +1757,8 @@ namespace
 			.situation = SituationStore::Name(row),
 			.situationIsDefault = isDefault,
 			.gaps = notes,
-			.memberOf = MemberGroupName(actor, choices) };
+			.memberOf = member.name,
+			.memberColor = member.color };
 	}
 
 	// The library layer Livery has on them over the base (docs/design.md §7 Layers); nullptr
@@ -3456,7 +3479,8 @@ namespace
 				.groupRestoreChanges = GroupRestoreChanges(),
 				.actorSummary = g_memberSummary.value_or(CaptureWindow::ActorSummary{}),
 				.actorPieces = std::move(followed),
-				.targetName = GroupName(g_groupTarget) };  // renamed on the Groups page or by Restore Presets
+				.targetName = GroupName(g_groupTarget),  // renamed on the Groups page or by Restore Presets
+				.targetColor = GroupColor(g_groupTarget) };
 		}
 		const auto                choices = ShownChoices(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
@@ -5224,9 +5248,9 @@ namespace
 		request.groupFactions = GroupFactionChoices(actor);
 		request.groupRaces = GroupRaceChoices();
 		// A new group at the bottom of the list. The window selects it.
-		request.onGroupCreate = [actorID, armors](const std::string& name) {
+		request.onGroupCreate = [actorID, armors](const std::string& name, const std::string& color) {
 			std::string created;
-			if (const auto error = GroupStore::Create(name, created)) {
+			if (const auto error = GroupStore::Create(name, color, created)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -5254,7 +5278,7 @@ namespace
 		request.onGroupsSave = [actorID, armors](const std::optional<CaptureWindow::GroupEdit>& edit, const std::vector<std::string>& order) {
 			std::vector<GroupStore::Edit> edits;
 			if (edit) {
-				edits.push_back({ .key = edit->key, .name = edit->name, .conditions = edit->conditions });
+				edits.push_back({ .key = edit->key, .name = edit->name, .conditions = edit->conditions, .color = edit->color });
 			}
 			if (const auto error = GroupStore::Apply(edits, order)) {
 				CaptureWindow::SetError(*error);
@@ -5987,6 +6011,7 @@ namespace
 		request.actorName = GroupTable::DisplayName(a_entry);
 		request.groupTarget = true;
 		request.targetGroup = a_entry.key;
+		request.groupColor = a_entry.color;
 		if (player.GetName()) {
 			request.playerName = player.GetName();
 		}
@@ -6157,7 +6182,7 @@ namespace
 		if (g_groupsOffered) {
 			for (const auto& entry : GroupStore::Table().entries) {
 				if (!entry.removed) {
-					choices.push_back({ .group = entry.key, .name = GroupTable::DisplayName(entry), .current = entry.key == currentGroup });
+					choices.push_back({ .group = entry.key, .name = GroupTable::DisplayName(entry), .color = entry.color, .current = entry.key == currentGroup });
 				}
 			}
 		}

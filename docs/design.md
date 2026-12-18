@@ -599,8 +599,9 @@ would have to be kept in step).
   `[Window] ItemChests` setting (off by default) shows the window's Collections tab. Never named by
   the co-save.
 - NPC groups (docs/npc-groups.md): two files beside the library (`src/GroupStore.cpp`; the
-  format in `src/GroupTable.h`, §4 there): `groups.json`, every group's name, removed flag and
-  conditions, the presets' and the user's, in the window's order, which name no outfit; and
+  format in `src/GroupTable.h`, §4 there): `groups.json`, every group's name, colour, removed flag and
+  conditions, the presets' and the user's, in the window's order, which name no outfit (a colour left
+  out reads as bone white; the file stays version 1); and
   `group-rows.json`, the groups' outfit rows by group key then situation key, with the items
   each outfit leaves off by plugin and FormID, a group's the list does not hold kept. The same
   load and write rules as the library, each write read back before it is made, groups.json

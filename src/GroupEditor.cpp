@@ -676,20 +676,24 @@ namespace CaptureWindow::Internal
 
 		// --- Column -----------------------------------------------------------
 
-		// `Name` over the name's field, red with the reason under it while the name typed cannot
-		// be kept. Sets `a_result`'s `changed` as it is typed in, and `holdsSave` while it is being
-		// typed or cannot be kept.
+		// `Name / Icon` over the figures and the name's field, red with the reason under it while the
+		// name typed cannot be kept. A click on the figures opens the colour popup. Sets `a_result`'s
+		// `changed` as the name is typed, and `holdsSave` while the field is being typed or cannot
+		// be kept.
 		void DrawGroupNameField(State& a_state, const CaptureWindow::GroupInfo& a_group, GroupEditorResult& a_result)
 		{
-			auto& name = a_state.groupForm.editName;
-			Theme::LabelText(Strings::Get(Text::kNameLabel));
-			ImGui::SetNextItemWidth(-FLT_MIN);
-			const auto              problem = NameProblem(a_state, a_group, Trimmed(name.data()));
-			const Theme::FieldStyle style{ .look = problem.empty() ? Theme::FieldLook::kNormal : Theme::FieldLook::kError };
-			a_result.changed = Theme::InputText("##name", name.data(), name.size(), ImGuiInputTextFlags_None, kNeedName, style) || a_result.changed;
-			a_result.holdsSave = ImGui::IsItemActive() || !NameKeeps(a_state, a_group);
-			if (!problem.empty()) {
-				DrawError(problem);
+			auto&      name = a_state.groupForm.editName;
+			const auto problem = NameProblem(a_state, a_group, Trimmed(name.data()));
+			const auto icon = GroupRowIcon(a_state.groupForm.color);
+			bool       iconClicked = false;
+			bool       edited = false;
+			bool       active = false;
+			DrawNameField(a_state, name, nullptr, &iconClicked, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active);
+			a_result.changed = edited || a_result.changed;
+			a_result.holdsSave = active || !NameKeeps(a_state, a_group);
+			if (iconClicked) {
+				QueueMenuSound(kOkSound);
+				OpenGroupColor(a_state, false);
 			}
 		}
 
@@ -757,6 +761,7 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		SetEditName(a_state, group->name);
+		form.color = group->color;
 		for (const auto& row : group->conditions) {
 			GroupCondition condition{ .row = row };
 			for (const auto& item : row.forms) {
@@ -786,10 +791,14 @@ namespace CaptureWindow::Internal
 			rows.push_back(condition.row);
 		}
 		const bool ruled = rows != group->conditions;
-		if (name == group->name && !ruled) {
+		const bool recolored = a_state.groupForm.color != group->color;
+		if (name == group->name && !ruled && !recolored) {
 			return std::nullopt;
 		}
-		return CaptureWindow::GroupEdit{ .key = group->key, .name = std::move(name), .conditions = ruled ? std::optional{ std::move(rows) } : std::nullopt };
+		return CaptureWindow::GroupEdit{ .key = group->key,
+			.name = std::move(name),
+			.conditions = ruled ? std::optional{ std::move(rows) } : std::nullopt,
+			.color = a_state.groupForm.color };
 	}
 
 	// The selected group's name, `Applies` over the conditions in a sentence (DrawGroupApplies),

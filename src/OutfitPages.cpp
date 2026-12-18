@@ -2300,7 +2300,7 @@ namespace CaptureWindow::Internal
 		if (!a_state.request.groupTarget) {
 			return {};
 		}
-		return RunsOf(Text::kApplyToActor, { Theme::SubtitleRun{ .text = a_state.request.actorName.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+		return RunsOf(Text::kApplyToActor, { GroupRun(a_state.request.actorName, a_state.request.groupColor) });
 	}
 
 	void OpenEditPage(State& a_state);

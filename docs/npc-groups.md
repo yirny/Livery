@@ -84,6 +84,7 @@ library outfits by id.
     {
       "key": "Bandits",
       "name": "Bandits",
+      "color": "bone-white",
       "removed": false,
       "conditions": [
         { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x01BCC0", "name": "Bandits" }] }
@@ -92,6 +93,7 @@ library outfits by id.
     {
       "key": "user:412907733",
       "name": "Whiterun guards",
+      "color": "snowberry-red",
       "conditions": [
         { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x086EEE", "name": "Guards" }] },
         { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x0267EA", "name": "Whiterun" }] },
@@ -146,6 +148,12 @@ library outfits by id.
   library no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json
   brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
   the registry does not know is kept and written back.
+- A group's `color` is an outfit-icon palette key (`OutfitIcons::kColors`). Left out, not text, or
+  not a key, it is bone white, and the rest of the file still loads; the version stays 1, so a
+  build that ignores unknown fields keeps the groups. A write from this build stamps a colour on
+  every group. Duplicate copies the source's. Restore Presets does not change colours: a preset
+  has none as installed, and one a file already holds stays. An older Livery that writes the file
+  drops the field; the next load here reads bone white.
 - A group's name is unique among the groups not removed, as stored or as shown (ASCII case
   ignored). A preset not renamed is stored under its key and shown in the chosen language
   (`GroupTable::DisplayName`, `StoredName`), as situations.json keeps a preset situation's. A
@@ -165,9 +173,9 @@ library outfits by id.
   After `Library::Remove` took an outfit out of the library, `GroupStore::ForgetOutfit` takes it
   off the groups' rows; a failed write there is logged and undoes nothing, as the id left on a
   row gives nothing (§5).
-- Writers: the Groups tab's New popup (a name, no conditions, no outfit), its Duplicate (a
-  user's group right after the source with its conditions and rows, `GroupTable::Duplicate`), the tab's save of the
-  user's edits (the selected group's name and conditions, the order dragged in the list; one
+- Writers: the Groups tab's New popup (a name, bone white, no conditions, no outfit), its Duplicate (a
+  user's group right after the source with its conditions, rows and colour, `GroupTable::Duplicate`), the tab's save of the
+  user's edits (the selected group's name, colour and conditions, the order dragged in the list; one
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto, or of
@@ -345,22 +353,27 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   sarrai-common), shown with `Request::offersGroups`, never with `saveOnly`: two columns, as
   wide as the Situations page's. On the left the Group List label, its help (?) saying which
   group wins and that a grip drags; the list, top to bottom, each group dragged by its grip
-  to another place; a click selects a group, another click on it lets it go. On the right the
+  to another place, its row and the drag's ghost the group's two figures in its colour (the
+  right figure with 20% black); a click selects a group, another click on it lets it go. On the right the
   selected group's editor, or a line saying to select one. Under the editor's conditions,
   Clear Group Outfits at the right end of a line of its own (greyed while the group has no
   outfit; the Dress page's popup and write, on the selected group), then Dress and Set
   Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
   a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
-  back). Under both columns `New Group...` (a name, as the New situation popup; the new group
+  back). Under both columns `New Group...` (the line icon; the popup is Name / Icon, the figures
+  opening the colour popup, bone white as it opens; the new group
   is selected, `OutfitList::createdGroup`) centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same
-  outfits. The copy is selected. A
+  outfits. The copy is selected. The same figures name the group on Remove, Clear Group Outfits
+  and the Dress page's discard-changes popup, on the Dress and Situations titles while a group
+  is the target, in the target dropdown, on the member line, and on Apply to the group. The
+  Groups tab, the page heading and New Group... stay the line icon. A
   group that cannot dress says why at its row's right end, greyed (no outfit, no condition
   with something selected (`GroupRules::FitsNoOne`), hostile setting off). The handlers write first, then judge the NPCs again
   (`GroupMembers::OnGroupsChanged`), and end with `SetOutfits`, as the chests'.
-- **Save**: the order and the selected group's name and conditions are saved as they are
+- **Save**: the order and the selected group's name, colour and conditions are saved as they are
   edited, in one write (`Request::onGroupsSave`, `GroupStore::Apply`): `kAutosaveDelay` after
   the last edit as the Situations page saves, as another group is selected (the selection
   follows once the write took), as the page is left, or before a popup opens. No save is made
@@ -368,7 +381,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   reserved); selecting another group, leaving the page or opening a popup then gives the group
   its own name back, with no message, and saves the rest. After a refused or failed write the edits stay
   with the reason shown; selecting or leaving again gives them up.
-- **Group editor** (`src/GroupEditor.cpp`), the right column: the name, `Applies` over the
+- **Group editor** (`src/GroupEditor.cpp`), the right column: Name / Icon (the figures in the
+  group's colour; a click opens the colour popup, OK on a change saved as the name is), `Applies` over the
   conditions as edited in one sentence, a clause per row in order joined as a situation's Applies
   line (`In Guards or Stormcloaks, not in Thalmor, female, Nord or Imperial, level 10 to 30.`;
   `level 10 or higher`, negated `below level 10`; the forms by the names the boxes show), plain

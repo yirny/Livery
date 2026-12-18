@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "GroupFactions.h"
+#include "GroupIcon.h"
 #include "GroupRules.h"
 #include "GroupTable.h"
 #include "Strings.h"
@@ -496,6 +497,38 @@ TEST_CASE("The first user's group ever made takes the start given, and the next 
 	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), read));
 	CHECK(read.entries == table.entries);
 	CHECK(read.nextKey == table.nextKey);
+}
+
+TEST_CASE("A group's colour left out, not text or unknown is bone white, and a known one is copied", "[groups]")
+{
+	Table missing;
+	REQUIRE_FALSE(GroupTable::Parse(kFile, missing));
+	CHECK(Find(missing, "user:2")->color == "bone-white");
+
+	Table number;
+	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "Whiterun guards", "color": 1)"), number));
+	CHECK(Find(number, "user:2")->color == "bone-white");
+
+	Table unknown;
+	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "Whiterun guards", "color": "not-a-colour")"), unknown));
+	CHECK(Find(unknown, "user:2")->color == "bone-white");
+
+	Table kept;
+	REQUIRE_FALSE(GroupTable::Parse(Edited(R"("name": "Whiterun guards")", R"("name": "Whiterun guards", "color": "Snowberry-Red")"), kept));
+	CHECK(Find(kept, "user:2")->color == "snowberry-red");
+	Table read;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(kept), read));
+	CHECK(Find(read, "user:2")->color == "snowberry-red");
+
+	CHECK(GroupTable::Duplicate(kept, 500, "user:2", "Whiterun guards - Copy") == "user:3");
+	CHECK(Find(kept, "user:3")->color == "snowberry-red");
+}
+
+TEST_CASE("The right figure is the group's colour with 20% black", "[groups]")
+{
+	CHECK(GroupIcon::RightRgb(0xEAEAEAu) == 0xBBBBBBu);
+	CHECK(GroupIcon::RightRgb(0xFFFFFFu) == 0xCCCCCCu);
+	CHECK(GroupIcon::RightRgb(0) == 0u);
 }
 
 TEST_CASE("A duplicate goes right after its source with its conditions and rows", "[groups]")

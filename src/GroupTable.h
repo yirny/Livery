@@ -3,6 +3,7 @@
 
 #include "GroupFactions.h"
 #include "GroupRules.h"
+#include "OutfitIcons.h"
 #include "OutfitRows.h"
 #include "PieceFile.h"
 #include "SituationTable.h"
@@ -28,7 +29,7 @@
 #include <vector>
 
 // The NPC groups as two files keep them (docs/npc-groups.md §4): groups.json, every group's key,
-// name, removed flag and conditions in the window's order, which hold no outfit id and so can go
+// name, colour, removed flag and conditions in the window's order, which hold no outfit id and so can go
 // to another installation as they are; and group-rows.json, the groups' outfit rows by group key
 // then situation key, which name library outfits by id. The rules that need no game: the presets
 // as installed, the files' parse and write. GroupStore keeps the table and writes the files; the
@@ -36,15 +37,15 @@
 //
 // groups.json:
 //   { "version": 1, "nextKey": 412907734,
-//     "groups": [ { "key": "Everyone", "name": "Everyone", "removed": false, "conditions": [ ... ] },
-//                 { "key": "user:412907733", "name": "Whiterun guards", "conditions": [ ... ] } ] }
+//     "groups": [ { "key": "Everyone", "name": "Everyone", "color": "bone-white", "removed": false, "conditions": [ ... ] },
+//                 { "key": "user:412907733", "name": "Whiterun guards", "color": "snowberry-red", "conditions": [ ... ] } ] }
 // group-rows.json:
 //   { "version": 1,
 //     "rows": { "user:412907733": { "Default": { "outfits": [12], "random": false,
 //                                                "excluded": { "12": [ { "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" } ] } },
 //                                   "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
-// (the conditions: GroupRules::ToJson; the items: PieceFile::ToJson). An entry's other fields are
-// ignored.
+// (the conditions: GroupRules::ToJson; the items: PieceFile::ToJson). `color` left out, not text,
+// or not a palette key is bone white. An entry's other fields are ignored.
 //
 // FILE MAP
 //   Table  - Entry / StoredRow / Table, the presets
@@ -68,9 +69,22 @@ namespace GroupTable
 		std::string                  name;             // as the file keeps it: a preset not renamed keeps its key
 		bool                         removed = false;  // a preset's; a user's group leaves the table when removed
 		std::vector<GroupRules::Row> conditions;
+		std::string                  color{ std::string{ OutfitIcons::kDefaultColor } };  // an OutfitIcons palette key
 
 		friend bool operator==(const Entry&, const Entry&) = default;
 	};
+
+	// `a_color` when it is a palette key, ASCII case ignored; bone white otherwise.
+	inline std::string KeptColor(std::string_view a_color)
+	{
+		std::string color{ a_color };
+		for (char& letter : color) {
+			if (letter >= 'A' && letter <= 'Z') {
+				letter = static_cast<char>(letter - 'A' + 'a');
+			}
+		}
+		return OutfitIcons::ColorOrder(color) < OutfitIcons::kColors.size() ? color : std::string{ OutfitIcons::kDefaultColor };
+	}
 
 	inline bool IsUser(const Entry& a_entry)
 	{
@@ -287,7 +301,17 @@ namespace GroupTable
 			return std::nullopt;
 		}
 
-		// A preset's entry: its name, removed flag and conditions, each as installed when left out.
+		// `color` when it is a palette key. Left out, not text, or unknown: bone white, and the
+		// file still loads. A later write stamps that.
+		inline void ReadColor(const nlohmann::json& a_json, Entry& a_entry)
+		{
+			const auto found = a_json.find("color");
+			if (found != a_json.end() && found->is_string()) {
+				a_entry.color = KeptColor(found->get<std::string>());
+			}
+		}
+
+		// A preset's entry: its name, colour, removed flag and conditions, each as installed when left out.
 		inline std::optional<std::string> ParsePreset(const nlohmann::json& a_json, const GroupFactions::Preset& a_preset, std::size_t a_position, Entry& a_entry)
 		{
 			a_entry = Preset(a_preset);
@@ -302,6 +326,7 @@ namespace GroupTable
 			if (removed != a_json.end()) {
 				a_entry.removed = removed->get<bool>();
 			}
+			ReadColor(a_json, a_entry);
 			return ParseConditions(a_json, a_position, false, a_entry);
 		}
 
@@ -318,6 +343,7 @@ namespace GroupTable
 				return std::format("Group {} has no name.", a_position);
 			}
 			a_entry = Entry{ .key = a_key, .name = name->get<std::string>() };
+			ReadColor(a_json, a_entry);
 			return ParseConditions(a_json, a_position, true, a_entry);
 		}
 
@@ -622,7 +648,7 @@ namespace GroupTable
 
 		auto groups = nlohmann::ordered_json::array();
 		for (const auto& entry : a_table.entries) {
-			nlohmann::ordered_json json{ { "key", entry.key }, { "name", entry.name } };
+			nlohmann::ordered_json json{ { "key", entry.key }, { "name", entry.name }, { "color", entry.color } };
 			if (!IsUser(entry)) {
 				json["removed"] = entry.removed;
 			}
@@ -697,17 +723,18 @@ namespace GroupTable
 	}
 
 	// Adds a user's group at the bottom of the list under the next key (TakeUserKey), named
-	// `a_name`, with no conditions and no outfit. Returns its key.
-	inline std::string AddUser(Table& a_table, std::uint32_t a_start, std::string a_name)
+	// `a_name`, in `a_color` (bone white when it is not a palette key), with no conditions and
+	// no outfit. Returns its key.
+	inline std::string AddUser(Table& a_table, std::uint32_t a_start, std::string a_name, std::string a_color = std::string{ OutfitIcons::kDefaultColor })
 	{
 		auto key = TakeUserKey(a_table, a_start);
-		a_table.entries.push_back({ .key = key, .name = std::move(a_name) });
+		a_table.entries.push_back({ .key = key, .name = std::move(a_name), .color = KeptColor(a_color) });
 		return key;
 	}
 
 	// Adds a user's group right after the group with key `a_source` under the next key
-	// (TakeUserKey), named `a_name`, with the source's conditions and a copy of each of its rows,
-	// the items they leave off included. A preset may be the source; the copy is a user's group.
+	// (TakeUserKey), named `a_name`, with the source's colour, conditions and a copy of each of its
+	// rows, the items they leave off included. A preset may be the source; the copy is a user's group.
 	// Returns its key, or "" with the table unchanged when the list holds no such group not removed.
 	inline std::string Duplicate(Table& a_table, std::uint32_t a_start, const std::string& a_source, std::string a_name)
 	{
@@ -716,7 +743,7 @@ namespace GroupTable
 			return {};
 		}
 		auto  key = TakeUserKey(a_table, a_start);
-		Entry copy{ .key = key, .name = std::move(a_name), .conditions = found->conditions };
+		Entry copy{ .key = key, .name = std::move(a_name), .conditions = found->conditions, .color = found->color };
 		a_table.entries.insert(std::next(found), std::move(copy));  // `found` goes stale here
 		std::vector<StoredRow> rows;
 		for (const auto& stored : a_table.rows) {

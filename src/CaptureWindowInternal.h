@@ -15,6 +15,7 @@
 
 #include "CaptureWindow.h"
 #include "CollectionIcon.h"
+#include "GroupIcon.h"
 #include "OutfitBrowser.h"
 #include "StorageBrowser.h"
 #include "Strings.h"
@@ -510,6 +511,14 @@ namespace CaptureWindow::Internal
 		// edited, filled from the request as the group is selected (FillGroupEdits).
 		std::array<char, kNameCapacity> editName{};
 		std::vector<GroupCondition>     conditions;
+		// The editor's colour and the New group popup's, each an OutfitIcons palette key.
+		// `colorPick` is the colour popup's choice until OK; `colorHover` (empty for none) is the
+		// swatch under the mouse last frame. `colorForNew` says OK writes `newColor`.
+		std::string color{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string newColor{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string colorPick{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string colorHover;
+		bool        colorForNew = false;
 		// The group to select once the running save of the edits took (its key; "" lets the
 		// selection go); nullopt for none.
 		std::optional<std::string> selectAfterSave;
@@ -909,9 +918,12 @@ namespace CaptureWindow::Internal
 	// `a_iconTip` is the icon field's tooltip while it opens Choose icon; nullptr for none. With
 	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
 	// `a_customIcon` is drawn in place of `a_icon` (a collection's cards).
+	// `a_edited` and `a_active` (null for neither) are the name field's, read before the reason under
+	// it is drawn, so they stay the field's when that line is the item last drawn.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
 		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
-		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false, const Theme::RowIcon* a_customIcon = nullptr);
+		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false, const Theme::RowIcon* a_customIcon = nullptr,
+		bool* a_edited = nullptr, bool* a_active = nullptr);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
@@ -1210,7 +1222,7 @@ namespace CaptureWindow::Internal
 	// Clear Group Outfits' popup (kClearGroupPopup), the Dress page's on a group target and the
 	// Groups page's on the selected group: `Clear outfits of #{Group}?` (`a_name`), what it takes
 	// off and what becomes of the members, then Clear / Cancel (Escape). Returns true on Clear.
-	bool DrawClearGroupPopup(const std::string& a_name);
+	bool DrawClearGroupPopup(const std::string& a_name, std::string_view a_color);
 
 	// Hands group `a_key` to Request::onClearGroup after that popup; until SetOutfits or SetError
 	// the page is greyed.
@@ -1226,6 +1238,12 @@ namespace CaptureWindow::Internal
 	// (Request::onGroupsSave); a name that cannot be kept gives way first (SettleGroupName).
 	// Returns whether a save is on its way; the page takes no input until it ends.
 	bool SaveGroupEdits(State& a_state);
+
+	// Opens the group's colour popup on the New group popup (`a_forNew`) or the editor.
+	void OpenGroupColor(State& a_state, bool a_forNew);
+	// The colour popup: the figures in the colour under the mouse, then the outfit colours, then
+	// OK / Cancel. OK on the editor saves as any edit does. Hover writes nothing.
+	void DrawGroupColorPopup(State& a_state);
 
 	// Why the trimmed name `a_name` cannot be given to the group with key `a_self` ("" for a new
 	// group), or empty: another group listed has it (ASCII case ignored), or it is another
@@ -1763,6 +1781,25 @@ namespace CaptureWindow::Internal
 	{
 		Theme::SubtitleRun run{ .text = a_name.c_str(), .isName = true };
 		run.layers = ChestIcon(a_color).layers;
+		return run;
+	}
+
+	// A group's two figures: the left in `a_color`, the right with 20% black (GroupIcon). The
+	// layer keys outlive the call.
+	inline Theme::RowIcon GroupRowIcon(std::string_view a_color)
+	{
+		const auto     rgb = OutfitIcons::ColorOf(a_color).rgb;
+		Theme::RowIcon icon;
+		icon.layers[0] = { ::GroupIcon::kLeft, rgb };
+		icon.layers[1] = { ::GroupIcon::kRight, ::GroupIcon::RightRgb(rgb) };
+		return icon;
+	}
+
+	// A group's name after its own coloured figures. The name's look stays the sentence's.
+	inline Theme::SubtitleRun GroupRun(const std::string& a_name, std::string_view a_color)
+	{
+		Theme::SubtitleRun run{ .text = a_name.c_str() };
+		run.layers = GroupRowIcon(a_color).layers;
 		return run;
 	}
 

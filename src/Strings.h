@@ -715,6 +715,7 @@
 	X(kDuplicateGroup, "Duplicate")                                                                                                                                            \
 	X(kDuplicateGroupTip, "Create a copy of this group, with its conditions and outfits.")                                                                                     \
 	X(kGroupNameHint, "Group Name")                                                                                                                                            \
+	X(kGroupColor, "Group Color")                                                                                                                                              \
 	X(kGroupsCount, "{0} groups")                                                                                                                                              \
 	X(kNoGroups, "No groups yet.")                                                                                                                                             \
 	X(kGroupNoOutfit, "No outfit")                                                                                                                                             \

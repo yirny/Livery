@@ -45,8 +45,8 @@ namespace CaptureWindow::Internal
 		constexpr const char*    kNewGroupPopup = "New group";
 		constexpr const char*    kRemoveGroupPopup = "Remove group?";
 		constexpr const char*    kRestoreGroupsPopup = "Restore preset groups?";
-		constexpr const char*    kGroupPayload = "LiveryGroup";  // a group dragged by its grip
-		constexpr Theme::RowIcon kGroupIcon{ .line = Theme::HeadingIcon::kPeople };
+		constexpr const char* kGroupPayload = "LiveryGroup";  // a group dragged by its grip
+		constexpr const char* kGroupColorPopup = "Group color";  // the colour picker; its title is not shown
 
 		// --- Form -------------------------------------------------------------
 
@@ -138,13 +138,14 @@ namespace CaptureWindow::Internal
 			const auto& group = a_state.request.groups[index];
 			ImGui::PushID(group.key.c_str());
 			const float top = ImGui::GetCursorScreenPos().y;
+			const auto  icon = GroupRowIcon(group.color);
 			const bool  clicked = Theme::OutfitRow(group.name.c_str(), group.key == a_state.groupForm.selected,
-				{ .trailing = group.unable.empty() ? nullptr : group.unable.c_str(), .trailingDim = true }, Theme::Grip::kEdge, &kGroupIcon);
+				{ .trailing = group.unable.empty() ? nullptr : group.unable.c_str(), .trailingDim = true }, Theme::Grip::kEdge, &icon);
 			ShowClippedTip();
 			if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceNoPreviewTooltip)) {
 				const GroupPayload payload{ .group = index };
 				ImGui::SetDragDropPayload(kGroupPayload, &payload, sizeof(payload));
-				Theme::OutfitDragGhost(group.name.c_str(), Theme::Grip::kEdge, &kGroupIcon);
+				Theme::OutfitDragGhost(group.name.c_str(), Theme::Grip::kEdge, &icon);
 				ImGui::EndDragDropSource();
 			}
 			const float  bottom = ImGui::GetCursorScreenPos().y;
@@ -216,8 +217,9 @@ namespace CaptureWindow::Internal
 			return confirm;
 		}
 
-		// The New group popup: the name, then Create (Enter with a name typed that no group has)
-		// / Cancel (Escape). Returns true on Create; the name is GroupForm::newName.
+		// The New group popup: the colour and the name, then Create (Enter with a name typed that no
+		// group has) / Cancel (Escape). Returns true on Create; the name is GroupForm::newName and
+		// the colour GroupForm::newColor. Escape over the colour popup closes that alone.
 		bool DrawNewGroupPopup(State& a_state)
 		{
 			if (!BeginModal(kNewGroupPopup)) {
@@ -226,18 +228,27 @@ namespace CaptureWindow::Internal
 			auto& name = a_state.groupForm.newName;
 			ImGui::TextUnformatted(Strings::Get(Text::kNameNewGroup));
 			const auto problem = GroupNameProblem(a_state, ExampleMod::TrimWhitespace(name.data()));
-			const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kGroupNameHint), false, problem);
+			const auto icon = GroupRowIcon(a_state.groupForm.newColor);
+			bool       iconClicked = false;
+			const bool enter = DrawNameField(a_state, name, nullptr, &iconClicked, Strings::Get(Text::kGroupNameHint), false, problem,
+				Strings::Get(Text::kGroupColor), false, &icon);
 			BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
 			const bool  typed = !Trimmed(name.data()).empty();
 			const char* reason = problem.empty() ? nullptr : problem.c_str();
 			const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 			ImGui::SameLine();
-			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			const bool picking = ImGui::IsPopupOpen(kGroupColorPopup);
+			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || (!picking && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
 			EndButtonRow();
 			if (create || cancel) {
 				QueueMenuSound(create ? kOkSound : kCancelSound);
 				ImGui::CloseCurrentPopup();
 			}
+			if (iconClicked) {
+				QueueMenuSound(kOkSound);
+				OpenGroupColor(a_state, true);
+			}
+			DrawGroupColorPopup(a_state);
 			ImGui::EndPopup();
 			return create;
 		}
@@ -256,7 +267,7 @@ namespace CaptureWindow::Internal
 				return false;
 			}
 			const auto& group = a_state.request.groups[*selected];
-			RunLine(Text::kRemoveGroupQuestion, { { .text = group.name.c_str(), .icon = Theme::HeadingIcon::kPeople } });
+			RunLine(Text::kRemoveGroupQuestion, { GroupRun(group.name, group.color) });
 			if (group.members > 0) {
 				ImGui::TextUnformatted(Strings::Format(group.members == 1 ? Text::kGroupWornByOne : Text::kGroupWornBy, group.members).c_str());
 			}
@@ -299,7 +310,7 @@ namespace CaptureWindow::Internal
 		{
 			BeginWrite(a_state);
 			auto onCreate = a_state.request.onGroupCreate;
-			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data())] { onCreate(name); });
+			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.groupForm.newName.data()), color = a_state.groupForm.newColor] { onCreate(name, color); });
 		}
 
 		// Hands the selected group and its copy's name (CopyName among the names shown, short
@@ -425,6 +436,7 @@ namespace CaptureWindow::Internal
 			case GroupAction::kNew:
 				QueueMenuSound(kOkSound);
 				a_state.groupForm.newName.fill('\0');
+				a_state.groupForm.newColor = std::string{ OutfitIcons::kDefaultColor };
 				a_state.error.clear();
 				a_state.focusNameField = true;
 				OpenAfterSave(a_state, kNewGroupPopup);
@@ -476,6 +488,86 @@ namespace CaptureWindow::Internal
 		}
 	}
 
+	void OpenGroupColor(State& a_state, bool a_forNew)
+	{
+		auto& form = a_state.groupForm;
+		form.colorForNew = a_forNew;
+		form.colorPick = a_forNew ? form.newColor : form.color;
+		form.colorHover.clear();
+		ImGui::OpenPopup("Group color");
+	}
+
+	// The colour popup: the figures in the colour under the mouse last frame (the choice when none
+	// was), then the outfit colours, then OK / Cancel. OK keeps the choice; a change in the editor
+	// is saved as any edit is. Hover writes nothing. Escape closes this popup alone.
+	void DrawGroupColorPopup(State& a_state)
+	{
+		constexpr int   kColumns = 10;
+		constexpr float kTileGap = 2.0f;             // pixels at 1080p, as Choose icon's colours
+		constexpr float kSwatchHeightRatio = 0.75f;  // of the frame height
+		static_assert(OutfitIcons::kColors.size() % kColumns == 0);
+
+		if (!BeginModal("Group color")) {
+			return;
+		}
+		auto&       form = a_state.groupForm;
+		const float gap = kTileGap * Theme::Scale();
+		const float width = static_cast<float>(kColumns) * Theme::IconTileSide() + static_cast<float>(kColumns - 1) * gap;
+		const auto  preview = GroupRowIcon(form.colorHover.empty() ? form.colorPick : form.colorHover);
+		const float field = Theme::IconFieldWidth();
+		const float left = ImGui::GetCursorPosX();
+		ImGui::SetCursorPosX(left + (std::max)(0.0f, (width - field) * 0.5f));
+		Theme::IconField("##groupColor", preview, false);
+		ImGui::SetCursorPosX(left);
+
+		form.colorHover.clear();
+		const float padding = gap * 0.5f;
+		const float swatch = (width + gap) / static_cast<float>(kColumns);
+		const float swatchHeight = ImGui::GetFrameHeight() * kSwatchHeightRatio + gap;
+		Theme::SectionGap();
+		const float rowX = ImGui::GetCursorPosX() - padding;
+		for (std::size_t i = 0; i < OutfitIcons::kColors.size(); ++i) {
+			if (i % kColumns != 0) {
+				ImGui::SameLine(0.0f, 0.0f);
+			} else {
+				if (i > 0) {
+					ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
+				}
+				ImGui::SetCursorPosX(rowX);
+			}
+			const auto& color = OutfitIcons::kColors[i];
+			ImGui::PushID(static_cast<int>(i));
+			if (Theme::ColorSwatch("##color", color.rgb, form.colorPick == color.key, swatch, swatchHeight, padding)) {
+				QueueMenuSound(kFocusSound);
+				form.colorPick = std::string{ color.key };
+			}
+			if (ImGui::IsItemHovered()) {
+				form.colorHover = std::string{ color.key };
+				Theme::Tooltip(Strings::Get(color.name));
+			}
+			ImGui::PopID();
+		}
+
+		BeginButtonRow({ Strings::Get(Text::kOk), Strings::Get(Text::kCancel) });
+		const bool ok = Theme::Button(Strings::Get(Text::kOk));
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (ok) {
+			std::string& kept = form.colorForNew ? form.newColor : form.color;
+			const bool   changed = kept != form.colorPick;
+			kept = form.colorPick;
+			if (changed && !form.colorForNew) {
+				ScheduleAutosave(a_state);
+			}
+		}
+		if (ok || cancel) {
+			QueueMenuSound(ok ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+
 	std::string GroupNameProblem(const State& a_state, std::string_view a_name, std::string_view a_self)
 	{
 		if (a_name.empty()) {
@@ -524,7 +616,7 @@ namespace CaptureWindow::Internal
 		// The editor's edits: kept while the request has the selected group as `a_before` had it.
 		const auto& group = groups[*selected];
 		const auto  before = std::ranges::find(a_before, group.key, &CaptureWindow::GroupInfo::key);
-		if (before == a_before.end() || before->name != group.name || before->conditions != group.conditions) {
+		if (before == a_before.end() || before->name != group.name || before->color != group.color || before->conditions != group.conditions) {
 			FillGroupEdits(a_state);
 		}
 	}
@@ -623,11 +715,15 @@ namespace CaptureWindow::Internal
 		if (DrawRestoreGroupsPopup(a_state)) {
 			RequestGroupRestore(a_state);
 		}
-		if (const auto selected = SelectedGroup(a_state); selected && DrawClearGroupPopup(a_state.request.groups[*selected].name)) {
+		if (const auto selected = SelectedGroup(a_state); selected && DrawClearGroupPopup(a_state.request.groups[*selected].name, a_state.request.groups[*selected].color)) {
 			RequestClearGroup(a_state, a_state.groupForm.selected);
 		}
 		if (a_state.page == Page::kGroups && !editor.holdsSave && TakeAutosaveDue(a_state)) {
 			SaveGroupEdits(a_state);
+		}
+		// The New group popup draws the colour popup itself, nested in it.
+		if (!ImGui::IsPopupOpen(kNewGroupPopup)) {
+			DrawGroupColorPopup(a_state);
 		}
 	}
 }

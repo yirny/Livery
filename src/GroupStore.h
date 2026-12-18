@@ -50,24 +50,26 @@ namespace GroupStore
 	// or nullopt. None re-judges the NPCs (GroupMembers::OnGroupsChanged).
 
 	// One group's edit by the Groups tab: its name as the window shows it (a preset's name as
-	// installed is stored as its key, GroupTable::StoredName), and its conditions when given.
+	// installed is stored as its key, GroupTable::StoredName), its conditions when given, and
+	// its colour (an OutfitIcons palette key; another is kept as bone white).
 	struct Edit
 	{
 		std::string                                 key;
 		std::string                                 name;
 		std::optional<std::vector<GroupRules::Row>> conditions;
+		std::string                                 color;
 	};
 
-	// A user's group at the bottom of the list, named `a_name`, with no conditions and no outfit;
-	// `a_created` gets its key.
-	std::optional<std::string> Create(const std::string& a_name, std::string& a_created);
+	// A user's group at the bottom of the list, named `a_name`, in `a_color`, with no conditions
+	// and no outfit; `a_created` gets its key.
+	std::optional<std::string> Create(const std::string& a_name, std::string_view a_color, std::string& a_created);
 
 	// A user's group right after group `a_source`, named `a_name`, with its conditions and its rows
 	// (GroupTable::Duplicate); `a_created` gets its key.
 	std::optional<std::string> Duplicate(const std::string& a_source, const std::string& a_name, std::string& a_created);
 
-	// The groups' names and conditions as edited, and with `a_order` not empty the list in that
-	// order: the keys of every group not removed (GroupTable::Reorder).
+	// The groups' names, colours and conditions as edited, and with `a_order` not empty the list in
+	// that order: the keys of every group not removed (GroupTable::Reorder).
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const std::string> a_order);
 
 	// The group and its rows off the list: a user's for good, a preset as removed.
