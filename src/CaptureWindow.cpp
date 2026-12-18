@@ -2103,7 +2103,7 @@ namespace CaptureWindow::Internal
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
-	// it may be taken from (PieceItem::holder; in the error colour with PieceItem::taking while
+	// it may be taken from (PieceItem::holder; in the caution colour with PieceItem::taking while
 	// `a_taking`, the Dress page's tick on it) and a dressed form on one an outfit designates.
 	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking)
 	{
@@ -2123,7 +2123,7 @@ namespace CaptureWindow::Internal
 			add(Theme::HeadingIcon::kWardrobe, &a_item.copy);
 		}
 		if (a_taking && !a_item.taking.empty()) {
-			add(Theme::HeadingIcon::kPerson, &a_item.taking, ErrorRgb());
+			add(Theme::HeadingIcon::kPerson, &a_item.taking, CautionRgb());
 		} else if (!a_item.holder.empty()) {
 			add(Theme::HeadingIcon::kPerson, &a_item.holder);
 		}
@@ -3584,7 +3584,7 @@ namespace CaptureWindow::Internal
 			return false;
 		}
 		bool       hovered = false;
-		const bool restore = Theme::LineHelpLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestoreOutfit), &hovered);
+		const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestoreOutfit), &hovered);
 		if (hovered) {
 			DrawHelpTooltip(a_state.request.actorIsPlayer ? Strings::Get(Text::kRestoreOutfitHelpYou) :
 															Strings::Format(Text::kRestoreOutfitHelp, a_state.request.actorName));

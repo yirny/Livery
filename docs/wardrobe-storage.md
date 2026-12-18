@@ -622,7 +622,7 @@ Save only keep one row per armor.
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
   greyed with that text, but for one who never borrows with the reason above alone, as a stored
   one. While a tick of the Dress page is on it (not the Edit page's), its person
-  mark is in the error colour and reads what the tick changes (`PieceItem::taking`):
+  mark is in the caution colour and reads what the tick changes (`PieceItem::taking`):
   `{0}: {1} will wear a copy instead.` or `{0}: {1} will no longer wear it.` for one they wear,
   `Held by {0}.` for one they carry, then `The item moves when you close Livery, switch
   characters, or apply an outfit.`; so does the Dress page's item dropdown on the entry that shows
@@ -1067,7 +1067,7 @@ stage of it is built, this file tells what the code does.
   no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
 - R6 (built): items kept for the player's outfits (§8.9).
 - The marks of the revision (built): the filled and the outlined wardrobe, and the person mark in
-  the error colour while a tick would move its item (§8.3).
+  the caution colour while a tick would move its item (§8.3).
 
 ## 10. Texts awaiting translation
 

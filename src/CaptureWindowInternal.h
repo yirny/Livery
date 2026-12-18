@@ -1683,6 +1683,12 @@ namespace CaptureWindow::Internal
 		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::ErrorColor()));
 	}
 
+	// The yellow of a mark that part of it is missing (Theme::CautionColor), 0xRRGGBB.
+	inline std::uint32_t CautionRgb()
+	{
+		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::CautionColor()));
+	}
+
 	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
 	inline Theme::RowIcon FolderRowIcon(std::string_view a_key)
 	{
