@@ -118,7 +118,6 @@ namespace CaptureWindow
 		std::string  temper;            // as Piece::temper
 		std::string  onLoan;            // the hover text of the filled wardrobe of an item on loan to the window's actor from the Wardrobe; "" for none
 		std::string  copy;              // the hover text of the outlined wardrobe of a copy Livery added to the window's actor; "" for none
-		std::string  savedIn;           // the hover text of the mark of an item an outfit designates (`Saved in {0}.`); "" for none
 		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
 		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.9), in an NPC's
 		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item

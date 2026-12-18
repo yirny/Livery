@@ -2104,8 +2104,8 @@ namespace CaptureWindow::Internal
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
 	// it may be taken from (PieceItem::holder; in the caution colour with PieceItem::taking while
-	// `a_taking`, the Dress page's tick on it) and a dressed form on one an outfit designates. The
-	// two wardrobes only with `a_wardrobeMarks` (Recently Saved has none, §8.5).
+	// `a_taking`, the Dress page's tick on it). The two wardrobes only with `a_wardrobeMarks`
+	// (Recently Saved has none, §8.5).
 	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking, bool a_wardrobeMarks)
 	{
 		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
@@ -2127,9 +2127,6 @@ namespace CaptureWindow::Internal
 			add(Theme::HeadingIcon::kPerson, &a_item.taking, CautionRgb());
 		} else if (!a_item.holder.empty()) {
 			add(Theme::HeadingIcon::kPerson, &a_item.holder);
-		}
-		if (!a_item.savedIn.empty()) {
-			add(Theme::HeadingIcon::kDressedForm, &a_item.savedIn);
 		}
 		return marks;
 	}
