@@ -541,9 +541,9 @@ namespace CaptureWindow::Internal
 		}
 
 		// A row of AVAILABLE TO STORE: its label greyed, the marks of its first item and the inventory
-		// mark after them (`In your inventory.`), and `Store` at its right end. Returns true when Store
-		// is clicked.
-		bool DrawStoreRow(const CaptureWindow::Piece& a_piece, const StoreEntry& a_entry, const std::string& a_inventory, float a_buttonWidth)
+		// mark after them (`In your inventory.`), and the link `Store` at its right end. Returns true
+		// when Store is clicked.
+		bool DrawStoreRow(const CaptureWindow::Piece& a_piece, const StoreEntry& a_entry, const std::string& a_inventory)
 		{
 			const auto& item = a_piece.items[static_cast<std::size_t>(a_entry.rows.front())];
 			auto        marks = ItemMarksOf(item);
@@ -561,12 +561,13 @@ namespace CaptureWindow::Internal
 			if (const auto* hint = HoveredMarkText(marks)) {
 				Theme::Tooltip(hint->c_str());
 			}
-			const ImVec2 bottom = ImGui::GetItemRectMax();
-			const ImVec2 after = ImGui::GetCursorScreenPos();
-			ImGui::SetCursorScreenPos(ImVec2(bottom.x - a_buttonWidth, top.y + (bottom.y - top.y - Theme::ButtonHeight()) * 0.5f));
-			const bool store = Theme::Button(Strings::Get(Text::kStore));
-			ImGui::SetCursorScreenPos(after);
-			return store;
+			// LineLink goes on the line of the item before it: a zero-wide item of the row's height at
+			// the row's start makes that the row's line, so the link sits at its right end, centred on
+			// it, and is the row's last item (no cursor left moved for ImGui to report).
+			const float height = ImGui::GetItemRectMax().y - top.y;
+			ImGui::SetCursorScreenPos(top);
+			ImGui::Dummy(ImVec2(0.0f, height));
+			return Theme::LineLink(Strings::Get(Text::kStore));
 		}
 	}
 
@@ -675,15 +676,17 @@ namespace CaptureWindow::Internal
 		const auto&       piece = request.pieces[at.piece];
 		const auto        entries = EntriesOf(a_state, at);
 		const std::string inventory = Strings::Get(Text::kInYourInventory);
-		const float       buttonWidth = Theme::ButtonWidth(Strings::Get(Text::kStore));
-		float             width = 0.0f;
+		Theme::PushSmallFont();  // LineLink's
+		const float linkWidth = ImGui::CalcTextSize(Strings::Get(Text::kStore)).x;
+		ImGui::PopFont();
+		float width = 0.0f;
 		for (const auto& entry : entries.entries) {
 			const std::size_t marks = entry.shown >= 0 ? ItemMarksOf(piece.items[static_cast<std::size_t>(entry.shown)]).count : 0;
 			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks));
 		}
 		for (const auto& entry : entries.store) {
 			const std::size_t marks = ItemMarksOf(piece.items[static_cast<std::size_t>(entry.rows.front())]).count + 1;
-			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks) + ImGui::GetStyle().ItemSpacing.x + buttonWidth);
+			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks) + ImGui::GetStyle().ItemSpacing.x + linkWidth);
 		}
 		// The Dress page's item row ticked for the piece; as the Wardrobe page's and the collection
 		// editor's choices stand, nothing moves.
@@ -704,7 +707,7 @@ namespace CaptureWindow::Internal
 				Theme::LabelText(Strings::Get(Text::kAvailableToStore));
 				for (std::size_t i = 0; i < entries.store.size(); ++i) {
 					ImGui::PushID(static_cast<int>(entries.entries.size() + i));
-					if (DrawStoreRow(piece, entries.store[i], inventory, buttonWidth)) {
+					if (DrawStoreRow(piece, entries.store[i], inventory)) {
 						stored = i;
 					}
 					ImGui::PopID();

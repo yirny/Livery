@@ -891,7 +891,7 @@ enchantment's form (§3), not by the text shown.
 - `Available to Store` (on the Wardrobe page, for an NPC who borrows, §8.1): the player's items of
   a kind with a player enchantment or a name that no entry offers (a favorite and an item on loan
   to the player left out), greyed, with their marks and the inventory mark after them (`In your
-  inventory.`), `Store` at the right end. Store stores that item at once (`Request::onStoreItem`,
+  inventory.`), the link `Store` (`Theme::LineLink`, no icon) at the right end. Store stores that item at once (`Request::onStoreItem`,
   `StorePlayerItem` in `Plugin.cpp`), under the plain limit and Store's rules (§3, §4), the
   window greyed while it runs; with several items of the kind (another tempering) it asks first
   (`Store which item?`, one row each, `Store` / `Cancel`). The list stays open and is read again;
