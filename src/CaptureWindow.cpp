@@ -1754,7 +1754,7 @@ namespace CaptureWindow::Internal
 	TextRuns SummaryRuns(const CaptureWindow::ActorSummary& a_summary)
 	{
 		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr, .isName = true };  // Nothing, with no icon, is a name too
-		return RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault), TextRun(a_summary.gaps.c_str()) });
+		return RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault, a_summary.situationColor), TextRun(a_summary.gaps.c_str()) });
 	}
 
 	// Calls `a_draw` with the actor's summary line as a heading's subtitle: its plain lead, or

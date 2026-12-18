@@ -473,6 +473,7 @@
 	X(kRestoreBringsBackNoOutfits, "Restore Presets can bring it back, but not their outfits.")                                                                                                                                                                       \
 	X(kNameNewSituation, "Name the new situation.")                                                                                                                                                                                                                   \
 	X(kSituationNameHint, "Situation Name")                                                                                                                                                                                                                           \
+	X(kSituationColor, "Situation Color")                                                                                                                                                                                                                             \
 	X(kUnnamedSituation, "Unnamed Situation")                                                                                                                                                                                                                         \
 	X(kNameLabel, "Name")                                                                                                                                                                                                                                             \
 	X(kNeverWorn, "Never worn: {0} takes priority whenever this situation applies.")                                                                                                                                                                                  \
@@ -699,7 +700,8 @@
 	X(kRestoreLineName, "{0}: name reset")                                                                                                                                                                                                              \
 	X(kRestoreLineConditions, "{0}: conditions reset")                                                                                                                                                                                                  \
 	X(kRestoreLineBoth, "{0}: name and conditions reset")                                                                                                                                                                                               \
-	X(kRestoreLineUnequipWeapons, "{0}: Unequip weapons off")
+	X(kRestoreLineUnequipWeapons, "{0}: Unequip weapons off")                                                                                                                                                                                           \
+	X(kRestoreLineColor, "{0}: color reset")
 
 // The Groups page (docs/npc-groups.md §9): its list, why a group cannot dress, the New group,
 // Remove and Restore presets popups, the preset groups' names, in GroupFactions::kPresets'

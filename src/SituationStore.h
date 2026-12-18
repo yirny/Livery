@@ -48,15 +48,20 @@ namespace SituationStore
 	// Contract: the pointer goes stale at the next Apply, Create, Duplicate, Remove or RestorePresets.
 	const SituationRules::Rules* RulesOf(Situations::Situation a_situation);
 
-	// A situation's name, and its rules, as the user leaves them.
+	// The situation's colour, a palette key. "" for the Default. Bone white for a user's situation
+	// that has none.
+	std::string_view Color(Situations::Situation a_situation);
+
+	// A situation's name, its colour and its rules, as the user leaves them.
 	struct Edit
 	{
 		Situations::Situation                situation = Situations::Situation::kDefault;
 		std::string                          name;
 		std::optional<SituationRules::Rules> rules;  // when they changed; nullopt keeps them. Never the Default's
+		std::optional<std::string>           color;  // a palette key, when it changed; nullopt keeps it. Never the Default's
 	};
 
-	// Gives each situation its name and rules, and with `a_order` (Offered() as the user left it,
+	// Gives each situation its name, colour and rules, and with `a_order` (Offered() as the user left it,
 	// empty to keep it) the order, removed situations keeping their places
 	// (SituationTable::Reordered); then writes the file once and gives the registry the order.
 	// Returns why it refused, having changed nothing: a name rule broken

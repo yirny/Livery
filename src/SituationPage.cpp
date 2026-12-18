@@ -83,6 +83,7 @@ namespace CaptureWindow::Internal
 		constexpr const char*  kAddPlacePopup = "Add location";
 		constexpr const char*  kAddSpellPopup = "Add spell";
 		constexpr const char*  kEditSituationPopup = "Edit situation";
+		constexpr const char*  kSituationColorPopup = "Situation color";
 		constexpr const char*  kReplaceItemsPopup = "Replace items?";
 		constexpr Strings::Ref kNewSituation{ Text::kNewSituation };
 		// How often the Edit situation popup asks whether its conditions are met (seconds): the
@@ -130,6 +131,12 @@ namespace CaptureWindow::Internal
 		bool RulesChanged(const State& a_state, std::size_t a_index)
 		{
 			return a_index > 0 && a_state.situationForm.entries[a_index].rules != a_state.request.situations[a_index].rules;
+		}
+
+		// Entry `a_index`'s colour differs from situations.json; the Default has none.
+		bool ColorChanged(const State& a_state, std::size_t a_index)
+		{
+			return a_index > 0 && a_state.situationForm.entries[a_index].color != a_state.request.situations[a_index].color;
 		}
 
 		// The Situation List's order differs from situations.json's, request.situations' own.
@@ -436,8 +443,9 @@ namespace CaptureWindow::Internal
 		void DrawNeverWornText(const SituationForm& a_form, std::size_t a_by)
 		{
 			const auto name = Trimmed(a_form.entries[a_by].name.data());
-			const auto why = RunsOf(Text::kNeverWorn, { SituationRun(name.c_str()) });
-			const auto fix = RunsOf(Text::kNeverWornFix, { SituationRun(name.c_str()) });
+			const auto color = std::string_view{ a_form.entries[a_by].color };
+			const auto why = RunsOf(Text::kNeverWorn, { SituationRun(name.c_str(), false, color) });
+			const auto fix = RunsOf(Text::kNeverWornFix, { SituationRun(name.c_str(), false, color) });
 			ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 			Theme::RunTextWrapped(why.Parts());
 			ImGui::PopStyleVar();
@@ -646,7 +654,7 @@ namespace CaptureWindow::Internal
 			} else if (const auto wornNow = EntriesWornNow(a_state); StateNow(a_state, wornNow, a_entry) == NowState::kOutranked) {
 				const auto worn = wornNow.base;
 				const auto name = Trimmed(form.entries[worn].name.data());
-				const auto why = RunsOf(Text::kMetButOverridden, { SituationRun(name.c_str(), worn == 0) });
+				const auto why = RunsOf(Text::kMetButOverridden, { SituationRun(name.c_str(), worn == 0, form.entries[worn].color) });
 				Theme::RunTextWrapped(why.Parts());
 				TooltipBlankLine();
 			}
@@ -907,25 +915,28 @@ namespace CaptureWindow::Internal
 					break;
 				}
 			}
-			bool       warningHovered = false;
-			bool       nameHovered = false;
-			const auto click = Theme::SituationHeading(entry.name.data(),
-				{ .count = entry.row.random ? static_cast<int>(entry.row.outfits.size()) : -1,
-					.random = entry.row.random,
-					.diceButton = dice.button,
-					.diceTip = dice.tip.empty() ? nullptr : dice.tip.c_str(),
-					.open = !entry.folded,
-					.foldable = foldable,
-					.selected = editedNow == index,
-					.dim = !shows,
-					.icon = a_entry == 0 ? Theme::HeadingIcon::kNone : Theme::HeadingIcon::kStar,  // the Default is no situation: no star
-					.grip = grip,
-					.alert = Overrides(form, editedNow, a_entry) || Overrides(form, form.warningHovered, a_entry),
-					.nameColor = nameColor,
-					.faint = shows ? 1.0f : kEmptyAlpha,
-					.warning = neverWornBy.has_value(),
-					.warningHovered = &warningHovered,
-					.nameHovered = &nameHovered });
+			bool                        warningHovered = false;
+			bool                        nameHovered = false;
+			Theme::SituationHeadingLook look{ .count = entry.row.random ? static_cast<int>(entry.row.outfits.size()) : -1,
+				.random = entry.row.random,
+				.diceButton = dice.button,
+				.diceTip = dice.tip.empty() ? nullptr : dice.tip.c_str(),
+				.open = !entry.folded,
+				.foldable = foldable,
+				.selected = editedNow == index,
+				.dim = !shows,
+				.icon = a_entry == 0 ? Theme::HeadingIcon::kNone : Theme::HeadingIcon::kStar,  // the Default is no situation: no star
+				.grip = grip,
+				.alert = Overrides(form, editedNow, a_entry) || Overrides(form, form.warningHovered, a_entry),
+				.nameColor = nameColor,
+				.faint = shows ? 1.0f : kEmptyAlpha,
+				.warning = neverWornBy.has_value(),
+				.warningHovered = &warningHovered,
+				.nameHovered = &nameHovered };
+			if (a_entry != 0) {
+				look.layers = SituationStar(entry.color).layers;  // its own colour, in place of the line star
+			}
+			const auto click = Theme::SituationHeading(entry.name.data(), look);
 			if (warningHovered) {
 				form.warningHovered = index;
 				DrawHeadingTip(a_state, a_entry, neverWornBy);
@@ -1744,7 +1755,7 @@ namespace CaptureWindow::Internal
 			for (std::size_t i = 0; i < overridden.size(); ++i) {
 				const bool last = i + 1 == overridden.size();
 				const auto name = Trimmed(a_form.entries[overridden[i]].name.data());
-				const auto line = RunsOf(Text::kAlwaysOverrides, { SituationRun(name.c_str()) });
+				const auto line = RunsOf(Text::kAlwaysOverrides, { SituationRun(name.c_str(), false, a_form.entries[overridden[i]].color) });
 				if (!last) {
 					ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
 				}
@@ -1964,6 +1975,19 @@ namespace CaptureWindow::Internal
 			}
 			if (!problem.empty()) {
 				DrawError(problem);
+			}
+			if (!isDefault) {
+				Theme::LabelText(Strings::Get(Text::kSituationColor));
+				const auto icon = SituationStar(entry.color);
+				if (Theme::IconField("##situationColor", icon)) {
+					QueueMenuSound(kOkSound);
+					form.colorPick = entry.color;
+					form.colorHover.clear();
+					ImGui::OpenPopup(kSituationColorPopup);
+				}
+				if (ImGui::IsItemHovered()) {
+					Theme::Tooltip(Strings::Get(Text::kSituationColor));
+				}
 			}
 			if (isDefault) {
 				DrawDefaultNote(a_state);
@@ -2190,7 +2214,7 @@ namespace CaptureWindow::Internal
 				return false;
 			}
 			const auto& saved = a_state.request.situations[static_cast<std::size_t>(selected)];
-			const auto  situation = SituationRun(saved.name.c_str());
+			const auto  situation = SituationRun(saved.name.c_str(), false, saved.color);
 			RunLine(Text::kRemoveSituationQuestion, { situation });
 			if (!saved.holders.empty()) {
 				ImGui::TextUnformatted(Strings::Get(Text::kUsedBy));
@@ -2555,10 +2579,12 @@ namespace CaptureWindow::Internal
 				const auto& saved = request.situations[i];
 				auto        name = Trimmed(form.entries[i].name.data());
 				const bool  rules = RulesChanged(a_state, i);
-				if (name != saved.name || rules) {
+				const bool  color = ColorChanged(a_state, i);
+				if (name != saved.name || rules || color) {
 					save.edits.push_back({ .situation = saved.situation,
 						.name = std::move(name),
-						.rules = rules ? std::optional{ form.entries[i].rules } : std::nullopt });
+						.rules = rules ? std::optional{ form.entries[i].rules } : std::nullopt,
+						.color = color ? std::optional{ form.entries[i].color } : std::nullopt });
 				}
 			}
 			if (OrderChanged(form)) {
@@ -2754,6 +2780,77 @@ namespace CaptureWindow::Internal
 			Theme::EndScrollArea();
 		}
 
+		// The colour popup over the Edit situation popup: the star in the colour under the mouse
+		// last frame (the choice when none was), then the outfit colours, then OK / Cancel. OK
+		// keeps the choice and saves it as any edit is. Hover writes nothing. Escape closes this
+		// popup alone.
+		void DrawSituationColorPopup(State& a_state)
+		{
+			constexpr int   kColumns = 10;
+			constexpr float kTileGap = 2.0f;             // pixels at 1080p, as Choose icon's colours
+			constexpr float kSwatchHeightRatio = 0.75f;  // of the frame height
+			static_assert(OutfitIcons::kColors.size() % kColumns == 0);
+
+			if (!BeginModal(kSituationColorPopup)) {
+				return;
+			}
+			auto&       form = a_state.situationForm;
+			const float gap = kTileGap * Theme::Scale();
+			const float width = static_cast<float>(kColumns) * Theme::IconTileSide() + static_cast<float>(kColumns - 1) * gap;
+			const auto  preview = SituationStar(form.colorHover.empty() ? form.colorPick : form.colorHover);
+			const float field = Theme::IconFieldWidth();
+			const float left = ImGui::GetCursorPosX();
+			ImGui::SetCursorPosX(left + (std::max)(0.0f, (width - field) * 0.5f));
+			Theme::IconField("##situationColorPreview", preview, false);
+			ImGui::SetCursorPosX(left);
+
+			form.colorHover.clear();
+			const float padding = gap * 0.5f;
+			const float swatch = (width + gap) / static_cast<float>(kColumns);
+			const float swatchHeight = ImGui::GetFrameHeight() * kSwatchHeightRatio + gap;
+			Theme::SectionGap();
+			const float rowX = ImGui::GetCursorPosX() - padding;
+			for (std::size_t i = 0; i < OutfitIcons::kColors.size(); ++i) {
+				if (i % kColumns != 0) {
+					ImGui::SameLine(0.0f, 0.0f);
+				} else {
+					if (i > 0) {
+						ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
+					}
+					ImGui::SetCursorPosX(rowX);
+				}
+				const auto& color = OutfitIcons::kColors[i];
+				ImGui::PushID(static_cast<int>(i));
+				if (Theme::ColorSwatch("##color", color.rgb, form.colorPick == color.key, swatch, swatchHeight, padding)) {
+					QueueMenuSound(kFocusSound);
+					form.colorPick = color.key;
+				}
+				if (ImGui::IsItemHovered()) {
+					form.colorHover = color.key;
+					Theme::Tooltip(Strings::Get(color.name));
+				}
+				ImGui::PopID();
+			}
+
+			BeginButtonRow({ Strings::Get(Text::kOk), Strings::Get(Text::kCancel) });
+			const bool ok = Theme::Button(Strings::Get(Text::kOk));
+			ImGui::SameLine();
+			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			EndButtonRow();
+			if (ok && form.selected > 0 && static_cast<std::size_t>(form.selected) < form.entries.size()) {
+				auto& kept = form.entries[static_cast<std::size_t>(form.selected)].color;
+				if (kept != form.colorPick) {
+					kept = form.colorPick;
+					ScheduleAutosave(a_state);
+				}
+			}
+			if (ok || cancel) {
+				QueueMenuSound(ok ? kOkSound : kCancelSound);
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::EndPopup();
+		}
+
 		// The Edit situation popup (docs/situation-management-ui.md §5, docs/custom-situations.md
 		// §7), centred as its height changes until dragged: `Edit` and the situation's name as its
 		// heading (the name as last entered, not while it is typed); the situation's settings
@@ -2815,7 +2912,7 @@ namespace CaptureWindow::Internal
 				CheckConditions(a_state, entry.rules);
 			}
 			const auto title = Trimmed(form.nameEditing == form.selected ? entry.nameBefore.c_str() : entry.name.data());
-			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { SituationRun(title.c_str(), selected == 0) }).Parts());
+			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { SituationRun(title.c_str(), selected == 0, entry.color) }).Parts());
 			ImGui::PushID(form.selected);
 			bool  addForm = false;
 			float columnsBottom = 0.0f;  // the lower column's content's bottom, screen Y; 0 while not laid out
@@ -2837,6 +2934,7 @@ namespace CaptureWindow::Internal
 				columnsBottom = (std::max)(columnsBottom, LaidOutBottom());
 				EndColumns();
 			}
+			DrawSituationColorPopup(a_state);
 			ImGui::PopID();
 			if (addForm) {
 				QueueMenuSound(kOkSound);
@@ -2911,6 +3009,7 @@ namespace CaptureWindow::Internal
 			const auto& info = request.situations[i];
 			auto&       entry = entries[i];
 			CopyToField(entry.name, info.name);
+			entry.color = info.color;
 			entry.row = request.assigned[i].row;
 			entry.rules = info.rules;
 			for (std::size_t j = 0; j < a_before.size() && j < form.entries.size(); ++j) {
@@ -2957,7 +3056,7 @@ namespace CaptureWindow::Internal
 	bool HasSituationEdits(const State& a_state)
 	{
 		for (std::size_t i = 0; i < a_state.situationForm.entries.size(); ++i) {
-			if (RulesChanged(a_state, i)) {
+			if (RulesChanged(a_state, i) || ColorChanged(a_state, i)) {
 				return true;
 			}
 		}

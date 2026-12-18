@@ -15,6 +15,7 @@
 
 #include "CaptureWindow.h"
 #include "CollectionIcon.h"
+#include "SituationIcon.h"
 #include "OutfitBrowser.h"
 #include "StorageBrowser.h"
 #include "Strings.h"
@@ -345,6 +346,7 @@ namespace CaptureWindow::Internal
 		OutfitRows::Row                 row;             // the actor's row for it
 		bool                            folded = false;  // its heading in the Situation List is folded
 		SituationRules::Rules           rules;           // its conditions as edited; none for the Default
+		std::string                     color;           // its palette key; "" for the Default
 	};
 
 	// the Situations page's edits, kept while the window is open; a change a handler made
@@ -376,6 +378,8 @@ namespace CaptureWindow::Internal
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
 		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List keeps it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
+		std::string                           colorPick;                   // the Edit situation popup's colour popup: the choice
+		std::string                           colorHover;                  // the swatch under the mouse last frame; "" for none
 		// A base dropped on the Default while it has items not in the Wardrobe, held until the
 		// popup that asks is answered, and where on the row it goes (DropOnSituation's index).
 		std::optional<OutfitPayload> heldDrop;
@@ -1734,10 +1738,28 @@ namespace CaptureWindow::Internal
 		return OutfitRun(a_outfit.name, a_outfit.icon, a_outfit.layer);
 	}
 
-	// A situation's name after its star; with `a_default`, the Default's form.
-	inline Theme::SubtitleRun SituationRun(const char* a_name, bool a_default = false)
+	// The situation star in `a_color` (SituationIcon). The layer keys outlive the call.
+	inline Theme::RowIcon SituationStar(std::string_view a_color)
 	{
-		return { .text = a_name, .icon = a_default ? Theme::HeadingIcon::kBareForm : Theme::HeadingIcon::kStar };
+		Theme::RowIcon icon;
+		const auto     faces = SituationIcon::Faces(a_color);
+		for (std::size_t i = 0; i < faces.size(); ++i) {
+			icon.layers[i] = { faces[i].key, faces[i].rgb };
+		}
+		return icon;
+	}
+
+	// A situation's name after its star. With `a_default`, the Default's form. With `a_color`
+	// empty, the line star (the Situations tab's), which a sentence uses for the word situation
+	// itself. A colour draws that situation's own star.
+	inline Theme::SubtitleRun SituationRun(const char* a_name, bool a_default = false, std::string_view a_color = {})
+	{
+		if (a_default || a_color.empty()) {
+			return { .text = a_name, .icon = a_default ? Theme::HeadingIcon::kBareForm : Theme::HeadingIcon::kStar };
+		}
+		Theme::SubtitleRun run{ .text = a_name };
+		run.layers = SituationStar(a_color).layers;
+		return run;
 	}
 
 	// Row `a_row`'s name as situations.json has it, the Default's (0) after its form.

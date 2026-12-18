@@ -1104,6 +1104,7 @@ namespace
 			infos.push_back({ .situation = situation,
 				.name = SituationStore::Name(situation),
 				.user = Situations::IsUser(situation),
+				.color = std::string{ SituationStore::Color(situation) },
 				.rules = rules ? *rules : SituationRules::Rules{},
 				.holders = std::move(holders) });
 		};
@@ -1733,6 +1734,7 @@ namespace
 			.iconKey = stored ? stored->icon.key : (layer ? layer->icon.key : std::string{}),
 			.iconBadge = stored ? stored->layer : layer && layer->layer,
 			.situation = SituationStore::Name(row),
+			.situationColor = isDefault ? std::string{} : std::string{ SituationStore::Color(row) },
 			.situationIsDefault = isDefault,
 			.gaps = notes,
 			.memberOf = MemberGroupName(actor, choices) };
@@ -2110,7 +2112,7 @@ namespace
 	// Contract: game thread; emptied by the close that runs it, and at kPreLoadGame.
 	std::vector<Situations::Situation> g_unequipAtClose;
 
-	// Writes the Situations page's names, rules and order to situations.json
+	// Writes the Situations page's names, colours, rules and order to situations.json
 	// (SituationStore::Apply); returns why not, having changed nothing. After the write the
 	// close has its work noted: g_situationsEdited, and g_unequipAtClose from the rules as they
 	// were before it.
@@ -2119,17 +2121,17 @@ namespace
 	{
 		std::vector<SituationStore::Edit>                   edits;
 		std::vector<std::pair<Situations::Situation, bool>> flips;  // Unequip weapons, as it changes
-		for (const auto& [situation, name, rules] : save.edits) {
-			const auto* old = rules ? SituationStore::RulesOf(situation) : nullptr;
-			if (old && old->unequipWeapons != rules->unequipWeapons) {
-				flips.emplace_back(situation, rules->unequipWeapons);
+		for (const auto& edit : save.edits) {
+			const auto* old = edit.rules ? SituationStore::RulesOf(edit.situation) : nullptr;
+			if (old && old->unequipWeapons != edit.rules->unequipWeapons) {
+				flips.emplace_back(edit.situation, edit.rules->unequipWeapons);
 			}
-			edits.push_back({ .situation = situation, .name = name, .rules = rules });
+			edits.push_back({ .situation = edit.situation, .name = edit.name, .rules = edit.rules, .color = edit.color });
 		}
 		if (auto error = SituationStore::Apply(edits, save.order)) {
 			return error;
 		}
-		logger::info("Saved the situations' names, conditions and order.");
+		logger::info("Saved the situations' names, colors, conditions and order.");
 		g_situationsEdited = true;
 		for (const auto& [situation, on] : flips) {
 			std::erase(g_unequipAtClose, situation);
@@ -5840,6 +5842,7 @@ namespace
 		summary.iconKey = base ? base->icon.key : (layer ? layer->icon.key : std::string{});  // none for Nothing alone
 		summary.iconBadge = base ? base->layer : layer && layer->layer;
 		summary.situation = SituationStore::Name(row);
+		summary.situationColor = isDefault ? std::string{} : std::string{ SituationStore::Color(row) };
 		summary.situationIsDefault = isDefault;
 		return summary;
 	}
