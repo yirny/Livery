@@ -65,7 +65,7 @@ whose plugin is not loaded never holds. "Verified" means the rule runs in Livery
 
 | Kind | Values | Holds while | Source | Verified |
 |---|---|---|---|---|
-| State (key `state`) | In combat, Weapon drawn, Wading, Swimming, Sleeping, Sneaking (keys `inCombat`, `weaponDrawn`, `wading`, `swimming`, `sleeping`, `sneaking`) | In combat = the actor is in combat. Weapon drawn = a weapon, spell or fists drawn, or being put away (`kDrawn`, `kWantToSheathe`, `kSheathing`). Wading = in water by the in-water rule (swimming, or water no lower than 40 units under their feet; once in, out only past 60 units; on a mount swimming only) and not swimming. Swimming = the actor state's swimming flag. The two never hold together: in water at all is both ticked. Sleeping = the sleeping rule of docs/design.md §7. Sneaking = the actor state's sneak flag, standing still too | `Actor::IsInCombat`, `ActorState::IsWeaponDrawn`, `IsSwimming`, `IsSneaking`, `GetWaterHeight`, `GetSitSleepState`, CanSleep furniture | In combat yes (as the first release's rule); the in-water rule by wading yes; the rest not yet |
+| State (key `state`) | In combat, Weapon drawn, Wading, Swimming, Sleeping, Sneaking, Bartering (keys `inCombat`, `weaponDrawn`, `wading`, `swimming`, `sleeping`, `sneaking`, `bartering`) | In combat = the actor is in combat. Weapon drawn = a weapon, spell or fists drawn, or being put away (`kDrawn`, `kWantToSheathe`, `kSheathing`). Wading = in water by the in-water rule (swimming, or water no lower than 40 units under their feet; once in, out only past 60 units; on a mount swimming only) and not swimming. Swimming = the actor state's swimming flag. The two never hold together: in water at all is both ticked. Sleeping = the sleeping rule of docs/design.md §7. Sneaking = the actor state's sneak flag, standing still too. Bartering = the trade menu is open: for the player, whoever the merchant is; for another actor, while they are the merchant in it (the menu's target reference) | `Actor::IsInCombat`, `ActorState::IsWeaponDrawn`, `IsSwimming`, `IsSneaking`, `GetWaterHeight`, `GetSitSleepState`, CanSleep furniture, `MenuOpenCloseEvent` of `BarterMenu`, `BarterMenu::GetTargetRefHandle` | In combat yes (as the first release's rule); the in-water rule by wading yes; the rest not yet |
 | Location type | Town, Castle, Inn, Player home, Dungeon (keys `town`, `castle`, `inn`, `playerHome`, `dungeon`) | their current location's own keywords: Town = `LocTypeCity`, `LocTypeTown`, `LocTypeSettlement`, `LocTypeDwelling`, `LocTypeInn`, `LocTypeHouse` or `LocTypePlayerHouse`, for every actor, Castle = `LocTypeCastle`, Inn = `LocTypeInn`, Player home = `LocTypePlayerHouse`, Dungeon = `LocTypeDungeon` | `BGSLocation::HasKeywordString` | Town yes; Castle, the rest not yet |
 | Indoors / Outdoors (key `indoors`) | none: the row's `not` chooses, off Indoors, on Outdoors | Indoors = their cell is an interior cell, with or without a location, other than one of Survival Mode's ice caves (Weather's, by their location, not its parents, or cell); Outdoors = it is not | `TESObjectCELL::IsInteriorCell`, `GetCurrentLocation` | an ice cave as outdoors yes (2026-12-05) |
 | Place (Specific Location in the editor) | a list of locations and cells | their current location or any of its parents (`parentLoc`), or their cell, is in the list. The open country belongs to no place: most of its cells have no location (Skyrim.esm: 930 of Tamriel's 11,187 exterior cells have one, one of them a hold's), so `GetCurrentLocation` is null there | `GetCurrentLocation`, `GetParentCell` | yes (a home, a city; the open country checked null) |
@@ -173,6 +173,16 @@ list of forms compares FormIDs resolved as the store reads or saves the rules
 compares integers and walks parents (at most 32, against a loop in a mod's data); no name lookups, no allocation,
 no logging. The poll, its one-redress-per-run rule and its hold (docs/design.md, Switching)
 are unchanged.
+
+Bartering: the trade menu pauses the game, and the poll with it. The menu event sink
+(`Assignments`) sets an atomic flag as `BarterMenu` opens or closes
+(`Situations::SetBartering`); the State row reads only that flag (and, for an actor who is not
+the player, the menu's target). The opening also queues one SKSE task (`PassForTrade`) that
+dresses everyone whose situations changed at once, neither one per run nor held by the redress
+hold; one another mod has in a scene or a bath is still held, and the loading menu, the capture
+window and a preview stop it as they stop the poll. The conversation the menu is opened from
+does not. The close queues nothing: the poll sees them out of it at its next run, once the
+conversation is over.
 
 The registry is mutable: `SituationStore::Load` adds the file's user situations at
 `kDataLoaded`, before any co-save load, `SituationStore::Create` and `Duplicate` add one after their write
@@ -359,10 +369,10 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   several ticks; a value with a tip, `Value::tip`, says it while hovered: Freezing region's
   `Snowy lands, high mountains, the northern coast and ice caves.`) whose preview lists the
   ticked values, `Rain, Snow`, or a greyed `Select...` with none. Rules between groups of values
-  (`Value::ruleAbove`): State's In combat, Weapon drawn / Wading, Swimming / Sleeping, Sneaking, and its
+  (`Value::ruleAbove`): State's In combat, Weapon drawn / Wading, Swimming / Sleeping, Sneaking / Bartering, and its
   tips `Fighting.`, `A weapon, spell or fists at the ready.`, `Wading in water, not
   swimming.`, `Deep enough to swim.`, `Going to bed, in it or getting up.`, `Crouched in
-  sneak mode.`; In combat's tip
+  sneak mode.`, `Trading with a merchant.`; In combat's tip
   is `Fighting.` then, after a blank line, `Never holds while Allow during combat is off.` while
   the situation does not apply in combat and the row is not negated (§2); Crafting's Alchemy, Cooking, Enchanting / Smithing, Smelting, Tanning / Mining, Woodcutting, with tips on Cooking (`A cooking pot, spit or oven.`) and Smithing (`A forge, anvil, workbench or grindstone.`); Weather's Rain / Snow above the
   regions, the weather now apart from the climate. Time of day's are `[time] and [time]`, two
@@ -532,5 +542,10 @@ mark proves nothing; the tooltip names what was found. The mark does not read th
   alone, an ice cave; whether 1.5.97's Update.esm has SurvivalForelhost and
   SurvivalArcwindPoint (without them Forelhost and Arcwind Point stay warm up to 19000).
 - OR groups (§2), after use.
+- Bartering: whether the pass as the trade menu opens shows the player and the merchant
+  dressed behind the paused menu, whether the menu's target reference is the merchant actor,
+  and whether the equip sink the menu registers (`TakeOffGiven`, "in a menu") leaves the
+  merchant's new outfit alone. A Fortify Barter item put on then is assumed not to change the
+  prices the open menu shows; its item list is not refreshed after the dressing.
 - Town, and Cold by snow and by region, through the model's rules, now that the presets' fixed
   code is gone.
