@@ -1111,6 +1111,24 @@ namespace CaptureWindow::Internal
 				}
 				ImGui::OpenPopup(kRetrievePopup);
 			}
+		} else if (page && request.offersStorage && !request.storeLog.kept.empty()) {
+			// The items the plain limit kept, in the log's place (§3): the HUD is hidden under the window.
+			const ImVec2 top = ImGui::GetCursorScreenPos();
+			LightStoreLog(form, top, ImGui::GetContentRegionAvail().x);
+			ImGui::BeginDisabled(a_state.status != Status::kEditing);
+			Theme::CountText(Strings::Format(Text::kKeptLog, request.storeLog.keptCount).c_str(), false);
+			const bool hovered = ImGui::IsItemHovered();
+			ImGui::EndDisabled();
+			form.logOffset = ImGui::GetItemRectMin().y - top.y;
+			form.logHeight = ImGui::GetItemRectSize().y;
+			if (hovered) {
+				Theme::BeginTooltip();
+				for (const auto& name : request.storeLog.kept) {
+					ImGui::TextUnformatted(name.c_str());
+				}
+				ImGui::TextUnformatted(Strings::Get(Text::kKeptLogTip));
+				Theme::EndTooltip();
+			}
 		}
 		DrawRetrievePopup(a_state);
 		DrawStorageIntroPopup(a_state);

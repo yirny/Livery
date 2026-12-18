@@ -300,6 +300,10 @@ namespace CaptureWindow
 	{
 		std::vector<StorageItem> items;    // the player's first (`fromPlayer`), then the NPC's, each by name
 		std::string              npcName;  // whose the NPC's items were; "" while none is listed
+		// The player's items the plain limit kept from the last save or Store that kept one, those
+		// named alike once with their count; shown only while `items` is empty (§3).
+		std::vector<std::string> kept;
+		std::size_t              keptCount = 0;  // the items `kept` stands for
 	};
 
 	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's

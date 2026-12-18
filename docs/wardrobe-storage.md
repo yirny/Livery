@@ -85,7 +85,8 @@ update, each Store of Manage Stored Items (§6), so of several plain items of an
 goes in. Items with a player enchantment, a tempering or a name have no limit. A return (§8.1) is
 always taken and never judged so. A plain item it refuses stays with its owner and the save still
 succeeds: the player's is told per item on the HUD (`Livery: {0} stays in your inventory. The
-Wardrobe already has an unmodified version of this item.`, `kHudPlainKept`), an NPC's is not, and
+Wardrobe already has an unmodified version of this item.`, `kHudPlainKept`) and on the window's
+kept line (§6.2), an NPC's is not, and
 a dressing that takes items off tells nothing. Log `Storage: left out by the plain limit armor
 ...`. Saves made before the limit keep what they hold: plain items over it and a plain item on
 loan to an NPC stay as they are until a return or a Take.
@@ -419,6 +420,13 @@ part:
   items with their icons, then `Retrieve moves them to your inventory.`. As a save replaces the
   log, the line's fill lights and fades over `kLightSeconds`, as a condition opened from the
   Applies text does.
+- The kept line, in the log line's place while the log has no row (the HUD is hidden under the
+  window): the player's items the plain limit kept (§3) from the last save, Store (Manage Stored
+  Items, the item dropdown) or collection editor's leave that kept one (`g_keptLog`, `LogKept`;
+  a save that stores an item clears it, so does the close), `{0} items kept in your inventory.`
+  (the items, `StoreLog::keptCount`); on hover their names, those alike once with their count,
+  then `The Wardrobe already has unmodified versions of these items.`. It lights as the log
+  line does; no link.
 - Retrieve's popup (`kRetrievePopup`): `Retrieve Items`, `Select the items to move to your
   inventory.`, the count of the ticked rows, the rows as Manage Stored Items draws them (10 rows
   tall at most); with any of the NPC's, under `Your Items` and `{0}'s Items`. The player's rows
@@ -612,7 +620,8 @@ Save only keep one row per armor.
   mark after its name (`Worn by {0}.` or `Held by {0}.`) and can be ticked, but a plain one for
   an NPC; any other (on loan to the player, to an NPC whose 3D is not loaded, adding `Not
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
-  greyed with that text. While a tick of the Dress page is on it (not the Edit page's), its person
+  greyed with that text, but for one who never borrows with the reason above alone, as a stored
+  one. While a tick of the Dress page is on it (not the Edit page's), its person
   mark is in the error colour and reads what the tick changes (`PieceItem::taking`):
   `{0}: {1} will wear a copy instead.` or `{0}: {1} will no longer wear it.` for one they wear,
   `Held by {0}.` for one they carry, then `The item moves when you close Livery, switch
@@ -1071,7 +1080,7 @@ translation test fails for these until the pass before the release: `kManageStor
 `kOriginalItem`, `kCurrentItem`, `kStoredItemsHelp`, `kFromWardrobe`, `kProvidedForOutfit`, `kSavedIn`, `kWornBy`,
 `kHeldBy`, `kNotWithInventoryOnly`, `kNotForGroupMembers`, `kOnlyFollowersTake`, `kFollowersWearCopy`,
 `kItemsWillBeGiven`, `kStoreLog`,
-`kRetrieve`, `kStoreLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,
+`kRetrieve`, `kStoreLogTip`, `kKeptLog`, `kKeptLogTip`, `kRetrieveTitle`, `kRetrieveHelp`, `kRetrieveYourItems`,
 `kRetrieveNpcItems`, `kStorageIntroTitle`, `kStorageIntroBody`, `kStorageIntroInventoryOnly`,
 `kColumnEnchantment`, `kColumnImprovement`, `kColumnClass`, `kColumnOutfits`, `kClassLight`,
 `kClassHeavy`, `kClassClothing`, `kClassJewelry`, `kStorageColumns`, `kFilterByOutfit`,

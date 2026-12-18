@@ -2349,8 +2349,12 @@ namespace
 	// index for index, so Retrieve finds their items.
 	std::vector<LoggedItem> g_storeLog;
 	std::string             g_storeLogNpc;          // whose the NPC's items in it were, by name
-	bool                    g_storeLogNew = false;  // replaced since the window last got it
+	bool                    g_storeLogNew = false;  // replaced since the window last got it (the kept line too)
 	std::vector<LoggedItem> g_storeLogShown;
+	// The player's items the plain limit kept from the last save or Store that kept one, named as
+	// the HUD named each (LogKept); cleared as a save stores an item (LogStored) and as the window
+	// closes. The window shows them only while the log lists nothing (docs/wardrobe-storage.md §6.2).
+	std::vector<std::string> g_keptLog;
 
 	// The items a save stored (`stored`, from `actor`'s window) become the log, those alike from
 	// one owner merged, the player's first; nothing changes for none.
@@ -2383,17 +2387,38 @@ namespace
 		const char* name = actor.GetName();
 		g_storeLogNpc = actor.IsPlayerRef() ? std::string{} : std::string{ name && *name ? name : Strings::Get(Strings::Text::kNpc) };
 		g_storeLog = std::move(log);
+		g_keptLog.clear();
+		g_storeLogNew = true;
+	}
+
+	// The names of the player's items the plain limit kept (`kept`) become the kept line's;
+	// nothing changes for none.
+	// Contract: game thread.
+	void LogKept(std::vector<std::string> kept)
+	{
+		if (kept.empty()) {
+			return;
+		}
+		g_keptLog = std::move(kept);
 		g_storeLogNew = true;
 	}
 
 	// The log as the window lists it: each item's count cut to what the storage still holds of
 	// it, those alike shared out in the log's order, and the items with none left dropped for good
-	// (an item lent and returned later does not come back to it). Fills g_storeLogShown.
+	// (an item lent and returned later does not come back to it). Fills g_storeLogShown. The kept
+	// line's items go with it, those named alike once with their count.
 	// Contract: game thread.
 	CaptureWindow::StoreLog StoreLogNow()
 	{
 		CaptureWindow::StoreLog shown;
 		g_storeLogShown.clear();
+		shown.keptCount = g_keptLog.size();
+		for (auto it = g_keptLog.begin(); it != g_keptLog.end(); ++it) {
+			if (std::find(g_keptLog.begin(), it, *it) == it) {
+				const auto count = std::count(it, g_keptLog.end(), *it);
+				shown.kept.push_back(count > 1 ? Strings::Format(Strings::Text::kStoredItemCount, *it, count) : *it);
+			}
+		}
 		if (g_storeLog.empty()) {
 			return shown;
 		}
@@ -2442,19 +2467,21 @@ namespace
 	// keeps from the storage (KeptFromStorage, `given`). Those that went into the storage (stored,
 	// or replaced by a copy; not those kept on loan) become the window's log (LogStored), and a HUD
 	// message tells how many; one of the player's the plain limit refuses stays with them, each
-	// told on the HUD (docs/wardrobe-storage.md §3), an NPC's silently, as does a plain one an NPC
-	// wears that no copy may replace (Storage::KeepSaved). Returns the window's error for those
-	// that did not go in otherwise ("" for none).
+	// told on the HUD (docs/wardrobe-storage.md §3) and on the window's kept line (LogKept), an
+	// NPC's silently, as does a plain one an NPC wears that no copy may replace
+	// (Storage::KeepSaved). Returns the window's error for those that did not go in otherwise (""
+	// for none).
 	// Contract: as SaveItemsOf's.
 	std::string KeepSavedItems(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered,
 		std::span<RE::TESObjectARMO* const> given, std::span<const std::optional<SaveTick>> ticked)
 	{
 		using StorageRules::SaveMove;
-		const auto              items = SaveItemsOf(actor, saved, offered, ticked);
-		const auto*             player = RE::PlayerCharacter::GetSingleton();
-		const auto              playerID = player ? player->GetFormID() : RE::FormID{ 0 };
-		std::vector<LoggedItem> stored;
-		std::string             failed;
+		const auto               items = SaveItemsOf(actor, saved, offered, ticked);
+		const auto*              player = RE::PlayerCharacter::GetSingleton();
+		const auto               playerID = player ? player->GetFormID() : RE::FormID{ 0 };
+		std::vector<LoggedItem>  stored;
+		std::vector<std::string> kept;
+		std::string              failed;
 		for (std::size_t i = 0; i < items.size(); ++i) {
 			if (!items[i] || items[i]->saved.move == SaveMove::kNone || KeptFromStorage(*items[i], saved[i], given)) {
 				continue;
@@ -2462,7 +2489,8 @@ namespace
 			const auto& item = *items[i];
 			if (item.saved.move == SaveMove::kRefused) {
 				if (item.owner == playerID) {
-					Notify(Strings::Format(Strings::Text::kHudPlainKept, DisplayName(*saved[i])));
+					kept.push_back(DisplayName(*saved[i]));
+					Notify(Strings::Format(Strings::Text::kHudPlainKept, kept.back()));
 				}
 				continue;
 			}
@@ -2479,6 +2507,7 @@ namespace
 			Notify(Strings::Format(Strings::Text::kHudStored, stored.size()));
 		}
 		LogStored(actor, stored);
+		LogKept(std::move(kept));
 		return failed.empty() ? std::string{} : Strings::Format(Strings::Text::kCouldNotStore, failed);
 	}
 
@@ -2907,9 +2936,10 @@ namespace
 	// (Storage::Loans), those alike with one borrower once, with who has them (`Worn by {0}.`,
 	// `Held by {0}.`): an NPC's whose 3D is loaded may be ticked for a window's actor who borrows
 	// (BorrowsStored; docs/wardrobe-storage.md §8.3) when it is no plain one for an NPC, taken from
-	// them as the ticks go on (RecallTicked); any other is greyed, with `Not available until they
-	// are nearby.` for an NPC whose 3D is not loaded, else with the reason the window's actor may
-	// not have it.
+	// them as the ticks go on (RecallTicked); any other is greyed, with `refusal` alone while the
+	// window's actor never borrows, as a stored one, else with `Not available until they are
+	// nearby.` for an NPC whose 3D is not loaded, else with the reason the window's actor may not
+	// have it.
 	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors,
 		const std::vector<SavedDesignation>& saved)
 	{
@@ -2984,7 +3014,7 @@ namespace
 				                          Strings::Format(Strings::Text::kHeldBy, label);
 				row.taking += "\n" + std::string{ Strings::Get(Strings::Text::kTakeLentWhen) };
 			} else {
-				row.unavailable = std::move(why);
+				row.unavailable = !refusal.empty() ? refusal : std::move(why);
 			}
 			items[entry.index].push_back(std::move(row));
 		}
@@ -3441,9 +3471,10 @@ namespace
 			ListStored(lists);
 			list.stored = std::move(lists.stored);
 			list.storeLog = StoreLogNow();
-			list.newStoreLog = std::exchange(g_storeLogNew, false) && !list.storeLog->items.empty();
+			const bool newLog = std::exchange(g_storeLogNew, false);
+			list.newStoreLog = newLog && (!list.storeLog->items.empty() || !list.storeLog->kept.empty());
 			// The first save ever that stored an item: the window explains the storage once.
-			if (list.newStoreLog && !Settings::StorageExplained()) {
+			if (newLog && !list.storeLog->items.empty() && !Settings::StorageExplained()) {
 				Settings::SetStorageExplained();
 				list.explainStorage = true;
 			}
@@ -4878,13 +4909,14 @@ namespace
 
 	// Your Inventory's Store: each ticked row's item goes from the player into the storage, one at
 	// a time, under the rules it was listed by (Storage::Store asks them again). A plain one the
-	// plain limit refuses, judged right before its move, stays with them, told on the HUD as a
-	// save tells it (docs/wardrobe-storage.md §3).
+	// plain limit refuses, judged right before its move, stays with them, told as a save tells it
+	// (docs/wardrobe-storage.md §3).
 	// Contract: as StorageListsNow's; `items` index g_storableRows.
 	StorageMoves StoreRows(const std::vector<std::size_t>& items)
 	{
-		StorageMoves moves;
-		const auto   known = WardrobeArmor();
+		StorageMoves             moves;
+		std::vector<std::string> kept;
+		const auto               known = WardrobeArmor();
 		for (const auto index : items) {
 			if (index >= g_storableRows.size()) {
 				continue;
@@ -4893,7 +4925,8 @@ namespace
 			auto*       owner = RE::TESForm::LookupByID<RE::Actor>(row.owner);
 			if (owner && Storage::RefusesPlain(row.identity)) {
 				const auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(row.identity.item);
-				Notify(Strings::Format(Strings::Text::kHudPlainKept, armor ? DisplayName(*armor) : row.name));
+				kept.push_back(armor ? DisplayName(*armor) : row.name);
+				Notify(Strings::Format(Strings::Text::kHudPlainKept, kept.back()));
 				continue;
 			}
 			if (owner && Storage::Store(*owner, row.identity, StorableFor(row.owner, known))) {
@@ -4902,12 +4935,13 @@ namespace
 				AddFailedMove(moves, row.name);
 			}
 		}
+		LogKept(std::move(kept));
 		return moves;
 	}
 
 	// The item dropdown's Store (docs/wardrobe-storage.md §8.7): one of the player's items with the
 	// values `item` goes into the storage, under the rules Your Inventory's Store moves one by; one
-	// the plain limit refuses stays with them, told on the HUD.
+	// the plain limit refuses stays with them, told as a save tells it.
 	// Contract: as StorageListsNow's.
 	StorageMoves StorePlayerItem(const StorageRules::Identity& item)
 	{
@@ -4921,6 +4955,7 @@ namespace
 		}
 		if (Storage::RefusesPlain(item)) {
 			Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
+			LogKept({ name });
 			return moves;
 		}
 		const auto known = WardrobeArmor();
@@ -4936,7 +4971,7 @@ namespace
 	// player's items of its armor goes into the storage, under Store's rules: the most tempered of
 	// the collection's kind, else as its row shows one (the most tempered with no player
 	// enchantment, else the most tempered other); none with Inventory only. One the plain limit
-	// refuses stays with them, told on the HUD. What went in is the window's log (LogStored).
+	// refuses stays with them, told as a save tells it. What went in is the window's log (LogStored).
 	// Contract: as StorageListsNow's; `actor` is the window's.
 	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<CaptureWindow::ChestStoreItem>& items)
 	{
@@ -4945,9 +4980,10 @@ namespace
 		if (!player || Settings::PlayerEquipmentMode() == Settings::PlayerEquipment::kInventoryOnly) {
 			return moves;
 		}
-		const auto              known = WardrobeArmor();
-		const auto              allowed = StorableFor(player->GetFormID(), known);
-		std::vector<LoggedItem> stored;
+		const auto               known = WardrobeArmor();
+		const auto               allowed = StorableFor(player->GetFormID(), known);
+		std::vector<LoggedItem>  stored;
+		std::vector<std::string> kept;
 		for (const auto& wanted : items) {
 			std::vector<Storage::Identity> values;
 			for (const auto& candidate : Storage::Candidates(*player, allowed)) {
@@ -4971,6 +5007,7 @@ namespace
 			                                                            std::string{};
 			if (Storage::RefusesPlain(item)) {
 				Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
+				kept.push_back(name);
 				continue;
 			}
 			if (Storage::Store(*player, item, allowed)) {
@@ -4981,6 +5018,7 @@ namespace
 			}
 		}
 		LogStored(actor, stored);
+		LogKept(std::move(kept));
 		return moves;
 	}
 
@@ -5407,6 +5445,7 @@ namespace
 		g_inView = {};
 		g_storeLog.clear();  // the log lasts while the window is open (docs/wardrobe-storage.md §6.2)
 		g_storeLogShown.clear();
+		g_keptLog.clear();
 		g_storeLogNew = false;
 		AllowSaving();
 		Settings::SaveSorts();
