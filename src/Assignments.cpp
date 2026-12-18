@@ -1003,7 +1003,8 @@ namespace
 	// them): the copies Livery added among the pieces Dress reports, which it read as carried, are
 	// named added again while still plain; those of `a_before` that are pieces no more leave them,
 	// as at a release; and their own pieces earlier dressings took off (`a_takenOff`) stay noted
-	// beside those this one took off, while they carry them unworn and wear no item of that armor.
+	// beside those this one took off, while they carry them unworn and wear no item of that armor,
+	// or one the outfit's rule (`a_rules`) never wears (Dressing::RuleNeverWears, as Dress notes it).
 	// With no piece on though something is due (not `a_nothing`), they end as a dressing from
 	// their own clothes leaves them: the copies gone, their own pieces on.
 	// Contract: before Storage::Settle, which returns an unworn item on loan by its values, so a
@@ -1012,7 +1013,7 @@ namespace
 	// one (the item lent in its place) can carry its key, and would be named added and taken from
 	// them as a copy at their next dressing.
 	void KeepFromBefore(RE::Actor& a_actor, Dressing::Result& a_result, std::vector<Dressing::Piece> a_before,
-		const std::vector<Dressing::InstanceKey>& a_givenUp, const std::vector<Dressing::InstanceKey>& a_takenOff, bool a_nothing)
+		const std::vector<Dressing::InstanceKey>& a_givenUp, const std::vector<Dressing::InstanceKey>& a_takenOff, const Dressing::Rules& a_rules, bool a_nothing)
 	{
 		const auto givenUp = [&a_givenUp](const Dressing::Piece& a_piece) { return std::ranges::find(a_givenUp, a_piece.key) != a_givenUp.end(); };
 		std::erase_if(a_before, givenUp);
@@ -1050,7 +1051,8 @@ namespace
 		}
 		std::erase_if(takenOff, [&](const Dressing::InstanceKey& a_key) {
 			return !Dressing::IdentityOf(a_actor, a_key) || Dressing::Wears(a_actor, a_key) ||
-			       std::ranges::any_of(a_result.worn, [&a_key](const Dressing::Piece& a_piece) { return a_piece.key.armor == a_key.armor; });
+			       (std::ranges::any_of(a_result.worn, [&a_key](const Dressing::Piece& a_piece) { return a_piece.key.armor == a_key.armor; }) &&
+					   !Dressing::RuleNeverWears(a_actor, a_rules, a_key));
 		});
 	}
 
@@ -1170,7 +1172,7 @@ namespace
 		}
 		Worn worn{ .result = Dressing::Dress(a_actor, armor, !isPlayer, !isPlayer || Settings::PlayerAddsMissingPieces(), others, rules) };
 		if (again) {
-			KeepFromBefore(a_actor, worn.result, a_assignment.pieces, givenUp, a_assignment.takenOff, nothing);
+			KeepFromBefore(a_actor, worn.result, a_assignment.pieces, givenUp, a_assignment.takenOff, rules, nothing);
 		}
 		Storage::Settle(a_actor);
 		const auto inBase = [&uncovered](const RE::TESObjectARMO* a_piece) { return std::ranges::find(uncovered, a_piece) != uncovered.end(); };

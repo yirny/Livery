@@ -632,6 +632,10 @@ namespace CaptureWindow::Internal
 
 			const auto                 places = StorageBrowser::WardrobePlaces(a_state.request);
 			std::optional<std::size_t> doubleClicked;
+			// The release of a double-click's second click, whose press moved its row (below): it
+			// ticks nothing, though the list may have changed under it since.
+			const auto& io = ImGui::GetIO();
+			const bool  secondRelease = io.MouseReleased[ImGuiMouseButton_Left] && io.MouseClickedLastCount[ImGuiMouseButton_Left] >= 2;
 			PushListRowSpacing();
 			if (Theme::BeginList(a_id, StorageListHeight(kTableRowsTall))) {
 				if (a_items.empty() && a_emptyHint) {
@@ -644,7 +648,7 @@ namespace CaptureWindow::Internal
 					bool       ticked = a_ticks[i];
 					const auto input = DrawTableRow(a_state, item, ticked, columns, columnX, rowEnd, places);
 					ImGui::EndDisabled();
-					if (input.toggled) {
+					if (input.toggled && !secondRelease) {
 						a_ticks[i] = ticked;
 						QueueMenuSound(kFocusSound);
 					}

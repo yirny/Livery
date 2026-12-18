@@ -441,8 +441,17 @@ namespace CaptureWindow::Internal
 
 		// --- Popup ------------------------------------------------------------
 
+		// The player's row of the piece's items with the values `a_item`; nullptr for none.
+		const CaptureWindow::PieceItem* PlayerRowOf(const CaptureWindow::Piece& a_piece, const StorageRules::Identity& a_item)
+		{
+			const auto found = std::ranges::find_if(a_piece.items,
+				[&a_item](const CaptureWindow::PieceItem& a_row) { return a_row.place == Place::kPlayer && StorageRules::SameItem(a_row.item, a_item); });
+			return found != a_piece.items.end() ? &*found : nullptr;
+		}
+
 		// The question of which item a Store takes, over the dropdown: one row per item of the kind
-		// the player has, the first chosen, then Store / Cancel (Escape).
+		// the player has, the first chosen, then Store / Cancel (Escape). It closes once one of
+		// them is no longer the player's (a reply read their items again).
 		void DrawStoreWhichPopup(State& a_state)
 		{
 			if (!BeginModal(kStoreWhichPopup)) {
@@ -450,7 +459,8 @@ namespace CaptureWindow::Internal
 			}
 			const auto& pieces = a_state.request.pieces;
 			auto&       which = a_state.storeWhich;
-			if (!which || which->piece >= pieces.size() || which->rows.empty()) {
+			if (!which || which->piece >= pieces.size() || which->items.empty() ||
+				std::ranges::any_of(which->items, [&](const StorageRules::Identity& a_item) { return !PlayerRowOf(pieces[which->piece], a_item); })) {
 				which.reset();
 				ImGui::CloseCurrentPopup();
 				ImGui::EndPopup();
@@ -458,8 +468,8 @@ namespace CaptureWindow::Internal
 			}
 			const auto& piece = pieces[which->piece];
 			ImGui::TextUnformatted(Strings::Get(Text::kStoreWhichItem));
-			for (std::size_t k = 0; k < which->rows.size(); ++k) {
-				const auto& item = piece.items[static_cast<std::size_t>(which->rows[k])];
+			for (std::size_t k = 0; k < which->items.size(); ++k) {
+				const auto& item = *PlayerRowOf(piece, which->items[k]);
 				const auto  marks = ItemMarksOf(item);
 				bool        ticked = which->chosen == k;
 				ImGui::PushID(static_cast<int>(k));
@@ -482,7 +492,7 @@ namespace CaptureWindow::Internal
 			if (store || cancel) {
 				QueueMenuSound(store ? kOkSound : kCancelSound);
 				if (store) {
-					RequestStoreItem(a_state, piece.items[static_cast<std::size_t>(which->rows[which->chosen])].item);
+					RequestStoreItem(a_state, which->items[which->chosen]);
 				}
 				which.reset();
 				ImGui::CloseCurrentPopup();
@@ -499,7 +509,11 @@ namespace CaptureWindow::Internal
 				RequestStoreItem(a_state, item.item);
 				return;
 			}
-			a_state.storeWhich = StoreWhich{ .piece = a_piece, .rows = a_entry.rows };
+			StoreWhich which{ .piece = a_piece };
+			for (const auto row : a_entry.rows) {
+				which.items.push_back(a_state.request.pieces[a_piece].items[static_cast<std::size_t>(row)].item);
+			}
+			a_state.storeWhich = std::move(which);
 			a_state.openStoreWhich = true;
 		}
 

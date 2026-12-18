@@ -620,13 +620,13 @@ namespace CaptureWindow::Internal
 	};
 
 	// The item dropdown's Store of a kind of which the player has several items told apart (its
-	// tempering, a favorite): the rows of the piece's items (Piece::items) the popup offers, and
-	// the one chosen.
+	// tempering, a favorite): the values of the player's items the popup offers, found among the
+	// piece's items (Piece::items) as it is drawn, since a reply reads those again, and the one chosen.
 	struct StoreWhich
 	{
-		std::size_t      piece = 0;
-		std::vector<int> rows;
-		std::size_t      chosen = 0;
+		std::size_t                         piece = 0;
+		std::vector<StorageRules::Identity> items;
+		std::size_t                         chosen = 0;
 	};
 
 	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose

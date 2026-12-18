@@ -198,6 +198,10 @@ namespace Dressing
 	// Whether they wear the copy `key` names.
 	bool Wears(RE::Actor& actor, const InstanceKey& key);
 
+	// Whether the rule of `rules` for its armor never wears the copy `key` names, which they carry:
+	// one Dress took off for that rule, not for a better copy, is theirs to put back on.
+	bool RuleNeverWears(RE::Actor& actor, const Rules& rules, const InstanceKey& key);
+
 	// The keys of the armor items they carry that have an ExtraUniqueID, worn or not.
 	std::vector<InstanceKey> CarriedKeys(RE::Actor& actor);
 

@@ -1,10 +1,9 @@
 # Wardrobe storage: the revision
 
-Decided, not built. docs/wardrobe-storage.md tells what the code does; this file tells what it is
-to become, and wins where the two differ on a rule not built yet. Each section moves into
-docs/wardrobe-storage.md (with docs/wardrobe-edit.md and CLAUDE.md §2.1 where they state the rule)
-and leaves this file as its stage (§12) is built. Points not decided: docs/memo-wardrobe-storage.md,
-Revision.
+Built (R1 to R6, §12), not checked in game yet. docs/wardrobe-storage.md tells what the code does
+(with docs/wardrobe-edit.md and CLAUDE.md §2.1 where they state the rule); each section here points
+to where its rule went. Left here: the texts still drafts (§11), the checks in game (§13) and the
+provisional point (§14). Points not decided: docs/memo-wardrobe-storage.md, Revision.
 
 What stays as built unless a section says otherwise: the container, the moves and their checks,
 the co-save records, release, the favorites and quest item rules, the NPC access tiers, the last

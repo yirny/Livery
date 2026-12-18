@@ -8,7 +8,7 @@
 //   Leftover 3D - find the 3D an armor no longer worn left in a biped entry, and clear it
 //   API       - GameHalted / RefreshModel / ClearLeftover3D / Dress / PutBackOn / TakeOffExtras / CarriesAny / LockOutfitCopies /
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade /
-//               StoreAndReplace / Release / PutBack / IdentityOf / Wears / CarriedKeys / IsAddedCopy /
+//               StoreAndReplace / Release / PutBack / IdentityOf / Wears / RuleNeverWears / CarriedKeys / IsAddedCopy /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
 //               UnequipHands
 //
@@ -1224,6 +1224,14 @@ namespace Dressing
 	{
 		const auto copy = Find(actor, key);
 		return copy.extra && copy.extra->GetWorn();
+	}
+
+	bool RuleNeverWears(RE::Actor& actor, const Rules& rules, const InstanceKey& key)
+	{
+		const auto  copy = Find(actor, key);
+		const auto* armor = copy.extra ? RE::TESForm::LookupByID<RE::TESObjectARMO>(key.armor) : nullptr;
+		const auto* rule = armor ? RuleFor(rules, *armor) : nullptr;
+		return rule && !RankOf(*armor, copy.extra, rule);  // as Dress judges the copies it took off
 	}
 
 	std::vector<InstanceKey> CarriedKeys(RE::Actor& actor)
