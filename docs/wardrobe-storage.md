@@ -601,8 +601,9 @@ Save only keep one row per armor.
   star on a favorite, with no hover text; a filled wardrobe (`Theme::HeadingIcon::kWardrobeFilled`)
   on an item on loan to the window's actor (`From the Wardrobe.`); an outlined wardrobe on a copy
   Livery added to them (`Provided for this outfit.`; `HeldItemsOf` lists it apart from their own
-  items alike); none on their own item, even of armor the Wardrobe knows; a dressed form on an
-  item an outfit designates (§8.2; `Saved in {0}.`, the outfits in quotes).
+  items alike); none on their own item, even of armor the Wardrobe knows, and neither wardrobe
+  under Recently Saved (§8.5); a dressed form on an item an outfit designates (§8.2; `Saved in
+  {0}.`, the outfits in quotes).
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
@@ -774,7 +775,8 @@ one).
   the column sort; a row a newer outfit lists as it is shown is not listed again
   (`SameShownRow`: one in a designated item's place and the same item row without it are both
   listed, two in the places of items alike once). The same row under another heading ticks with
-  it. No row, no heading.
+  it. Its rows show no wardrobe mark (§8.3; the other headings' still do) and no item dropdown.
+  No row, no heading.
 - `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
   confirmation; the history goes in the window and in the game (`Request::onClearRecent`), and a
   tick on a row no other heading lists goes with it, the Live Preview following

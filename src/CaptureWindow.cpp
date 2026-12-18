@@ -2104,8 +2104,9 @@ namespace CaptureWindow::Internal
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
 	// it may be taken from (PieceItem::holder; in the error colour with PieceItem::taking while
-	// `a_taking`, the Dress page's tick on it) and a dressed form on one an outfit designates.
-	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking)
+	// `a_taking`, the Dress page's tick on it) and a dressed form on one an outfit designates. The
+	// two wardrobes only with `a_wardrobeMarks` (Recently Saved has none, §8.5).
+	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking, bool a_wardrobeMarks)
 	{
 		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
 		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text, std::uint32_t a_rgb = TextRgb()) {
@@ -2116,10 +2117,10 @@ namespace CaptureWindow::Internal
 		if (a_item.favorite) {
 			add(Theme::HeadingIcon::kStar, nullptr);
 		}
-		if (!a_item.onLoan.empty()) {
+		if (a_wardrobeMarks && !a_item.onLoan.empty()) {
 			add(Theme::HeadingIcon::kWardrobeFilled, &a_item.onLoan);
 		}
-		if (!a_item.copy.empty()) {
+		if (a_wardrobeMarks && !a_item.copy.empty()) {
 			add(Theme::HeadingIcon::kWardrobe, &a_item.copy);
 		}
 		if (a_taking && !a_item.taking.empty()) {
@@ -3251,10 +3252,11 @@ namespace CaptureWindow::Internal
 	// changes which one goes on, or on the Edit page which one the outfit names, so the preview,
 	// which shows the armor, is left as it is. On the Dress page a tick that would take an item from
 	// an NPC it is on loan to asks first and changes nothing here (LentAskFor, kTakeLentPopup), the
-	// word told whether the row is Variations' (`a_variation`). Returns whether the tick toggled;
-	// `a_toggledOn` gets a change of the piece's tick for onPieceToggled.
+	// word told whether the row is Variations' (`a_variation`); Recently Saved's (`a_recent`) shows
+	// no wardrobe mark. Returns whether the tick toggled; `a_toggledOn` gets a change of the piece's
+	// tick for onPieceToggled.
 	bool DrawPieceRow(State& a_state, const PieceList& a_list, const PieceRow& a_row, std::span<const float> a_columnX, std::optional<bool>& a_toggledOn, bool a_variation,
-		const std::optional<ItemDropdownAt>& a_dropdown)
+		bool a_recent, const std::optional<ItemDropdownAt>& a_dropdown)
 	{
 		auto&                            choices = ItemChoices(a_state, a_list);
 		const auto                       i = a_row.piece;
@@ -3282,7 +3284,7 @@ namespace CaptureWindow::Internal
 		const bool        copyRow = !item && !standIn && !piece.items.empty();
 		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
 		// Ticked on the Dress page, an item on loan to an NPC moves as the ticks go on (§8.3).
-		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item, ticked && !a_list.edit) :
+		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item, ticked && !a_list.edit, !a_recent) :
 		                                                                    copyRow  ? PieceMarks{} :
 		                                                                               PieceMarksOf(piece);
 		const auto        cellsShown = std::span(cells).first(a_columnX.size());
@@ -3467,7 +3469,7 @@ namespace CaptureWindow::Internal
 					ImGui::PushID(row.item);
 					ImGui::PushID(static_cast<int>(row.standIn));  // Recently Saved may list a row twice, once in a designated item's place
 					std::optional<bool> toggledOn;
-					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations, arrows[r])) {
+					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations, section.recent, arrows[r])) {
 						QueueMenuSound(kFocusSound);
 						anyToggled = true;
 						// A tick here keeps Variations as it is, so the user can try its rows in turn.
