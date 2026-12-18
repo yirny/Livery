@@ -290,7 +290,7 @@ list, as wide as its column and level with Wear Now, N the stored items.
 - Stored Items: the stored items and those on loan (§8.1; on loan, one row for those lent to one
   actor and worn, or carried, by them alike); `Take`. A row on loan to an NPC whose 3D is not
   loaded is greyed, its person mark's hover adding `Not available until they are nearby.`. Its
-  subtitle: `Retrieving actual items does not remove their entries from saved outfits.`
+  subtitle: `Taking actual items does not remove their entries from saved outfits.`
   (`kStoredItemsTabHelp`).
 - Take (`TakeStoredRows` in `Plugin.cpp`): a stored item goes to the player (`Storage::Take`); one
   on loan to the player stays where it is, a worn one on, and is no longer on loan
