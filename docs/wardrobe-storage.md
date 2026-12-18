@@ -276,7 +276,8 @@ the Wardrobe page's button row has `Manage Stored Items (N)` (`DrawStorageButton
 list, as wide as its column and level with Wear Now, N the stored items.
 
 - Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): two tabs as its heading,
-  drawn as the Save page's (`Theme::BeginHeadingTabs`), `Stored Items` and `Your Inventory`, the
+  drawn as the Save page's (`Theme::BeginHeadingTabs`) with an icon before each
+  (`Theme::HeadingTab`: a wardrobe, a backpack), `Stored Items` and `Your Inventory`, the
   tab's subtitle under them (`Theme::EndHeadingTabs`), each a table with one row for the items with the same values, the count after the
   name for two or more (`{0} ({1})`, `kStoredItemCount`); a tick per row, the count line `{0}
   selected`, or `{0} selected ({1} hidden)` while the search or the filter hides ticked rows; the

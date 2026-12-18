@@ -729,18 +729,19 @@ namespace CaptureWindow::Internal
 			RequestMove(a_state, a_state.request.onTake, std::move(a_rows));
 		}
 
-		// The tabs as the popup's heading, as the Save page's (DrawSaveTabs), with a subtitle saying
-		// what the tab lists. A change of tab keeps the search and the filter (RefreshView) and
-		// clears every tick, so a button never moves a row of the tab left, and the error line,
-		// which tells of that tab's requests.
+		// The tabs as the popup's heading, as the Save page's (DrawSaveTabs) with an icon before
+		// each, and a subtitle saying what the tab lists. A change of tab keeps the search and the
+		// filter (RefreshView) and clears every tick, so a button never moves a row of the tab left,
+		// and the error line, which tells of that tab's requests.
 		void DrawStorageTabs(State& a_state)
 		{
-			auto&                            form = a_state.storage;
-			const std::array<const char*, 2> tabs{ Strings::Get(Text::kStoredItems), Strings::Get(Text::kYourInventory) };
+			auto&                                  form = a_state.storage;
+			const std::array<Theme::HeadingTab, 2> tabs{ { { Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kStoredItems) },
+				{ Theme::HeadingIcon::kBackpack, Strings::Get(Text::kYourInventory) } } };
 			Theme::BeginHeadingTabs(tabs);
-			int clicked = Theme::TextTab(tabs[0], !form.inventoryTab) ? 0 : -1;
+			int clicked = Theme::TextTab(tabs[0].icon, tabs[0].label, !form.inventoryTab) ? 0 : -1;
 			Theme::HeadingTabSeparator();
-			if (Theme::TextTab(tabs[1], form.inventoryTab)) {
+			if (Theme::TextTab(tabs[1].icon, tabs[1].label, form.inventoryTab)) {
 				clicked = 1;
 			}
 			Theme::EndHeadingTabs(Strings::Get(form.inventoryTab ? Text::kStorableItemsHelp : Text::kStoredItemsTabHelp));
