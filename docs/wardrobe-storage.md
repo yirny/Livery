@@ -279,7 +279,8 @@ the Wardrobe page's button row has `Manage Stored Items (N)` (`DrawStorageButton
 list, as wide as its column and level with Wear Now, N the stored items.
 
 - Manage Stored Items (`kStoredItemsPopup`, `src/StoragePages.cpp`): two tabs as its heading,
-  drawn as the Save page's (`Theme::BeginHeadingTabs`), `Stored Items` and `Your Inventory`, the
+  drawn as the Save page's (`Theme::BeginHeadingTabs`) with an icon before each
+  (`Theme::HeadingTab`: a wardrobe, a backpack), `Stored Items` and `Your Inventory`, the
   tab's subtitle under them (`Theme::EndHeadingTabs`), each a table with one row for the items with the same values, the count after the
   name for two or more (`{0} ({1})`, `kStoredItemCount`); a tick per row, the count line `{0}
   selected`, or `{0} selected ({1} hidden)` while the search or the filter hides ticked rows; the
@@ -850,7 +851,8 @@ A kind: the armor, the player enchantment (none included) and the name the playe
 tempering left out (`StorageRules::KindOf`, unit-tested). Kinds are told apart by the
 enchantment's form (§3), not by the text shown.
 
-- Where: an arrow at the right end of a piece's row (`Theme::RowArrow`), on the Dress page under
+- Where: an arrow at the right end of a piece's name column (`Theme::RowArrow`; the list opens
+  under the row from its left end to the arrow's, wider to the right for a longer entry), on the Dress page under
   the heading of the outfit the target wears or of its layer (one per piece, on its ticked row,
   else on its first; `ItemDropdownRows`), and on the Wardrobe page's details column while the
   outfit shown is one they wear (`DrawPieceChoices`). The row it writes: the one that outfit is

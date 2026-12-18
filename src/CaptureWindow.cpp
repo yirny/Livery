@@ -3550,7 +3550,7 @@ namespace CaptureWindow::Internal
 				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
 				ImGui::Dummy(ImVec2(0.0f, 0.0f));
 			}
-			links.unequipAll = Theme::LeftLineLink(Theme::LinkIcon::kShirtOff, Strings::Get(Text::kUnequipAll));
+			links.unequipAll = Theme::LeftLineLink(Strings::Get(Text::kUnequipAll));
 			if (ImGui::IsItemHovered()) {
 				Theme::Tooltip(Strings::Get(Text::kUnequipAllTip));
 			}
