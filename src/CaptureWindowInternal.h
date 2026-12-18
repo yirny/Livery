@@ -737,6 +737,10 @@ namespace CaptureWindow::Internal
 		std::optional<ItemDropdownAt> itemDropdownClosedByPress;
 		std::optional<StoreWhich>     storeWhich;
 		bool                          openStoreWhich = false;
+		// Whether each item dropdown a row asked about opens, by its place (OpensNow), as the request
+		// was then: the rows ask every frame. Cleared as the request changes (StartRequest,
+		// ShowOutfitList), the only writes of what a dropdown's entries read.
+		mutable std::vector<std::pair<ItemDropdownAt, bool>> dropdownOpens;
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
 		std::optional<std::size_t>  scrollToSource;            // the loaded source (inventorySources, or editSources) whose heading the list the Load returns to scrolls to as it is drawn next (AddListSource)
 		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page, the chest editor, the category editor or the Wardrobe page's ticks save; 0 for no save waiting

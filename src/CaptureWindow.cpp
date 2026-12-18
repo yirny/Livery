@@ -5232,6 +5232,7 @@ namespace CaptureWindow
 		void StartRequest(State& state, Request&& a_request)
 		{
 			state.request = std::move(a_request);
+			state.dropdownOpens.clear();
 			state.pieceTicked = std::make_unique<bool[]>(state.request.pieces.size());
 			state.pieceItem.resize(state.request.pieces.size());
 			state.wornPieces.clear();
@@ -5512,6 +5513,7 @@ namespace CaptureWindow
 		if (state.status == Status::kClosed || (a_onlyWhileEditing && state.status != Status::kEditing)) {
 			return;
 		}
+		state.dropdownOpens.clear();  // the request changes below
 		const auto idOf = [&state](int a_index) { return a_index >= 0 ? OutfitAt(state, a_index).id : std::uint32_t{ 0 }; };
 		const auto previewed = idOf(state.previewedOutfit);
 		// A Create's new outfit is held as loaded, as Load holds one, so its items nobody carries stay listed.

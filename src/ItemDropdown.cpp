@@ -298,6 +298,24 @@ namespace CaptureWindow::Internal
 			return a_entries.choices >= 2 || !a_entries.store.empty() || a_entries.designation.has_value();
 		}
 
+		// Opens of the entries of `a_at`, read once while the request stays as it is
+		// (State::dropdownOpens): the rows ask every frame.
+		bool OpensNow(const State& a_state, const ItemDropdownAt& a_at)
+		{
+			auto&      known = a_state.dropdownOpens;
+			const auto found = std::ranges::find_if(known, [&a_at](const std::pair<ItemDropdownAt, bool>& a_known) {
+				const auto& at = a_known.first;
+				return at.piece == a_at.piece && at.outfit == a_at.outfit && at.row == a_at.row && at.wardrobe == a_at.wardrobe && at.chest == a_at.chest &&
+				       at.editor == a_at.editor;
+			});
+			if (found != known.end()) {
+				return found->second;
+			}
+			const bool opens = Opens(a_at, EntriesOf(a_state, a_at));
+			known.emplace_back(a_at, opens);
+			return opens;
+		}
+
 		// The index of `a_situation`'s row in request.assigned; nullopt for one it lacks.
 		std::optional<std::size_t> RowIndexOf(const State& a_state, Situations::Situation a_situation)
 		{
@@ -555,7 +573,7 @@ namespace CaptureWindow::Internal
 			return std::nullopt;
 		}
 		const ItemDropdownAt at{ .piece = a_piece, .outfit = a_outfit, .row = *row, .wardrobe = a_wardrobe };
-		return Opens(at, EntriesOf(a_state, at)) ? std::optional{ at } : std::nullopt;
+		return OpensNow(a_state, at) ? std::optional{ at } : std::nullopt;
 	}
 
 	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor)
@@ -567,7 +585,7 @@ namespace CaptureWindow::Internal
 			return std::nullopt;
 		}
 		const ItemDropdownAt at{ .piece = a_piece, .chest = a_chest, .editor = a_editor };
-		return Opens(at, EntriesOf(a_state, at)) ? std::optional{ at } : std::nullopt;
+		return OpensNow(a_state, at) ? std::optional{ at } : std::nullopt;
 	}
 
 	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor)

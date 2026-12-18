@@ -163,6 +163,10 @@ namespace
 	// game thread (SyncManaged), read by the poll's thread, hence atomic.
 	std::atomic<bool> g_anyWatched{ false };
 
+	// Whether Livery dresses the player (IsDressed), whom g_managed leaves out, for ContainerSink.
+	// Contract: written on the game thread (SyncManaged), read by the sink, hence atomic.
+	std::atomic<bool> g_playerDressed{ false };
+
 	// Contract: game thread only. The NPC whose locks are off for the preview, or 0.
 	RE::FormID g_suspended = 0;
 
@@ -264,6 +268,7 @@ namespace
 	void SyncManaged()
 	{
 		g_anyWatched = std::ranges::any_of(g_assignments, IsWatched);
+		g_playerDressed = std::ranges::any_of(g_assignments, [](const Assignment& a_assignment) { return a_assignment.actor == kPlayerRef && IsDressed(a_assignment); });
 		std::lock_guard lock{ g_managedLock };
 		g_managed.clear();
 		g_dressed.clear();
@@ -3258,19 +3263,19 @@ namespace
 		}
 	};
 
-	// An armor item leaving the player or an NPC Livery dresses makes their keys of what is gone
-	// be forgotten next frame (ForgetLeftItems), ahead of anything a player hands them in the same
-	// menu (docs/design.md §2 Contracts). Every other move returns after the compare of where it
-	// came from (the same check as the other sinks'); the ID the event carries is not read: a
-	// drop may carry none. The event is sent inside the move (seen in game, 2026-12-17), from
-	// Livery's own moves too: the task runs after Livery is done with the records.
+	// An armor item leaving the player Livery dresses or an NPC Livery manages makes their keys of
+	// what is gone be forgotten next frame (ForgetLeftItems), ahead of anything a player hands them
+	// in the same menu (docs/design.md §2 Contracts). Every other move returns after the compare of
+	// where it came from (the same check as the other sinks'); the ID the event carries is not
+	// read: a drop may carry none. The event is sent inside the move (seen in game, 2026-12-17),
+	// from Livery's own moves too: the task runs after Livery is done with the records.
 	class ContainerSink final : public RE::BSTEventSink<RE::TESContainerChangedEvent>
 	{
 	public:
 		RE::BSEventNotifyControl ProcessEvent(const RE::TESContainerChangedEvent* a_event, RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
 		{
 			const auto from = a_event ? a_event->oldContainer : 0;
-			if (from == 0 || (from != kPlayerRef && !IsManaged(from))) {
+			if (from == 0 || (from == kPlayerRef ? !g_playerDressed : !IsManaged(from))) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
 			const auto* item = RE::TESForm::LookupByID(a_event->baseObj);

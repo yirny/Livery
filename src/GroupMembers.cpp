@@ -26,6 +26,7 @@
 #include "Library.h"
 #include "OutfitPreview.h"
 #include "OutfitRows.h"
+#include "SceneMods.h"
 #include "Settings.h"
 #include "SituationStore.h"
 #include "Situations.h"
@@ -100,8 +101,11 @@ namespace
 	// sweep has whoever is loaded and not here wait for their turn.
 	std::vector<RE::FormID> g_seen;
 	std::vector<RE::FormID> g_loaded;  // the sweep's own list, kept for its capacity
+	// Those another mod had in a scene or a bath as they were judged last (IsHeldByScene), so the
+	// hold is logged once and the sweep does not count them as new.
+	std::vector<RE::FormID> g_heldByScene;
 
-	// Contract: game thread, before g_waiting, g_leaving, g_merged or g_seen is read.
+	// Contract: game thread, before g_waiting, g_leaving, g_merged, g_seen or g_heldByScene is read.
 	void SyncEpoch()
 	{
 		if (const auto epoch = g_epoch.load(); epoch != g_seenEpoch) {
@@ -110,6 +114,7 @@ namespace
 			g_leaving.clear();
 			g_merged.clear();
 			g_seen.clear();
+			g_heldByScene.clear();
 		}
 	}
 
@@ -193,10 +198,30 @@ namespace
 		return GroupMerge::Merge(GroupStore::Table().rows, a_fitting, choices ? choices->rows : OutfitRows::Rows{}, MergedRowOf, Library::IsLayer, InLibrary);
 	}
 
+	// Whether another mod has the actor in a scene or a bath now, as the situation poll holds them
+	// (Situations::IsHeldByScene); logs the first judging that holds them for it.
+	// Contract: game thread, after SyncEpoch.
+	bool IsHeldByScene(const RE::Actor& a_actor)
+	{
+		const auto id = a_actor.GetFormID();
+		const auto mod = SceneMods::FindHoldingMod(a_actor);
+		if (mod.empty()) {
+			std::erase(g_heldByScene, id);
+			return false;
+		}
+		if (std::ranges::find(g_heldByScene, id) == g_heldByScene.end()) {
+			g_heldByScene.push_back(id);
+			logger::info("Holding {:08X}'s NPC group outfit while {} has them in a scene or a bath", id, mod);
+		}
+		return true;
+	}
+
 	// Judges one NPC: dresses them as a member of the groups they fit, or releases a member who
 	// fits none now, every member while NPC groups are off. An NPC the user assigned by hand is
 	// the user's. Returns whether they were dressed or released. One not loaded yet is dropped
-	// and not marked seen, so the sweep has them wait again once they are.
+	// and not marked seen, so the sweep has them wait again once they are; one another mod has
+	// in a scene or a bath is neither dressed nor released, and is no longer seen, so the sweep
+	// has them wait again until it lets them go (that mod dresses them again itself).
 	// Contract: game thread; no preview is on and the window is closed (Process checks).
 	bool Judge(RE::FormID a_id)
 	{
@@ -204,16 +229,16 @@ namespace
 		if (!actor || !IsLoaded(*actor)) {
 			return false;
 		}
-		MarkSeen(a_id);
-		if (!IsCandidate(*actor)) {
-			return false;
-		}
+		// A candidate not the user's, while NPC groups are on or a member: one a group may dress or release.
 		const auto member = Assignments::MemberGroups(a_id);
-		if (member && member->empty()) {
+		const bool on = Settings::NpcGroups();
+		const bool judged = IsCandidate(*actor) && !(member && member->empty()) && (on || member);
+		if (judged && IsHeldByScene(*actor)) {
+			std::erase(g_seen, a_id);  // the sweep's list, which holds them once it found them loaded
 			return false;
 		}
-		const bool on = Settings::NpcGroups();
-		if (!on && !member) {
+		MarkSeen(a_id);
+		if (!judged) {
 			return false;
 		}
 		auto       fitting = on ? FittingGroups(*actor) : std::vector<std::string>{};
@@ -357,6 +382,7 @@ namespace
 		for (const auto& [id, detached] : pending) {
 			if (detached) {
 				std::erase(g_waiting, id);
+				std::erase(g_heldByScene, id);
 				if (std::ranges::find(g_leaving, id) == g_leaving.end()) {
 					g_leaving.push_back(id);
 				}
@@ -408,7 +434,8 @@ namespace
 		std::ranges::sort(g_loaded);
 		std::size_t found = 0;
 		for (const auto id : g_loaded) {
-			if (!std::ranges::binary_search(g_seen, id) && Wait(id)) {
+			// One held by a scene waits again, but is not new (Judge).
+			if (!std::ranges::binary_search(g_seen, id) && Wait(id) && std::ranges::find(g_heldByScene, id) == g_heldByScene.end()) {
 				++found;
 			}
 		}

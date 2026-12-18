@@ -235,7 +235,9 @@ says so), so a lock would be needed anyway.
 - Other mods' scenes and baths (`src/SceneMods.cpp`): some mods undress an actor for a while
   and dress them again themselves, none with prevent-equip. While one of them has the actor,
   Livery leaves them as they are: the situation poll holds their change of situation (§7
-  Switching), and neither the take-off after the worn-gear pass nor the 3D-load check above
+  Switching), an NPC group neither dresses nor releases them (`GroupMembers::Judge`, judged
+  again by its sweep once that mod lets them go; one log line per hold), and neither the
+  take-off after the worn-gear pass nor the 3D-load check above
   runs for them (a log line names the mod each time); the window's close still puts the pieces
   back on (`ResumeLocks`), and a menu's close still puts on again what the player took there
   (below): held off, a layer left alone would stay so after that mod dresses them. That mod's
