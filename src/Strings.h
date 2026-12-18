@@ -874,6 +874,16 @@
 	X(kColorLunaYellowLight, "Luna yellow - Light")           \
 	X(kColorDwarvenGoldLight, "Dwarven gold - Light")         \
 	X(kColorAshGrey, "Ash grey")                              \
+	X(kColorSnowberryRedDark, "Snowberry red - Dark")         \
+	X(kColorSheogorathPinkDark, "Sheogorath pink - Dark")     \
+	X(kColorDeathbellPurpleDark, "Deathbell purple - Dark")   \
+	X(kColorJazbayBlueDark, "Jazbay blue - Dark")             \
+	X(kColorColdharbourCyanDark, "Coldharbour cyan - Dark")   \
+	X(kColorGlassTealDark, "Glass teal - Dark")               \
+	X(kColorSprigganGreenDark, "Spriggan green - Dark")       \
+	X(kColorLunaYellowDark, "Luna yellow - Dark")             \
+	X(kColorDwarvenGoldDark, "Dwarven gold - Dark")           \
+	X(kColorInkBlack, "Ink black")                            \
 	X(kColorSnowberryRedMuted, "Snowberry red - Muted")       \
 	X(kColorSheogorathPinkMuted, "Sheogorath pink - Muted")   \
 	X(kColorDeathbellPurpleMuted, "Deathbell purple - Muted") \
