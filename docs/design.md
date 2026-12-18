@@ -1173,11 +1173,12 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
   list draws the rows of `PieceGroup::kNotCarried` at half opacity, with the reason on hover.
   Their ticks and what they do stay as they are.
 - The tick rows (the Dress page's and the Wardrobe page's) draw marks after a piece's name
-  (`Theme::RowMark`, drawn in code), in this order: a lightning bolt in SkyUI's enchantment
-  blue `#A2BEFF` on an enchanted piece, then a hammer in pale orange `#F2B880` on a tempered
-  one (a hammer alone sits where the bolt would). Over the bolt alone they show the game's
-  description of the enchantment (`MagicSystem::GetMagicItemDescription`); over the hammer
-  alone, its quality as the game names the item: the text inside the name's last parentheses
+  (`Theme::RowMark`), in this order: SkyUI's enchantment bolt
+  (`Data/SKSE/Plugins/Livery/textures/skyui-enchant-bolt.png`, `inventorylists.swf` symbol
+  `enchIcon`) tinted in its blue `#A2BEFF` on an enchanted piece, then a hammer drawn in code
+  in pale orange `#F2B880` on a tempered one (a hammer alone sits where the bolt would). Over the bolt
+  alone they show the game's description of the enchantment (`MagicSystem::GetMagicItemDescription`); over the
+  hammer alone, its quality as the game names the item: the text inside the name's last parentheses
   (`Fine` from `Iron Helmet (Fine)`), else the whole name, from an `ExtraTextDisplayData`
   built apart from the copy, so the inventory does not change. Both are read when the window
   lists the pieces, and again after each change that redresses the actor (`ActorPieces`).
