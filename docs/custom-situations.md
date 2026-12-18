@@ -456,7 +456,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
 - The editor's edits save once its popup closes (the page's autosave waits while a popup is
   open) or as the page is left, the file first. The captured actor is dressed for the changed conditions at once when another row or outfit is due; for the others the poll, which waits
   while the window is open, follows them once it closes.
-- While a situation is never worn (§8a), its Edit situation popup says so under Situation Color, after a field's
+- While a situation is never worn (§8a), its Edit situation popup says so under Icon Color, after a field's
   gap, in the error colour, each sentence wrapped (`Theme::RunTextWrapped`): `Never worn:
   <name> takes priority whenever this situation applies.` / `Add a condition, edit <name>, or
   change their order.`, naming the nearest after its star, both in the

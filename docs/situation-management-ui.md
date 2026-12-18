@@ -363,7 +363,7 @@ weapons, the selection weights, the conditions) are saved once it closes (§6). 
   for a preset situation.`) and Done is greyed with it (`SituationNameProblem`). Enter or the field losing focus ends the edit, and the name
   is saved as any edit is; no save starts while it is being typed. Under the Default's, after
   `SectionGap`, `This is #{Name}'s default outfit.` (`Theme::RunText`).
-- `Situation Color`, every situation's but the Default's: its coloured star (`Theme::IconField`).
+- `Icon Color`, every situation's but the Default's: its coloured star (`Theme::IconField`).
   A click opens the outfit colours. OK keeps the choice and saves it as any edit is; Cancel and
   Escape close the popup alone. A new situation starts bone white. The installed colours are
   Town snowberry red, Castle dwarven gold, Home spriggan green, Sleep deathbell purple, Cold
