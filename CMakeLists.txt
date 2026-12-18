@@ -22,7 +22,7 @@ if(PLUGIN_TESTS_ONLY)
     # The situations.json and groups.json rules (src/SituationTable.h, src/GroupTable.h) parse and write JSON.
     find_package(nlohmann_json CONFIG REQUIRED)
 
-    add_executable(${PROJECT_NAME}Tests test/CorpseLootListTests.cpp test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
+    add_executable(${PROJECT_NAME}Tests test/CollectionIconTests.cpp test/CorpseLootListTests.cpp test/ExampleTests.cpp test/GroupMergeTests.cpp test/GroupRulesTests.cpp test/GroupTableTests.cpp
                                         test/OutfitBrowserTests.cpp test/OutfitRowsTests.cpp test/PieceFileTests.cpp
                                         test/RegionClimateTests.cpp test/SituationStoreTests.cpp test/StorageRulesTests.cpp
                                         test/StorageBrowserTests.cpp test/StringsTests.cpp test/TargetOrderTests.cpp test/VariationRulesTests.cpp

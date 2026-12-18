@@ -1256,7 +1256,7 @@ namespace
 		std::vector<CaptureWindow::ChestInfo> chests;
 		chests.reserve(stored.size());
 		for (const auto* chest : stored) {
-			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .representatives = Storage::Representatives(chest->id) };
+			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .color = chest->color, .representatives = Storage::Representatives(chest->id) };
 			for (auto* armor : Chests::LoadedPieces(*chest, &info.unloadedPieces)) {
 				if (const auto index = indexOf(armor)) {
 					info.pieces.push_back(*index);
@@ -4546,8 +4546,8 @@ namespace
 	void AttachChests(CaptureWindow::Request& request, RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
 	{
 		const auto actorID = actor.GetFormID();
-		request.onChestCreate = [actorID, armors](const std::string& name) {
-			if (const auto error = Chests::Create(name)) {
+		request.onChestCreate = [actorID, armors](const std::string& name, const std::string& color) {
+			if (const auto error = Chests::Create(name, color)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -4561,10 +4561,11 @@ namespace
 				return;
 			}
 			const auto  oldName = chest->name;  // the update leaves `chest` stale
+			const auto  oldColor = chest->color;
 			std::size_t unloaded = 0;
 			Chests::LoadedPieces(*chest, &unloaded);
 			const auto picked = PickPieces(armors, edit.pieces);
-			if (const auto error = Chests::Update(edit.chest, edit.name, picked)) {
+			if (const auto error = Chests::Update(edit.chest, edit.name, picked, edit.color)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -4573,6 +4574,9 @@ namespace
 			                                   std::format("Livery: updated the chest \"{}\", renamed from \"{}\" ({} items)", edit.name, oldName, picked.size());
 			if (unloaded) {
 				text += std::format("; {} items from plugins that are not loaded stay in it", unloaded);
+			}
+			if (edit.color != oldColor) {
+				text += std::format("; color {}", edit.color);
 			}
 			logger::info("{}.", text);  // no HUD message: the editor saves as it is edited
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));

@@ -7,9 +7,9 @@
 //   Chest list   - the chests by name (the Chests page's, the Load page's with
 //                  LoadSource::kChests) and a chest's items read only
 //   Chests page  - the tab while Request::offersChests: the chest list, a click opening the
-//                  editor on that chest; Create New Chest... (the New chest popup: a name, then
-//                  Create / Cancel, handed to onChestCreate); Escape closes the window
-//   Chest editor - the chest's name and two columns: left the items someone carries that are
+//                  editor on that chest; Create New Chest... (the New chest popup: a colour and a
+//                  name, then Create / Cancel, handed to onChestCreate); Escape closes the window
+//   Chest editor - the chest's colour and name, and two columns: left the items someone carries that are
 //                  not in the chest, under the Dress page's group headings in its order,
 //                  then the items taken out that nobody carries under their own heading, a
 //                  click putting an item in; right the chest's items, a click taking one out;
@@ -66,8 +66,6 @@ namespace CaptureWindow::Internal
 
 	int DrawChestList(const State& a_state, int a_selected, int a_except, float a_reserved, Theme::Grip a_grip)
 	{
-		constexpr Theme::RowIcon kChestIcon{ .line = Theme::HeadingIcon::kChest };
-
 		const auto&       chests = a_state.request.chests;
 		const std::size_t listed = chests.size() - (a_except >= 0 ? 1 : 0);
 		// No gap between rows: the rows hold the gap themselves (Theme::OutfitRow). Popped before
@@ -84,7 +82,8 @@ namespace CaptureWindow::Internal
 					continue;
 				}
 				ImGui::PushID(index);
-				if (Theme::OutfitRow(chests[i].name.c_str(), a_selected == index, {}, a_grip, &kChestIcon)) {
+				const auto icon = ChestIcon(chests[i].color);
+				if (Theme::OutfitRow(chests[i].name.c_str(), a_selected == index, {}, a_grip, &icon)) {
 					clicked = index;
 				}
 				ShowClippedTip();
@@ -124,11 +123,13 @@ namespace CaptureWindow::Internal
 		form.titleName.clear();
 		form.pieces.clear();
 		form.takenOut.clear();
+		form.color = std::string{ OutfitIcons::kDefaultColor };
 		if (a_index >= 0) {
 			const auto& chest = ChestAt(a_state, a_index);
 			std::strncpy(form.name.data(), chest.name.c_str(), kNameCapacity - 1);
 			form.titleName = chest.name;
 			form.pieces = chest.pieces;
+			form.color = chest.color;
 		}
 	}
 
@@ -139,7 +140,7 @@ namespace CaptureWindow::Internal
 			return false;
 		}
 		const auto& chest = ChestAt(a_state, form.chest);
-		return Trimmed(form.name.data()) != chest.name || form.pieces != chest.pieces;
+		return Trimmed(form.name.data()) != chest.name || form.pieces != chest.pieces || form.color != chest.color;
 	}
 
 	// Why the chest name typed in `a_name` cannot be saved, for DrawNameField and Create: another
@@ -156,8 +157,91 @@ namespace CaptureWindow::Internal
 		return {};
 	}
 
-	// The New chest popup: the name, then Create (Enter with a name typed that no chest has) /
-	// Cancel (Escape). Returns true on Create; the name is State::chest.newName.
+	// Opens the colour popup on the New chest popup (`a_forNew`) or the editor. The choice starts
+	// as the colour showing; a hover is forgotten.
+	void OpenChestColor(State& a_state, bool a_forNew)
+	{
+		auto& form = a_state.chest;
+		form.colorForNew = a_forNew;
+		form.colorPick = a_forNew ? form.newColor : form.color;
+		form.colorHover.clear();
+		ImGui::OpenPopup(kChestColorPopup);
+	}
+
+	// The colour popup: the cards in the colour under the mouse last frame (the choice when none
+	// was), then the outfit colours, then OK / Cancel. OK keeps the choice; a change in the editor
+	// is saved as any edit is. Hover writes nothing. Escape closes this popup alone.
+	void DrawChestColorPopup(State& a_state)
+	{
+		constexpr int   kColumns = 10;
+		constexpr float kTileGap = 2.0f;             // pixels at 1080p, as Choose icon's colours
+		constexpr float kSwatchHeightRatio = 0.75f;  // of the frame height
+		static_assert(OutfitIcons::kColors.size() % kColumns == 0);
+
+		if (!BeginModal(kChestColorPopup)) {
+			return;
+		}
+		auto&       form = a_state.chest;
+		const float gap = kTileGap * Theme::Scale();
+		const float width = static_cast<float>(kColumns) * Theme::IconTileSide() + static_cast<float>(kColumns - 1) * gap;
+		const auto  preview = ChestIcon(form.colorHover.empty() ? form.colorPick : form.colorHover);
+		const float field = Theme::IconFieldWidth();
+		const float left = ImGui::GetCursorPosX();
+		ImGui::SetCursorPosX(left + (std::max)(0.0f, (width - field) * 0.5f));
+		Theme::IconField("##collectionColor", preview, false);
+		ImGui::SetCursorPosX(left);
+
+		form.colorHover.clear();
+		const float padding = gap * 0.5f;
+		const float swatch = (width + gap) / static_cast<float>(kColumns);
+		const float swatchHeight = ImGui::GetFrameHeight() * kSwatchHeightRatio + gap;
+		Theme::SectionGap();
+		const float rowX = ImGui::GetCursorPosX() - padding;
+		for (std::size_t i = 0; i < OutfitIcons::kColors.size(); ++i) {
+			if (i % kColumns != 0) {
+				ImGui::SameLine(0.0f, 0.0f);
+			} else {
+				if (i > 0) {
+					ImGui::SetCursorPosY(ImGui::GetCursorPosY() - ImGui::GetStyle().ItemSpacing.y);
+				}
+				ImGui::SetCursorPosX(rowX);
+			}
+			const auto& color = OutfitIcons::kColors[i];
+			ImGui::PushID(static_cast<int>(i));
+			if (Theme::ColorSwatch("##color", color.rgb, form.colorPick == color.key, swatch, swatchHeight, padding)) {
+				QueueMenuSound(kFocusSound);
+				form.colorPick = color.key;
+			}
+			if (ImGui::IsItemHovered()) {
+				form.colorHover = color.key;
+				Theme::Tooltip(Strings::Get(color.name));
+			}
+			ImGui::PopID();
+		}
+
+		BeginButtonRow({ Strings::Get(Text::kOk), Strings::Get(Text::kCancel) });
+		const bool ok = Theme::Button(Strings::Get(Text::kOk));
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (ok) {
+			std::string& kept = form.colorForNew ? form.newColor : form.color;
+			const bool   changed = kept != form.colorPick;
+			kept = form.colorPick;
+			if (changed && !form.colorForNew) {
+				ScheduleAutosave(a_state);
+			}
+		}
+		if (ok || cancel) {
+			QueueMenuSound(ok ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+	}
+
+	// The New chest popup: the colour and the name, then Create (Enter with a name typed that no
+	// chest has) / Cancel (Escape). Returns true on Create; the name is State::chest.newName and
+	// the colour State::chest.newColor. Escape over the colour popup closes that alone.
 	bool DrawCreatePopup(State& a_state)
 	{
 		if (!BeginModal(kChestCreatePopup)) {
@@ -165,18 +249,27 @@ namespace CaptureWindow::Internal
 		}
 		ImGui::TextUnformatted(Strings::Get(Text::kNameNewChest));
 		const auto problem = ChestNameProblem(a_state, a_state.chest.newName, 0);
-		const bool enter = DrawNameField(a_state, a_state.chest.newName, nullptr, nullptr, Strings::Get(Text::kChestName), false, problem);
+		const auto icon = ChestIcon(a_state.chest.newColor);
+		bool       iconClicked = false;
+		const bool enter = DrawNameField(a_state, a_state.chest.newName, nullptr, &iconClicked, Strings::Get(Text::kChestName), false, problem,
+			Strings::Get(Text::kCollectionColor), false, &icon);
 		BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
 		const bool  typed = !Trimmed(a_state.chest.newName.data()).empty();
 		const char* reason = problem.empty() ? nullptr : problem.c_str();
 		const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 		ImGui::SameLine();
-		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		const bool picking = ImGui::IsPopupOpen(kChestColorPopup);
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || (!picking && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
 		EndButtonRow();
 		if (create || cancel) {
 			QueueMenuSound(create ? kOkSound : kCancelSound);
 			ImGui::CloseCurrentPopup();
 		}
+		if (iconClicked) {
+			QueueMenuSound(kOkSound);
+			OpenChestColor(a_state, true);
+		}
+		DrawChestColorPopup(a_state);
 		ImGui::EndPopup();
 		return create;
 	}
@@ -190,7 +283,7 @@ namespace CaptureWindow::Internal
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onCreate = a_state.request.onChestCreate;
-		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.chest.newName.data())] { onCreate(name); });
+		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.chest.newName.data()), color = a_state.chest.newColor] { onCreate(name, color); });
 	}
 
 	// A click on a chest opens the editor on it. Create New Chest... asks for a name and creates
@@ -224,6 +317,7 @@ namespace CaptureWindow::Internal
 		} else if (create) {
 			QueueMenuSound(kOkSound);
 			a_state.chest.newName.fill('\0');
+			a_state.chest.newColor = std::string{ OutfitIcons::kDefaultColor };
 			a_state.error.clear();
 			a_state.focusNameField = true;
 			ImGui::OpenPopup(kChestCreatePopup);
@@ -478,7 +572,7 @@ namespace CaptureWindow::Internal
 		a_state.error.clear();
 		a_state.autosaveAt = 0.0;
 		a_state.quietSave = true;
-		CaptureWindow::ChestEdit edit{ .chest = ChestAt(a_state, form.chest).id, .name = Trimmed(form.name.data()), .pieces = form.pieces };
+		CaptureWindow::ChestEdit edit{ .chest = ChestAt(a_state, form.chest).id, .name = Trimmed(form.name.data()), .color = form.color, .pieces = form.pieces };
 		auto                     onUpdate = a_state.request.onChestUpdate;
 		SKSE::GetTaskInterface()->AddTask([onUpdate, edit = std::move(edit)] { onUpdate(edit); });
 	}
@@ -566,7 +660,7 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return false;
 		}
-		RunLine(Text::kRemoveChest, { ChestRun(ChestAt(a_state, a_state.chest.chest).name) });
+		RunLine(Text::kRemoveChest, { ChestRun(ChestAt(a_state, a_state.chest.chest).name, a_state.chest.color) });
 		BeginButtonRow({ Strings::Get(Text::kRemove), Strings::Get(Text::kCancel) });
 		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
 		ImGui::SameLine();
@@ -589,8 +683,11 @@ namespace CaptureWindow::Internal
 		auto& form = a_state.chest;
 		BeginPageDisabled(a_state);
 		// A name another chest has shows why while it is typed, and gives way once entered.
-		DrawNameField(a_state, form.name, nullptr, nullptr, Strings::Get(Text::kChestName), false,
-			form.chest >= 0 ? ChestNameProblem(a_state, form.name, ChestAt(a_state, form.chest).id) : std::string{});
+		const auto icon = ChestIcon(form.color);
+		bool       iconClicked = false;
+		DrawNameField(a_state, form.name, nullptr, &iconClicked, Strings::Get(Text::kChestName), false,
+			form.chest >= 0 ? ChestNameProblem(a_state, form.name, ChestAt(a_state, form.chest).id) : std::string{},
+			Strings::Get(Text::kCollectionColor), false, &icon);
 		// The name counts once it is entered: Enter or the field losing focus. Polled, as a
 		// link's click can leave the page in the frame the field lets go.
 		const bool nameActive = ImGui::IsItemActive();
@@ -673,6 +770,11 @@ namespace CaptureWindow::Internal
 		case ChestAction::kNone:
 			break;
 		}
+		if (iconClicked) {
+			QueueMenuSound(kOkSound);
+			OpenChestColor(a_state, false);
+		}
+		DrawChestColorPopup(a_state);
 		if (DrawChestRemovePopup(a_state)) {
 			RequestChestRemove(a_state);
 		}

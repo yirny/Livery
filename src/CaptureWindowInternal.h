@@ -14,6 +14,7 @@
 // held: the draw functions in the capture menu's PostDisplay, as CaptureWindow.h describes.
 
 #include "CaptureWindow.h"
+#include "CollectionIcon.h"
 #include "OutfitBrowser.h"
 #include "StorageBrowser.h"
 #include "Strings.h"
@@ -95,6 +96,7 @@ namespace CaptureWindow::Internal
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
+	constexpr const char*  kChestColorPopup = "Collection color";  // the colour picker; its title is not shown
 	constexpr Strings::Ref kNeedChest{ Strings::Text::kNeedChest };
 	constexpr Strings::Ref kNoChests{ Strings::Text::kNoChests };
 	constexpr Strings::Ref kNoChanges{ Strings::Text::kNoChanges };
@@ -454,6 +456,14 @@ namespace CaptureWindow::Internal
 		std::uint32_t            visitChest = 0;
 		std::vector<std::size_t> visitPieces;
 		std::vector<std::size_t> chosen;
+		// The editor's colour and the New chest popup's, each an OutfitIcons::kColors key.
+		// `colorPick` is the colour popup's choice until OK; `colorHover` (empty for none) is the
+		// swatch under the mouse last frame, shown in its place. `colorForNew` says OK writes `newColor`.
+		std::string color{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string newColor{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string colorPick{ std::string{ OutfitIcons::kDefaultColor } };
+		std::string colorHover;
+		bool        colorForNew = false;
 	};
 
 	// Manage Stored Items' ticks (docs/wardrobe-storage.md §6), one per row of request.storage's
@@ -898,9 +908,10 @@ namespace CaptureWindow::Internal
 	void        RequestCancel();
 	// `a_iconTip` is the icon field's tooltip while it opens Choose icon; nullptr for none. With
 	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
+	// `a_customIcon` is drawn in place of `a_icon` (a collection's cards).
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
 		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
-		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false);
+		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false, const Theme::RowIcon* a_customIcon = nullptr);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
@@ -1735,9 +1746,24 @@ namespace CaptureWindow::Internal
 		return SituationRun(RowName(a_state, a_row), a_row == 0);
 	}
 
-	inline Theme::SubtitleRun ChestRun(const std::string& a_name)
+	// A collection's cards: the front in `a_color`, the two behind it turned by kHueStep each
+	// (CollectionIcon). The layer keys outlive the call.
+	inline Theme::RowIcon ChestIcon(std::string_view a_color)
 	{
-		return { .text = a_name.c_str(), .icon = Theme::HeadingIcon::kChest };
+		const auto     rgb = OutfitIcons::ColorOf(a_color).rgb;
+		Theme::RowIcon icon;
+		icon.layers[0] = { CollectionIcon::kBack, CollectionIcon::ShiftHue(rgb, CollectionIcon::kHueStep * 2.0f) };
+		icon.layers[1] = { CollectionIcon::kMiddle, CollectionIcon::ShiftHue(rgb, CollectionIcon::kHueStep) };
+		icon.layers[2] = { CollectionIcon::kFront, rgb };
+		return icon;
+	}
+
+	// A collection's name as a heading's part, its own coloured cards before it.
+	inline Theme::SubtitleRun ChestRun(const std::string& a_name, std::string_view a_color)
+	{
+		Theme::SubtitleRun run{ .text = a_name.c_str(), .isName = true };
+		run.layers = ChestIcon(a_color).layers;
+		return run;
 	}
 
 	// One popup line of `a_parts` (Theme::RunText).

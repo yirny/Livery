@@ -593,7 +593,8 @@ would have to be kept in step).
   `Strings::English`).
 - Chests (docs/chest-ui.md): `chests.json` beside the library (`src/Chests.cpp`), named sets of
   items that are never worn, several on one body slot too, offered when dressing; a chest may
-  be empty. The pieces are stored as the library's (`src/PieceFile.h`, shared), with the same
+  be empty. Each chest keeps a colour from the outfit icon palette (`color`; a file without one
+  reads as `bone-white`; the file is written as version 2, and version 1 still reads). The pieces are stored as the library's (`src/PieceFile.h`, shared), with the same
   load and write rules; loaded at `kDataLoaded` after the library, whether or not the
   `[Window] ItemChests` setting (off by default) shows the window's Collections tab. Never named by
   the co-save.

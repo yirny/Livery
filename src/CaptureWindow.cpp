@@ -1938,7 +1938,7 @@ namespace CaptureWindow::Internal
 				break;
 			}
 		case Page::kChestEdit:
-			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { ChestRun(a_state.chest.titleName) }).Parts());
+			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { ChestRun(a_state.chest.titleName, a_state.chest.color) }).Parts());
 			break;
 		case Page::kLoad:
 			if (a_state.loadTarget == LoadTarget::kInventory) {
@@ -4565,20 +4565,28 @@ namespace CaptureWindow::Internal
 	// typed that `a_problem` does not refuse. The empty field shows kNeedName. `a_problem`, why
 	// the name typed cannot be taken (a name another has, checked by the caller as it is typed),
 	// turns it red with the message under it; a failed save turns it red with the message on
-	// hover instead, until the name is edited. With `a_icon`, its icon field comes first on the
-	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab) it says `Outfit Icon` on
+	// hover instead, until the name is edited. With `a_icon` or `a_customIcon`, its icon field comes first on the
+	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab, a collection's colour) it says `a_iconTip` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
-	// keeps the outfit's icon) it only shows the icon. Without, it has no label.
+	// keeps the outfit's icon) it only shows the icon. Without either, it has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon)
 	{
-		if (a_icon) {
+		const bool hasIcon = a_customIcon != nullptr || a_icon != nullptr;
+		if (hasIcon) {
 			Theme::LabelText(Strings::Get(Text::kNameIconLabel));
 		} else {
 			Theme::SectionGap();  // a field with no label
 		}
-		if (a_icon) {
-			auto icon = a_plainIcon ? FolderRowIcon(a_icon->key) : RowIconOf(*a_icon, a_layer);
+		if (hasIcon) {
+			Theme::RowIcon icon;
+			if (a_customIcon) {
+				icon = *a_customIcon;
+			} else if (a_plainIcon) {
+				icon = FolderRowIcon(a_icon->key);
+			} else {
+				icon = RowIconOf(*a_icon, a_layer);
+			}
 			if (a_iconClicked) {
 				icon.tooltip = nullptr;  // a field that opens Choose icon keeps its own tooltip
 			}

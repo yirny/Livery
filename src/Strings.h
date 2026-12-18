@@ -299,6 +299,7 @@
 	X(kChestsCount, "{0} collections")                   \
 	X(kNameNewChest, "Name the new collection.")         \
 	X(kChestName, "Collection Name")                     \
+	X(kCollectionColor, "Collection Color")              \
 	X(kCreateNewChest, "Create New Collection...")       \
 	X(kSelectChestToOpen, "Select a collection to open") \
 	X(kTakenOutOfChest, "Removed from Collection")       \

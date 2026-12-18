@@ -242,6 +242,7 @@ namespace CaptureWindow
 		std::size_t                unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
 		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
+		std::string                color;              // an OutfitIcons::kColors key; bone-white when the file has none
 		// The kinds it shows its armor by in this game save (docs/wardrobe-storage.md §8.8;
 		// Storage::Representatives), the armor each one's `item`, one per armor at most.
 		std::vector<StorageRules::Identity> representatives;
@@ -359,6 +360,7 @@ namespace CaptureWindow
 	{
 		std::uint32_t            chest = 0;
 		std::string              name;    // trimmed, non-empty
+		std::string              color;   // an OutfitIcons::kColors key
 		std::vector<std::size_t> pieces;  // indices into Request::pieces, ascending; may be empty
 	};
 
@@ -905,15 +907,15 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t ask)> onCheckSituations;
 
 		// Run on the game thread from the Chests page and the chest editor (docs/chest-ui.md):
-		// onChestCreate with the New chest popup's name (an empty chest), onChestUpdate with the
+		// onChestCreate with the New chest popup's name and colour (an empty chest), onChestUpdate with the
 		// editor's edits, shortly after the last one or as the editor is left, onChestRemove with
 		// the Remove popup confirmed. Each writes chests.json
 		// first; a refused or failed write changes nothing. No chest is ever worn, so no row
 		// changes. Each must end by calling SetOutfits(), with `chests` as written, or SetError().
 		// Empty greys the button.
-		std::function<void(const std::string& name)> onChestCreate;
-		std::function<void(const ChestEdit& edit)>   onChestUpdate;
-		std::function<void(std::uint32_t chest)>     onChestRemove;
+		std::function<void(const std::string& name, const std::string& color)> onChestCreate;
+		std::function<void(const ChestEdit& edit)>                             onChestUpdate;
+		std::function<void(std::uint32_t chest)>                               onChestRemove;
 
 		// Run on the game thread from the Wardrobe page's storage popups (docs/wardrobe-storage.md):
 		// onStorageList as Manage Stored Items opens, onStore with its Your Inventory tab's ticked

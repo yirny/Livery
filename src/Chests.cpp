@@ -6,9 +6,9 @@
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
 //   API       - Load / All / Find / FindByName / LoadedPieces / Create / Update / Remove
 //
-// chests.json, version 1:
-//   { "version": 1, "nextId": 2, "chests": [ { "id": 1, "name": "Visors",
-//     "pieces": [ { "plugin": "Skyrim.esm", "formId": "0x013921",
+// chests.json, version 2 (version 1, without "color", is still read):
+//   { "version": 2, "nextId": 2, "chests": [ { "id": 1, "name": "Visors",
+//     "color": "bone-white", "pieces": [ { "plugin": "Skyrim.esm", "formId": "0x013921",
 //     "name": "Imperial Light Armor" } ] } ] }
 // "pieces" may be empty. The file is read whether or not the Item chests setting is on, so
 // turning it on needs no restart; it is never written while the setting is off, as the window
@@ -38,7 +38,7 @@ namespace
 
 	constexpr auto kChestsFile = L"Data/SKSE/Plugins/Livery/chests.json";
 	constexpr auto kChestsName = "chests.json";  // in the log and the messages
-	constexpr int  kChestsVersion = 1;           // the "version" field this code reads and writes
+	constexpr int  kChestsVersion = 2;           // the "version" field this code writes; version 1 is still read
 
 	// Why every write is refused once chests.json could not be read.
 	std::string UnreadableMessage()
@@ -72,6 +72,13 @@ namespace
 		if (!ReadString(Field(a_json, "name"), a_chest.name)) {
 			return "no name";
 		}
+		// Missing, or not a kColors key: the default the chest was built with. A version 1 file has none.
+		if (std::string color; ReadString(Field(a_json, "color"), color)) {
+			std::ranges::transform(color, color.begin(), [](unsigned char a_c) { return static_cast<char>(a_c >= 'A' && a_c <= 'Z' ? a_c - 'A' + 'a' : a_c); });
+			if (OutfitIcons::ColorOrder(color) < OutfitIcons::kColors.size()) {
+				a_chest.color = std::move(color);
+			}
+		}
 		const auto* pieces = Field(a_json, "pieces");
 		if (!pieces || !pieces->is_array()) {
 			return "no piece list";
@@ -92,8 +99,8 @@ namespace
 			return "it is not a JSON object";
 		}
 		const auto* version = Field(a_json, "version");
-		if (!version || !version->is_number_integer() || version->get<std::int64_t>() != kChestsVersion) {
-			return std::format("its version is not {}", kChestsVersion);
+		if (!version || !version->is_number_integer() || (version->get<std::int64_t>() != 1 && version->get<std::int64_t>() != kChestsVersion)) {
+			return std::format("its version is not 1 or {}", kChestsVersion);
 		}
 		const auto* chests = Field(a_json, "chests");
 		if (!ReadId(Field(a_json, "nextId"), a_nextId) || !chests || !chests->is_array()) {
@@ -122,7 +129,7 @@ namespace
 			for (const auto& piece : chest.pieces) {
 				pieces.push_back(PieceFile::ToJson(piece));
 			}
-			list.push_back({ { "id", chest.id }, { "name", chest.name }, { "pieces", std::move(pieces) } });
+			list.push_back({ { "id", chest.id }, { "name", chest.name }, { "color", chest.color }, { "pieces", std::move(pieces) } });
 		}
 		return { { "version", kChestsVersion }, { "nextId", a_nextId }, { "chests", std::move(list) } };
 	}
@@ -130,6 +137,16 @@ namespace
 	std::optional<std::string> WriteChests(const std::vector<Chests::Chest>& a_chests, std::uint32_t a_nextId)
 	{
 		return PieceFile::WriteJson(ChestsPath(), ToJson(a_chests, a_nextId), kChestsName);
+	}
+
+	// A kColors key as stored; anything else is the default, so the file never keeps a key the
+	// picker does not offer.
+	std::string KeptColor(std::string_view a_color)
+	{
+		if (OutfitIcons::ColorOrder(a_color) < OutfitIcons::kColors.size()) {
+			return std::string{ a_color };
+		}
+		return std::string{ OutfitIcons::kDefaultColor };
 	}
 }
 
@@ -194,7 +211,7 @@ namespace Chests
 	}
 
 	// Contract: every refusal is checked before anything changes.
-	std::optional<std::string> Create(std::string_view a_name)
+	std::optional<std::string> Create(std::string_view a_name, std::string_view a_color)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -206,7 +223,7 @@ namespace Chests
 			return Strings::Format(Strings::Text::kChestNameTaken, a_name);
 		}
 		auto chests = g_chests;
-		chests.push_back({ .id = g_nextId, .name = std::string{ a_name } });
+		chests.push_back({ .id = g_nextId, .name = std::string{ a_name }, .color = KeptColor(a_color) });
 		if (auto problem = WriteChests(chests, g_nextId + 1)) {
 			return problem;
 		}
@@ -216,7 +233,7 @@ namespace Chests
 	}
 
 	// Contract: as Create; the new pieces and the name are checked before anything changes.
-	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor)
+	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, std::string_view a_color)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -238,6 +255,7 @@ namespace Chests
 		}
 		Chest updated = *found;
 		updated.name = std::string{ a_name };
+		updated.color = KeptColor(a_color);
 		// This load order cannot tell what a piece of a missing plugin was, so it stays.
 		std::erase_if(updated.pieces, [](const PieceRef& piece) { return PieceFile::ArmorOf(piece) != nullptr; });
 		updated.pieces.insert(updated.pieces.begin(), pieces.begin(), pieces.end());
