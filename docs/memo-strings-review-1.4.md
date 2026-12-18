@@ -1,7 +1,7 @@
 # Livery UI 新設文言一覧（v1.3.1 以降）
 
-`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と feat/english-wording（2026-12-18 の英文改修を反映）の比較。新設 170 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 24 件（最後から 2 番目の節）、削除 39 件（一覧なし）。
-「【保留】」の印は別途改修中で、今回の英文改修では変えていない文言。
+`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較。新設 171 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 24 件（最後から 2 番目の節）、削除 39 件（一覧なし）。
+「【保留】」の印は今回の英文改修で見直していない文言（アイテムのドロップダウンの改修と並行していたため）。
 新設分の日本語訳は `Livery_JAPANESE.txt` にまだ 1 件もない（リリース前に一括で翻訳する方針）ので、日本語列はすべて —。
 形式は docs/memo-strings-review.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
 
@@ -176,7 +176,7 @@
 |---|---|---|---|---|
 | kCollectionColor | New collection ポップアップ・コレクション編集ページの名前欄左の色アイコンのツールチップ | Collection Color | — | ラベル・短く。クリックで色選択ポップアップ。kOutfitIcon「Outfit Icon」・kChestName「Collection Name」と同じ Title Case。作業ツリーのみ（未コミット） |
 
-## Wardrobe の保管（本物のアイテム）（99 件）
+## Wardrobe の保管（本物のアイテム）（100 件）
 
 <sub>The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, Manage Stored Items with its two tabs, and their HUD messages; then a save's note of what it stores ({0}: how many) and the popup before an update whose saved item differs from a piece's designated one; then the Dress page's item rows (§8.3): the Stored Items heading's help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC), the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the NPC whose items they were) and the popup that explains the storage once; then Manage Stored Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its Clear (§8.5); last the Dress page's Variations heading and its help (§8.6). An error's {0} is the names of the items that did not move.</sub>
 
@@ -200,7 +200,8 @@
 | kTake | Manage Stored Items の Stored Items タブ下部のボタン / その中の Take worn items? 確認のボタン / Dress ページ・Wardrobe ページ（アイテムドロップダウン）の Take item from {0}? ポップアップのボタン | Take | — | ボタン名。短く。Done または Back と並ぶ（Take item from ではさらに Wear Another Item / Wear a Copy）。Manage Stored Items ではチェックなしで灰色（kNeedPiece）。Your Inventory タブでは同じ位置が Store（kStore） |
 | kTakeTip | Manage Stored Items の Take ボタンのツールチップ | Move the selected items to your inventory.⏎ Items you already have stay with you. | — | 2文、各行改行。2行目 = プレイヤーに貸出中のアイテムは動かず、貸出扱いだけ終わる。灰色のときは kNeedPiece が代わりに出る。Store ボタンにはツールチップなし |
 | kNoStorableItems | Manage Stored Items の Your Inventory タブで一覧が空のときの灰色の行 | No items can be stored. | — | 全文。kNoStoredItems と対 |
-| kStorableItemsHelp | Manage Stored Items の Your Inventory タブ、タブの下・検索欄の上の説明行 | Only items used in outfits or collections can be stored here. | — | 全文。折り返しあり。Stored Items タブでは同じ高さの空行。「collections」= Collections ページ（kPageChests）のコレクション |
+| kStorableItemsHelp | Manage Stored Items の Your Inventory タブ、タブの下・検索欄の上の説明行 | Only items used in outfits or collections can be stored here. | — | 全文。折り返しあり。Stored Items タブでは同じ位置に kStoredItemsTabHelp。「collections」= Collections ページ（kPageChests）のコレクション |
+| kStoredItemsTabHelp | Manage Stored Items の Stored Items タブ、タブの下・検索欄の上の説明行 | Taking actual items does not remove their entries from saved outfits. | — | 全文。折り返しあり。kStorableItemsHelp と対。「actual items」= 保管している本物のアイテム、「entries」= 衣装に記録されたアイテム。Take で取り出しても衣装からは消えない |
 | kPlainInWardrobe | Manage Stored Items の Your Inventory タブで灰色の行のホバー | The Wardrobe already has an unmodified version of this item. | — | 全文。灰色化の理由。「unmodified」= プレイヤーの付呪・鍛錬・改名がない品（同じ防具の無改造品は Wardrobe で1個まで）。kHudPlainKept の2文目と同文、kKeptLogTip はその複数形。言い方を揃える |
 | kStore | Manage Stored Items の Your Inventory タブ下部のボタン / Wardrobe ページ詳細列のアイテムドロップダウン（フォロワーの NPC の窓）Available to Store 行右端のリンク / その Store which item? 確認のボタン | Store | — | ボタン名・リンク名。短く（リンクは小さいフォントで行の右端）。kTake と対。Manage Stored Items ではチェックなしで灰色（kNeedPiece）。確認では Cancel と並ぶ |
 | kCouldNotStore | Manage Stored Items・各ページの赤いエラー行（Store、アイテムドロップダウンの Store、コレクションエディタを離れたとき、衣装の保存時） | Could not store {0}. | — | 全文。{0} = 移せなかったアイテム名（複数は kListSeparator「, 」で連結）。保存時は衣装の書き込みは済んでいる |
@@ -359,10 +360,10 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kUseOutfitDefault | アイテムのドロップダウン（Dress ページの着用中の衣装の行、Wardrobe ページの詳細列の行の右端の矢印で開く）の最初の項目 | Use Outfit Default ({0}) | — | 項目名、Title Case。その場面の行の指定をやめ、衣装の指定に従う。行の指定がないときにチェック。コレクションの行では出ない |
-| kNoPlayerEnchantment | ↑の2番目の項目 / コレクション編集・Dress ページのコレクションの行のドロップダウンの最初の項目 | No Player Enchantment | — | 項目名、Title Case。プレイヤーの付呪も名前もない種類（防具そのものの付呪は別）。続く項目は種類ごとの品名。【保留：別途改修中。今回の英文改修では変えていない】 |
+| kWearsUnenchanted | ↑の2番目の項目のツールチップ / コレクション編集・Dress ページのコレクションの行のドロップダウンの最初の項目のツールチップ | Wears an item you have not enchanted. | — | 全文。項目名は防具名そのもの（文言なし）。プレイヤーの付呪も名前もない種類（防具そのものの付呪は別）を選ぶ項目。続く項目は種類ごとの品名。【保留：今回の英文改修では見直していない】 |
 | kAvailableToStore | ↑のドロップダウンの下部の小見出し（Wardrobe ページで、保管品を借りる NPC が対象のとき） | Available to Store | — | ラベル。ASCII 大文字で表示（AVAILABLE TO STORE）。下にプレイヤーの付呪・命名つきの品が灰色の行で並び、右端に Store リンク。短く |
 | kChoosingTakesIt | ↑のドロップダウンの項目（NPC に貸し出し中の品しかない種類）のホバーの2行目 | Selecting this item will take it from them. | — | 全文。1行目は kWornBy「Worn by {0}.」か kHeldBy「Held by {0}.」で、「them」はその NPC |
-| kNoUnenchantedAvailable | ↑の No Player Enchantment の項目の灰色化の理由（ツールチップ） | None available without a player enchantment. | — | 全文。対象がプレイヤーで Player equipment が Items and copies でなく、該当する品を持たないとき。NPC はコピーを着るので出ない。【保留：別途改修中。今回の英文改修では変えていない】 |
+| kNoUnenchantedAvailable | ↑の防具名の項目（kWearsUnenchanted の項目）の灰色化の理由（ツールチップ） | None available without a player enchantment. | — | 全文。対象がプレイヤーで Player equipment が Items and copies でなく、該当する品を持たないとき。NPC はコピーを着るので出ない。【保留：今回の英文改修では見直していない】 |
 | kStoreWhichItem | ↑の Available to Store の行の Store を押し、プレイヤーが同じ種類の品を複数（鍛錬違い）持つときのポップアップの1行目 | Choose an item to store. | — | 全文。見出しでなく本文。下に品ごとの行（1つ選ぶ）、ボタン Store / Cancel |
 
 ### 取り込んだ衣装の Wear と Add（持っていない品）
