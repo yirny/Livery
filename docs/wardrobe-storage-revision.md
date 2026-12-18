@@ -79,7 +79,7 @@ built: the second.
 | The tabs                                        | `Stored Items`, `Your Inventory`                                     |
 | Their buttons                                   | `Take`, `Store`, `Done`                                              |
 | The dropdown's heading                          | `AVAILABLE TO STORE`                                                 |
-| The dropdown's entries                          | `Use Outfit Default`, `No Player Enchantment`                        |
+| The dropdown's entries                          | `Use Outfit Default ({0})`; the plain kind named as the armor, hover `Wears an item you have not enchanted.` |
 | A kept item's row, for a follower               | `Reserved for your outfits.` / `Followers won't equip this item automatically.` |
 | The rule in one line                            | `Followers won't automatically equip the last item you need for an outfit.` |
 | The marks                                       | `From the Wardrobe.`, `Provided for this outfit.`                    |

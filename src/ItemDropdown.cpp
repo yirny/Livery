@@ -8,10 +8,10 @@
 //
 // FILE MAP
 //   Entries  - what a piece's dropdown lists, read from its items (Piece::items): Use Outfit
-//              Default, No Player Enchantment, one entry per kind (StorageRules::KindsOf) with the
-//              best item of it the target may wear now, greyed with its reason when there is
-//              none, and under AVAILABLE TO STORE the player's kinds a Store would offer; a
-//              collection's row (§8.8) has no Use Outfit Default and no Store
+//              Default, the plain kind (named as the armor), one entry per kind
+//              (StorageRules::KindsOf) with the best item of it the target may wear now, greyed
+//              with its reason when there is none, and under AVAILABLE TO STORE the player's kinds
+//              a Store would offer; a collection's row (§8.8) has no Use Outfit Default and no Store
 //   Collections - the item a collection's row shows: its kind's best, else a stand-in
 //   Choosing - a choice: on the Dress page the row is written (Request::onDesignate) and the
 //              piece ticked on the item it wears, the move at the ticks' commit; on the Wardrobe
@@ -53,7 +53,7 @@ namespace CaptureWindow::Internal
 			enum class What
 			{
 				kOutfitDefault,  // Use Outfit Default: the row designates nothing
-				kNoEnchantment,  // No Player Enchantment: the plain kind
+				kNoEnchantment,  // the plain kind, named as the armor
 				kKind            // a kind with a player enchantment or a name of the player's
 			};
 			What                   what = What::kKind;
@@ -68,6 +68,10 @@ namespace CaptureWindow::Internal
 			int         shown = -1;      // the item whose marks it shows; -1 for none
 			std::string reason;          // why it is greyed; "" while it can be chosen
 			bool        chosen = false;  // the row's designation now
+			// Use Outfit Default's: the item the outfit designates for the piece, in its label and
+			// tooltip; null for none, which shows the armor alone.
+			// Contract: into the state's outfits, read in the frame EntriesOf ran.
+			const CaptureWindow::DesignatedItem* outfitDefault = nullptr;
 		};
 
 		// A kind of the player's AVAILABLE TO STORE lists: its items' rows (indices into Piece::items).
@@ -229,6 +233,7 @@ namespace CaptureWindow::Internal
 			const auto&                           piece = request.pieces[a_at.piece];
 			ItemEntries                           entries;
 			const bool                            collection = a_at.chest != 0;
+			const CaptureWindow::DesignatedItem*  outfitDefault = nullptr;
 			std::optional<StorageRules::Identity> defaultKind;
 			if (collection) {
 				// The collection editor's choice is the collection's kind; the Dress page's, the kind of the
@@ -239,7 +244,7 @@ namespace CaptureWindow::Internal
 				                                    std::nullopt;
 			} else {
 				entries.designation = OutfitRows::DesignationOf(request.assigned[a_at.row].row, a_at.outfit, piece.armor);
-				const auto* outfitDefault = DesignatedFor(a_state, a_at.outfit, a_at.piece);
+				outfitDefault = DesignatedFor(a_state, a_at.outfit, a_at.piece);
 				defaultKind = outfitDefault ? std::optional{ outfitDefault->item } : std::nullopt;
 			}
 			const auto  wearable = WearableRows(piece, a_at.wardrobe);
@@ -249,9 +254,13 @@ namespace CaptureWindow::Internal
 			auto&       list = entries.entries;
 
 			if (!collection) {
-				list.push_back({ .what = What::kOutfitDefault, .label = Strings::Get(Text::kUseOutfitDefault), .row = PickedRow(piece, wearable, defaultKind), .chosen = !designation });
+				list.push_back({ .what = What::kOutfitDefault,
+					.label = Strings::Get(Text::kUseOutfitDefault),
+					.row = PickedRow(piece, wearable, defaultKind),
+					.chosen = !designation,
+					.outfitDefault = outfitDefault });
 			}
-			KindEntry plain{ .what = What::kNoEnchantment, .values = { .item = piece.armor }, .label = Strings::Get(Text::kNoPlayerEnchantment), .chosen = designatesPlain };
+			KindEntry plain{ .what = What::kNoEnchantment, .values = { .item = piece.armor }, .label = piece.name, .chosen = designatesPlain };
 			plain.row = PickedRow(piece, wearable, std::nullopt);
 			plain.shown = plain.row;
 			if (plain.row < 0 && !copies) {
@@ -473,7 +482,7 @@ namespace CaptureWindow::Internal
 				const auto  marks = ItemMarksOf(item);
 				bool        ticked = which->chosen == k;
 				ImGui::PushID(static_cast<int>(k));
-				if (Theme::DropdownRow(item.name.c_str(), &ticked, false, Theme::HeadingIcon::kNone, marks.Shown())) {
+				if (Theme::DropdownRow(item.name.c_str(), &ticked, false, { .icon = { piece.icon, piece.iconColor }, .marks = marks.Shown() })) {
 					QueueMenuSound(kFocusSound);
 					which->chosen = k;
 				}
@@ -517,46 +526,104 @@ namespace CaptureWindow::Internal
 			a_state.openStoreWhich = true;
 		}
 
-		// An entry's row: its label and the marks of the item it shows (as its row shows them while
-		// the Dress page's tick is on row `a_tickedRow`, -1 for none), greyed with its reason, else on
-		// hover who has a kind only on loan and that choosing it takes it from them. Returns true
-		// when clicked.
+		// An entry's row as DropdownRow draws it: the piece's icon before its label, Use Outfit
+		// Default's in place of the label's "{0}" with the marks of the item the outfit designates
+		// (no tempering: a designation has none), and the marks of the item the entry shows.
+		struct EntryLook
+		{
+			Theme::RowIcon icon;
+			PieceMarks     marks;
+			PieceMarks     value;
+			bool           inner = false;
+
+			// Contract: spans into this look, which outlives the row drawn with it.
+			Theme::DropdownRowLook Look() const
+			{
+				return inner ? Theme::DropdownRowLook{ .marks = marks.Shown(), .inner = &icon, .innerMarks = value.Shown() } :
+				               Theme::DropdownRowLook{ .icon = icon, .marks = marks.Shown() };
+			}
+		};
+
+		// The look of `a_entry`, its item's marks as its row shows them while the Dress page's tick
+		// is on row `a_tickedRow` (-1 for none).
+		EntryLook EntryLookOf(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry, int a_tickedRow)
+		{
+			EntryLook look{ .icon = { a_piece.icon, a_piece.iconColor } };
+			if (a_entry.shown >= 0) {
+				look.marks = ItemMarksOf(a_piece.items[static_cast<std::size_t>(a_entry.shown)], a_entry.shown == a_tickedRow);
+			}
+			if (a_entry.what == KindEntry::What::kOutfitDefault) {
+				look.inner = true;
+				if (a_entry.outfitDefault) {
+					look.value = PieceMarksOf(a_entry.outfitDefault->piece);
+				}
+			}
+			return look;
+		}
+
+		// Use Outfit Default's tooltip: the item the outfit designates, its icon and name (the
+		// armor's while it designates none), then its enchantment.
+		void DrawOutfitDefaultTip(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry)
+		{
+			const auto* item = a_entry.outfitDefault ? &a_entry.outfitDefault->piece : nullptr;
+			Theme::BeginTooltip();
+			Theme::IconText((item ? item->name : a_piece.name).c_str(), { a_piece.icon, a_piece.iconColor });
+			if (item && !item->enchantment.empty()) {
+				ImGui::TextUnformatted(item->enchantment.c_str());
+			}
+			Theme::EndTooltip();
+		}
+
+		// An entry's row (EntryLookOf), greyed with its reason, else on hover who has a kind only on
+		// loan and that choosing it takes it from them, what Use Outfit Default wears, or what the
+		// plain kind does. Returns true when clicked.
 		bool DrawEntry(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry, int a_tickedRow)
 		{
+			using What = KindEntry::What;
 			const auto* shown = a_entry.shown >= 0 ? &a_piece.items[static_cast<std::size_t>(a_entry.shown)] : nullptr;
-			const auto  marks = shown ? ItemMarksOf(*shown, a_entry.shown == a_tickedRow) : PieceMarks{};
+			const auto  look = EntryLookOf(a_piece, a_entry, a_tickedRow);
 			bool        ticked = a_entry.chosen;
 			ImGui::BeginDisabled(!a_entry.reason.empty());
-			const bool clicked = Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, Theme::HeadingIcon::kNone, marks.Shown());
+			const bool clicked = Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, look.Look());
 			const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			ImGui::EndDisabled();
-			if (const auto* hint = HoveredMarkText(marks)) {
+			if (const auto* hint = HoveredMarkText(look.marks)) {
 				Theme::Tooltip(hint->c_str());
 			} else if (hovered && !a_entry.reason.empty()) {
 				Theme::Tooltip(a_entry.reason.c_str());
 			} else if (hovered && a_entry.row < 0 && a_entry.lentRow >= 0 && shown) {
 				Theme::Tooltip((shown->holder + "\n" + Strings::Get(Text::kChoosingTakesIt)).c_str());
+			} else if (hovered && a_entry.what == What::kOutfitDefault) {
+				DrawOutfitDefaultTip(a_piece, a_entry);
+			} else if (hovered && a_entry.what == What::kNoEnchantment) {
+				Theme::Tooltip(Strings::Get(Text::kWearsUnenchanted));
 			}
 			return clicked;
 		}
 
-		// A row of AVAILABLE TO STORE: its label greyed, the marks of its first item and the inventory
-		// mark after them (`In your inventory.`), and the link `Store` at its right end. Returns true
-		// when Store is clicked.
-		bool DrawStoreRow(const CaptureWindow::Piece& a_piece, const StoreEntry& a_entry, const std::string& a_inventory)
+		// A row of AVAILABLE TO STORE's marks: those of its first item and the inventory mark after
+		// them (`In your inventory.`, `a_inventory`).
+		PieceMarks StoreMarksOf(const CaptureWindow::Piece& a_piece, const StoreEntry& a_entry, const std::string& a_inventory)
 		{
-			const auto& item = a_piece.items[static_cast<std::size_t>(a_entry.rows.front())];
-			auto        marks = ItemMarksOf(item);
+			auto marks = ItemMarksOf(a_piece.items[static_cast<std::size_t>(a_entry.rows.front())]);
 			if (marks.count < marks.marks.size()) {
 				marks.marks[marks.count] = { Theme::HeadingIcon::kBackpack, TextRgb() };
 				marks.texts[marks.count] = &a_inventory;
 				++marks.count;
 			}
+			return marks;
+		}
+
+		// A row of AVAILABLE TO STORE: the piece's icon, its label greyed, its marks (StoreMarksOf),
+		// and the link `Store` at its right end. Returns true when Store is clicked.
+		bool DrawStoreRow(const CaptureWindow::Piece& a_piece, const StoreEntry& a_entry, const std::string& a_inventory)
+		{
+			const auto   marks = StoreMarksOf(a_piece, a_entry, a_inventory);
 			const ImVec2 top = ImGui::GetCursorScreenPos();
 			bool         ticked = false;
 			ImGui::SetNextItemAllowOverlap();  // Store lies over its right end
 			ImGui::BeginDisabled();
-			Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, Theme::HeadingIcon::kNone, marks.Shown());
+			Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, { .icon = { a_piece.icon, a_piece.iconColor }, .marks = marks.Shown() });
 			ImGui::EndDisabled();
 			if (const auto* hint = HoveredMarkText(marks)) {
 				Theme::Tooltip(hint->c_str());
@@ -681,12 +748,13 @@ namespace CaptureWindow::Internal
 		ImGui::PopFont();
 		float width = 0.0f;
 		for (const auto& entry : entries.entries) {
-			const std::size_t marks = entry.shown >= 0 ? ItemMarksOf(piece.items[static_cast<std::size_t>(entry.shown)]).count : 0;
-			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks));
+			const auto look = EntryLookOf(piece, entry, -1);
+			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, look.Look()));
 		}
+		const Theme::RowIcon icon{ piece.icon, piece.iconColor };
 		for (const auto& entry : entries.store) {
-			const std::size_t marks = ItemMarksOf(piece.items[static_cast<std::size_t>(entry.rows.front())]).count + 1;
-			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, Theme::HeadingIcon::kNone, marks) + ImGui::GetStyle().ItemSpacing.x + linkWidth);
+			const auto marks = StoreMarksOf(piece, entry, inventory);
+			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, { .icon = icon, .marks = marks.Shown() }) + ImGui::GetStyle().ItemSpacing.x + linkWidth);
 		}
 		// The Dress page's item row ticked for the piece; as the Wardrobe page's and the collection
 		// editor's choices stand, nothing moves.
