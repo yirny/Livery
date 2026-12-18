@@ -1,6 +1,6 @@
 # Livery UI 文言一覧
 
-`src/Strings.h` の 767 件。英語は `Strings.h`、日本語は `Livery_JAPANESE.txt` の現行。
+`src/Strings.h` の 977 件。英語は `Strings.h`、日本語は `Livery_JAPANESE.txt` の現行。
 場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
 
 ## 共通（ページ名、ボタン、灰色化の理由）
@@ -1028,7 +1028,17 @@
 | kColorSprigganGreenLight | Choose icon の色見本のツールチップ | Spriggan green - Light | スプリガングリーン（明） | 表示名のみ。キーは "spriggan-green-light" |
 | kColorLunaYellowLight | Choose icon の色見本のツールチップ | Luna yellow - Light | ルナイエロー（明） | 表示名のみ。キーは "luna-yellow-light" |
 | kColorDwarvenGoldLight | Choose icon の色見本のツールチップ | Dwarven gold - Light | ドワーフゴールド（明） | 表示名のみ。キーは "dwarven-gold-light" |
-| kColorAshGrey | Choose icon の色見本のツールチップ（Muted 列の白） | Ash grey | アッシュグレー | 表示名のみ。キーは "bone-white-muted"（名前と一致しない） |
+| kColorAshGrey | Choose icon の色見本のツールチップ（Dark 行の左） | Ash grey | アッシュグレー | 表示名のみ。キーは "bone-white-muted"（名前と一致しない） |
+| kColorSnowberryRedDark | Choose icon の色見本のツールチップ | Snowberry red - Dark | スノーベリーレッド（暗） | 表示名のみ。キーは "snowberry-red-dark" |
+| kColorSheogorathPinkDark | Choose icon の色見本のツールチップ | Sheogorath pink - Dark | シェオゴラスピンク（暗） | 表示名のみ。キーは "sheogorath-pink-dark" |
+| kColorDeathbellPurpleDark | Choose icon の色見本のツールチップ | Deathbell purple - Dark | デスベルパープル（暗） | 表示名のみ。キーは "deathbell-purple-dark" |
+| kColorJazbayBlueDark | Choose icon の色見本のツールチップ | Jazbay blue - Dark | ジャズベイブルー（暗） | 表示名のみ。キーは "jazbay-blue-dark" |
+| kColorColdharbourCyanDark | Choose icon の色見本のツールチップ | Coldharbour cyan - Dark | コールドハーバーシアン（暗） | 表示名のみ。キーは "coldharbour-cyan-dark" |
+| kColorGlassTealDark | Choose icon の色見本のツールチップ | Glass teal - Dark | グラスティール（暗） | 表示名のみ。キーは "glass-teal-dark" |
+| kColorSprigganGreenDark | Choose icon の色見本のツールチップ | Spriggan green - Dark | スプリガングリーン（暗） | 表示名のみ。キーは "spriggan-green-dark" |
+| kColorLunaYellowDark | Choose icon の色見本のツールチップ | Luna yellow - Dark | ルナイエロー（暗） | 表示名のみ。キーは "luna-yellow-dark" |
+| kColorDwarvenGoldDark | Choose icon の色見本のツールチップ | Dwarven gold - Dark | ドワーフゴールド（暗） | 表示名のみ。キーは "dwarven-gold-dark" |
+| kColorInkBlack | Choose icon の色見本のツールチップ（Muted 行の左） | Ink black | インクブラック | 表示名のみ。キーは "ink-black" |
 | kColorSnowberryRedMuted | Choose icon の色見本のツールチップ | Snowberry red - Muted | スノーベリーレッド（くすみ） | 表示名のみ。キーは "snowberry-red-muted" |
 | kColorSheogorathPinkMuted | Choose icon の色見本のツールチップ | Sheogorath pink - Muted | シェオゴラスピンク（くすみ） | 表示名のみ。キーは "sheogorath-pink-muted" |
 | kColorDeathbellPurpleMuted | Choose icon の色見本のツールチップ | Deathbell purple - Muted | デスベルパープル（くすみ） | 表示名のみ。キーは "deathbell-purple-muted" |

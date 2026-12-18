@@ -387,7 +387,7 @@ page (docs/wardrobe-edit.md §1).
 - `Choose icon` (no title, as every popup), opened by the category editor's icon field, the
   Edit page's and the Save page's Create tab's: the icons whose PNG is loaded, in `OutfitIcons::kKeys`' order, ten to
   a row, each a tile with 6px around it, filled in the hover colour while hovered and in the
-  selected colour with a rim while chosen; for an outfit, under them the thirty colours of
+  selected colour with a rim while chosen; for an outfit, under them the forty colours of
   `OutfitIcons::kColors`, ten to a row, each row as wide as the icons, a 1px rim while hovered
   and 2px while chosen, the colour's name on hover; then `OK` / `Cancel`. Each colour's click
   area takes 1px of padding around it and touches the next, so the colours show 2px apart and

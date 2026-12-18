@@ -472,7 +472,7 @@ TEST_CASE("A drop during a search never puts a hidden row between", "[browser][c
 TEST_CASE("Outfit colours are named by key; an unknown key draws the default", "[icons]")
 {
 	CHECK(OutfitIcons::ColorOf("glass-teal-light").name == Strings::Text::kColorGlassTealLight);
-	CHECK(OutfitIcons::ColorOf("glass-teal-light").rgb == 0x71BAB1u);
+	CHECK(OutfitIcons::ColorOf("glass-teal-light").rgb == 0x6EC7BCu);
 	CHECK(OutfitIcons::ColorOf("#eaeaea").key == OutfitIcons::kDefaultColor);
 	CHECK(OutfitIcons::ColorOrder("#eaeaea") == OutfitIcons::kColors.size());
 	CHECK(OutfitIcons::ColorOf(OutfitIcons::kDefaultColor).rgb == 0xEAEAEAu);
