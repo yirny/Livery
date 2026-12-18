@@ -863,7 +863,8 @@ A kind: the armor, the player enchantment (none included) and the name the playe
 tempering left out (`StorageRules::KindOf`, unit-tested). Kinds are told apart by the
 enchantment's form (§3), not by the text shown.
 
-- Where: an arrow at the right end of a piece's row (`Theme::RowArrow`), on the Dress page under
+- Where: an arrow at the right end of a piece's name column (`Theme::RowArrow`; the list opens
+  under the row from its left end to the arrow's, wider to the right for a longer entry), on the Dress page under
   the heading of the outfit the target wears or of its layer (one per piece, on its ticked row,
   else on its first; `ItemDropdownRows`), and on the Wardrobe page's details column while the
   outfit shown is one they wear (`DrawPieceChoices`). The row it writes: the one that outfit is
