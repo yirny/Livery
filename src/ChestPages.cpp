@@ -92,7 +92,7 @@ namespace CaptureWindow::Internal
 		}
 		ImGui::PopStyleVar();
 		Theme::EndList();
-		Theme::CountText(Strings::Format(Text::kChestsCount, listed).c_str(), false);
+		Theme::CountText(Strings::Format(listed == 1 ? Text::kChestsCountOne : Text::kChestsCount, listed).c_str(), false);
 		if (clicked >= 0) {
 			QueueMenuSound(kFocusSound);
 		}
@@ -702,7 +702,8 @@ namespace CaptureWindow::Internal
 			ResetCellBaseline();
 			Theme::LabelText(Strings::Get(Text::kChestItems), Theme::HeadingIcon::kBackpack);
 			Theme::AfterFieldGap();
-			Theme::CountText(Strings::Format(Text::kItemsCount, CountOutside(a_state).rows).c_str());
+			const auto rows = CountOutside(a_state).rows;
+			Theme::CountText(Strings::Format(rows == 1 ? Text::kItemsCountOne : Text::kItemsCount, rows).c_str());
 			const float height = EditorListHeight(a_state);
 			putIn = DrawItemsOutside(a_state, height);
 			const auto* noOutfits = ReasonIf(a_state.request.existingOutfits.empty(), kNoOutfits);
