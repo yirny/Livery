@@ -71,7 +71,8 @@ namespace
 	constexpr auto kCameraSection = L"Camera";
 	constexpr auto kSpeedPercentKey = L"SpeedPercent";
 	constexpr auto kPlayerSection = L"Player";
-	constexpr auto kAddMissingKey = L"AddMissingPieces";
+	constexpr auto kEquipmentKey = L"Equipment";
+	constexpr auto kAddMissingKey = L"AddMissingPieces";  // before Equipment; read only to carry it over (MigratedPlayerEquipment)
 	constexpr auto kWindowSection = L"Window";
 	constexpr auto kShowPlayerInventoryKey = L"ShowPlayerInventory";
 	constexpr auto kShowPlayerWornKey = L"ShowPlayerWornPieces";
@@ -84,15 +85,19 @@ namespace
 	constexpr auto kOutfitSortDescendingKey = L"OutfitSortDescending";
 	constexpr auto kItemSortKey = L"ItemSort";
 	constexpr auto kItemSortDescendingKey = L"ItemSortDescending";
+	constexpr auto kStoredItemColumnsKey = L"StoredItemColumns";
+	constexpr auto kStoredItemSortKey = L"StoredItemSort";
 
 	// The outfit lists' closed category headings, in Settings::OutfitList's order: category ids
 	// joined by commas, 0 for Uncategorized. Not in kIniKeys: the window's state, written as it
 	// closes once a heading was closed.
 	constexpr std::array<const wchar_t*, 4> kCollapsedCategoriesKeys{ L"CollapsedCategoriesWardrobe", L"CollapsedCategoriesSituations",
 		L"CollapsedCategoriesLoad", L"CollapsedCategoriesUpdate" };
+	// 1 once the window explained the Wardrobe's storage (Settings::StorageExplained). Not in
+	// kIniKeys: the window's state, written once.
+	constexpr auto kStorageExplainedKey = L"StorageExplained";
 
 	constexpr auto kTransferSection = L"Transfer";
-	constexpr auto kMoveFromPlayerKey = L"MoveFromPlayer";
 	constexpr auto kProtectFavoritesKey = L"ProtectFavorites";
 	constexpr auto kSituationsSection = L"Situations";
 	constexpr auto kSituationsEnableKey = L"Enable";
@@ -103,6 +108,7 @@ namespace
 	constexpr auto kDebugSection = L"Debug";  // not in kIniKeys: added by hand for testing (docs/DEVELOPMENT.md)
 	constexpr auto kAllowConsoleKey = L"AllowConsole";
 	constexpr auto kDumpBipedKey = L"DumpBiped";
+	constexpr auto kVariationTestKey = L"VariationTest";
 
 	constexpr auto kPaletteDir = L"Data/SKSE/Plugins/Livery/palettes";
 	constexpr auto kDefaultPalette = L"Modern";  // only when Livery.ini lacks [UI] Palette and could not be written (see NewKeyValue)
@@ -135,6 +141,12 @@ namespace
 	constexpr Settings::SortOrder           kDefaultOutfitSort{ 1, false };  // Name ascending; keep in step with kIniKeys
 	constexpr Settings::SortOrder           kDefaultItemSort{ 0, false };    // Name ascending; keep in step with kIniKeys
 
+	// The storage popups' columns as the INI names them, in StorageBrowser::Column's order
+	// (Settings::ItemTableView), and their view's defaults; keep in step with kIniKeys.
+	constexpr std::array<const wchar_t*, 8> kStoredItemColumns{ L"Name", L"Enchantment", L"Improvement", L"Class", L"Type", L"Slot", L"Outfits", L"Collections" };
+	constexpr auto                          kDefaultStoredItemColumns = L"Enchantment,Improvement,Class,Type,Outfits";
+	constexpr auto                          kDefaultStoredItemSort = L"Name";
+
 	// The profile API reads an INI that starts with this mark (Notepad's "Unicode") as UTF-16 LE,
 	// any other in the ANSI code page.
 	constexpr std::string_view kUtf16Bom = "\xFF\xFE";
@@ -150,7 +162,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 33> kIniKeys{ {
+	constexpr std::array<IniKey, 34> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -195,10 +207,11 @@ namespace
 		{ kCameraSection, kSpeedPercentKey, L"100",
 			L"Preview camera speed in percent (10 to 200, 100 = normal): W / A / S / D, mouse drag and wheel zoom.\n"
 			L"Hold Shift to move at half speed." },
-		{ kPlayerSection, kAddMissingKey, L"0",
-			L"1 = dressing yourself creates the items you don't carry in your inventory, for free.\n"
-			L"0 = it uses only the items you carry, and a message names the rest.\n"
-			L"In game this is \"Dress yourself from inventory only\", reversed." },
+		{ kPlayerSection, kEquipmentKey, L"ActualItems",  // an INI from before it carries AddMissingPieces over (NewKeyValue)
+			L"Where the items you wear come from: ItemsAndCopies, ActualItems or InventoryOnly.\n"
+			L"ItemsAndCopies = your inventory and the Wardrobe, and free copies of items you don't have.\n"
+			L"ActualItems = your inventory and the Wardrobe, no copies.\n"
+			L"InventoryOnly = your inventory only; saving an outfit doesn't store your items in the Wardrobe." },
 		{ kWindowSection, kShowPlayerInventoryKey, L"1",
 			L"1 = an NPC's window also lists your armor, under \"<your name>'s Inventory\"." },
 		{ kWindowSection, kShowPlayerWornKey, L"0",
@@ -228,9 +241,11 @@ namespace
 			L"Slot needs ShowSlotColumn=1; without it, and in an outfit's details, the lists sort by Name." },
 		{ kWindowSection, kItemSortDescendingKey, L"0",
 			L"1 = that order is reversed." },
-		{ kTransferSection, kMoveFromPlayerKey, L"1",
-			L"1 = items you select from your inventory move to the NPC, enchantments and tempering included.\n"
-			L"0 = the NPC gets plain copies and you keep yours." },
+		{ kWindowSection, kStoredItemColumnsKey, kDefaultStoredItemColumns,
+			L"The columns of Manage Stored Items, beside Name: Enchantment, Improvement, Class, Type, Slot, Outfits, Collections." },
+		{ kWindowSection, kStoredItemSortKey, kDefaultStoredItemSort,
+			L"How Manage Stored Items sorts its items: up to three of its columns, the one you clicked last first.\n"
+			L"A minus before a column (-Improvement) reverses its order." },
 		{ kTransferSection, kProtectFavoritesKey, L"1",
 			L"1 = your inventory list in an NPC's window leaves out your favorites. Quest items are always left out." },
 		{ kSituationsSection, kSituationsEnableKey, L"1",
@@ -349,6 +364,24 @@ namespace
 
 	std::atomic<CorpseLoot> g_corpseLoot{ kDefaultCorpseLoot };
 
+	using Settings::PlayerEquipment;
+
+	struct PlayerEquipmentOption
+	{
+		const wchar_t* iniValue;
+		Strings::Text  label;
+	};
+	// In PlayerEquipment order.
+	constexpr std::array<PlayerEquipmentOption, 3> kPlayerEquipmentOptions{ {
+		{ L"ItemsAndCopies", Strings::Text::kSetItemsAndCopies },
+		{ L"ActualItems", Strings::Text::kSetActualItemsOnly },
+		{ L"InventoryOnly", Strings::Text::kSetInventoryOnly },
+	} };
+
+	constexpr auto kDefaultPlayerEquipment = PlayerEquipment::kActualItems;  // keep in step with kIniKeys
+
+	std::atomic<PlayerEquipment> g_playerEquipment{ kDefaultPlayerEquipment };
+
 	std::atomic<bool>          g_livePreview{ true };
 	std::atomic<bool>          g_npcReaction{ true };
 	std::atomic<bool>          g_menuSounds{ true };
@@ -358,7 +391,6 @@ namespace
 	std::atomic<std::uint32_t> g_gamepadButton{ kNoGamepadButton };    // a kGamepadButtons code, or kNoGamepadButton
 	std::atomic<std::uint32_t> g_gamepadModifier{ kNoGamepadButton };  // a kGamepadModifiers code, or kNoGamepadButton
 	std::atomic<float>         g_speedPercent{ kDefaultSpeedPercent };
-	std::atomic<bool>          g_playerAddsMissing{ false };
 	std::atomic<bool>          g_showPlayerInventory{ true };
 	std::atomic<bool>          g_showPlayerWorn{ false };
 	std::atomic<bool>          g_showSlotColumn{ false };
@@ -367,13 +399,13 @@ namespace
 	std::atomic<bool>          g_npcGroups{ false };
 	std::atomic<bool>          g_hostileGroups{ false };
 	std::atomic<bool>          g_protectFavorites{ true };
-	std::atomic<bool>          g_moveFromPlayer{ true };
 	std::atomic<bool>          g_situationsEnabled{ true };
 	std::atomic<bool>          g_showNotifications{ true };
 	std::atomic<bool>          g_notifySituationChanges{ false };
 	std::atomic<bool>          g_releaseEveryoneOnLoad{ false };
 	std::atomic<bool>          g_allowConsole{ false };
 	std::atomic<bool>          g_dumpBiped{ false };
+	std::vector<std::string>   g_variationTestPlugins;  // set once by Load, read-only afterwards
 	std::atomic<float>         g_dressInterval{ kDefaultDressInterval };
 	std::filesystem::path      g_iniPath;     // set once by Load, read-only afterwards
 	void (*g_releaseEveryone)() = nullptr;    // set once by RegisterMenu, before the page can render
@@ -385,7 +417,9 @@ namespace
 	// The sorts the window's lists open with (Settings::OutfitSort, ItemSort).
 	std::atomic<Settings::SortOrder> g_outfitSort{ kDefaultOutfitSort };
 	std::atomic<Settings::SortOrder> g_itemSort{ kDefaultItemSort };
+	std::atomic<Settings::ItemTableView> g_storedItemView;         // Settings::StoredItemView; Load sets it
 	std::atomic<bool>                g_sortsChanged{ false };  // since the last SaveSorts
+	std::atomic<bool>                g_storageExplained{ false };
 
 	// The outfit lists' closed category headings (Settings::CollapsedCategories), one per
 	// Settings::OutfitList, and whether any changed since the last SaveCollapsedCategories.
@@ -667,12 +701,28 @@ namespace
 		return L"Vanilla";
 	}
 
-	// The value a key the INI lacks is written with: its kIniKeys default, or for [UI] Palette
-	// DetectUiPalette's choice.
-	std::wstring_view NewKeyValue(const IniKey& a_entry)
+	// [Player] Equipment as an INI from before it had it chose: Items and copies while its
+	// AddMissingPieces created the items the player lacks, else Actual items only.
+	const wchar_t* MigratedPlayerEquipment()
 	{
-		if (std::wstring_view{ a_entry.section } == kUiSection && std::wstring_view{ a_entry.key } == kPaletteKey) {
+		wchar_t value[8]{};
+		::GetPrivateProfileStringW(kPlayerSection, kAddMissingKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		const auto mode = std::wstring_view{ value } == L"1" ? PlayerEquipment::kItemsAndCopies : PlayerEquipment::kActualItems;
+		return kPlayerEquipmentOptions[static_cast<std::size_t>(mode)].iniValue;
+	}
+
+	// The value a key the INI lacks is written with: its kIniKeys default, for [UI] Palette
+	// DetectUiPalette's choice, and for [Player] Equipment added to an INI from before it
+	// (`a_existingFile`) the old tick's (MigratedPlayerEquipment).
+	std::wstring_view NewKeyValue(const IniKey& a_entry, bool a_existingFile)
+	{
+		const std::wstring_view section = a_entry.section;
+		const std::wstring_view key = a_entry.key;
+		if (section == kUiSection && key == kPaletteKey) {
 			return DetectUiPalette();
+		}
+		if (a_existingFile && section == kPlayerSection && key == kEquipmentKey) {
+			return MigratedPlayerEquipment();
 		}
 		return a_entry.defaultValue;
 	}
@@ -699,7 +749,7 @@ namespace
 				file << L"; " << comment.substr(0, end) << L'\n';
 				comment = end == std::wstring_view::npos ? std::wstring_view{} : comment.substr(end + 1);
 			}
-			file << entry.key << L'=' << NewKeyValue(entry) << L'\n';
+			file << entry.key << L'=' << NewKeyValue(entry, false) << L'\n';
 		}
 		logger::info("Created Livery.ini with default settings");
 	}
@@ -715,7 +765,7 @@ namespace
 			::GetPrivateProfileStringW(entry.section, entry.key, kMissing, value, static_cast<DWORD>(std::size(value)),
 				g_iniPath.c_str());
 			if (std::wstring_view{ value } == kMissing) {
-				missing.push_back({ entry.section, entry.key, NewKeyValue(entry) });
+				missing.push_back({ entry.section, entry.key, NewKeyValue(entry, true) });
 			}
 		}
 		if (missing.empty() || !WriteIniValues(missing)) {
@@ -788,6 +838,36 @@ namespace
 		logger::info("CorpseLoot = {}", Strings::English(kCorpseLootOptions[static_cast<std::size_t>(mode)].label));
 	}
 
+	// [Debug] VariationTest: the plugin names it lists, split at commas, spaces trimmed, in the ANSI
+	// code page the game's plugin names are in (ToAnsi). A missing key lists none (off); logged only
+	// when on.
+	void LoadVariationTest()
+	{
+		constexpr std::size_t kListLength = 2048;  // room for a few dozen plugin names
+		std::wstring          list(kListLength, L'\0');
+		const auto            length = ::GetPrivateProfileStringW(kDebugSection, kVariationTestKey, L"", list.data(), static_cast<DWORD>(list.size()), g_iniPath.c_str());
+		list.resize(length);
+		const auto text = ToAnsi(list);
+		for (std::size_t at = 0; at <= text.size();) {
+			const auto end = (std::min)(text.find(',', at), text.size());
+			auto       name = std::string_view{ text }.substr(at, end - at);
+			while (!name.empty() && (name.front() == ' ' || name.front() == '\t')) {
+				name.remove_prefix(1);
+			}
+			while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) {
+				name.remove_suffix(1);
+			}
+			if (!name.empty()) {
+				g_variationTestPlugins.emplace_back(name);
+			}
+			at = end + 1;
+		}
+		if (!g_variationTestPlugins.empty()) {
+			logger::info("VariationTest = {} plugin(s): Variations counts their armor as held by an outfit and logs why it lists each row",
+				g_variationTestPlugins.size());
+		}
+	}
+
 	void SaveLivePreview(bool value)
 	{
 		WriteIniValue(kIniSection, kLivePreviewKey, value ? L"1" : L"0");
@@ -798,9 +878,26 @@ namespace
 		WriteIniValue(kUiSection, kMenuSoundsKey, value ? L"1" : L"0");
 	}
 
-	void SavePlayerAddsMissing(bool value)
+	void SavePlayerEquipment(PlayerEquipment a_mode)
 	{
-		WriteIniValue(kPlayerSection, kAddMissingKey, value ? L"1" : L"0");
+		WriteIniValue(kPlayerSection, kEquipmentKey, kPlayerEquipmentOptions[static_cast<std::size_t>(a_mode)].iniValue);
+	}
+
+	// A missing key (an INI from before it that could not be written) carries the old tick over;
+	// a value Livery does not know keeps the default.
+	void LoadPlayerEquipment()
+	{
+		wchar_t value[32]{};
+		::GetPrivateProfileStringW(kPlayerSection, kEquipmentKey, L"", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		const wchar_t* read = *value ? value : MigratedPlayerEquipment();
+		auto           mode = kDefaultPlayerEquipment;
+		for (std::size_t option = 0; option < kPlayerEquipmentOptions.size(); ++option) {
+			if (_wcsicmp(read, kPlayerEquipmentOptions[option].iniValue) == 0) {
+				mode = static_cast<PlayerEquipment>(option);
+			}
+		}
+		g_playerEquipment = mode;
+		logger::info("Player Equipment = {}", Strings::English(kPlayerEquipmentOptions[static_cast<std::size_t>(mode)].label));
 	}
 
 	void SaveFlag(const wchar_t* a_section, const wchar_t* a_key, bool a_value)
@@ -852,6 +949,96 @@ namespace
 		logger::info("{} = {}{}", SKSE::stl::utf16_to_utf8(a_columnKey).value_or(""),
 			SKSE::stl::utf16_to_utf8(a_columns[static_cast<std::size_t>(order.column)]).value_or(""), order.descending ? ", descending" : "");
 		return order;
+	}
+
+	// The index in kStoredItemColumns of the column `a_name` names, ASCII case ignored; nullopt for
+	// one Livery does not know.
+	std::optional<int> StoredItemColumnOf(std::wstring_view a_name)
+	{
+		for (std::size_t column = 0; column < kStoredItemColumns.size(); ++column) {
+			const std::wstring_view known{ kStoredItemColumns[column] };
+			if (known.size() == a_name.size() && _wcsnicmp(known.data(), a_name.data(), known.size()) == 0) {
+				return static_cast<int>(column);
+			}
+		}
+		return std::nullopt;
+	}
+
+	// The comma-separated parts of an INI value, spaces around each trimmed, empty ones skipped.
+	std::vector<std::wstring_view> CommaParts(std::wstring_view a_text)
+	{
+		std::vector<std::wstring_view> parts;
+		while (!a_text.empty()) {
+			const auto end = a_text.find(L',');
+			auto       part = a_text.substr(0, end);
+			while (!part.empty() && part.front() == L' ') {
+				part.remove_prefix(1);
+			}
+			while (!part.empty() && part.back() == L' ') {
+				part.remove_suffix(1);
+			}
+			if (!part.empty()) {
+				parts.push_back(part);
+			}
+			a_text = end == std::wstring_view::npos ? std::wstring_view{} : a_text.substr(end + 1);
+		}
+		return parts;
+	}
+
+	// The view's columns and sort as the INI writes them: "Class,Type", "-Improvement,Name".
+	std::wstring StoredItemColumnsText(const Settings::ItemTableView& a_view)
+	{
+		std::wstring text;
+		for (std::size_t column = 1; column < kStoredItemColumns.size(); ++column) {
+			if ((a_view.columns & (1u << column)) != 0) {
+				text += (text.empty() ? L"" : L",") + std::wstring{ kStoredItemColumns[column] };
+			}
+		}
+		return text;
+	}
+
+	std::wstring StoredItemSortText(const Settings::ItemTableView& a_view)
+	{
+		std::wstring text;
+		for (const auto& key : std::span(a_view.sort).first((std::min)(a_view.sortKeys, a_view.sort.size()))) {
+			text += (text.empty() ? L"" : L",") + std::wstring{ key.descending ? L"-" : L"" } + kStoredItemColumns[static_cast<std::size_t>(key.column)];
+		}
+		return text;
+	}
+
+	// [Window] StoredItemColumns and StoredItemSort (Settings::StoredItemView). A column Livery does
+	// not know is skipped, Name among the columns too (it is always shown); a sort keeps its first
+	// three columns, each once, and sorts by Name with none. A missing key keeps the default.
+	Settings::ItemTableView LoadStoredItemView()
+	{
+		Settings::ItemTableView view;
+		wchar_t                 value[256]{};
+		::GetPrivateProfileStringW(kWindowSection, kStoredItemColumnsKey, kDefaultStoredItemColumns, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		for (const auto part : CommaParts(value)) {
+			if (const auto column = StoredItemColumnOf(part); column && *column > 0) {
+				view.columns |= 1u << *column;
+			}
+		}
+		::GetPrivateProfileStringW(kWindowSection, kStoredItemSortKey, kDefaultStoredItemSort, value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		view.sortKeys = 0;
+		for (auto part : CommaParts(value)) {
+			const bool descending = part.front() == L'-';
+			if (descending) {
+				part.remove_prefix(1);
+			}
+			const auto column = StoredItemColumnOf(part);
+			const auto kept = std::span(view.sort).first(view.sortKeys);
+			if (column && view.sortKeys < view.sort.size() && std::ranges::none_of(kept, [&](const Settings::SortOrder& a_key) { return a_key.column == *column; })) {
+				view.sort[view.sortKeys++] = { *column, descending };
+			}
+		}
+		if (view.sortKeys == 0) {
+			view.sort[0] = {};
+			view.sortKeys = 1;
+		}
+		logger::info("StoredItemColumns = {}, StoredItemSort = {}", SKSE::stl::utf16_to_utf8(StoredItemColumnsText(view)).value_or(""),
+			SKSE::stl::utf16_to_utf8(StoredItemSortText(view)).value_or(""));
+		return view;
 	}
 
 	// The ids of a CollapsedCategories key, "3,0,7"; a part that is no id is skipped.
@@ -1031,10 +1218,8 @@ namespace
 		SaveFlag(kIniSection, kNpcReactionKey, true);
 		g_corpseLoot = kDefaultCorpseLoot;
 		SaveCorpseLoot(kDefaultCorpseLoot);
-		g_moveFromPlayer = true;
-		SaveFlag(kTransferSection, kMoveFromPlayerKey, true);
-		g_playerAddsMissing = false;
-		SavePlayerAddsMissing(false);
+		g_playerEquipment = kDefaultPlayerEquipment;
+		SavePlayerEquipment(kDefaultPlayerEquipment);
 		g_livePreview = true;
 		SaveLivePreview(true);
 		g_speedPercent = kDefaultSpeedPercent;
@@ -1266,6 +1451,33 @@ namespace
 		ImGuiMCP::SetItemTooltip("%s\n\n%s", help.c_str(), PageFormat(Text::kSetDefault, defaultLabel).c_str());
 	}
 
+	// Takes effect at the next dressing of the player and the next save; the window reads it as it
+	// opens.
+	// Contract: render thread (RenderSettings).
+	void RenderPlayerEquipment()
+	{
+		constexpr float kComboWidthEms = 10.0f;  // the dropdown's width, of the font size
+
+		const auto current = static_cast<std::size_t>(g_playerEquipment.load());
+		using Strings::Text;
+		LabelBefore(PageText(Text::kSetPlayerEquipment));
+		ImGuiMCP::SetNextItemWidth(ImGuiMCP::GetFontSize() * kComboWidthEms);
+		if (ImGuiMCP::BeginCombo("##PlayerEquipment", PageText(kPlayerEquipmentOptions[current].label))) {
+			for (std::size_t option = 0; option < kPlayerEquipmentOptions.size(); ++option) {
+				if (ImGuiMCP::Selectable(PageText(kPlayerEquipmentOptions[option].label), option == current)) {
+					const auto mode = static_cast<PlayerEquipment>(option);
+					g_playerEquipment = mode;
+					SavePlayerEquipment(mode);
+					logger::info("Player Equipment = {} ({})", Strings::English(kPlayerEquipmentOptions[option].label), kMenuSource);
+				}
+			}
+			ImGuiMCP::EndCombo();
+		}
+		const auto help = PageFormat(Text::kSetPlayerEquipmentTip, PageText(Text::kSetItemsAndCopies), PageText(Text::kSetActualItemsOnly), PageText(Text::kSetInventoryOnly));
+		const auto defaultLabel = PageText(kPlayerEquipmentOptions[static_cast<std::size_t>(kDefaultPlayerEquipment)].label);
+		ImGuiMCP::SetItemTooltip("%s\n\n%s", help.c_str(), PageFormat(Text::kSetDefault, defaultLabel).c_str());
+	}
+
 	// Applies at once: TakeOffExtras reads it at its next run (a 3D load, a trade).
 	// Contract: render thread (RenderSettings).
 	void RenderUnusedSlots()
@@ -1413,8 +1625,8 @@ namespace
 
 		RenderUnusedSlots();
 
-		// Features that can be turned off or on: situations on by default, the others, which add
-		// to the window, off.
+		// Features that can be turned off or on: situations on by default, the others, which add to
+		// the window, off.
 		Heading(PageText(Text::kSetOptionalFeatures));
 
 		// Applies at once: the situation poll redresses everyone in reach at its usual pace.
@@ -1496,26 +1708,7 @@ namespace
 
 		SettingGap();
 
-		// Takes effect as the next ticks go on.
-		bool moveFromPlayer = g_moveFromPlayer.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetTransfer), &moveFromPlayer)) {
-			g_moveFromPlayer = moveFromPlayer;
-			SaveFlag(kTransferSection, kMoveFromPlayerKey, moveFromPlayer);
-			logger::info("MoveFromPlayer = {} (SKSE Menu Framework)", moveFromPlayer);
-		}
-		SettingTooltip(Text::kSetTransferTip, Text::kSetOn);
-
-		SettingGap();
-
-		// Takes effect the next time you dress yourself. The tick is the opposite of AddMissingPieces,
-		// so that on means immersive like the rest of the section; the INI key keeps its meaning.
-		bool inventoryOnly = !g_playerAddsMissing.load();
-		if (ImGuiMCP::Checkbox(PageText(Text::kSetInventoryOnly), &inventoryOnly)) {
-			g_playerAddsMissing = !inventoryOnly;
-			SavePlayerAddsMissing(!inventoryOnly);
-			logger::info("AddMissingPieces = {} (SKSE Menu Framework)", !inventoryOnly);
-		}
-		SettingTooltip(Text::kSetInventoryOnlyTip, Text::kSetOn);
+		RenderPlayerEquipment();
 
 		SettingGap();
 
@@ -1695,11 +1888,7 @@ namespace Settings
 		}
 		logger::info("SpeedPercent = {:.0f}", g_speedPercent.load());
 
-		// A missing key keeps the default (off).
-		::GetPrivateProfileStringW(kPlayerSection, kAddMissingKey, L"0", value, static_cast<DWORD>(std::size(value)),
-			g_iniPath.c_str());
-		g_playerAddsMissing = std::wstring_view{ value } == L"1";
-		logger::info("AddMissingPieces = {}", g_playerAddsMissing.load());
+		LoadPlayerEquipment();
 
 		// A missing key keeps the default.
 		::GetPrivateProfileStringW(kWindowSection, kShowPlayerInventoryKey, L"1", value, static_cast<DWORD>(std::size(value)),
@@ -1711,10 +1900,8 @@ namespace Settings
 		::GetPrivateProfileStringW(kTransferSection, kProtectFavoritesKey, L"1", value, static_cast<DWORD>(std::size(value)),
 			g_iniPath.c_str());
 		g_protectFavorites = std::wstring_view{ value } != L"0";
-		::GetPrivateProfileStringW(kTransferSection, kMoveFromPlayerKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
-		g_moveFromPlayer = std::wstring_view{ value } != L"0";
-		logger::info("ShowPlayerInventory = {}, ShowPlayerWornPieces = {}, ProtectFavorites = {}, MoveFromPlayer = {}", g_showPlayerInventory.load(),
-			g_showPlayerWorn.load(), g_protectFavorites.load(), g_moveFromPlayer.load());
+		logger::info("ShowPlayerInventory = {}, ShowPlayerWornPieces = {}, ProtectFavorites = {}", g_showPlayerInventory.load(), g_showPlayerWorn.load(),
+			g_protectFavorites.load());
 
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kWindowSection, kShowSlotColumnKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -1743,7 +1930,10 @@ namespace Settings
 
 		g_outfitSort = LoadSort(kOutfitSortKey, kOutfitSortDescendingKey, kOutfitSortColumns, kDefaultOutfitSort);
 		g_itemSort = LoadSort(kItemSortKey, kItemSortDescendingKey, kItemSortColumns, kDefaultItemSort);
+		g_storedItemView = LoadStoredItemView();
 		LoadCollapsedCategories();
+		::GetPrivateProfileStringW(kWindowSection, kStorageExplainedKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_storageExplained = std::wstring_view{ value } == L"1";
 
 		// A missing key keeps the default (on).
 		::GetPrivateProfileStringW(kSituationsSection, kSituationsEnableKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -1789,6 +1979,7 @@ namespace Settings
 		if (g_dumpBiped) {
 			logger::info("DumpBiped = true: the preview logs the biped slots and shapes of the character it dresses");
 		}
+		LoadVariationTest();
 	}
 
 	void RegisterMenu(void (*a_releaseEveryone)(), void (*a_groupsChanged)(), void (*a_situationsChanged)())
@@ -1905,9 +2096,14 @@ namespace Settings
 		return g_speedPercent.load() / 100.0f;
 	}
 
+	PlayerEquipment PlayerEquipmentMode()
+	{
+		return g_playerEquipment.load();
+	}
+
 	bool PlayerAddsMissingPieces()
 	{
-		return g_playerAddsMissing.load();
+		return g_playerEquipment.load() == PlayerEquipment::kItemsAndCopies;
 	}
 
 	bool ShowPlayerInventory()
@@ -1976,6 +2172,24 @@ namespace Settings
 		}
 	}
 
+	ItemTableView StoredItemView()
+	{
+		return g_storedItemView.load();
+	}
+
+	void SetStoredItemView(const ItemTableView& a_view)
+	{
+		auto view = a_view;
+		view.columns &= (1u << kStoredItemColumns.size()) - 2u;  // Name is always shown
+		view.sortKeys = (std::min)(view.sortKeys, view.sort.size());
+		const auto known = [](const SortOrder& a_key) { return a_key.column >= 0 && static_cast<std::size_t>(a_key.column) < kStoredItemColumns.size(); };
+		if (view.sortKeys == 0 || !std::ranges::all_of(std::span(view.sort).first(view.sortKeys), known)) {
+			return;
+		}
+		g_storedItemView = view;
+		g_sortsChanged = true;
+	}
+
 	void SaveSorts()
 	{
 		if (!g_sortsChanged.exchange(false)) {
@@ -1983,15 +2197,34 @@ namespace Settings
 		}
 		const auto       outfit = g_outfitSort.load();
 		const auto       item = g_itemSort.load();
+		const auto       stored = g_storedItemView.load();
+		const auto       columns = StoredItemColumnsText(stored);
+		const auto       sort = StoredItemSortText(stored);
 		const std::array values{
 			IniValue{ kWindowSection, kOutfitSortKey, kOutfitSortColumns[static_cast<std::size_t>(outfit.column)] },
 			IniValue{ kWindowSection, kOutfitSortDescendingKey, outfit.descending ? L"1" : L"0" },
 			IniValue{ kWindowSection, kItemSortKey, kItemSortColumns[static_cast<std::size_t>(item.column)] },
 			IniValue{ kWindowSection, kItemSortDescendingKey, item.descending ? L"1" : L"0" },
+			IniValue{ kWindowSection, kStoredItemColumnsKey, columns },
+			IniValue{ kWindowSection, kStoredItemSortKey, sort },
 		};
 		if (!WriteIniValues(values)) {
 			g_sortsChanged = true;  // tried again at the next close
 		}
+	}
+
+	bool StorageExplained()
+	{
+		return g_storageExplained.load();
+	}
+
+	void SetStorageExplained()
+	{
+		if (g_storageExplained.exchange(true)) {
+			return;
+		}
+		const std::array values{ IniValue{ kWindowSection, kStorageExplainedKey, L"1" } };
+		WriteIniValues(values);  // a failed write explains it again in a later game session
 	}
 
 	std::vector<std::uint32_t> CollapsedCategories(OutfitList a_list)
@@ -2034,11 +2267,6 @@ namespace Settings
 		}
 	}
 
-	bool MoveFromPlayer()
-	{
-		return g_moveFromPlayer.load();
-	}
-
 	bool SituationsEnabled()
 	{
 		return g_situationsEnabled.load();
@@ -2067,6 +2295,11 @@ namespace Settings
 	bool DumpBiped()
 	{
 		return g_dumpBiped.load();
+	}
+
+	std::span<const std::string> VariationTestPlugins()
+	{
+		return g_variationTestPlugins;
 	}
 
 	float DressInterval()

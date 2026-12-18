@@ -29,7 +29,7 @@
 //   Right pane      - the outfit list; beside it, while they are open, the selected outfit's details
 //                     with Open in Wardrobe, its pieces ticked as the row it was selected under wears
 //                     them; a drag from the Situation List dropped on either takes it off
-//   Buttons, popups - New Situation..., Exit, Refresh at the row's left end, Restore Presets (?) at
+//   Buttons, popups - New Situation..., Refresh at the row's left end, Restore Presets (?) at
 //                     its right; the New situation, Remove's and
 //                     Restore Presets' popups, each handing its write to the Request's handler;
 //                     the popup that asks before a drop replaces the Default's items;
@@ -267,21 +267,24 @@ namespace CaptureWindow::Internal
 		// An outfit dropped on situation `a_target`, before what it shows at `a_index` (the
 		// front with random off, where only `chosen` shows): from the outfit list a copy, all its
 		// items worn, with the default chance; from a situation moved, off its row first (its
-		// `chosen` 0 if it was that) with the items it left off there and its chance, which it
-		// keeps on the new row unless that has it already, its selection following it; or within
-		// its own row reordered. A base drops the Default's pieces (OutfitRows::Place), as
-		// Assignments does: DropOrAsk asks before that.
+		// `chosen` 0 if it was that) with the items it left off there, its chance and its row
+		// designations (docs/wardrobe-storage.md §8.3), which it keeps on the new row unless that
+		// has it already, its selection following it; or within its own row reordered. A base
+		// drops the Default's pieces (OutfitRows::Place), as Assignments does: DropOrAsk asks
+		// before that.
 		void DropOnSituation(State& a_state, std::size_t a_target, std::size_t a_index, const OutfitPayload& a_payload)
 		{
-			auto&                      form = a_state.situationForm;
-			const auto                 before = ViewedOutfitPieces(a_state);
-			const bool                 moved = a_payload.from >= 0 && static_cast<std::size_t>(a_payload.from) != a_target;
-			std::vector<std::uint32_t> carried;
-			auto                       chance = OutfitRows::kDefaultChance;
+			auto&                                  form = a_state.situationForm;
+			const auto                             before = ViewedOutfitPieces(a_state);
+			const bool                             moved = a_payload.from >= 0 && static_cast<std::size_t>(a_payload.from) != a_target;
+			std::vector<std::uint32_t>             carried;
+			auto                                   chance = OutfitRows::kDefaultChance;
+			std::vector<StorageRules::Designation> designations;
 			if (moved) {
 				auto& source = form.entries[static_cast<std::size_t>(a_payload.from)].row;
 				carried = OutfitRows::ExcludedOf(source, a_payload.outfit);
 				chance = OutfitRows::ChanceOf(source, a_payload.outfit);
+				designations = OutfitRows::DesignationsOf(source, a_payload.outfit);
 				OutfitRows::Take(source, a_payload.outfit);
 			}
 			auto&      row = form.entries[a_target].row;
@@ -290,6 +293,7 @@ namespace CaptureWindow::Internal
 			if (moved && arrives) {
 				OutfitRows::SetExcluded(row, a_payload.outfit, std::move(carried));
 				OutfitRows::SetChance(row, a_payload.outfit, chance);
+				OutfitRows::SetDesignations(row, a_payload.outfit, designations);
 			}
 			if (moved && form.viewedOutfit == a_payload.outfit && form.viewedRow == a_payload.from) {
 				form.viewedRow = static_cast<int>(a_target);
@@ -1424,7 +1428,7 @@ namespace CaptureWindow::Internal
 			if (SituationRules::NothingSelected(a_row) && Theme::LabelWarningMark()) {
 				Theme::Tooltip(Strings::Get(Text::kNothingSelectedTip));
 			}
-			const bool removed = Theme::LabelLineLink(Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
+			const bool removed = Theme::LabelLineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));  // a word, not a ×, apart from the forms' ×s under it
 
 			const bool time = a_row.kind == SituationRules::Kind::kTimeOfDay;
 			bool       changed = false;
@@ -1542,8 +1546,6 @@ namespace CaptureWindow::Internal
 		// Contract: right after BeginConditionBox, so the fill lies under the condition's row.
 		void LightFocusedCondition(SituationForm& a_form, const ConditionBox& a_box)
 		{
-			constexpr double kLightSeconds = 1.5;  // from the editor's opening to the fill gone
-
 			if (a_form.editorScroll > 0) {
 				ImGui::SetScrollHereY(0.0f);
 				--a_form.editorScroll;
@@ -2042,7 +2044,8 @@ namespace CaptureWindow::Internal
 		// It grows with the pieces, moving the page's buttons when taller than the Situation
 		// List; its pieces' list scrolls only to keep the window within kMaxWindowHeightRatio of
 		// the screen, as every list does (ListBottom). Escape, unless the outfit list's search
-		// took it (`a_escapeTaken`), closes it, and sets `a_escapeTaken` so it is not also Exit.
+		// took it (`a_escapeTaken`), closes it, and sets `a_escapeTaken` so it does not also close
+		// the window.
 		// Contract: called at the top of the third column.
 		OutfitViewAction DrawOutfitView(State& a_state, int a_viewed, bool& a_escapeTaken)
 		{
@@ -2089,32 +2092,32 @@ namespace CaptureWindow::Internal
 			kDuplicate
 		};
 
-		// New Situation... (while the page offers it, Request::customSituations) and Exit, centred
-		// as the other pages' buttons, then Restore Presets (?) at the row's right end, a link as
-		// the Edit situation popup's Remove Situation is, greyed while every preset is as installed,
-		// and Refresh after its icon at the row's left end, greyed for an NPC whose 3D is not loaded
-		// or a group whose preview was refused: nobody there to dress or preview.
-		// a_escapeTaken: the browser used this frame's Escape, which is otherwise Exit.
+		// New Situation... (while the page offers it, Request::customSituations), centred as the
+		// other pages' buttons, then Restore Presets (?) at the row's right end, a link as the Edit
+		// situation popup's Remove Situation is, greyed while every preset is as installed, and
+		// Refresh after its icon at the row's left end, greyed for an NPC whose 3D is not loaded or
+		// a group whose preview was refused: nobody there to dress or preview. Without New
+		// Situation... the links keep a row of a button's height.
+		// a_escapeTaken: the browser used this frame's Escape, which otherwise closes the window.
 		SituationAction DrawSituationButtons(const State& a_state, bool a_escapeTaken)
 		{
 			const auto& request = a_state.request;
 			bool        create = false;
 			if (request.customSituations) {
-				BeginButtonRow({ { kNewSituation, Theme::HeadingIcon::kStar }, Strings::Get(Text::kExit) });
+				BeginButtonRow({ { kNewSituation, Theme::HeadingIcon::kStar } });
 				BeginItemDisabled(a_state, !request.onSituationCreate);
 				create = Theme::Button(Theme::HeadingIcon::kStar, kNewSituation);
 				EndItemDisabled();
-				ImGui::SameLine();
 			} else {
-				BeginButtonRow({ Strings::Get(Text::kExit) });
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ButtonRowGap());
+				ImGui::Dummy(ImVec2(0.0f, Theme::ButtonHeight()));  // the line the links take
 			}
-			const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-			const bool exit = Theme::Button(Strings::Get(Text::kExit)) || escape;
+			const bool exit = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !a_escapeTaken && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
 
 			const bool installed = request.restoreChanges.empty();
 			BeginItemDisabled(a_state, installed || !request.onRestorePresets);
 			bool       helpHovered = false;
-			const bool restore = Theme::LineHelpLink(Strings::Get(Text::kRestorePresets), &helpHovered);
+			const bool restore = Theme::LineHelpLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRestorePresets), &helpHovered);
 			bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
 			if (installed && FocusStandIn("##restorePresets")) {
@@ -2844,11 +2847,11 @@ namespace CaptureWindow::Internal
 			BeginButtonRow({ Strings::Get(Text::kDone) });
 			const auto nameProblem = NameEditProblem(a_state, selected);
 			const bool done = ReasonButton(Strings::Get(Text::kDone), nameProblem.empty() ? nullptr : nameProblem.c_str());
-			const bool remove = selected > 0 && Theme::LineLink(Strings::Get(Text::kRemoveSituation));
+			const bool remove = selected > 0 && Theme::LineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemoveSituation));
 			bool       duplicate = false;
 			if (conditions) {
 				BeginItemDisabled(a_state, !a_state.request.onSituationDuplicate);
-				duplicate = Theme::LeftLineLink(Strings::Get(Text::kDuplicateSituation));
+				duplicate = Theme::LeftLineLink(Theme::LinkIcon::kCopy, Strings::Get(Text::kDuplicateSituation));
 				EndItemDisabled();
 			}
 			EndButtonRow();
@@ -3034,7 +3037,7 @@ namespace CaptureWindow::Internal
 	// selected outfit's details in a third column (SituationForm::detailsShown); a situation's
 	// settings in the Edit situation popup, opened by its heading's Edit. The details close as a
 	// popup opens; the selection stays. Escape steps back one at a time: the outfit list's search,
-	// the details, the selection, then Exit.
+	// the details, the selection, then the window.
 	// Every change is an edit, saved shortly after the last one, as the page is left, or once
 	// that popup closes; Remove and Restore Presets save them, then write after their popups.
 	// The preview shows the Dress page's ticks, or the outfit selected.
@@ -3104,8 +3107,8 @@ namespace CaptureWindow::Internal
 		if (form.heldDrop && !ImGui::IsPopupOpen(kReplaceItemsPopup)) {
 			ImGui::OpenPopup(kReplaceItemsPopup);
 		}
-		// While a write runs (Status::kSaving) only Escape, closing the details, deselecting or as
-		// Exit, gets past BeginDisabled; it does nothing then, as the greyed buttons do nothing.
+		// While a write runs (Status::kSaving) only Escape, closing the details, deselecting or
+		// closing the window, gets past BeginDisabled; it does nothing then, as the greyed buttons do nothing.
 		if (a_state.status != Status::kEditing) {
 			DrawSituationPopups(a_state);
 			return;

@@ -27,7 +27,6 @@
 | kCancel | 各ポップアップの Cancel ボタン | Cancel | キャンセル | ボタン名。Escape 相当 |
 | kConfirm | Save ページ Update タブの確認ポップアップ / Wardrobe の Save ポップアップ（外す項目なし）の確定ボタン | Confirm | 確定 | ボタン名 |
 | kCreate | Save ページ Create タブの Create ボタン / New chest・New group・New situation ポップアップの Create ボタン | Create | 作成 | ボタン名。Enter でも押せる |
-| kExit | Dress・Wardrobe・Situations・Groups・Chests・Appearance ページ下部の Exit ボタン | Exit | 閉じる | ボタン名。ウィンドウを閉じる |
 | kRestore | Dress ページ Restore Outfit ポップアップ / Appearance の Restore Original Palette ポップアップ / Situations・Groups の Restore Presets ポップアップの確定ボタン | Restore | 元に戻す | ボタン名 |
 | kUpdate | Dress ページ Apply ポップアップ（着用中の衣装を更新）の確定ボタン / Save ページ Update タブで衣装未選択時のボタン名 | Update | 更新 | 衣装選択後は kUpdateOutfit「Update {0}」に替わる |
 | kSaveChanges | Wardrobe ページ離脱時の未保存アラートのボタン | Save Changes | 変更を保存 | ボタン名。Discard Changes / Back と並ぶ |
@@ -53,7 +52,7 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kNeedName | 名前欄のプレースホルダー（衣装・チェスト・グループ・シチュエーション） / Create・Save ボタン灰色化の理由 / 書き込み拒否の赤いエラー文 | Enter a name. | 名前を入力してください。 | 全文 |
-| kNeedPiece | Dress ページ Apply・Save to Wardrobe... / Save ページ Create / Edit ページ Use Selected Items 灰色化の理由 | Select at least one item. | アイテムを1つ以上選んでください。 | 全文 |
+| kNeedPiece | Dress ページ Apply・Save to Wardrobe... / Save ページ Create 灰色化の理由 | Select at least one item. | アイテムを1つ以上選んでください。 | 全文 |
 | kNeedOutfit | Load ページ Load / Save ページ Update タブ / Wardrobe ページ Save・Apply・Remove 灰色化の理由 | Select an outfit. | 衣装を選んでください。 | 全文 |
 | kNeedChest | Load ページ（チェスト一覧表示時）Load・Add 灰色化の理由 | Select a chest. | チェストを選んでください。 | 全文 |
 | kNoOutfits | Dress・Edit ページの Add from Wardrobe... リンク / チェストエディタの Wardrobe... リンク / Save ページ Update タブ 灰色化の理由 | No outfits in the Wardrobe. | ワードローブに衣装がありません。 | 全文。「Wardrobe」はタブ名 |
@@ -249,7 +248,6 @@
 | kAdd | Load ページ（チェストエディタから）の確定ボタン / Add Location・Add Spell ポップアップの確定ボタン | Add | 追加 | ボタン名 |
 | kSelectChest | Load ページ（チェスト一覧）右列、未選択時のラベル | Select a chest | チェストを選んでください |  |
 | kSelectOutfitToLoad | Load ページ右列、未選択時のラベル | Select an outfit to load | 読み込む衣装を選んでください |  |
-| kUseSelectedItems | Edit ページ下部の確定ボタン | Use Selected Items | 選んだアイテムを使う | ボタン名 |
 
 ### 衣装行のマーク
 
@@ -1118,7 +1116,7 @@
 
 ## HUD メッセージ（着せ替え）
 
-<sub>HUD messages about a dressing. Whole sentences where one says it all; the others are built from a main clause ("Livery: Lydia now wears these for Town"), notes that take the sentence so far as {0} and add to it (NoteAdded: {1} the count; NoteNotCarried, NoteRefused: {1} item names; NoteJoin: {1} a Fallback clause or the next Part) and End, which closes it. In a main clause {0} is the character, {1} the situation, or {1} the outfit (QuotedName, OutfitGone or DefaultItems) and {2} the situation. A Fallback clause says why a situation's outfit gave way to the Default: {0} the outfit, {1} the situation, {2} the character. A Part is one change to who wears what for which situations: {0} the outfit and {1} the situations, NoOutfit's {0} the situations; ChangeHead takes the character and the parts joined, and DressedNow, DressedNowFor ({1} the situation), DressedLater and OwnClothesNow add what they wear after it.</sub>
+<sub>HUD messages about a dressing. Whole sentences where one says it all; the others are built from a main clause ("Livery: Lydia now wears "Noble Robes" for Town"), notes that take the sentence so far as {0} and add to it (NoteNotCarried, NoteRefused: {1} item names; NoteJoin: {1} a Fallback clause or the next Part) and End, which closes it. In a main clause {0} is the character, {1} the situation, or {1} the outfit (QuotedName, OutfitGone or DefaultItems) and {2} the situation. A Fallback clause says why a situation's outfit gave way to the Default: {0} the outfit, {1} the situation, {2} the character. A Part is one change to who wears what for which situations: {0} the outfit and {1} the situations, NoOutfit's {0} the situations; ChangeHead takes the character and the parts joined, and DressedNow, DressedNowFor ({1} the situation), DressedLater and OwnClothesNow add what they wear after it.</sub>
 
 ### HUD：状況の切り替え（文全体。設定 Notify situation changes が On のとき。グループのメンバーには出ない）
 
@@ -1155,10 +1153,6 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kHudYouWearThese | HUD（Dress ページの Apply、プレイヤー） | Livery: you now wear these | Livery: あなたはこれに着替えました | 主節。ピリオドなし。後に kHudNoteAdded → kHudNoteNotCarried → kHudNoteRefused → kHudNoteJoin（フォールバック節）→ kHudEnd の順 |
-| kHudYouWearTheseFor | HUD（Dress ページの Apply、プレイヤー） | Livery: you now wear these for {1} | Livery: あなたはこれに着替えました（{1}） | 主節。{0} は使わない、{1} 状況名。続き方は同上 |
-| kHudWearsThese | HUD（Dress ページの Apply、NPC） | Livery: {0} now wears these | Livery: {0}はこれに着替えました | 主節。{0} キャラクター名。続き方は同上 |
-| kHudWearsTheseFor | HUD（Dress ページの Apply、NPC） | Livery: {0} now wears these for {1} | Livery: {0}はこれに着替えました（{1}） | 主節。{0} キャラクター名、{1} 状況名。続き方は同上 |
 
 ### HUD：着直し（Wardrobe で更新した着用中アウトフィット、レイヤーだけの変更、ウィンドウを閉じたときの保留分。主節）
 
@@ -1173,7 +1167,6 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kHudNoteAdded | HUD（Dress ページの Apply） | {0}, {1} added | {0}（{1}個追加） | {0} ここまでの文、{1} NPC に与えたコピーの数。主節の直後、kHudNoteNotCarried の前 |
 | kHudNoteNotCarried | HUD（Apply／着直し） | {0}; not carried: {1} | {0}。持っていないもの: {1} | {0} ここまでの文、{1} 所持していないアイテム名（kListSeparator 区切り） |
 | kHudNoteRefused | HUD（Apply／着直し） | {0}; could not be put on: {1} | {0}。着せられなかったもの: {1} | {0} ここまでの文、{1} 装備できなかったアイテム名（kListSeparator 区切り）。kHudNoteNotCarried の後 |
 | kHudNoteJoin | HUD（Apply／着直し／行の変更） | {0}; {1} | {0}。{1} | {0} ここまでの文、{1} フォールバック節、または kHudChangeHead の次の Part（kHudPartFor／NoOutfit／NoLonger） |

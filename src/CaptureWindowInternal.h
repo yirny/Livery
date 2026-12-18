@@ -5,7 +5,8 @@
 // (the window and its tab column, the Dress and Save pages), OutfitPages.cpp (the
 // outfit browser and lists, the Load, the Wardrobe page and Edit pages),
 // SituationPage.cpp (the Situations page), ChestPages.cpp (the Chests page and the chest
-// editor), GroupPages.cpp (the Groups page) and GroupEditor.cpp (its group editor). The
+// editor), StoragePages.cpp (the Wardrobe page's storage popups), GroupPages.cpp (the Groups
+// page) and GroupEditor.cpp (its group editor). The
 // helpers are defined in CaptureWindow.cpp, the pages in their own files; each definition
 // carries its comment.
 //
@@ -14,7 +15,9 @@
 
 #include "CaptureWindow.h"
 #include "OutfitBrowser.h"
+#include "StorageBrowser.h"
 #include "Strings.h"
+#include "VariationRules.h"
 #include "sarrai/Theme.h"
 
 #include <imgui.h>
@@ -44,20 +47,17 @@ namespace CaptureWindow::Internal
 	// Before a save that updates an outfit with pieces whose form is not found (DrawMissingItemsPopup).
 	constexpr const char* kMissingItemsPopup = "Missing items";
 	// the Wardrobe page's popups.
-	constexpr const char* kDiscardPopup = "Discard changes?###discardSelect";
-	constexpr const char* kManageConfirmPopup = "Save changes?";
 	constexpr const char* kManageApplyPopup = "Apply outfit?";
 	constexpr const char* kRemovePopup = "Remove outfit?";
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";
+	constexpr const char* kRevertPopup = "Revert changes?";  // the Edit page's Revert Changes
 	// Clear Group Outfits, the Dress page's on a group target and the Groups page's
 	// (DrawClearGroupPopup).
 	constexpr const char* kClearGroupPopup = "Clear group outfits?";
-	// The Wardrobe page's unsaved-changes alert (DrawLeavePopup).
-	constexpr const char* kLeavePopup = "Unsaved changes";
-	// The Dress page's alert when Exit or a switch of the target, from any page, would drop a
-	// group target's changed ticks (HasUnappliedTicks).
+	// The Dress page's alert when the window's close or a switch of the target, from any page,
+	// would drop a group target's changed ticks (HasUnappliedTicks).
 	constexpr const char* kApplyChangesPopup = "Apply changes?";
 	// The Dress page's Update: `Update X?` over what it removes from and adds to the outfit (DrawUpdateWornPopup).
 	constexpr const char* kUpdateWornPopup = "Update outfit?";
@@ -69,6 +69,29 @@ namespace CaptureWindow::Internal
 	constexpr float        kLinkRowGap = 4.0f;                   // pixels at 1080p, between those two links, on top of a next line's own gap
 	constexpr Strings::Ref kNoOutfits{ Strings::Text::kNoOutfits };
 	constexpr Strings::Ref kNoLoadedPiece{ Strings::Text::kNoLoadedPiece };
+	// Manage Stored Items, with its Stored Items and Your Inventory tabs (StoragePages.cpp,
+	// docs/wardrobe-storage.md).
+	constexpr const char* kStoredItemsPopup = "Stored items";
+	// Inside Manage Stored Items, before a Take of items NPCs wear (DrawTakeWornPopup).
+	constexpr const char* kTakeWornPopup = "Take worn items";
+	// Before an update whose saved item differs from a piece's designated one (DrawDesignationPopup).
+	constexpr const char* kDesignationPopup = "Designated items";
+	// The last save's stored items (DrawStoreLog): Retrieve's popup, and the one that explains the
+	// storage after the first save that stored an item.
+	constexpr const char* kRetrievePopup = "Retrieve items";
+	constexpr const char* kStorageIntroPopup = "Wardrobe storage";
+	// The Dress page's alert when the window's close or a switch of the target, from any page,
+	// would give the player's items to an NPC who is not their follower (GiftPieces).
+	constexpr const char* kGivePopup = "Give items?";
+	// The Dress page's word before a tick takes an item from an NPC it is on loan to (LentAsk).
+	constexpr const char* kTakeLentPopup = "Take item";
+	// The item dropdown (ItemDropdown.cpp, docs/wardrobe-storage.md §8.7), and inside it the
+	// question of its Store when the player has several items of the kind.
+	constexpr const char* kItemDropdown = "##itemDropdown";
+	constexpr const char* kStoreWhichPopup = "Store which item";
+	// Seconds from a line's lighting to its fill gone: a condition opened from the Applies text,
+	// the line of a save's stored items.
+	constexpr double kLightSeconds = 1.5;
 	// The Chests page's and the chest editor's (docs/chest-ui.md).
 	constexpr const char*  kChestCreatePopup = "New chest";
 	constexpr const char*  kChestRemovePopup = "Remove chest?";
@@ -117,25 +140,40 @@ namespace CaptureWindow::Internal
 	constexpr const char* kOutfitPayload = "LiveryOutfit";
 	constexpr const char* kFolderPayload = "LiveryFolder";
 	// A button of a centred row: its label and the icon before it, if any (Theme::Button), or an
-	// outfit's icon after it (`after`, Theme::Button(label, icon)).
+	// outfit's icon after it (`after`, Theme::Button(label, icon)); with `parts`, those drawn in
+	// place of both, the label its ID (Theme::Button(id, parts)).
 	struct RowButton
 	{
-		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone) :
-			label(a_label), icon(a_icon) {}
+		RowButton(const char* a_label, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, std::span<const Theme::SubtitleRun> a_parts = {}) :
+			label(a_label), icon(a_icon), parts(a_parts) {}
 		RowButton(const char* a_label, const Theme::RowIcon* a_after) :
 			label(a_label), after(a_after) {}
 
-		const char*           label;
-		Theme::HeadingIcon    icon = Theme::HeadingIcon::kNone;
-		const Theme::RowIcon* after = nullptr;
+		const char*                         label;
+		Theme::HeadingIcon                  icon = Theme::HeadingIcon::kNone;
+		const Theme::RowIcon*               after = nullptr;
+		std::span<const Theme::SubtitleRun> parts;
 	};
 
-	// The marks after a piece's name in a tick row (PieceMarksOf), in order, with the hover
-	// text of each.
+	// A row of the Dress page's list: a piece's own row (`item` -1), or one of its real items
+	// (an index into Piece::items, docs/wardrobe-storage.md §8.3).
+	struct PieceRow
+	{
+		std::size_t piece = 0;
+		int         item = -1;
+		// Under a loaded outfit's heading or Recently Saved: the library id of the outfit whose
+		// designated item for the piece cannot be ticked, which the row shows with a warning in
+		// place of its own item (StandInFor, §8.4); 0 for none. The tick stays the row's own.
+		std::uint32_t standIn = 0;
+	};
+
+	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
+	// hover text of each: enchanted, tempered, a favorite, on loan, on loan to an NPC, an outfit's
+	// designated item.
 	struct PieceMarks
 	{
-		std::array<Theme::RowMark, 2>     marks{};
-		std::array<const std::string*, 2> texts{};  // into the piece's fields
+		std::array<Theme::RowMark, 6>     marks{};
+		std::array<const std::string*, 6> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
 		std::size_t                       count = 0;
 
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
@@ -200,7 +238,7 @@ namespace CaptureWindow::Internal
 	// Where the Load page's Load goes, and what its list offers.
 	enum class LoadTarget
 	{
-		kInventory,  // the Dress page: an outfit's items replace the ticks, a chest's are listed
+		kInventory,  // the Dress page: what it loads is listed under a heading of its own (ShownSource)
 		kEdit,       // the Edit page: an outfit's items join the ticks, a chest's are listed
 		kChest       // the chest editor: the items join the chest's
 	};
@@ -228,25 +266,27 @@ namespace CaptureWindow::Internal
 
 	// --- State ----------------------------------------------------------------
 
-	// the Wardrobe page's edits of the selected outfit, kept while the window is open; selecting
-	// another outfit starts them again from the library.
+	// the Wardrobe page's selected outfit, as the library has it, and its ticks (docs/wardrobe-edit.md
+	// §2.2); selecting another outfit, or SetOutfits, starts them again from the library and the rows.
 	struct ManageForm
 	{
-		int                             outfit = -1;  // index into request.existingOutfits; -1 for none selected
-		OutfitIcons::Icon               icon;
-		std::array<char, kNameCapacity> name{};
-		std::vector<std::size_t>        pieces;               // its loaded pieces as edited: indices into request.pieces, ascending
-		bool                            layer = false;        // its layer flag as edited (the Layer tick)
-		bool                            keepBeneath = false;  // its Keep items beneath tick as edited, which counts only with `layer`
-		// The armor (FormIDs, ascending) of `pieces` unticked in its piece list, which Apply has
-		// the outfit leave off on the row it gives it; never every one of `pieces`. Not an
-		// unsaved edit: selecting an outfit, or SetOutfits, starts it from the actor's rows.
+		int                      outfit = -1;          // index into request.existingOutfits; -1 for none selected
+		std::vector<std::size_t> pieces;               // its loaded pieces: indices into request.pieces, ascending
+		bool                     layer = false;        // its layer flag
+		bool                     keepBeneath = false;  // its Keep items beneath flag, which counts only with `layer`
+		// The armor (FormIDs, ascending) of `pieces` unticked in its piece list, which the row the
+		// ticks are for (TickRow) has the outfit leave off; never every one of `pieces`. Saved there
+		// as they change while that row holds the outfit (SavesManageTicks), else Wear Now's choice.
 		std::vector<std::uint32_t> excluded;
-		// Why `name` cannot be saved (OutfitNameProblem), or empty: read anew as the Wardrobe page
-		// is drawn, for its field and every button that would save it.
-		std::string nameProblem;
-		// Why `pieces` cannot be saved (NpcOnlyProblem), or empty: read anew as nameProblem is.
-		std::string itemProblem;
+		// The outfit of the other kind selected with it (a layer with a base, or a base with a
+		// layer; docs/wardrobe-edit.md §2.1), which the right column does not show: its library id
+		// (0 for none) and its ticks as `excluded`, kept as they were while it was shown.
+		struct Paired
+		{
+			std::uint32_t              id = 0;
+			std::vector<std::uint32_t> excluded;
+		};
+		Paired paired;
 	};
 
 	// The Wardrobe page's categories (docs/outfit-categories.md §6): the category editor, shown in
@@ -254,24 +294,28 @@ namespace CaptureWindow::Internal
 	// as they are made (ScheduleAutosave), and the New category popup's field.
 	struct FolderForm
 	{
-		std::uint32_t                   folder = 0;  // the category the editor edits: Request::folders' id; 0 for none
-		std::array<char, kNameCapacity> name{};      // its name as edited
-		std::string                     icon;        // its icon as edited (FolderInfo::icon)
-		std::array<char, kNameCapacity> newName{};   // the New category popup's name field
-		std::string                     newIcon;     // and its icon: as it opens, the selected outfit's
-		// The category whose Edit waits for the Discard changes popup about the selected outfit's
-		// unsaved edits; 0 for none.
-		std::uint32_t editAfterDiscard = 0;
+		std::uint32_t                   folder = 0;              // the category the editor edits: Request::folders' id; 0 for none
+		std::array<char, kNameCapacity> name{};                  // its name as edited
+		std::string                     icon;                    // its icon as edited (FolderInfo::icon)
+		std::array<char, kNameCapacity> newName{};               // the New category popup's name field
+		std::string                     newIcon;                 // and its icon: as it opens, the selected outfit's, or from Add Category... the icon list's first
+		bool                            newMovesOutfit = false;  // the popup puts the selected outfit in the new category (the Category field's New Category...)
 	};
 
-	// The save on the Wardrobe page the Missing items popup was opened for, which goes on once
-	// Remove or Keep is chosen.
-	enum class MissingThen
+	// The Edit page's session (docs/wardrobe-edit.md §3): the Wardrobe page's selected outfit
+	// (ManageForm::outfit, which stays it while the page is open) as edited, its items being the
+	// page's ticks (State::editTicked). Each edit is written shortly after the last one
+	// (ScheduleAutosave); the fields keep what the user left in them across the writes.
+	struct EditForm
 	{
-		kSave,          // Save: its popup (kManageConfirmPopup)
-		kApply,         // Apply to #{Name} with unsaved edits (StartManageApply)
-		kSaveAndLeave,  // the unsaved-changes alert's Save Changes (SaveBeforeLeave)
-		kCleanUp        // Clean Up: the outfit as stored less those pieces (RequestCleanUp), Remove only
+		bool                            open = false;  // from Edit... to the end of the session (Done, or a close)
+		std::array<char, kNameCapacity> name{};        // as typed; one that cannot be kept is written as the outfit's own
+		OutfitIcons::Icon               icon;
+		bool                            layer = false;
+		bool                            keepBeneath = false;  // kept while `layer` is off, written only with it
+		// The outfit as the session began, which Revert Changes writes back (Request::onEditRevert):
+		// greyed while the outfit is so and nothing waits to be written.
+		CaptureWindow::ExistingOutfit start;
 	};
 
 	// The Choose icon popup (the Wardrobe page's and the Save page's Create tab's) while it is open.
@@ -403,6 +447,36 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        pieces;     // its items as edited: indices into request.pieces, ascending
 		std::vector<std::size_t>        takenOut;   // items taken out that nobody carries, listed left under their own heading until the page is left; ascending
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
+		// The editor's visit (docs/wardrobe-storage.md §8.8), from its opening on the Chests page to
+		// the page's leave: the chest's id (0 for none), its items as the visit began, and those
+		// whose kind it chose; a leave the user asked for stores an item of the armor added and
+		// chosen (RequestChestStore).
+		std::uint32_t            visitChest = 0;
+		std::vector<std::size_t> visitPieces;
+		std::vector<std::size_t> chosen;
+	};
+
+	// Manage Stored Items' ticks (docs/wardrobe-storage.md §6), one per row of request.storage's
+	// lists, its tab, and how the tab's list is searched, filtered and sorted; a change a handler
+	// made (SetOutfits with the lists) unticks them all.
+	struct StorageForm
+	{
+		bool                  inventoryTab = false;  // Your Inventory shown, not Stored Items
+		std::vector<bool>     takeTicks;             // Stored Items': one per request.storage.stored
+		std::vector<bool>     storeTicks;            // Your Inventory's: one per request.storage.storable
+		StorageBrowser::State view;                  // the tab's search, filter and order: the search and the filter are both tabs'
+
+		std::vector<std::size_t> takeAsked;  // the rows of request.storage.stored the open kTakeWornPopup would take
+		// The lists, the tab or the request's outfits and collections changed (SetOutfits): the
+		// view is refreshed before it is drawn next.
+		bool refresh = true;
+		// Retrieve's: one per request.storeLog.items, the player's ticked as it opens.
+		std::vector<bool> retrieveTicks;
+		bool              lightLog = false;   // a save just replaced the log: its line lights from the next frame
+		double            logLitAt = -1.0;    // ImGui::GetTime() seconds it lit; below 0 for never
+		bool              openIntro = false;  // open kStorageIntroPopup on the next frame
+		float             logOffset = 0.0f;   // pixels from where the line began to its text's top, as drawn last
+		float             logHeight = 0.0f;   // pixels, the line's height as drawn last; 0 before it is drawn
 	};
 
 	// One condition of the Groups page's editor as edited, with the label each of its forms shows
@@ -442,19 +516,47 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        picks;
 	};
 
-	// An outfit or a chest loaded on the Dress page, found again by id at SetOutfits, so the
-	// list follows a rename, an edit or a removal made with the window open.
+	// What the Dress page's or the Edit page's Load listed under a heading of its own
+	// (docs/wardrobe-storage.md §8.4; the Edit page's edited outfit too, docs/wardrobe-edit.md §3.2):
+	// a library outfit or a chest, found again by id at SetOutfits, so the list follows a rename,
+	// an edit or a removal made with the window open; or the Wardrobe's stored items.
 	struct ShownSource
 	{
-		bool                     chest = false;  // `id` is a chest's; else a library outfit's
-		std::uint32_t            id = 0;
+		enum class Kind
+		{
+			kOutfit,
+			kChest,
+			kStorage  // the item rows in the Wardrobe's storage or on loan from it (PieceItem::place)
+		};
+		Kind                     kind = Kind::kOutfit;
+		std::uint32_t            id = 0;  // the outfit's or the chest's; 0 for the stored items
 		std::string              name;
-		std::vector<std::size_t> pieces;        // what it brings to the list: indices into request.pieces, ascending
-		bool                     whole = true;  // all its pieces; false once a later Load left only its ticked ones
+		std::string              heading;         // over its rows: "\"#{Name}\"", or Stored Items (AddListSource)
+		std::vector<std::size_t> pieces;          // an outfit's or a chest's: indices into request.pieces, ascending
+		bool                     folded = false;  // its heading is closed (Theme::FoldListHeading); a Load of it lists it open
+	};
+
+	// The Dress page's Variations (docs/wardrobe-storage.md §8.6): the rows related to what was
+	// ticked as it was made, kept while the user ticks its own rows (RefreshVariations).
+	struct VariationList
+	{
+		// A row ticked as it was made, its related rows listed after it.
+		struct Base
+		{
+			PieceRow row;
+			bool     alone = false;  // listed with nothing related to it: no other heading listed it then (a row ticked here)
+		};
+		std::vector<Base>                  bases;
+		std::vector<PieceRow>              ticks;           // the Dress page's ticks it last saw, by piece: a change it did not make makes it again
+		std::vector<PieceRow>              rows;            // what it lists, in order (VariationRows)
+		std::vector<VariationRules::Names> names;           // VariationRules::ReadNames of each request.pieces' look
+		bool                               stale = true;    // made again at the next refresh: the request began, or the items were read again
+		bool                               dirty = true;    // its rows found again at the next refresh: the outfits, the collections or the list's order changed
+		bool                               picked = false;  // the ticks changed by a click on its own rows since the last refresh
 	};
 
 	// Where leaving a page with unsaved edits goes once they are saved or dropped: the
-	// window's close (Exit, Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
+	// window's close (Escape), or a tab's page; the Wardrobe page with `manageOutfit`, the
 	// library outfit to select there (the Situations page's Edit; 0 keeps its selection); the
 	// Dress page with `loadChest`, the chest to load there (the chest editor's Dress with this
 	// chest...; 0 for none); or the actor or group `switchTo` picked in the target dropdown
@@ -471,22 +573,95 @@ namespace CaptureWindow::Internal
 		std::optional<Page>                        pageAfterSwitch;
 	};
 
+	// A save a popup holds until it is answered (AsksDesignations): the Dress page's
+	// Update, or the Save page's save with the row Create and Apply gives it.
+	struct HeldSave
+	{
+		bool                       updateWorn = false;
+		std::optional<std::size_t> applyRow;
+	};
+
+	// The Dress page's click that would tick an item on loan to an NPC (PieceItem::lentTo,
+	// docs/wardrobe-storage.md §8.3), held for kTakeLentPopup: its piece and its row's values and
+	// borrower, read again as the popup draws (a dressing may list the items anew); with `instead`,
+	// a stand-in row's (PieceRow::standIn), whose own item the popup offers too (DefaultItemOf).
+	struct LentAsk
+	{
+		std::size_t            piece = 0;
+		StorageRules::Identity item;
+		std::uint32_t          lentTo = 0;
+		bool                   instead = false;
+		bool                   variation = false;  // a click on a Variations row, whose tick keeps Variations as it is (VariationList::picked)
+		// The item dropdown's choice of a kind only that NPC has (docs/wardrobe-storage.md §8.7),
+		// which Take makes: on the Dress page the tick and the row's choice, on the Wardrobe page
+		// (`wardrobe`) the row's choice with the item taken back at once; nullopt for a tick.
+		std::optional<CaptureWindow::ItemDesignation> designate;
+		bool                                          wardrobe = false;
+	};
+
+	// Where an item dropdown is (docs/wardrobe-storage.md §8.7): its piece (an index into
+	// request.pieces), the library outfit the target wears it in, the row of request.assigned that
+	// outfit is worn for, and its page: the Dress page's row, or the Wardrobe page's details column
+	// (`wardrobe`). `min` and `max`: the row's screen rect as its arrow was clicked, which it opens
+	// under.
+	struct ItemDropdownAt
+	{
+		std::size_t   piece = 0;
+		std::uint32_t outfit = 0;
+		std::size_t   row = 0;
+		bool          wardrobe = false;
+		ImVec2        min{};
+		ImVec2        max{};
+		// A collection's row (§8.8) in place of an outfit's: its id (0 for none), and whether it is
+		// the collection editor's, whose choice is the collection's kind, else the Dress page's,
+		// whose choice is a tick for that wearing.
+		std::uint32_t chest = 0;
+		bool          editor = false;
+	};
+
+	// The item dropdown's Store of a kind of which the player has several items told apart (its
+	// tempering, a favorite): the values of the player's items the popup offers, found among the
+	// piece's items (Piece::items) as it is drawn, since a reply reads those again, and the one chosen.
+	struct StoreWhich
+	{
+		std::size_t                         piece = 0;
+		std::vector<StorageRules::Identity> items;
+		std::size_t                         chosen = 0;
+	};
+
+	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
+	// item differs from the outfit's designated one; `current` once the user chose the saved item
+	// over it.
+	struct DesignationRow
+	{
+		std::size_t piece = 0;       // index into request.pieces
+		std::size_t designated = 0;  // index into the outfit's ExistingOutfit::designated
+		bool        current = false;
+	};
+
 	struct State
 	{
-		std::mutex               mutex;
-		Status                   status = Status::kClosed;
-		CaptureWindow::Request   request;
-		std::unique_ptr<bool[]>  pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
-		std::vector<std::size_t> wornPieces;   // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
+		std::mutex              mutex;
+		Status                  status = Status::kClosed;
+		CaptureWindow::Request  request;
+		std::unique_ptr<bool[]> pieceTicked;  // one per request.pieces; bool[] because Theme::TickRow needs bool*
+		// One per request.pieces: the Dress page's item row ticked for it (docs/wardrobe-storage.md
+		// §8.3), an index into Piece::items, -1 for the piece's own row; read while it is ticked.
+		// As the window opens or a dressing leaves them, the item they wear, else the first one
+		// when `primary` (DefaultItemOf).
+		std::vector<int>         pieceItem;
+		std::vector<std::size_t> wornPieces;  // the pieces they wear, as the window opened or their last dressing left them: indices into request.pieces, ascending
 		// The Dress page's ticks as the window opened or as their last dressing left them (indices,
 		// ascending): HasUnappliedTicks compares with them.
 		std::vector<std::size_t> appliedTicks;
 		// The Dress page's ticks last handed to Request::onDressTicks (indices, ascending), so each
-		// change goes once (HandOverTicks); wornPieces as a request starts.
+		// change goes once (HandOverTicks); wornPieces as a request starts. `handedItems`: the item
+		// row of each (State::pieceItem).
 		std::vector<std::size_t> handedTicks;
-		// A tab left the Dress page with ticks to go on (Request::onDressCommit): the page opened
-		// shows its own preview once that dressing's SetOutfits refreshed it, not from the rows before.
-		bool                     previewAfterRedress = false;
+		std::vector<int>         handedItems;
+		// The save handed over gives the Dress page's ticks back to what they wear once it took
+		// (RequestSave): Create, or an update of an outfit they do not wear, without Apply Now.
+		bool                     ticksBackAfterSave = false;
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
 		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details
@@ -497,6 +672,7 @@ namespace CaptureWindow::Internal
 		Page                     page = Page::kCapture;
 		GroupHeadings            headings;           // over each group's pieces (CaptureWindow::PieceGroup)
 		std::vector<std::size_t> pieceOrder;         // indices into request.pieces as the list shows them (SortPieces)
+		std::vector<PieceRow>    rowOrder;           // the Dress page's rows, item rows included, as its list shows them (SortPieces)
 		int                      sortColumn = 0;     // the piece list's sorted column: Name, Type or Slot
 		bool                     showSlots = false;  // the piece list has the Slot column (Settings::ShowSlotColumn at Open)
 		bool                     sortDescending = false;
@@ -505,46 +681,69 @@ namespace CaptureWindow::Internal
 		int                      previewedChest = -1;                  // on the Load page with LoadSource::kChests: index into request.chests, -1 for none
 		LoadTarget               loadTarget = LoadTarget::kInventory;  // the page the Load page was opened from, which its Load returns to
 		LoadSource               loadSource = LoadSource::kOutfits;
-		int                      loadedOutfit = -1;  // the last one loaded: index into request.existingOutfits, -1 for none
-		// What the Dress page has loaded, in load order: an outfit's Load replaces them, a
-		// chest's joins those with a ticked piece. `inventoryShown` is every piece they bring,
-		// ascending, and the heading over those nobody carries names them (SetInventoryShown).
+		int                      loadedOutfit = -1;   // the last one loaded: index into request.existingOutfits, -1 for none
+		bool                     loadStored = false;  // the Load page's Stored Items entry is selected (LoadsStored)
+		// What the Dress page has loaded, in load order, each under a heading of its own after the
+		// actor's (ListSections) until the window leaves the target.
 		std::vector<ShownSource> inventorySources;
-		std::vector<std::size_t> inventoryShown;
 		OutfitBrowser::State     loadBrowser;    // search, filter and sort of the Load page's outfit list
 		OutfitBrowser::State     updateBrowser;  // the Save page's Update tab's
 		OutfitBrowser::State     manageBrowser;  // the Wardrobe page's
 		ManageForm               manage;
 		FolderForm               folderForm;
 		ChestForm                chest;
+		StorageForm              storage;
 		GroupForm                groupForm;
 		IconPicker               iconPicker;
-		int                      discardFor = -1;  // the outfit to select once Discard changes is chosen: index, -1 for none
 		// The Missing items popup's Remove (true) or Keep (false), which the save it goes on to
-		// takes and clears (SaveRequest::removeMissing), and on the Wardrobe page that save.
-		bool                     removeMissing = false;
-		MissingThen              missingThen = MissingThen::kSave;
-		std::string              manageApplyLabel;            // "Apply to #{Name}"
-		std::string              manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
-		std::unique_ptr<bool[]>  editTicked;                  // the Edit page's ticks, one per request.pieces
-		std::vector<std::size_t> editShown;                   // the edited pieces it opened with and those loaded since, so those nobody carries stay listed
-		std::string              editTitle;                   // the name in its title (OpenEditPage)
-		std::vector<std::string> editOutfitNames;             // the outfits those come from: the edited one, then those loaded that brought one
-		bool                     editShownFromChest = false;  // a chest brought one last, so that heading has the chest icon
-		std::unique_ptr<bool[]>  saveTicked;                  // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
-		std::vector<std::size_t> saveShown;                   // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
-		std::string              editShownHeading;            // over those nobody carries: "\"#{Outfit}\", \"#{Loaded}\""
-		OutfitBrowser::State     situationBrowser;            // the Situations page's outfit list
-		SituationForm            situationForm;
-		std::string              situationsTitle;  // "Situational Outfits for #{Name}"
-		std::string              dressTitle;       // "Dress for #{Name}"
-		// Set while the Wardrobe page's unsaved-changes alert or the Dress page's alert is open, and
-		// while a save a leave waits for runs.
+		// takes and clears (SaveRequest::removeMissing).
+		bool                    removeMissing = false;
+		std::optional<HeldSave> heldSave;  // the save the Designated items popup holds
+		// The Designated items popup's rows, and its answer (SaveRequest::redesignate), which the save
+		// it goes on to takes and clears; nullopt while it was not asked.
+		std::vector<DesignationRow>               designationRows;
+		std::optional<std::vector<std::uint32_t>> redesignate;
+		std::string                               manageApplyLabel;            // "Wear Now", on a group "Apply to #{Name}"
+		std::string                               manageApplyTip;              // its tooltip, what it dresses them for (FillManageForm); "" with no outfit selected
+		EditForm                                  edit;                        // the Edit page's session
+		std::unique_ptr<bool[]>                   editTicked;                  // the Edit page's ticks, one per request.pieces: the edited outfit's loaded pieces
+		// One per request.pieces: the Edit page's item row ticked for it (docs/wardrobe-edit.md
+		// §3.2), as State::pieceItem; read while it is ticked. `editItemStart`: each as the page
+		// opened, the edited outfit's pieces on the item it designates (EditItemOf), the others on
+		// DefaultItemOf's; Done designates anew the pieces whose item changed.
+		std::vector<int> editItem;
+		std::vector<int> editItemStart;
+		// The Edit page's headings of their own: the edited outfit with its loaded pieces as the page
+		// opened first, then what its Load listed, in load order (ListSections).
+		std::vector<ShownSource>                  editSources;
+		std::unique_ptr<bool[]>                   saveTicked;        // the Save page's ticks, one per request.pieces: what Create and Update save (SavePieces)
+		std::vector<std::size_t>                  saveShown;         // the pieces the Save page lists: the Dress page's ticks as it opened, ascending
+		OutfitBrowser::State                      situationBrowser;  // the Situations page's outfit list
+		SituationForm                             situationForm;
+		std::string                               situationsTitle;  // "Situational Outfits for #{Name}"
+		std::string                               dressTitle;       // "Dress for #{Name}"
+		// Set while the Dress page's alert is open, and while a save a leave waits for runs.
 		std::optional<PendingLeave> leave;
 		bool                        leaveAfterSave = false;    // a save is running: the leave follows a save that took
 		bool                        openLeave = false;         // open the alert on the next frame, in the page's ID scope
+		std::optional<LentAsk>      lentAsk;                   // the click kTakeLentPopup asks about
+		bool                        openLentAsk = false;       // open kTakeLentPopup on the next frame, in the page's ID scope (the Dress page's, the Wardrobe page's)
+		// The item dropdown open, or opening (`openItemDropdown`: OpenRowDropdown in this frame's
+		// page scope); nullopt once it closed. `storeWhich`: its Store's question, open with it.
+		std::optional<ItemDropdownAt> itemDropdown;
+		bool                          openItemDropdown = false;
+		// The dropdown a press closed as it began (a click outside it, on its own arrow too), so the
+		// arrow's click that ends that press leaves it closed; nullopt once the press ended.
+		std::optional<ItemDropdownAt> itemDropdownClosedByPress;
+		std::optional<StoreWhich>     storeWhich;
+		bool                          openStoreWhich = false;
+		// Whether each item dropdown a row asked about opens, by its place (OpensNow), as the request
+		// was then: the rows ask every frame. Cleared as the request changes (StartRequest,
+		// ShowOutfitList), the only writes of what a dropdown's entries read.
+		mutable std::vector<std::pair<ItemDropdownAt, bool>> dropdownOpens;
 		std::optional<Page>         pageAfterSwitch;           // the page to show once the running switch of the target took (PendingLeave::pageAfterSwitch); a refused one (SetError) forgets it
-		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page or the chest editor saves its edits; 0 for no save waiting
+		std::optional<std::size_t>  scrollToSource;            // the loaded source (inventorySources, or editSources) whose heading the list the Load returns to scrolls to as it is drawn next (AddListSource)
+		double                      autosaveAt = 0.0;          // ImGui::GetTime() seconds when the Situations page, the Groups page, the chest editor, the category editor or the Wardrobe page's ticks save; 0 for no save waiting
 		bool                        quietSave = false;         // the running write is a save made as the page is edited: the page keeps its look (BeginPageDisabled)
 		const char*                 popupAfterSave = nullptr;  // the Situations or Groups page's popup to open once the running save took; nullptr for none
 		int                         recentreFrames = 0;        // frames left to pin the window to its place
@@ -589,24 +788,61 @@ namespace CaptureWindow::Internal
 		// The Create tab's Apply Now tick (CreateApplies): kept while the window is open, a Switch
 		// included, on again at Open.
 		bool createApplyNow = true;
+		// The Update tab's Apply Now tick (UpdateApplies), as createApplyNow but off at Open; it
+		// shows ticked and greyed while the outfit chosen is one they wear.
+		bool updateApplyNow = false;
 		// The Dress page's target dropdown (DrawTargetTitle): the actors offered, as the answer to
 		// the ask made when it last opened (Request::onListTargets), and whether it was open.
 		std::vector<CaptureWindow::TargetChoice> targets;
 		std::uint32_t                            targetsAsk = 0;
 		bool                                     targetsAnswered = false;
 		bool                                     targetsOpen = false;
+
+		// The Dress page's headings closed (Theme::FoldListHeading; docs/wardrobe-storage.md §8.4):
+		// the actor's groups', kept until the game closes; Recently Saved's, closed at Open and
+		// opened by a save while the window is open, until the user opens or closes it (§8.5).
+		std::array<bool, kPieceGroupCount> foldedGroups{};
+		bool                               recentOpen = false;
+		bool                               recentChosen = false;  // the user opened or closed Recently Saved since Open
+		// Variations (§8.6), made anew for each request; its heading's fold kept as the groups'.
+		VariationList variations;
+		bool          variationsFolded = false;
 	};
 
-	// The piece list a page shows (DrawPieceRows): the Dress page's ticks with the
-	// pieces of the outfit last loaded, or the Edit page's own ticks with the edited pieces
-	// it opened with. Pieces someone carries are always listed.
+	// The piece list a page shows (DrawPieceRows): the Dress page's, or the Edit page's (`edit`;
+	// docs/wardrobe-edit.md §3.2), each with its own ticks, item rows ticked (ItemChoices) and
+	// headings of what its Load listed (ListSources). A row per real item (Piece::items;
+	// docs/wardrobe-storage.md §8.3), a piece's own row where none stands for it. Pieces someone
+	// carries are always listed.
 	struct PieceList
 	{
-		bool*                           ticked;                                     // one per request.pieces (bool* for Theme::TickRow)
-		const std::vector<std::size_t>* shown;                                      // the other pieces listed: indices into request.pieces, ascending; null for none
-		const std::string*              heading;                                    // over those that nobody carries
-		Theme::HeadingIcon              shownIcon = Theme::HeadingIcon::kBareForm;  // that heading's: the chest's when a chest brought them last
+		bool* ticked;  // one per request.pieces (bool* for Theme::TickRow)
+		// The Edit page's: its edited outfit's heading first, and no Reset, Wear, Recently Saved or
+		// word before a tick takes an item from an NPC (the page only chooses the outfit's items).
+		bool edit = false;
+		// Lines the page draws under the list beyond the count line, the links' line and Live
+		// Preview's, in frame heights: the list leaves room for them (the Edit page's layer flags).
+		float extraLinesUnder = 0.0f;
 	};
+
+	// The item row ticked for each piece of `a_list`, one per request.pieces (State::pieceItem,
+	// editItem), and the sources its Load listed (State::inventorySources, editSources).
+	inline const std::vector<int>& ItemChoices(const State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editItem : a_state.pieceItem;
+	}
+	inline std::vector<int>& ItemChoices(State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editItem : a_state.pieceItem;
+	}
+	inline const std::vector<ShownSource>& ListSources(const State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editSources : a_state.inventorySources;
+	}
+	inline std::vector<ShownSource>& ListSources(State& a_state, const PieceList& a_list)
+	{
+		return a_list.edit ? a_state.editSources : a_state.inventorySources;
+	}
 
 	// --- Shared helpers (CaptureWindow.cpp) -----------------------------------
 
@@ -620,18 +856,37 @@ namespace CaptureWindow::Internal
 		bool unequipAll = false;
 	};
 
-	PieceList                InventoryPieces(const State& a_state);
-	void                     SetInventoryShown(State& a_state);  // State::inventoryShown and the heading over it, from State::inventorySources
+	PieceList InventoryPieces(const State& a_state);
+	// A Load (OutfitPages.cpp, LoadChest), or the Edit page as it opens: `a_source` listed in
+	// `a_list` under a heading of its own after the others, or in its own place when it is listed
+	// already, the list scrolling to that heading as it is drawn next (State::scrollToSource). Its
+	// heading is set here.
+	void AddListSource(State& a_state, const PieceList& a_list, ShownSource a_source);
+	// The item row the Edit page lists piece `a_piece` on under library outfit `a_outfit`'s heading
+	// (docs/wardrobe-edit.md §3.2; 0 for a chest's or none): the item it designates while that can
+	// be ticked, on loan to an NPC too, else DefaultItemOf's.
+	int EditItemOf(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece);
+	// The Dress page's rows of the items in the Wardrobe's storage and on loan from it
+	// (PieceItem::place), in its order (State::rowOrder): what Stored Items lists.
+	std::vector<PieceRow>    StoredRows(const State& a_state);
 	std::vector<std::size_t> Ticked(const State& a_state, const PieceList& a_list);
+	// The item a piece's row stands for as the Dress page opens or follows a dressing: the one they
+	// wear, else the first when it is `primary`; -1 for the piece's own row (State::pieceItem).
+	int DefaultItemOf(const CaptureWindow::Piece& a_piece);
+	// The real item the Dress page ticked for piece `a_piece` (State::pieceItem); nullptr for its
+	// own row.
+	const CaptureWindow::PieceItem* ChosenItem(const State& a_state, std::size_t a_piece);
+	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's.
+	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece);
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
 	bool       DrawPieceRows(State& a_state, const PieceList& a_list, bool a_eachPiece = true);
 	CountLinks DrawPieceCount(const State& a_state, const PieceList& a_list, bool a_withLinks = false, bool a_unequipAll = false);
 	// A link under a list (Theme::LabelLink), greyed with `a_reason` (its hover text), else with
 	// `a_tip` on hover: "[+] Add from <a_icon> <a_name>", with the Wardrobe tab's wardrobe or the
-	// Chests tab's chest.
+	// Chests tab's chest; `a_label` in place of "Add from" (nullptr keeps it).
 	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon,
-		Theme::LinkLine a_line = Theme::LinkLine::kSame);
+		Theme::LinkLine a_line = Theme::LinkLine::kSame, const char* a_label = nullptr);
 	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
 	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
 	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),
@@ -668,6 +923,7 @@ namespace CaptureWindow::Internal
 	std::vector<std::size_t>             TickedPieces(const State& a_state);
 	const CaptureWindow::ExistingOutfit& OutfitAt(const State& a_state, int a_index);
 	int                                  IndexOfOutfit(const State& a_state, std::uint32_t a_id);
+	int                                  WornOutfitIndex(const State& a_state);                    // the library outfit Livery has on the actor (request.wornOutfit); -1 for none
 	bool                                 IsLayerOutfit(const State& a_state, std::uint32_t a_id);  // OutfitRows' `a_isLayer`
 	// Nothing (OutfitRows::kNothing) as the window names and draws it: no library outfit, so on no
 	// list of request.existingOutfits. KnownOutfit: library outfit `a_id` as that list has it, or
@@ -685,7 +941,8 @@ namespace CaptureWindow::Internal
 	void                                 ShowClippedTip(bool a_standIn = false);                              // the list row's text cut short, as a tooltip of its own
 	std::string                          AfterClippedText(const std::string& a_tip, bool a_standIn = false);  // `a_tip` after the row's text cut short
 	std::string                          AfterClippedText(const char* a_tip, bool a_standIn = false);         // for a text constant (Strings::Ref)
-	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr);
+	bool                                 ReasonButton(const char* a_label, const char* a_reason, const char* a_tooltip = nullptr, Theme::HeadingIcon a_icon = Theme::HeadingIcon::kNone, const Theme::RowIcon* a_after = nullptr,
+		std::span<const Theme::SubtitleRun> a_parts = {});
 	float                                ButtonRowWidth(std::initializer_list<RowButton> a_buttons);
 	void                                 CentreButtonRow(std::initializer_list<RowButton> a_buttons);
 	float                                ButtonRowGap();
@@ -702,6 +959,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking = false);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);
@@ -713,8 +971,7 @@ namespace CaptureWindow::Internal
 	// Whether giving row `a_row` library outfit `a_outfit` (0 for one not saved yet), a layer
 	// with `a_layer`, replaces what it wears of that kind: the row's pieces, random on or off;
 	// else random off and another of its kind chosen (a layer goes over the pieces).
-	bool        IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
-	std::string HeldOutfitName(const State& a_state, std::size_t a_row, bool a_layer);
+	bool IsTaken(const State& a_state, std::size_t a_row, std::uint32_t a_outfit, bool a_layer);
 	// The `Layered outfit` tick with its "(?)" (docs/outfit-management-ui.md §4).
 	// Returns whether `a_layer` changed; `a_labelX` gets the screen x its label starts at.
 	bool DrawLayerTick(bool& a_layer, float& a_labelX);
@@ -732,40 +989,42 @@ namespace CaptureWindow::Internal
 	// A layer on the preview: its pieces `a_worn` over the Dress page's ticks, what the actor
 	// wears now, less the layer's own pieces `a_own` among them (LayeredOver).
 	std::vector<std::size_t> OverWorn(const State& a_state, const std::vector<std::size_t>& a_own, const std::vector<std::size_t>& a_worn, bool a_keepBeneath);
-	std::string              QuotedOutfitName(const State& a_state, std::uint32_t a_outfit);
 
-	// Leaving a page: Exit, Escape, a tab or a pick in the target dropdown. With unsaved edits
-	// the Wardrobe page first shows the unsaved-changes alert (kLeavePopup); on Exit or a switch
-	// of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
-	// (kApplyChangesPopup). The Situations page, the Groups page and the chest editor save theirs and go once the
-	// write took; after a refused write (State::error) they drop them and go, so a write that
-	// keeps failing cannot hold the window open. Else it goes.
+	// Leaving a page: Escape, which closes the window, a tab or a pick in the target dropdown. On a
+	// close or a switch of the target with ticks not applied (HasUnappliedTicks) the Dress page first shows its alert
+	// (kApplyChangesPopup), and with ticks that would give the player's items to an NPC who is not
+	// their follower its other one (kGivePopup). The Situations page, the Groups page, the chest
+	// editor, the category editor and the Wardrobe page's ticks (SaveManageTicks) save theirs and go
+	// once the write took; after a refused write (State::error) they drop them and go, so a write
+	// that keeps failing cannot hold the window open. Else it goes.
 	void RequestLeave(State& a_state, PendingLeave a_leave);
-	// Goes with the page's own edits settled: from another page than the Dress page, an Exit or a
+	// Goes with the page's own edits settled: from another page than the Dress page, a close or a
 	// switch of the target with ticks not applied first turns to the Dress page and opens its alert
 	// (kApplyChangesPopup). Else it closes the window, turns it to `switchTo` (RequestSwitch), or switches
 	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
-	// outfit details, which close; with `manageOutfit`, the Wardrobe page first selects it; with
-	// `loadChest`, the Dress page first loads it as its Load does (LoadChest). The preview shows
-	// the Wardrobe page's selected outfit as edited there, the Dress page's ticks on the other tabs.
+	// outfit details, which close, and the Wardrobe page's ticks that are Wear Now's choice, which
+	// go; with `manageOutfit`, the Wardrobe page first selects it; with `loadChest`, the Dress page
+	// first loads it as its Load does (LoadChest). The preview shows the Wardrobe page's selected
+	// outfit as ticked there, the Dress page's ticks on the other tabs.
 	void Leave(State& a_state, const PendingLeave& a_leave);
 
+	// Of `a_pieces`, those listed under Player's Inventory (DressTicks::fromPlayer) that would move
+	// from the player to an NPC who is not their follower now (Request::follower): none for the
+	// player, a group, an NPC whose 3D is not loaded, or a window whose ticks dress nobody.
+	std::vector<std::size_t> GiftPieces(const State& a_state, const std::vector<std::size_t>& a_pieces);
+	std::vector<std::size_t> LeaveGifts(const State& a_state);
+
+	// The Dress page's alert's answer (kApplyChangesPopup).
 	enum class LeaveChoice
 	{
 		kNone,
-		kSave,
 		kDiscard,
 		kBack
 	};
 
-	// The unsaved-changes alert: the line `a_drawText` draws, the lines `a_drawDetails` draws
-	// (what is unsaved; none with nullptr), then Save Changes (greyed with `a_noSave`, which
-	// shows on hover), Discard Changes and Back. Back and Escape forget the leave; the page acts
-	// on the other two.
-	LeaveChoice DrawLeavePopup(State& a_state, void (*a_drawText)(const State&), const char* a_noSave, void (*a_drawDetails)(const State&) = nullptr);
-
-	// An edit on the Situations page or in the chest editor: the page saves kAutosaveDelay after
-	// the last one, so a burst of drops or clicks writes and redresses once.
+	// An edit on the Situations page, the Groups page, in the chest editor, the category editor
+	// or of the Wardrobe page's ticks: the page saves kAutosaveDelay after the last one, so a burst
+	// of drops or clicks writes and redresses once.
 	inline void ScheduleAutosave(State& a_state)
 	{
 		a_state.autosaveAt = ImGui::GetTime() + kAutosaveDelay;
@@ -823,9 +1082,15 @@ namespace CaptureWindow::Internal
 	void DrawManagePage(State& a_state);
 	void DrawEditPage(State& a_state);
 
-	// "\"A\", \"B\"": the outfits and chests the pieces nobody carries come from, for the heading
-	// over them.
-	std::string EditShownHeading(const std::vector<std::string>& a_names);
+	// The Edit page's ticks as the preview shows them: as they are, or a layer over what the actor
+	// wears now.
+	std::vector<std::size_t> EditPageShown(const State& a_state);
+
+	// As the Edit page opens, and after Revert Changes (OutfitList::editReverted): its fields and
+	// ticks start again from its outfit as written, each piece on the item it had as the page
+	// opened; what the page listed stays listed.
+	// Contract: the edited outfit is in the library (ManageForm::outfit set).
+	void FillEditForm(State& a_state);
 
 	// --- Chest pages (ChestPages.cpp, docs/chest-ui.md) -----------------------
 
@@ -867,6 +1132,65 @@ namespace CaptureWindow::Internal
 	// as tall as its rows, capped as FittedListHeight caps it with `a_reserved` pixels and the
 	// count line under it counted in.
 	float RowListHeight(std::size_t a_rows, float a_reserved);
+
+	// --- Storage popups (StoragePages.cpp, docs/wardrobe-storage.md) ----------
+
+	// The Wardrobe page's Manage Stored Items, a button as wide as the cell it is in: true the
+	// frame it is clicked. Nothing without Request::offersStorage.
+	bool DrawStorageButton(const State& a_state);
+
+	// Opens Manage Stored Items and asks for its lists (Request::onStorageList).
+	// Contract: in the Wardrobe page's ID scope, as DrawStoragePopups.
+	void OpenStoredItems(State& a_state);
+
+	// Manage Stored Items (kStoredItemsPopup), its Stored Items tab's Take to Request::onTake and
+	// its Your Inventory tab's Store to onStore; the popup stays open over the wait.
+	// Contract: drawn each frame by the Wardrobe page.
+	void DrawStoragePopups(State& a_state);
+
+	// A save's storing (docs/wardrobe-storage.md §4), on the Save page and the Dress page's Update,
+	// for `a_pieces`, the pieces it saves (indices into request.pieces).
+
+	// The pieces of `a_pieces` a save stores and designates (docs/wardrobe-storage.md §4.1): every
+	// one for a Create (`a_outfit` below 0); for an update of the outfit at index `a_outfit`, those
+	// whose armor it does not hold yet and those whose item the Update Outfit popup chose again
+	// (State::redesignate), as the Edit page's Done.
+	std::vector<std::size_t> StoringPieces(const State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces);
+
+	// Whether the save changes the storage (SaveRequest::keepsItems), for `a_pieces` as
+	// StoringPieces gives them.
+	bool KeepsItems(const State& a_state, const std::vector<std::size_t>& a_pieces);
+
+	// `{0} items will be stored in the Wardrobe.` with its tooltip, while an item of `a_pieces` (as
+	// StoringPieces gives them) goes into the storage at the save (Piece::storage,
+	// StorageRules::GoesIntoStorage; `a_dresses`: the save dresses the outfit); nothing otherwise.
+	void DrawStoreNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses);
+
+	// `{0} of your items will be given to {1}.`, with why on hover, for a save that dresses the NPC
+	// (`a_dresses`) in pieces of `a_pieces` the player hands over, while the NPC is not the player's
+	// follower (GiftPieces); nothing otherwise.
+	void DrawGiveNote(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses);
+
+	// The last save's stored items (docs/wardrobe-storage.md §6.2) under the Dress, Save and
+	// Wardrobe pages' button rows, with Request::offersStorage: `{0} items stored in the
+	// Wardrobe.`, lit as a save replaces them, its items on hover, then Retrieve, which opens its
+	// popup (kRetrievePopup; Retrieve goes to Request::onRetrieve). Also the popup that explains
+	// the storage once (kStorageIntroPopup, OutfitList::explainStorage), on any page.
+	// Contract: drawn each frame by the window after the page, in the page's group.
+	void DrawStoreLog(State& a_state);
+
+	// Whether an update of outfit `a_outfit` (index into request.existingOutfits, -1 for none) waits
+	// for the Designated items popup: no answer yet (State::redesignate), and a piece of
+	// `a_pieces` whose item (Piece::storage) is not the outfit's designated one for its armor
+	// (docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then` (State::heldSave).
+	// Contract: in the page's ID scope, as DrawDesignationPopup.
+	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
+
+	// The popup: Update sets State::redesignate to the armor of the rows the user chose Current on
+	// and returns the save it held, to hand over now; Back and Escape drop it (and the Missing items
+	// popup's answer) and return nullopt.
+	// Contract: drawn each frame by the Save page and the Dress page.
+	std::optional<HeldSave> DrawDesignationPopup(State& a_state);
 
 	// --- Groups page (GroupPages.cpp, docs/npc-groups.md §9) ------------------
 
@@ -937,14 +1261,22 @@ namespace CaptureWindow::Internal
 	// scope (BeginModal), outside its columns.
 	bool DrawGroupPicker(State& a_state, bool a_open);
 
-	// the Wardrobe page's selected outfit differs from the library, or its rows from the actor's.
-	bool HasManageEdits(const State& a_state);
-
-	// Starts the Wardrobe page's edits of outfit `a_index` (-1 for none) from the library,
-	// without touching the preview, and words Apply's tooltip for it.
+	// Selects outfit `a_index` (-1 for none) on the Wardrobe page as the library has it, its ticks
+	// from the row they are for (TickRow), without touching the preview, and words Apply's tooltip
+	// for it and the outfit paired with it (ManageForm::paired, which it leaves as it is). Wear
+	// Now's choice of ticks for the one selected before goes.
 	// Contract: every change of the selection, or of what the actor wears (SetOutfits), comes
 	// through here, so State::manageApplyTip stays current.
 	void FillManageForm(State& a_state, int a_index);
+
+	// The Wardrobe page's ticks of its selected outfits as the rows they are for have them, as the
+	// page is left: Wear Now's choice of them goes.
+	void RefillManageTicks(State& a_state);
+
+	// Saves the Wardrobe page's ticks of the selected outfit now, on the row they are for, when
+	// that row holds it and they changed (docs/wardrobe-edit.md §2.2). Returns whether a save is on
+	// its way; the page takes no input until it ends.
+	bool SaveManageTicks(State& a_state);
 
 	struct BrowserControls
 	{
@@ -967,9 +1299,10 @@ namespace CaptureWindow::Internal
 	// heading per category; with `a_editFolder` (the Wardrobe page) each has Edit, whose click sets
 	// `*a_editFolder` to its id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
 	// rows and the categories' headings drag and drop within the list, written at once
-	// (docs/outfit-categories.md §5).
+	// (docs/outfit-categories.md §5). `a_alsoSelected` is highlighted as `a_selected` is (the
+	// Wardrobe page's paired outfit; -1 for none).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr,
-		std::uint32_t* a_editFolder = nullptr);
+		std::uint32_t* a_editFolder = nullptr, int a_alsoSelected = -1);
 
 	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
 	// writes them as the window closes. Not per frame: after a change of them only.
@@ -986,10 +1319,14 @@ namespace CaptureWindow::Internal
 	// it ends.
 	bool SaveFolderEdits(State& a_state);
 
-	// After a SetOutfits: the Wardrobe page's selected outfit as edited stays, with
-	// `a_keepEdits` (a category write, which changes no outfit), else starts again from the
-	// library (FillManageForm); with `a_showFolder`, its category's heading is opened.
-	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder);
+	// After a SetOutfits: the Wardrobe page's selected outfit as ticked stays, with `a_keepEdits`
+	// (a category write, which changes no outfit and no row), else starts again from the library
+	// and the rows (FillManageForm), but for Wear Now's choice of ticks, which stays while the row
+	// they are for does not hold the outfit and it is the one selected before (`a_sameOutfit`);
+	// with `a_showFolder`, its category's heading is opened. The paired outfit
+	// (ManageForm::paired) stays likewise while it is in the library and of the other kind, and
+	// takes the right column when the selected one is gone.
+	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder, bool a_sameOutfit = false);
 
 	// The chevron of a Situations page outfit row (Theme::OutfitMarks::chevron): pointing left on
 	// the selected row (`a_selected`) while its details are open, which it closes; else right.
@@ -1050,8 +1387,12 @@ namespace CaptureWindow::Internal
 	// with the outfit, an unticked one left off, its armor in `a_excluded` (FormIDs, ascending).
 	// A click ticks or unticks one, but the last ticked one stays ticked. With no `a_excluded`
 	// every row is unticked and takes no click. The list ends by screen Y `a_bottom` and scrolls
-	// when it needs more; one row shows at least. Returns true when `a_excluded` changed.
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX);
+	// when it needs more; one row shows at least. With `a_dropdownOutfit`, the library outfit the
+	// rows are of, a row of an outfit the target wears ends in the item dropdown's arrow
+	// (ItemDropdownFor); the caller draws the dropdown (DrawItemDropdown). Returns true when
+	// `a_excluded` changed.
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX,
+		std::uint32_t a_dropdownOutfit = 0);
 
 	// `a_pieces` less those whose armor `a_excluded` names, or all of them when that leaves
 	// none, as dressing wears them (OutfitRows::WornPieces).
@@ -1061,25 +1402,24 @@ namespace CaptureWindow::Internal
 	// dressing then wears them all.
 	std::vector<std::uint32_t> ExcludedAmong(const State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t> a_excluded);
 
-	// What an Apply popup dresses the actor in (docs/outfit-management-ui.md §4): Manage
-	// Wardrobe's selected outfit, or the outfit the Save page's Create and Apply creates.
+	// What an Apply popup dresses the actor in (docs/outfit-management-ui.md §4): the Wardrobe
+	// page's selected outfit, or the outfit the Save page's Create and Wear creates or its Update tab
+	// updates.
 	struct ApplySubject
 	{
 		std::string       name;        // as the library has it, or as it is created
 		OutfitIcons::Icon icon;        // likewise
 		std::uint32_t     id = 0;      // its library id; 0 for one not created yet
-		std::string       applyLabel;  // the button of the popup that offers no situation: "Apply", "Save and Apply", "Create and Apply"
+		std::string       applyLabel;  // the button of the popup that offers no situation: "Wear Now", "Save and Wear", "Create and Wear" (on a group "Apply", ...)
 		// What is saved first, which the question says before what Apply does (`Create A,
-		// then ...?`, `Save changes and ...?`), and its sentence in Apply as Default's help;
-		// "" for nothing.
+		// then ...?`, `Save changes and ...?`).
 		enum class SaveFirst
 		{
 			kNothing,
-			kCreate,  // the outfit itself, by Create and Apply
-			kEdits    // the Wardrobe page's unsaved library edits
+			kCreate,  // the outfit itself, by Create and Wear
+			kEdits    // the Save page's Update tab's changes
 		};
-		SaveFirst   saveFirst = SaveFirst::kNothing;
-		std::string saveFirstHelp;
+		SaveFirst saveFirst = SaveFirst::kNothing;
 		void (*drawSaveLines)(const State&) = nullptr;  // the lines under the question saying what is saved; nullptr for none
 		// It is a layer, as it will be once saved: Apply gives it to a row as its layer, over the
 		// row's base, and compares it with the layer the actor wears.
@@ -1102,9 +1442,9 @@ namespace CaptureWindow::Internal
 	// would be replaced.
 	bool ApplyAsksFirst(const State& a_state, std::uint32_t a_outfit, bool a_layer);
 
-	// The body of an Apply popup, inside BeginModal: with a row offered (OfferedRow) Yes, Apply
-	// as Default (?) and Cancel, else `a_subject.applyLabel` and Cancel. Returns the row the
-	// user applies the outfit to, or nullopt.
+	// The body of an Apply popup, inside BeginModal: with a row offered (OfferedRow) Yes and
+	// Cancel, else `a_subject.applyLabel` and Cancel. Returns the row the user applies the outfit
+	// to, or nullopt.
 	std::optional<std::size_t> DrawApplyPopupBody(const State& a_state, const ApplySubject& a_subject);
 
 	// --- Condition editor parts (ConditionParts.cpp) --------------------------
@@ -1323,13 +1663,24 @@ namespace CaptureWindow::Internal
 		return RowIconOf(a_outfit.icon, a_outfit.layer);
 	}
 
+	// `a_color` as 0xRRGGBB, its alpha dropped.
+	inline std::uint32_t RgbOf(const ImVec4& a_color)
+	{
+		const auto channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
+		return channel(a_color.x) << 16 | channel(a_color.y) << 8 | channel(a_color.z);
+	}
+
 	// The text colour, 0xRRGGBB: a category's icon has no colour of its own and is drawn in it, as
 	// a situation's star is.
 	inline std::uint32_t TextRgb()
 	{
-		const ImVec4 text = ImGui::GetStyleColorVec4(ImGuiCol_Text);
-		const auto   channel = [](float a_value) { return static_cast<std::uint32_t>(std::lround(std::clamp(a_value, 0.0f, 1.0f) * 255.0f)); };
-		return channel(text.x) << 16 | channel(text.y) << 8 | channel(text.z);
+		return RgbOf(ImGui::GetStyleColorVec4(ImGuiCol_Text));
+	}
+
+	// The red of error text (Theme::ErrorColor), 0xRRGGBB: a warning mark's.
+	inline std::uint32_t ErrorRgb()
+	{
+		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::ErrorColor()));
 	}
 
 	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
@@ -1426,11 +1777,62 @@ namespace CaptureWindow::Internal
 		Theme::RunText(RunsOf(a_text, a_values).Parts());
 	}
 
-	// What row `a_row` wears now with random off, as HeldOutfitName names it, as a line's part.
+	// What row `a_row` wears now with random off, as a line's part: its outfit, else the row's
+	// items not in the Wardrobe.
 	Theme::SubtitleRun HeldOutfitRun(const State& a_state, std::size_t a_row, bool a_layer);
 
 	// The outfit the actor wears now (Request::outfitName), or `items that are not a saved
 	// outfit` for a row's items, as a line's part; with `a_layer`, the layer they wear over it
 	// when they wear one.
 	Theme::SubtitleRun WornOutfitRun(const State& a_state, bool a_layer = false);
+
+	// --- The item dropdown (ItemDropdown.cpp; docs/wardrobe-storage.md §8.7) ------
+
+	// The dropdown of piece `a_piece`'s row, on the Dress page or the Wardrobe page's details column
+	// (`a_wardrobe`), for library outfit `a_outfit`: where it is (its rect not set) while the target
+	// wears that outfit as the base or the layer, on a row that holds it, and the dropdown has
+	// something to offer; nullopt where the row has none (a group, a group's member, an NPC whose
+	// 3D is not loaded, Save only, an outfit they do not wear).
+	std::optional<ItemDropdownAt> ItemDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, bool a_wardrobe);
+	// The dropdown of piece `a_piece`'s row of collection `a_chest` (docs/wardrobe-storage.md §8.8):
+	// in the collection editor (`a_editor`), or under its heading on the Dress page; nullopt where
+	// the window lists no real items or the list has fewer than two kinds to choose.
+	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor);
+	// The item row collection `a_chest` shows piece `a_piece` by (§8.8): the best of its kind the
+	// target may have at once, else one with no player enchantment, else another real item, a
+	// stand-in never written back; DefaultItemOf's with none of those.
+	int CollectionItemOf(const State& a_state, std::uint32_t a_chest, std::size_t a_piece);
+	// The item row a loaded outfit or collection lists piece `a_piece` on (CaptureWindow.cpp); -1
+	// for the piece's own row.
+	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece);
+	// The kind collection `a_chest` shows its armor `a_armor` by in this save
+	// (ChestInfo::representatives); nullopt for none.
+	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor);
+	// A leave of the collection editor the user asked for (Leave): the armor its visit added and
+	// that whose kind it chose go to Request::onChestStore; the visit ends.
+	void RequestChestStore(State& a_state);
+	// Whether the dropdown `a_at` names is open, for its row's arrow (Theme::RowArrow::open).
+	bool IsItemDropdownOpen(const State& a_state, const ItemDropdownAt& a_at);
+	// The arrow of the row laid out last was clicked: its dropdown `a_at` opens under the row, or
+	// closes when it was open.
+	void ClickItemDropdown(State& a_state, ItemDropdownAt a_at);
+	// The dropdown, drawn in the page's own ID scope after its rows, and a choice made in it.
+	void DrawItemDropdown(State& a_state);
+	// Take on kTakeLentPopup for the dropdown's choice of a kind only an NPC has (LentAsk::designate),
+	// item row `a_row` the one it takes: the choice made as for any other kind.
+	void ChooseLentItem(State& a_state, const LentAsk& a_ask, int a_row);
+
+	// Shared with ItemDropdown.cpp (CaptureWindow.cpp, OutfitPages.cpp).
+	const CaptureWindow::DesignatedItem* DesignatedFor(const State& a_state, std::uint32_t a_id, std::size_t a_piece);
+	PieceMarks                           EnchantMarks(const std::string& a_enchantment, const std::string& a_temper, bool a_byPlayer);
+	bool                                 TickableAtOnce(const CaptureWindow::PieceItem& a_item);
+	bool                                 ListsRealItems(const State& a_state);
+	void                                 TickItemRow(State& a_state, const PieceList& a_list, std::size_t a_piece, int a_item);
+	void                                 SortPieces(State& a_state);
+	void                                 DrawTakeLentPopup(State& a_state);
+	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);
+	std::size_t                          TickRow(const State& a_state, std::uint32_t a_outfit);
+	bool                                 SavesManageTicks(const State& a_state);
+	std::uint32_t                        ManagedOutfitId(const State& a_state);
+	void                                 HandTicksSave(State& a_state, CaptureWindow::SituationSave a_save, std::vector<std::size_t> a_preview);
 }

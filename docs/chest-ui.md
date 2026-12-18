@@ -52,7 +52,7 @@ its padding); a click opens the editor on that chest. `Create New Collection...`
 hover), `Create` (Enter) and `Cancel` (Escape); Create hands the name to `onChestCreate`, which
 adds an empty chest, and the list shows it. Create is greyed with no name (`kNeedName`) or one
 another chest has (ASCII case ignored): the field turns red as it is typed, `A chest named "X"
-already exists.` under it, and Enter does nothing (`ChestNameProblem`). `Exit` or Escape closes the window.
+already exists.` under it, and Enter does nothing (`ChestNameProblem`). Escape closes the window.
 
 ### Chest editor
 
@@ -77,7 +77,9 @@ as a link at the row's right end, as the Wardrobe page's:
   Wardrobe and put its items in the chest.` and `Put another chest's items in this chest.` on
   hover.
 - Right, `In Chest` (the chest icon before the label): the chest's items as edited, in the same order, over a count line that
-  counts the items not loaded and lists them on hover, as an outfit's does. A click takes the item out.
+  counts the items not loaded and lists them on hover, as an outfit's does. A click takes the item out. Each shows the
+  item the collection shows it by, with a chevron that opens the item dropdown where a kind can be chosen, and a leave
+  the user asked for stores the player's items of what the visit added or chose (docs/wardrobe-storage.md §8.8).
 - Saving: each edit (an item put in or taken out, the Load page's `Add`, a name entered) starts
   the wait of `kAutosaveDelay` (0.5 s) again (`ScheduleAutosave`); then the name and items go to
   `onChestUpdate`, the page taking no input while the write runs but keeping its look, and the editor stays on the chest as
@@ -89,9 +91,7 @@ as a link at the row's right end, as the Wardrobe page's:
   `onChestRemove`; the editor returns to the Chests page.
 - `Dress with Collection...` leaves as `Back` does (`PendingLeave::loadChest`), but for the Dress
   page with the chest as written loaded there, as its `Add from Collection...` and `Load` would. Greyed
-  with `None of its items is loaded.` while the chest as edited has no loaded item, and with
-  `Not available while "Dress yourself from inventory only" is on.` while the Dress page hides its links
-  (`Request::offersWardrobe` off).
+  with `None of its items is loaded.` while the chest as edited has no loaded item.
 - The editor dresses nobody and changes no tick: the preview keeps showing the Dress page's
   ticks. Dressing from inventory only (`Request::carriedOnly`) does not apply here.
 
@@ -101,23 +101,20 @@ as a link at the row's right end, as the Wardrobe page's:
   `offersChests`, `Add from Collection...` (greyed with `No collections yet.`) is right-aligned on the
   line below it (`Theme::LinkLine::kNext`, 4px further apart). Each link has its icon before
   the last word, `[+] Add from <icon> Wardrobe...` (`Theme::LabelLink`'s `icon` and `afterIcon`):
-  the Wardrobe tab's wardrobe, the chest. On the Dress page both are hidden for the
-  player while they dress from their inventory only, as before. The chest link opens
+  the Wardrobe tab's wardrobe, the chest. For the player who gets no copies, the rows no real
+  item fills are greyed (docs/wardrobe-storage.md §8.4). The chest link opens
   the Load page with the chests listed (`LoadSource::kChests`): a list by name, each after the
   chest icon, the selected one marked in the mark's column, on the
-  left, the selected chest's name and items on the right, no preview change, `Load` greyed while
-  none of its items is loaded.
-- On the Dress page, `Load` lists the chest's items under the heading over the pieces nobody
-  carries and ticks none: the ticks stay, so the listed pieces nobody carries that are ticked
-  stay listed and the unticked ones go (`DrawPieceRows`' contract: a piece that is not listed
-  is never ticked). The heading names what the list came from, `"Guard", "Visors"`
-  (`State::inventorySources`, found again by id at `SetOutfits`, so the list and the heading
-  follow a rename, an edit or a removal made with the window open, and a tick on an item that
-  leaves the list goes), and has the chest icon while a chest was loaded last, the bare
-  form after an outfit's Load. Loading an outfit still replaces every tick with its items
-  and lists them alone. Ticking a chest item unticks the ticked items on its body slots, as any
-  tick does, and the ticks dress the actor in it as in any ticked items (an NPC gets a copy of
-  an item they do not carry; the player gets one only with `AddMissingPieces`).
+  left, the selected chest's name and items on the right, no preview change, its button (`Add`
+  from the Dress page and the chest editor, `Load` from the Edit page) greyed while none of its
+  items is loaded.
+- On the Dress page, `Add` lists the chest's items under a heading of their own, `"Visors"` with
+  the chest icon, and ticks none, as an outfit's (docs/wardrobe-storage.md §8.4: kept until the
+  target changes, found again by id at `SetOutfits`, so it follows a rename, an edit or a removal
+  made with the window open, and a tick on an item that leaves the list goes). Ticking a chest
+  item unticks the ticked items on its body slots, as any tick does, and the ticks dress the
+  actor in it as in any ticked items (an NPC gets a copy of an item they do not carry; the player
+  gets one only with `[Player] Equipment=ItemsAndCopies`).
 - On the Edit page, `Load` of a chest lists its items unticked beside the page's ticks, under
   the heading naming the outfits and chests they came from, with the chest icon when a chest
   brought an item to it last.

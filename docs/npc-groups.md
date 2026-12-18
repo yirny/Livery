@@ -140,7 +140,9 @@ library outfits by id.
   object left out when there are none. `GroupStore` reads their FormIDs in this game's load
   order into the row (`OutfitRows::Row::excluded`) at load and after each write; an item whose
   plugin is not loaded stays in the file and is written back while its outfit stays on the
-  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). An outfit id the
+  row, and leaves with it (`GroupStore::SetRows`, `GroupTable::ForgetOutfit`). An item its
+  outfit no longer holds is dropped as the file is read (in memory, written at the rows' next
+  write; docs/wardrobe-edit.md §5). An outfit id the
   library no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json
   brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
   the registry does not know is kept and written back.
@@ -170,7 +172,8 @@ library outfits by id.
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto, or of
   the ticks of an outfit's details opened from a row, while a group is its target, Create and
-  Apply and the Wardrobe page's Apply (with the items unticked in its list left off)
+  Apply and the Wardrobe page's Apply (with the items unticked in its list left off) and ticks
+  (on the row that Apply uses, while it holds the outfit)
   while a group is its target (the group's Default, or the situation its preview wears another
   outfit for; docs/target-switching.md §7), the Dress page's ticks on that target as the page is
   left (the items of the outfit and the layer its preview shows left off on their rows), and
@@ -252,8 +255,8 @@ message tells of a member's dressings; the log does.
   is dressed again in it (`Assignments::DressMember`).
 - Outfit removed from the library (the Wardrobe page's Remove): `Assignments::ForgetOutfit`
   gives a member no pieces for their Default, and the members wearing it, as their Default
-  too, are redressed at the window's close. Then, and after an outfit's layer flag changed
-  (the Wardrobe page's Save popup), every member in reach has the rows merged anew, one per
+  too, are redressed at the window's close. Then, and after an outfit's layer flag changed,
+  every member in reach has the rows merged anew, one per
   pass, and one whose rows give nothing is released.
 - Group removed or no longer able to dress: its members who fit another group have the rows
   merged anew without it. The rest, and every member when the feature is turned off, are
@@ -261,7 +264,15 @@ message tells of a member's dressings; the log does.
   are met again (§5's attach or 3D load), the sinks staying on while anyone is a member.
 - Apply or a row edit on a member through the window makes the assignment the user's own: the
   group keys go, and no group dresses them again while it lasts. The Dress page's ticks keep
-  them a member, every change in their adjustment (docs/realtime-dress.md). There is no other way to
+  them a member, every change in their adjustment (docs/realtime-dress.md), and so do the
+  Wardrobe page's ticks of the outfit they wear now as the base or the layer
+  (`CaptureWindow::MemberWear`, `SituationSave::memberTicks`, `Assignments::WearMemberTicks`):
+  saved after the 0.5 s autosave delay into their adjustment, not a row, and they are dressed in
+  it at once (an NPC whose 3D is not loaded at their next dressing, `WearTicksAway`); the ticks
+  read what they leave off now, their rows' and their adjustment's (`MemberLeavesOff`). Those of
+  any other outfit are Wear Now's choice alone. The help says the change lasts while the
+  adjustment does: `Choose which items {0} wears from this outfit.` / `Changes last until the
+  situation changes or {0} leaves the area.` There is no other way to
   leave someone out. Until then the Dress and Situations pages name the group under the title
   (docs/ui-redesign.md §1).
 - Release everyone releases members as it releases anyone, and groups dress no one from then
@@ -341,7 +352,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
   a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
   back). Under both columns `New Group...` (a name, as the New situation popup; the new group
-  is selected, `OutfitList::createdGroup`) and Exit centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
+  is selected, `OutfitList::createdGroup`) centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its
   conditions and rows, named `X - Copy`, `X - Copy 2`, ... (`ExampleMod::CopyName` among the
   names shown, never a preset's); being lower, it takes the source's members, in the same
@@ -413,7 +424,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   that apply to them now, there is no note on the Default's own items, and the texts that name the
   NPC name the group (the Apply popup's question for the Default says `this group`). The items
   an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
-  details opened from a row, by the Wardrobe page's Apply with its ticks, and by the Dress
+  details opened from a row, by the Wardrobe page's ticks and its Apply with them, and by the Dress
   page's ticks (docs/target-switching.md §7). Create and Apply
   and the Wardrobe page's Apply give the group's Default, or the situation its preview wears
   another outfit for (§4); the Dress page's ticks dress nobody, its Update updates the outfit

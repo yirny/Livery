@@ -5,7 +5,7 @@
 //   State     - the outfits and the folders as read, the next ids, whether the file may be written
 //   File      - parse (all or nothing), serialise; the piece and file helpers are PieceFile's
 //   API       - Load / Outfits / Find / FindByName / Folders / LoadedPieces / HasLoadedPiece / IsLayer / IsKnown /
-//               Create / Update / Duplicate / Remove
+//               Create / Update / Restore / Duplicate / Remove
 //   Folders   - CreateFolder / UpdateFolder / RemoveFolder / SetOutfitFolder / PlaceOutfit / PlaceFolder
 //               (docs/outfit-categories.md)
 //
@@ -161,23 +161,15 @@ namespace
 	// The folders, which a file before version 3 has none of, and the next folder id past theirs.
 	std::optional<std::string> ParseFolders(const nlohmann::json& a_json, std::vector<Library::Folder>& a_folders, std::uint32_t& a_nextFolderId)
 	{
-		// The last id leaves none past it: the next folder would write a nextCategoryId of 0, which
-		// no later load reads, so a file holding it is refused as the outfits' nextId is for Nothing.
 		constexpr auto kLastId = (std::numeric_limits<std::uint32_t>::max)();
 		if (const auto* next = Field(a_json, "nextCategoryId"); next && !ReadId(next, a_nextFolderId)) {
 			return "its nextCategoryId is not an id from 1 up";
 		}
-		if (a_nextFolderId == kLastId) {
-			return "its nextCategoryId is the last id";
-		}
 		const auto* folders = Field(a_json, "categories");
-		if (!folders) {
-			return std::nullopt;
-		}
-		if (!folders->is_array()) {
+		if (folders && !folders->is_array()) {
 			return "its category list is not a list";
 		}
-		for (std::size_t i = 0; i < folders->size(); ++i) {
+		for (std::size_t i = 0; folders && i < folders->size(); ++i) {
 			Library::Folder folder;
 			if (const auto problem = ParseFolder((*folders)[i], folder)) {
 				return std::format("category {} has {}", i + 1, *problem);
@@ -190,6 +182,12 @@ namespace
 			}
 			a_nextFolderId = (std::max)(a_nextFolderId, folder.id + 1);  // as nextId, for an edited file
 			a_folders.push_back(std::move(folder));
+		}
+		// The last id leaves none past it: the next folder would write a nextCategoryId of 0, which
+		// no later load reads, so a file holding it is refused as the outfits' nextId is for Nothing.
+		// Checked after the categories, since a category's id moves it on.
+		if (a_nextFolderId == kLastId) {
+			return "its next category id is the last id";
 		}
 		return std::nullopt;
 	}
@@ -504,6 +502,54 @@ namespace Library
 		return std::nullopt;
 	}
 
+	// Contract: as Create; the name and the pieces are checked before anything changes.
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::span<const std::uint32_t> a_order)
+	{
+		if (!g_writable) {
+			return UnreadableMessage();
+		}
+		const auto index = OutfitIndex(a_outfit.id);
+		if (!index) {
+			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
+		}
+		if (a_outfit.name.empty()) {
+			return Strings::Get(Strings::Text::kNeedName);
+		}
+		if (const auto* named = FindByName(a_outfit.name); named && named->id != a_outfit.id) {
+			return Strings::Format(Strings::Text::kOutfitNameTaken, a_outfit.name);
+		}
+		if (a_outfit.pieces.empty()) {
+			return Strings::Get(Strings::Text::kNeedPiece);
+		}
+		auto restored = a_outfit;
+		if (std::ranges::find(g_folders, restored.folder, &Folder::id) == g_folders.end()) {
+			restored.folder = 0;
+		}
+		auto outfits = g_outfits;
+		outfits.erase(outfits.begin() + static_cast<std::ptrdiff_t>(*index));
+		// Its place among the others then, while they stand so now; else where it is.
+		std::vector<std::uint32_t> othersThen(a_order.begin(), a_order.end());
+		std::erase(othersThen, a_outfit.id);
+		const auto then = std::ranges::find(a_order, a_outfit.id);
+		auto       place = *index;
+		if (then != a_order.end() && std::ranges::equal(othersThen, outfits, {}, {}, &Outfit::id)) {
+			place = static_cast<std::size_t>(then - a_order.begin());
+		}
+		outfits.insert(outfits.begin() + static_cast<std::ptrdiff_t>((std::min)(place, outfits.size())), std::move(restored));
+		const auto same = [](const Outfit& a_left, const Outfit& a_right) {
+			return a_left.id == a_right.id && a_left.name == a_right.name && a_left.pieces == a_right.pieces && a_left.icon == a_right.icon &&
+			       a_left.folder == a_right.folder && a_left.layer == a_right.layer && a_left.keepBeneath == a_right.keepBeneath;
+		};
+		if (std::ranges::equal(outfits, g_outfits, same)) {
+			return std::nullopt;
+		}
+		if (auto problem = WriteLibrary(outfits, g_nextId)) {
+			return problem;
+		}
+		g_outfits = std::move(outfits);
+		return std::nullopt;
+	}
+
 	// Contract: as Create. The pieces are copied as stored, not through LoadedPieces, so a piece
 	// of a plugin not loaded is kept in the copy as Update keeps it in the source.
 	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name)
@@ -562,14 +608,16 @@ namespace Library
 		if (auto problem = FolderNameProblem(a_name, 0)) {
 			return problem;
 		}
-		const auto index = OutfitIndex(a_outfit);
-		if (!index) {
+		const auto index = a_outfit != 0 ? OutfitIndex(a_outfit) : std::nullopt;
+		if (a_outfit != 0 && !index) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
 		auto folders = g_folders;
 		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name }, .icon = std::string{ a_icon } });  // a new one goes first
 		auto outfits = g_outfits;
-		MoveToFolder(outfits, *index, g_nextFolderId);
+		if (index) {
+			MoveToFolder(outfits, *index, g_nextFolderId);
+		}
 		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId + 1)) {
 			return problem;
 		}

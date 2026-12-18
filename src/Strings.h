@@ -36,131 +36,139 @@
 // text in the file without its "k".
 
 // Words the window uses on several pages: page names, buttons, reasons a button is greyed.
-#define LIVERY_STRINGS_COMMON(X)                                                                                                    \
-	X(kPageDress, "Dress")                                                                                                          \
-	X(kPageWardrobe, "Wardrobe")                                                                                                    \
-	X(kPageSituations, "Situations")                                                                                                \
-	X(kPageGroups, "Groups")                                                                                                        \
-	X(kPageChests, "Collections")                                                                                                   \
-	X(kPageAppearance, "Appearance")                                                                                                \
-	X(kApply, "Apply")                                                                                                              \
-	X(kBack, "Back")                                                                                                                \
-	X(kCancel, "Cancel")                                                                                                            \
-	X(kConfirm, "Confirm")                                                                                                          \
-	X(kCreate, "Create")                                                                                                            \
-	X(kExit, "Exit")                                                                                                                \
-	X(kRestore, "Restore")                                                                                                          \
-	X(kClear, "Clear")                                                                                                              \
-	X(kUpdate, "Update")                                                                                                            \
-	X(kSaveChanges, "Save Changes")                                                                                                 \
-	X(kDiscardChanges, "Discard Changes")                                                                                           \
-	X(kApplying, "Applying...")                                                                                                     \
-	X(kSaving, "Saving...")                                                                                                         \
-	X(kEditHeading, "Edit {0}")                                                                                                     \
-	X(kQuotedName, "\"{0}\"")                                                                                                       \
-	X(kNewName, "New name: {0}")                                                                                                    \
-	X(kOutfitIcon, "Outfit Icon")                                                                                                   \
-	X(kOutfitName, "Outfit Name")                                                                                                   \
-	X(kColumnName, "Name")                                                                                                          \
-	X(kColumnType, "Type")                                                                                                          \
-	X(kColumnSlot, "Slot")                                                                                                          \
-	X(kNeedName, "Enter a name.")                                                                                                   \
-	X(kNeedPiece, "Select at least one item.")                                                                                      \
-	X(kNeedOutfit, "Select an outfit.")                                                                                             \
-	X(kNeedChest, "Select a collection.")                                                                                           \
-	X(kNoOutfits, "No outfits in the Wardrobe.")                                                                                    \
-	X(kNoLoadedPiece, "None of its items is loaded.")                                                                               \
-	X(kSomeItemsNotLoaded, "Some of its items are not loaded.")                                                                     \
-	X(kNoChests, "No collections yet.")                                                                                             \
-	X(kNoChanges, "No changes to save.")                                                                                            \
-	X(kNoOutfitToUpdate, "No outfit to update.")                                                                                    \
-	X(kWornAlready, "Already worn as is.")                                                                                          \
-	X(kNotCarriedHint, "This item isn't in your inventory.\nWith \"Dress yourself from inventory only\" on, it won't be equipped.") \
-	X(kOutfitGone, "an outfit no longer in the Wardrobe")                                                                           \
-	X(kNothing, "Nothing")                                                                                                          \
-	X(kNothingTip, "Unequip all clothing, armor and weapons.\nLayered outfits can still be worn.")                                  \
-	X(kOutfitOver, "{0} over {1}")                                                                                                  \
-	X(kOwnClothesTheir, "their own clothes")                                                                                        \
-	X(kOwnClothesYour, "your own clothes")                                                                                          \
-	X(kItemsNotSaved, "items that are not a saved outfit")                                                                          \
-	X(kChestsSubtitle, "Items in a collection can be loaded on the {0} page.")                                                      \
-	X(kAppearanceSubtitle, "Other settings are in Livery.ini or on the SKSE Menu Framework page.")                                  \
-	X(kOk, "OK")                                                                                                                    \
-	X(kYes, "Yes")                                                                                                                  \
-	X(kRemove, "Remove")                                                                                                            \
-	X(kSave, "Save")                                                                                                                \
-	X(kEdit, "Edit")                                                                                                                \
+#define LIVERY_STRINGS_COMMON(X)                                                                                                                                \
+	X(kPageDress, "Dress")                                                                                                                                      \
+	X(kPageWardrobe, "Wardrobe")                                                                                                                                \
+	X(kPageSituations, "Situations")                                                                                                                            \
+	X(kPageGroups, "Groups")                                                                                                                                    \
+	X(kPageChests, "Collections")                                                                                                                               \
+	X(kPageAppearance, "Appearance")                                                                                                                            \
+	X(kApply, "Apply")                                                                                                                                          \
+	X(kBack, "Back")                                                                                                                                            \
+	X(kCancel, "Cancel")                                                                                                                                        \
+	X(kConfirm, "Confirm")                                                                                                                                      \
+	X(kCreate, "Create")                                                                                                                                        \
+	X(kRestore, "Restore")                                                                                                                                      \
+	X(kClear, "Clear")                                                                                                                                          \
+	X(kUpdate, "Update")                                                                                                                                        \
+	X(kDiscardChanges, "Discard Changes")                                                                                                                       \
+	X(kApplying, "Applying...")                                                                                                                                 \
+	X(kSaving, "Saving...")                                                                                                                                     \
+	X(kEditHeading, "Edit {0}")                                                                                                                                 \
+	X(kQuotedName, "\"{0}\"")                                                                                                                                   \
+	X(kNewName, "New name: {0}")                                                                                                                                \
+	X(kOutfitIcon, "Outfit Icon")                                                                                                                               \
+	X(kOutfitName, "Outfit Name")                                                                                                                               \
+	X(kColumnName, "Name")                                                                                                                                      \
+	X(kColumnType, "Type")                                                                                                                                      \
+	X(kColumnSlot, "Slot")                                                                                                                                      \
+	X(kNeedName, "Enter a name.")                                                                                                                               \
+	X(kNeedPiece, "Select at least one item.")                                                                                                                  \
+	X(kNeedOutfit, "Select an outfit.")                                                                                                                         \
+	X(kNeedChest, "Select a collection.")                                                                                                                       \
+	X(kNoOutfits, "No outfits in the Wardrobe.")                                                                                                                \
+	X(kNoLoadedPiece, "None of its items is loaded.")                                                                                                           \
+	X(kSomeItemsNotLoaded, "Some of its items are not loaded.")                                                                                                 \
+	X(kNoChests, "No collections yet.")                                                                                                                         \
+	X(kNoChanges, "No changes to save.")                                                                                                                        \
+	X(kNoOutfitToUpdate, "No outfit to update.")                                                                                                                \
+	X(kWornAlready, "Already worn as is.")                                                                                                                      \
+	X(kNotCarriedHint, "You don't have this item, so it won't be equipped.\nLivery creates copies only with \"Player equipment\" set to \"Items and copies\".") \
+	X(kOutfitGone, "an outfit no longer in the Wardrobe")                                                                                                       \
+	X(kNothing, "Nothing")                                                                                                                                      \
+	X(kNothingTip, "Unequip all clothing, armor and weapons.\nLayered outfits can still be worn.")                                                              \
+	X(kOutfitOver, "{0} over {1}")                                                                                                                              \
+	X(kOwnClothesTheir, "their own clothes")                                                                                                                    \
+	X(kOwnClothesYour, "your own clothes")                                                                                                                      \
+	X(kItemsNotSaved, "items that are not a saved outfit")                                                                                                      \
+	X(kChestsSubtitle, "Items in a collection can be loaded on the {0} page.")                                                                                  \
+	X(kAppearanceSubtitle, "Other settings are in Livery.ini or on the SKSE Menu Framework page.")                                                              \
+	X(kOk, "OK")                                                                                                                                                \
+	X(kYes, "Yes")                                                                                                                                              \
+	X(kRemove, "Remove")                                                                                                                                        \
+	X(kSave, "Save")                                                                                                                                            \
+	X(kEdit, "Edit")                                                                                                                                            \
 	X(kListSeparator, ", ")
 
 // The Dress page: its title, item list, Live Preview and its buttons and popups.
-#define LIVERY_STRINGS_DRESS(X)                                                                                                                          \
-	X(kDressFor, "Dress {0}")                                                                                                                            \
-	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                              \
-	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                       \
-	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                   \
-	X(kGroupUnmanaged, "Outfit (Unmanaged)")                                                                                                             \
-	X(kGroupInventory, "Inventory")                                                                                                                      \
-	X(kGroupPlayerInventory, "{0}'s Inventory")                                                                                                          \
-	X(kPlayer, "Player")                                                                                                                                 \
-	X(kPlayerHelpMove, "Selected items move to {0} as you leave this page.")                                                                             \
-	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                \
-	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                               \
-	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                   \
-	X(kItemsSelected, "{0} of {1} items selected")                                                                                                       \
-	X(kAddFrom, "Add from")                                                                                                                              \
-	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                   \
-	X(kAddFromChest, "Collection...")                                                                                                                    \
-	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                  \
-	X(kAddFromChestTip, "Add items from a collection.")                                                                                                  \
-	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                        \
-	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                     \
-	X(kUnequipAll, "Unequip All")                                                                                                                        \
-	X(kUnequipAllTip, "Unequip all items.")                                                                                                              \
-	X(kReset, "Wear")                                                                                                                                    \
-	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                 \
-	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                            \
-	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
-	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
-	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
-	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                         \
-	X(kLivePreview, "Live Preview")                                                                                                                      \
-	X(kPreviewSummary, "Keeps the game running.")                                                                                                        \
-	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                          \
-	X(kPreviewLeftDrag, "Left drag - turns around the character")                                                                                        \
-	X(kPreviewRightDrag, "Right drag - pans")                                                                                                            \
-	X(kPreviewWheel, "Mouse wheel - zooms")                                                                                                              \
-	X(kPreviewMove, "W / A / S / D - moves (hold Shift for half speed)")                                                                                 \
-	X(kPreviewOn, "Preview on {0}")                                                                                                                      \
-	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                   \
-	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                            \
-	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                       \
-	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                         \
-	X(kUpdateWornQuestion, "Update {0}?")                                                                                                                \
-	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                          \
-	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                          \
-	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                \
-	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                       \
-	X(kDiscardYourChanges, "Discard your changes?")                                                                                                      \
-	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                            \
-	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                      \
-	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                          \
-	X(kClearEveryOutfit, "All outfits are cleared from this group's situations.")                                                                        \
-	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                  \
-	X(kChangesRemoved, "Removed")                                                                                                                        \
-	X(kChangesAdded, "Added")                                                                                                                            \
-	X(kApplyToActor, "Apply to {0}")
+#define LIVERY_STRINGS_DRESS(X)                                                                                                                           \
+	X(kDressFor, "Dress {0}")                                                                                                                             \
+	X(kGroupWornOutfit, "Outfit (\"{0}\")")                                                                                                               \
+	X(kGroupWornLayer, "Layered Outfit (\"{0}\")")                                                                                                        \
+	X(kGroupNotInWardrobe, "Outfit (Not in Wardrobe)")                                                                                                    \
+	X(kGroupUnmanaged, "Outfit (Unmanaged)")                                                                                                              \
+	X(kGroupInventory, "Inventory")                                                                                                                       \
+	X(kGroupPlayerInventory, "{0}'s Inventory")                                                                                                           \
+	X(kPlayer, "Player")                                                                                                                                  \
+	X(kPlayerHelpMove, "Selected items move to {0} when you close Livery, switch characters, or apply an outfit.\nUntil then, you can change your mind.") \
+	X(kPlayerHelpCopy, "{0} gets a new copy of each selected item; yours stay with you.")                                                                 \
+	X(kPlayerHelpNotListed, "Quest items are not listed.")                                                                                                \
+	X(kPlayerHelpNotListedFavorites, "Quest items and your favorites are not listed.")                                                                    \
+	X(kPlayerHelpNoCopies, "Copies created by Livery cannot be transferred.")                                                                             \
+	X(kItemsSelected, "{0} of {1} items selected")                                                                                                        \
+	X(kAddFrom, "Add from")                                                                                                                               \
+	X(kAddFromWardrobe, "Wardrobe...")                                                                                                                    \
+	X(kAddFromChest, "Collection...")                                                                                                                     \
+	X(kAddFromTitle, "Add from {0}")                                                                                                                      \
+	X(kCollection, "Collection")                                                                                                                          \
+	X(kAddFromWardrobeTip, "Add items from an outfit in the Wardrobe.")                                                                                   \
+	X(kAddFromChestTip, "Add items from a collection.")                                                                                                   \
+	X(kAddToChestFromWardrobeTip, "Add items from an outfit in the Wardrobe to this collection.")                                                         \
+	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                      \
+	X(kUnequipAll, "Unequip All")                                                                                                                         \
+	X(kUnequipAllTip, "Unequip all items.")                                                                                                               \
+	X(kReset, "Wear")                                                                                                                                     \
+	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                  \
+	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                             \
+	X(kRestoreOutfit, "Restore Outfit")                                                                                                                   \
+	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")        \
+	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.")  \
+	X(kClearGroupOutfits, "Clear Group Outfits")                                                                                                          \
+	X(kLivePreview, "Live Preview")                                                                                                                       \
+	X(kPreviewSummary, "Keeps the game running.")                                                                                                         \
+	X(kPreviewCamera, "Camera, with the cursor over the game:")                                                                                           \
+	X(kPreviewLeftDrag, "Left drag - turns around the character")                                                                                         \
+	X(kPreviewRightDrag, "Right drag - pans")                                                                                                             \
+	X(kPreviewWheel, "Mouse wheel - zooms")                                                                                                               \
+	X(kPreviewMove, "W / A / S / D - moves (hold Shift for half speed)")                                                                                  \
+	X(kPreviewOn, "Preview on {0}")                                                                                                                       \
+	X(kPreviewOnTip, "Keeps the game running and shows the selected items on {0} instead.\n{0} gets their own outfit back afterward.")                    \
+	X(kSaveToWardrobe, "Save to Wardrobe...")                                                                                                             \
+	X(kSaveToWardrobeTooltip, "Save the selected items as a new outfit, or into an existing one.")                                                        \
+	X(kUpdateWornTooltip, "Update {0} with the equipped items.")                                                                                          \
+	X(kUpdateWornQuestion, "Update {0}?")                                                                                                                 \
+	X(kRestoreOriginalOutfit, "Restore {0}'s original outfit?")                                                                                           \
+	X(kSituationalOutfitsCleared, "Their situational outfits are cleared too.")                                                                           \
+	X(kStopDressingYou, "Stop Livery from dressing you?")                                                                                                 \
+	X(kYourSituationalOutfitsCleared, "Your situational outfits are cleared too.")                                                                        \
+	X(kDiscardYourChanges, "Discard your changes?")                                                                                                       \
+	X(kDiscardGroupTarget, "You are dressing the group {0}.")                                                                                             \
+	X(kDiscardGroupHowTo, "To apply your changes to the group, save them to the {0} and assign the outfit in {1}.")                                       \
+	X(kClearOutfitsOf, "Clear outfits of {0}?")                                                                                                           \
+	X(kClearEveryOutfit, "All outfits are cleared from this group's situations.")                                                                         \
+	X(kClearMembersGoBack, "Its members go back to their own clothes.")                                                                                   \
+	X(kChangesRemoved, "Removed")                                                                                                                         \
+	X(kChangesAdded, "Added")                                                                                                                             \
+	X(kApplyToActor, "Apply to {0}")                                                                                                                      \
+	X(kGiveItemsQuestion, "Give items to {0}?")                                                                                                           \
+	X(kGiveItemsBody, "These items will move from your inventory to {0}.")                                                                                \
+	X(kGiveItemsNotFollower, "{0} is not your follower, so you may not get them back.")                                                                   \
+	X(kGive, "Give")
 
 // The Save page: its Create and Update tabs and the Update tab's popup.
-#define LIVERY_STRINGS_SAVE(X)                                                            \
-	X(kCreateNewOutfit, "Create New Outfit")                                              \
-	X(kUpdateExistingOutfit, "Update Existing Outfit")                                    \
-	X(kCreateAndApply, "Create and Apply")                                                \
-	X(kApplyNow, "Apply Now")                                                             \
-	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.") \
-	X(kUpdateOutfit, "Update {0}")                                                        \
-	X(kCurrentItems, "Current Items")                                                     \
-	X(kNewItems, "New Items")                                                             \
-	X(kSelectOutfitToUpdate, "Select an outfit to update")                                \
+#define LIVERY_STRINGS_SAVE(X)                                                                      \
+	X(kCreateNewOutfit, "Create New Outfit")                                                        \
+	X(kUpdateExistingOutfit, "Update Existing Outfit")                                              \
+	X(kCreateAndApply, "Create and Apply")                                                          \
+	X(kCreateAndWear, "Create and Wear")                                                            \
+	X(kApplyNow, "Apply Now")                                                                       \
+	X(kApplyNowHelp, "Wear the new outfit as soon as it is saved.\n\nOff: only save it.")           \
+	X(kApplyNowUpdateHelp, "Wear the outfit as soon as it is updated.\n\nOff: only update it.")     \
+	X(kApplyNowWornHelp, "This outfit is worn now, so the changes go on as soon as it is updated.") \
+	X(kUpdateOutfit, "Update {0}")                                                                  \
+	X(kCurrentItems, "Current Items")                                                               \
+	X(kNewItems, "New Items")                                                                       \
+	X(kSelectOutfitToUpdate, "Select an outfit to update")                                          \
 	X(kReplaceItems, "Replace {0}'s {1} items with the {2} selected items?")
 
 // The Appearance page.
@@ -187,7 +195,6 @@
 	X(kAdd, "Add")                                                                \
 	X(kSelectChest, "Select a collection")                                        \
 	X(kSelectOutfitToLoad, "Select an outfit to load")                            \
-	X(kUseSelectedItems, "Use Selected Items")                                    \
 	X(kCurrentOutfit, "Current Outfit")                                           \
 	X(kDefaultOutfit, "Default Outfit")
 
@@ -195,39 +202,33 @@
 // question's values: {0} the outfit, {1} the situation (Offer) or the character (ApplyAs,
 // ApplyFor), {2} the situation; "Create" and "Edits" forms save the outfit or the changes first.
 #define LIVERY_STRINGS_WARDROBE(X)                                                                                                                                                              \
-	X(kSelectOutfitToEdit, "Select an outfit to edit")                                                                                                                                          \
 	X(kNameIconLabel, "Name / Icon")                                                                                                                                                            \
 	X(kOptionsLabel, "Options")                                                                                                                                                                 \
 	X(kItemsLabel, "Items")                                                                                                                                                                     \
+	X(kItemsForLabel, "Items for {0}")                                                                                                                                                          \
+	X(kItemsForHelp, "Choose which items {0} wears from this outfit.\nChanges affect only {0}.")                                                                                                \
+	X(kItemsForHelpWearNow, "Choose which items {0} wears from this outfit.\nChanges apply when you press Wear Now.")                                                                           \
+	X(kItemsForHelpGroup, "Choose which items this group wears from this outfit.\nChanges affect only this group.")                                                                             \
+	X(kItemsForHelpApply, "Choose which items this group wears from this outfit.\nChanges apply when you press Apply to {0}.")                                                                  \
+	X(kItemsForHelpMember, "Choose which items {0} wears from this outfit.\nChanges last until the situation changes or {0} leaves the area.")                                                  \
 	X(kItemNotLoadedOne, "{0} item is not loaded.")                                                                                                                                             \
 	X(kItemsNotLoadedMany, "{0} items are not loaded.")                                                                                                                                         \
 	X(kCleanUp, "Clean Up")                                                                                                                                                                     \
-	X(kSaveOrDiscardFirst, "Save or discard your changes first.")                                                                                                                               \
-	X(kUnsavedChangesTo, "Unsaved changes to {0}.")                                                                                                                                             \
-	X(kWardrobeApplyOffer, "Dress {0} in this outfit as their {1} outfit, or make it their default outfit.")                                                                                    \
-	X(kWardrobeApplyDefault, "Dress {0} in this outfit as their default outfit.")                                                                                                               \
+	X(kWearNow, "Wear Now")                                                                                                                                                                     \
+	X(kWearNowTip, "Have {0} wear {1} now.")                                                                                                                                                    \
+	X(kWearNowAwayTip, "{0} is not nearby.\nThey change into {1} when you next meet.")                                                                                                          \
 	X(kWardrobeApplyFor, "Dress {0} in this outfit for {1}.")                                                                                                                                   \
 	X(kWardrobeApplyGroup, "Set this outfit as this group's default outfit.")                                                                                                                   \
-	X(kChangesLost, "Changes to {0} will be lost.")                                                                                                                                             \
-	X(kDiscardEdits, "Discard changes")                                                                                                                                                         \
-	X(kKeepEditing, "Keep editing")                                                                                                                                                             \
-	X(kItemsChange, "Items: {0} to {1}")                                                                                                                                                        \
-	X(kIconChanged, "Icon: changed")                                                                                                                                                            \
-	X(kLayerOn, "Layered outfit: on")                                                                                                                                                           \
-	X(kLayerOff, "Layered outfit: off")                                                                                                                                                         \
+	X(kWearNowBothTip, "Have {0} wear {1} with {2} over it now.")                                                                                                                               \
+	X(kWearNowBothAwayTip, "{0} is not nearby.\nThey change into {1} with {2} over it when you next meet.")                                                                                     \
+	X(kWardrobeApplyBoth, "Give both outfits to this group.")                                                                                                                                   \
 	X(kLayerTick, "Layered outfit")                                                                                                                                                             \
 	X(kLayerTickHelp, "Wear this outfit over the current one instead of replacing it.\nFor example, a hood and cloak for the Cold situation.")                                                  \
 	X(kLayerIconTip, "Layered outfit")                                                                                                                                                          \
-	X(kKeepBeneathOn, "Keep items beneath: on")                                                                                                                                                 \
-	X(kKeepBeneathOff, "Keep items beneath: off")                                                                                                                                               \
 	X(kKeepBeneathTick, "Keep items beneath")                                                                                                                                                   \
 	X(kKeepBeneathTickHelp, "When items occupy the same body slots:\nOn: Keep the items beneath and skip those in this outfit.\nOff: Equip the items in this outfit, replacing those beneath.") \
-	X(kRemoveItemsTitle, "Remove items from the outfit?")                                                                                                                                       \
-	X(kUnselectedRemoved, "These unselected items will be removed from {0}:")                                                                                                                   \
-	X(kKeepItemsHint, "To keep these items in the outfit, choose {0} instead.")                                                                                                                 \
-	X(kSaveChangesTo, "Save your changes to {0}?")                                                                                                                                              \
 	X(kSaveAndApply, "Save and Apply")                                                                                                                                                          \
-	X(kSavedFirstHelp, "Your changes are saved first.")                                                                                                                                         \
+	X(kSaveAndWear, "Save and Wear")                                                                                                                                                            \
 	X(kOfferMake, "Make {0} their new {1} outfit?")                                                                                                                                             \
 	X(kOfferMakeCreate, "Create {0}, then make it their new {1} outfit?")                                                                                                                       \
 	X(kOfferMakeEdits, "Save changes and make {0} their new {1} outfit?")                                                                                                                       \
@@ -243,27 +244,25 @@
 	X(kOfferLayer, "Make {0} their new {1} layer?")                                                                                                                                             \
 	X(kOfferLayerCreate, "Create {0}, then make it their new {1} layer?")                                                                                                                       \
 	X(kOfferLayerEdits, "Save changes and make {0} their new {1} layer?")                                                                                                                       \
-	X(kApplyAs, "Apply {0} as {1}'s {2}?")                                                                                                                                                      \
-	X(kApplyAsCreate, "Create {0}, then apply it as {1}'s {2}?")                                                                                                                                \
-	X(kApplyAsEdits, "Save changes and apply {0} as {1}'s {2}?")                                                                                                                                \
+	X(kApplyAs, "Set {0} as {1}'s {2}?")                                                                                                                                                        \
+	X(kApplyAsCreate, "Create {0}, then set it as {1}'s {2}?")                                                                                                                                  \
+	X(kApplyAsEdits, "Save changes and set {0} as {1}'s {2}?")                                                                                                                                  \
 	X(kApplyAsGroup, "Apply {0} as this group's {1}?")                                                                                                                                          \
 	X(kApplyAsGroupCreate, "Create {0}, then apply it as this group's {1}?")                                                                                                                    \
 	X(kApplyAsGroupEdits, "Save changes and apply {0} as this group's {1}?")                                                                                                                    \
-	X(kApplyFor, "Apply {0} to {1} for {2}?")                                                                                                                                                   \
-	X(kApplyForCreate, "Create {0}, then apply it to {1} for {2}?")                                                                                                                             \
-	X(kApplyForEdits, "Save changes and apply {0} to {1} for {2}?")                                                                                                                             \
 	X(kWearingFor, "{0} is wearing {1} for {2}.")                                                                                                                                               \
 	X(kWearingOneOf, "{0} is wearing {1}, one of their {2} outfits.")                                                                                                                           \
-	X(kApplyAsDefault, "Apply as Default")                                                                                                                                                      \
-	X(kAsDefaultHelp, "Sets \"{0}\" as {1}'s default outfit.\nTheir current situational outfit stays equipped.")                                                                                \
-	X(kAsDefaultHelpReplacing, "Sets \"{0}\" as {1}'s default outfit, replacing {2}.\nTheir current situational outfit stays equipped.")                                                        \
-	X(kAsDefaultLayerHelp, "Sets \"{0}\" as {1}'s default layer.\nIt is worn wherever no situation has a layer of its own.")                                                                    \
-	X(kAsDefaultLayerHelpReplacing, "Sets \"{0}\" as {1}'s default layer, replacing {2}.\nIt is worn wherever no situation has a layer of its own.")                                            \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
-	X(kEditItems, "Edit Items...")                                                                                                                                                              \
-	X(kEditItemsTip, "Add or remove items in this outfit.")                                                                                                                                     \
 	X(kDuplicateOutfit, "Duplicate")                                                                                                                                                            \
 	X(kDuplicateOutfitTip, "Create a copy of this outfit.")                                                                                                                                     \
+	X(kEditOutfit, "Edit...")                                                                                                                                                                   \
+	X(kEditOutfitTip, "Edit the outfit itself.\nChanges affect everyone who uses it.")                                                                                                          \
+	X(kEditNoneLoaded, "None of this outfit's items are loaded.")                                                                                                                               \
+	X(kRevertChanges, "Revert Changes")                                                                                                                                                         \
+	X(kRevertChangesTip, "Undo every change made since you opened this page.")                                                                                                                  \
+	X(kRevertChangesTitle, "Revert changes?")                                                                                                                                                   \
+	X(kRevertChangesBody, "{0} goes back to how it was when you opened this page.")                                                                                                             \
+	X(kRevert, "Revert")                                                                                                                                                                        \
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
@@ -282,6 +281,7 @@
 	X(kCategoryLabel, "Category")                                         \
 	X(kCategoryNone, "None")                                              \
 	X(kNewCategory, "New Category...")                                    \
+	X(kAddCategory, "Add Category...")                                    \
 	X(kNameNewCategory, "Name the new category and choose its icon.")     \
 	X(kCategoryNameHint, "Category Name")                                 \
 	X(kCategoryIcon, "Category Icon")                                     \
@@ -294,21 +294,126 @@
 	X(kCategoryNoLongerExists, "The category no longer exists.")
 
 // The Chests page, its New chest and Remove popups, and the chest editor.
-#define LIVERY_STRINGS_CHESTS(X)                                                                   \
-	X(kNoOtherChests, "No other collections.")                                                     \
-	X(kChestsCount, "{0} collections")                                                             \
-	X(kNameNewChest, "Name the new collection.")                                                   \
-	X(kChestName, "Collection Name")                                                               \
-	X(kCreateNewChest, "Create New Collection...")                                                 \
-	X(kSelectChestToOpen, "Select a collection to open")                                           \
-	X(kTakenOutOfChest, "Removed from Collection")                                                 \
-	X(kNoItemsToPutIn, "No items to add.")                                                         \
-	X(kEmpty, "Empty.")                                                                            \
-	X(kDressWithChest, "Dress with Collection...")                                                 \
-	X(kNotWhileInventoryOnly, "Not available while \"Dress yourself from inventory only\" is on.") \
-	X(kRemoveChest, "Remove {0}?")                                                                 \
-	X(kChestItems, "Items")                                                                        \
+#define LIVERY_STRINGS_CHESTS(X)                         \
+	X(kNoOtherChests, "No other collections.")           \
+	X(kChestsCount, "{0} collections")                   \
+	X(kNameNewChest, "Name the new collection.")         \
+	X(kChestName, "Collection Name")                     \
+	X(kCreateNewChest, "Create New Collection...")       \
+	X(kSelectChestToOpen, "Select a collection to open") \
+	X(kTakenOutOfChest, "Removed from Collection")       \
+	X(kNoItemsToPutIn, "No items to add.")               \
+	X(kEmpty, "Empty.")                                  \
+	X(kDressWithChest, "Dress with Collection...")       \
+	X(kRemoveChest, "Remove {0}?")                       \
+	X(kChestItems, "Items")                              \
 	X(kInChest, "In Collection")
+
+// The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link,
+// Manage Stored Items with its two tabs, and their HUD messages; then a save's note of what
+// it stores ({0}: how many) and the popup before an update whose saved item differs from a
+// piece's designated one; then the Dress page's item rows (§8.3): the Stored Items heading's
+// help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has
+// it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC),
+// the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the
+// NPC whose items they were) and the popup that explains the storage once; then Manage Stored
+// Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its
+// Clear (§8.5); last the Dress page's Variations heading and its help (§8.6). An error's {0} is
+// the names of the items that did not move.
+#define LIVERY_STRINGS_STORAGE(X)                                                                                                                                                                                                                                                                                               \
+	X(kManageStoredItems, "Manage Stored Items ({0})")                                                                                                                                                                                                                                                                          \
+	X(kManageStoredItemsTip, "Take back or store the actual items kept in the Wardrobe.\nActual items are stored per save, not per character.")                                                                                                                                                                                 \
+	X(kStoredItems, "Stored Items")                                                                                                                                                                                                                                                                                             \
+	X(kYourInventory, "Your Inventory")                                                                                                                                                                                                                                                                                         \
+	X(kStoredItemCount, "{0} ({1})")                                                                                                                                                                                                                                                                                            \
+	X(kNoStoredItems, "No items are stored.")                                                                                                                                                                                                                                                                                   \
+	X(kStoredItemsFarAway, "Stored items are not available while the NPC is far away.\nMove closer to the NPC to access them.")                                                                                                                                                                                                 \
+	X(kStorageSelected, "{0} selected")                                                                                                                                                                                                                                                                                         \
+	X(kTake, "Take")                                                                                                                                                                                                                                                                                                            \
+	X(kTakeTip, "Move the selected items to your inventory.\nItems you already have stay with you.")                                                                                                                                                                                                                            \
+	X(kNoStorableItems, "No items can be stored.")                                                                                                                                                                                                                                                                              \
+	X(kStorableItemsHelp, "Only items used in outfits or collections can be stored here.")                                                                                                                                                                                                                                      \
+	X(kPlainInWardrobe, "The Wardrobe already has an unmodified version of this item.")                                                                                                                                                                                                                                         \
+	X(kStore, "Store")                                                                                                                                                                                                                                                                                                          \
+	X(kCouldNotStore, "Could not store {0}.")                                                                                                                                                                                                                                                                                   \
+	X(kCouldNotTake, "Could not take {0}.")                                                                                                                                                                                                                                                                                     \
+	X(kHudStored, "Livery: stored {0} items in the Wardrobe.")                                                                                                                                                                                                                                                                  \
+	X(kHudPlainKept, "Livery: {0} stays in your inventory. The Wardrobe already has an unmodified version of this item.")                                                                                                                                                                                                       \
+	X(kHudTookStored, "Livery: took {0} items from the Wardrobe.")                                                                                                                                                                                                                                                              \
+	X(kHudReturnedStored, "Livery: returned {0} stored items to you.")                                                                                                                                                                                                                                                          \
+	X(kItemsWillBeStored, "{0} items will be stored in the Wardrobe.")                                                                                                                                                                                                                                                          \
+	X(kItemsWillBeStoredTip, "Items not equipped move to the Wardrobe now.\nEquipped items stay on, and move there when Livery changes the outfit.\nOn an NPC Livery dresses, equipped items you have not enchanted or tempered move now, replaced by a copy.\nTake items back with Manage Stored Items on the Wardrobe page.") \
+	X(kDesignationTitle, "Update Outfit")                                                                                                                                                                                                                                                                                       \
+	X(kDesignationBody, "Some enchanted items of this outfit differ from the items being saved.\nChoose for each whether to keep the original or save the current one.")                                                                                                                                                        \
+	X(kOriginalItem, "Original")                                                                                                                                                                                                                                                                                                \
+	X(kCurrentItem, "Current")                                                                                                                                                                                                                                                                                                  \
+	X(kStoredItemsHelp, "Selected items come out of the Wardrobe when you close Livery, switch characters, or apply an outfit.\nThey go back when no longer worn.")                                                                                                                                                             \
+	X(kFromWardrobe, "From the Wardrobe.")                                                                                                                                                                                                                                                                                      \
+	X(kProvidedForOutfit, "Provided for this outfit.")                                                                                                                                                                                                                                                                          \
+	X(kSavedIn, "Saved in {0}.")                                                                                                                                                                                                                                                                                                \
+	X(kWornBy, "Worn by {0}.")                                                                                                                                                                                                                                                                                                  \
+	X(kHeldBy, "Held by {0}.")                                                                                                                                                                                                                                                                                                  \
+	X(kNotWithInventoryOnly, "Not available while Player equipment is set to Inventory only.")                                                                                                                                                                                                                                  \
+	X(kNotForGroupMembers, "Members of a group don't take items from the Wardrobe.")                                                                                                                                                                                                                                            \
+	X(kOnlyFollowersTake, "Only followers take items from the Wardrobe.")                                                                                                                                                                                                                                                       \
+	X(kFollowersWearCopy, "Followers wear a copy of unmodified items instead.")                                                                                                                                                                                                                                                 \
+	X(kItemsWillBeGiven, "{0} of your items will be given to {1}.")                                                                                                                                                                                                                                                             \
+	X(kStoreLog, "{0} items stored in the Wardrobe.")                                                                                                                                                                                                                                                                           \
+	X(kRetrieve, "Retrieve")                                                                                                                                                                                                                                                                                                    \
+	X(kStoreLogTip, "Retrieve moves them to your inventory.")                                                                                                                                                                                                                                                                   \
+	X(kKeptLog, "{0} items kept in your inventory.")                                                                                                                                                                                                                                                                            \
+	X(kKeptLogTip, "The Wardrobe already has unmodified versions of these items.")                                                                                                                                                                                                                                              \
+	X(kRetrieveTitle, "Retrieve Items")                                                                                                                                                                                                                                                                                         \
+	X(kRetrieveHelp, "Select the items to move to your inventory.")                                                                                                                                                                                                                                                             \
+	X(kRetrieveYourItems, "Your Items")                                                                                                                                                                                                                                                                                         \
+	X(kRetrieveNpcItems, "{0}'s Items")                                                                                                                                                                                                                                                                                         \
+	X(kStorageIntroTitle, "Your Wardrobe now stores actual items")                                                                                                                                                                                                                                                              \
+	X(kStorageIntroBody, "When you save or update an outfit, its items are automatically stored in the Wardrobe.\nYou can retrieve recently stored items from the line at the bottom of the window, or manage all stored items on the Wardrobe page.")                                                                          \
+	X(kStorageIntroInventoryOnly, "While Player equipment is set to Inventory only, your own items stay in your inventory.")                                                                                                                                                                                                    \
+	X(kColumnEnchantment, "Enchantment")                                                                                                                                                                                                                                                                                        \
+	X(kColumnImprovement, "Improvement")                                                                                                                                                                                                                                                                                        \
+	X(kColumnClass, "Class")                                                                                                                                                                                                                                                                                                    \
+	X(kColumnOutfits, "Outfits")                                                                                                                                                                                                                                                                                                \
+	X(kClassLight, "Light")                                                                                                                                                                                                                                                                                                     \
+	X(kClassHeavy, "Heavy")                                                                                                                                                                                                                                                                                                     \
+	X(kClassClothing, "Clothing")                                                                                                                                                                                                                                                                                               \
+	X(kClassJewelry, "Jewelry")                                                                                                                                                                                                                                                                                                 \
+	X(kStorageColumns, "Columns")                                                                                                                                                                                                                                                                                               \
+	X(kFilterByOutfit, "Filter by outfit")                                                                                                                                                                                                                                                                                      \
+	X(kNoOutfit, "No outfit")                                                                                                                                                                                                                                                                                                   \
+	X(kStorageSelectedHidden, "{0} selected ({1} hidden)")                                                                                                                                                                                                                                                                      \
+	X(kMoreIcons, "+{0}")                                                                                                                                                                                                                                                                                                       \
+	X(kWornByYou, "Worn by you.")                                                                                                                                                                                                                                                                                               \
+	X(kInYourInventory, "In your inventory.")                                                                                                                                                                                                                                                                                   \
+	X(kEnchantedByYou, "Enchanted by you.")                                                                                                                                                                                                                                                                                     \
+	X(kNotUsedInOutfit, "Not used in any outfit.")                                                                                                                                                                                                                                                                              \
+	X(kTakeWornQuestion, "Take worn items?")                                                                                                                                                                                                                                                                                    \
+	X(kTakeWornCopy, "{0}: {1} will wear a copy instead.")                                                                                                                                                                                                                                                                      \
+	X(kTakeWornNoCopy, "{0}: {1} will no longer wear it.")                                                                                                                                                                                                                                                                      \
+	X(kNotAvailableUntilNearby, "Not available until they are nearby.")                                                                                                                                                                                                                                                         \
+	X(kRecentlySaved, "Recently Saved")                                                                                                                                                                                                                                                                                         \
+	X(kClearRecentTip, "Clear the recently saved outfit history.")                                                                                                                                                                                                                                                              \
+	X(kSavedItemNotFound, "The item saved with this outfit could not be found.")                                                                                                                                                                                                                                                \
+	X(kAnotherItemInstead, "Another item will be worn instead.")                                                                                                                                                                                                                                                                \
+	X(kCopyInstead, "A copy will be worn instead.")                                                                                                                                                                                                                                                                             \
+	X(kTakeLentQuestion, "Take item from {0}?")                                                                                                                                                                                                                                                                                 \
+	X(kTakeLentWhen, "The item moves when you close Livery, switch characters, or apply an outfit.")                                                                                                                                                                                                                            \
+	X(kWearAnotherItem, "Wear Another Item")                                                                                                                                                                                                                                                                                    \
+	X(kWearACopy, "Wear a Copy")                                                                                                                                                                                                                                                                                                \
+	X(kVariations, "Variations")                                                                                                                                                                                                                                                                                                \
+	X(kVariationsHelp, "Items similar to the ones you selected.\nFound among the items in your outfits and collections.")                                                                                                                                                                                                       \
+	X(kUseOutfitDefault, "Use Outfit Default")                                                                                                                                                                                                                                                                                  \
+	X(kNoPlayerEnchantment, "No Player Enchantment")                                                                                                                                                                                                                                                                            \
+	X(kAvailableToStore, "Available to Store")                                                                                                                                                                                                                                                                                  \
+	X(kChoosingTakesIt, "Choosing it takes the item from them.")                                                                                                                                                                                                                                                                \
+	X(kNoUnenchantedAvailable, "None available without a player enchantment.")                                                                                                                                                                                                                                                  \
+	X(kStoreWhichItem, "Store which item?")                                                                                                                                                                                                                                                                                     \
+	X(kSomeItemsUnavailable, "Some items are unavailable.")                                                                                                                                                                                                                                                                     \
+	X(kOnlyAvailableEquipped, "Only available items will be equipped.")                                                                                                                                                                                                                                                         \
+	X(kNoneAvailable, "None of its items is available.")                                                                                                                                                                                                                                                                        \
+	X(kReservedForYou, "Reserved for your outfits.")                                                                                                                                                                                                                                                                            \
+	X(kFollowersWontEquip, "Followers won't equip this item automatically.")                                                                                                                                                                                                                                                    \
+	X(kKeptForPlayerRule, "Followers won't automatically equip the last item you need for an outfit.")
 
 // The Situations page: its list and outfit list, the Edit situation popup with its conditions,
 // the New situation, Add location, Add spell, Remove and Restore presets popups, and why a
@@ -325,8 +430,8 @@
 	X(kDefaultHasItems, "The Default has items that are not a saved outfit.")                                                                                                                                                                                     \
 	X(kReplaceThemWith, "Replace them with {0}?")                                                                                                                                                                                                                 \
 	X(kOutfitAllCarriedHint, "All items in this outfit are in your inventory.")                                                                                                                                                                                   \
-	X(kOutfitNotCarriedHint, "Some items in this outfit aren't in your inventory.\nWith \"Dress yourself from inventory only\" on, they won't be equipped.")                                                                                                      \
-	X(kOutfitNoneCarriedHint, "None of this outfit's items are in your inventory.\nWith \"Dress yourself from inventory only\" on, nothing will be equipped.")                                                                                                    \
+	X(kOutfitNotCarriedHint, "You don't have some items in this outfit, so they won't be equipped.\nLivery creates copies only with \"Player equipment\" set to \"Items and copies\".")                                                                           \
+	X(kOutfitNoneCarriedHint, "You don't have any items in this outfit, so nothing will be equipped.\nLivery creates copies only with \"Player equipment\" set to \"Items and copies\".")                                                                         \
 	X(kRandomLine, "One of these outfits is picked at random each time this situation begins.")                                                                                                                                                                   \
 	X(kRandomNotWearing, "{0} is not wearing one of them now.")                                                                                                                                                                                                   \
 	X(kRandomAddAnother, "Add another to pick from.")                                                                                                                                                                                                             \
@@ -818,9 +923,9 @@
 	X(kHudUninstallMode, "Livery: uninstall mode is on (Livery.ini: [Uninstall] ReleaseEveryone=1).")
 
 // HUD messages about a dressing. Whole sentences where one says it all; the others are built
-// from a main clause ("Livery: Lydia now wears these for Town"), notes that take the sentence so
-// far as {0} and add to it (NoteAdded: {1} the count; NoteNotCarried, NoteRefused: {1} item
-// names; NoteJoin: {1} a Fallback clause or the next Part) and End, which closes it. In a main
+// from a main clause ("Livery: Lydia now wears "Noble Robes" for Town"), notes that take the
+// sentence so far as {0} and add to it (NoteNotCarried, NoteRefused: {1} item names; NoteJoin:
+// {1} a Fallback clause or the next Part) and End, which closes it. In a main
 // clause {0} is the character, {1} the situation, or {1} the outfit (QuotedName, OutfitGone or
 // DefaultItems) and {2} the situation. A Fallback clause says why a situation's outfit gave way
 // to the Default: {0} the outfit, {1} the situation, {2} the character. A Part is one change to
@@ -848,15 +953,10 @@
 	X(kHudWillWearDefault, "Livery: {0} will wear these by default; dressed now.")                                   \
 	X(kHudWillWearDefaultFor, "Livery: {0} will wear these by default; dressed now for {1}.")                        \
 	X(kHudWillWearDefaultAway, "Livery: {0} will wear these by default; dressed when they are next nearby.")         \
-	X(kHudYouWearThese, "Livery: you now wear these")                                                                \
-	X(kHudYouWearTheseFor, "Livery: you now wear these for {1}")                                                     \
-	X(kHudWearsThese, "Livery: {0} now wears these")                                                                 \
-	X(kHudWearsTheseFor, "Livery: {0} now wears these for {1}")                                                      \
 	X(kHudWearsOutfit, "Livery: {0} now wears {1}")                                                                  \
 	X(kHudWearsOutfitFor, "Livery: {0} now wears {1} for {2}")                                                       \
 	X(kHudDefaultItems, "the default items")                                                                         \
 	X(kHudOwnClothes, "Livery: {0}: own clothes now")                                                                \
-	X(kHudNoteAdded, "{0}, {1} added")                                                                               \
 	X(kHudNoteNotCarried, "{0}; not carried: {1}")                                                                   \
 	X(kHudNoteRefused, "{0}; could not be put on: {1}")                                                              \
 	X(kHudNoteJoin, "{0}; {1}")                                                                                      \
@@ -946,10 +1046,11 @@
 	X(kSetAccessHelp, "Full management: you can dress them.\nSave only: you can save what they wear as an outfit.\nDisabled: the hotkey does nothing on them.")                                                                                                                                                                                                                                                                                                              \
 	X(kSetNpcReaction, "NPC reaction")                                                                                                                                                                                                                                                                                                                                                                                                                                       \
 	X(kSetNpcReactionTip, "With Live Preview on, the NPC turns toward you and greets you when the window opens.")                                                                                                                                                                                                                                                                                                                                                            \
-	X(kSetTransfer, "Transfer items to NPCs")                                                                                                                                                                                                                                                                                                                                                                                                                                \
-	X(kSetTransferTip, "Moves the items you select from your inventory to the NPC, preserving enchantments and tempering.\n\nOff: the NPC receives plain copies, and you keep yours.")                                                                                                                                                                                                                                                                                       \
-	X(kSetInventoryOnly, "Dress yourself from inventory only")                                                                                                                                                                                                                                                                                                                                                                                                               \
-	X(kSetInventoryOnlyTip, "Dressing yourself uses only items you carry.\nNPCs always get what they need, but you can't take those items from them.\n\nOff: missing items are created in your inventory for free, which can break game balance.\nKeeping this on is strongly recommended.")                                                                                                                                                                                 \
+	X(kSetPlayerEquipment, "Player equipment")                                                                                                                                                                                                                                                                                                                                                                                                                               \
+	X(kSetItemsAndCopies, "Items and copies")                                                                                                                                                                                                                                                                                                                                                                                                                                \
+	X(kSetActualItemsOnly, "Actual items only")                                                                                                                                                                                                                                                                                                                                                                                                                              \
+	X(kSetInventoryOnly, "Inventory only")                                                                                                                                                                                                                                                                                                                                                                                                                                   \
+	X(kSetPlayerEquipmentTip, "Where the items you wear with an outfit come from.\n{0}: uses your inventory and the Wardrobe, and creates copies of items you don't have.\nNot recommended if you want to preserve vanilla game balance.\n{1}: uses your inventory and the Wardrobe, never copies.\n{2}: uses your inventory only, and saving an outfit leaves your items in your inventory.")                                                                               \
 	X(kSetCorpseLoot, "Corpse loot")                                                                                                                                                                                                                                                                                                                                                                                                                                         \
 	X(kSetCorpseLootBoth, "Both outfits")                                                                                                                                                                                                                                                                                                                                                                                                                                    \
 	X(kSetCorpseLootLivery, "Livery outfit only")                                                                                                                                                                                                                                                                                                                                                                                                                            \
@@ -988,6 +1089,7 @@
 	LIVERY_STRINGS_WARDROBE(X)     \
 	LIVERY_STRINGS_CATEGORIES(X)   \
 	LIVERY_STRINGS_CHESTS(X)       \
+	LIVERY_STRINGS_STORAGE(X)      \
 	LIVERY_STRINGS_SITUATIONS(X)   \
 	LIVERY_STRINGS_CONDITIONS(X)   \
 	LIVERY_STRINGS_GROUPS(X)       \

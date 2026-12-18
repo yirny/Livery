@@ -2,19 +2,22 @@
 #pragma once
 
 #include "Situations.h"
+#include "StorageRules.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
 // An actor's rows (docs/situation-management-ui.md §1): the Default and one per situation,
 // each a list of library outfits, a random flag, the base and the layer worn with random off,
-// the items each outfit leaves off for this actor, each outfit's selection chance, and the
-// items not in the Wardrobe worn in place of a base; and the Dress page's temporary change to
-// what they put on (Adjustment).
+// the items each outfit leaves off for this actor, each outfit's selection chance, the items
+// each outfit wears for this actor in place of those it designates, and the items not in the
+// Wardrobe worn in place of a base; and the Dress page's temporary change to what they put on
+// (Adjustment).
 // Assignments keeps them in the co-save and the capture window shows them; the rules here
 // need no game, so the unit tests reach them.
 //
@@ -72,6 +75,12 @@ namespace OutfitRows
 		// One per outfit on `outfits` whose selection chance is not kDefaultChance, in ascending
 		// outfit order (SetChance keeps it so). Kept with random off, for random on again.
 		std::vector<Chance> chances;
+		// The row designations (docs/wardrobe-storage.md §8.3): the item an outfit on `outfits`
+		// wears for one of its pieces for this actor, in place of the one the outfit designates
+		// (StorageRules::DesignatedFor), by the outfit and the item's values, its tempering no part
+		// of it (health 1). One per piece at most, in ascending outfit then armor order
+		// (SetDesignation keeps it so).
+		std::vector<StorageRules::Designation> designations;
 		// Items not in the Wardrobe (armor FormIDs), worn while the row has no base to wear
 		// (PicksBase), a layer or not over them. A base given to the row drops them, and giving
 		// them takes every base off the list (GivePieces), so the two are never on one row.
@@ -159,6 +168,88 @@ namespace OutfitRows
 		}
 		const auto at = std::ranges::lower_bound(a_row.chances, a_outfit, {}, &Chance::outfit);
 		a_row.chances.insert(at, { .outfit = a_outfit, .value = a_value });
+	}
+
+	// The item `a_outfit` wears for its piece of armor `a_armor` on the row (Row::designations);
+	// nullopt for the one the outfit designates.
+	inline std::optional<StorageRules::Identity> DesignationOf(const Row& a_row, std::uint32_t a_outfit, std::uint32_t a_armor)
+	{
+		const auto found = std::ranges::find_if(a_row.designations, [&](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_outfit && a_entry.item.item == a_armor; });
+		return found != a_row.designations.end() ? std::optional{ found->item } : std::nullopt;
+	}
+
+	// From now on `a_outfit` wears `a_item` for its piece of armor `a_armor` on the row; nullopt
+	// wears the one the outfit designates. Its tempering is not kept.
+	// Contract: `a_outfit` is on `outfits`, or `a_item` is nullopt.
+	inline void SetDesignation(Row& a_row, std::uint32_t a_outfit, std::uint32_t a_armor, std::optional<StorageRules::Identity> a_item)
+	{
+		auto& entries = a_row.designations;
+		std::erase_if(entries, [&](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_outfit && a_entry.item.item == a_armor; });
+		if (a_outfit == 0 || !a_item) {
+			return;
+		}
+		a_item->item = a_armor;
+		a_item->health = 1.0f;
+		const auto keyOf = [](const StorageRules::Designation& a_entry) { return std::pair{ a_entry.outfit, a_entry.item.item }; };
+		const auto at = std::ranges::lower_bound(entries, std::pair{ a_outfit, a_armor }, {}, keyOf);
+		entries.insert(at, { .outfit = a_outfit, .item = std::move(*a_item) });
+	}
+
+	// `a_outfit`'s row designations, one per piece at most: what goes with it to another row.
+	inline std::vector<StorageRules::Designation> DesignationsOf(const Row& a_row, std::uint32_t a_outfit)
+	{
+		std::vector<StorageRules::Designation> found;
+		for (const auto& entry : a_row.designations) {
+			if (entry.outfit == a_outfit) {
+				found.push_back(entry);
+			}
+		}
+		return found;
+	}
+
+	// `a_outfit`'s row designations become `a_entries` (DesignationsOf, maybe another row's); empty
+	// for none.
+	// Contract: `a_outfit` is on `outfits`, or `a_entries` is empty.
+	inline void SetDesignations(Row& a_row, std::uint32_t a_outfit, const std::vector<StorageRules::Designation>& a_entries)
+	{
+		std::erase_if(a_row.designations, [a_outfit](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_outfit; });
+		for (const auto& entry : a_entries) {
+			SetDesignation(a_row, a_outfit, entry.item.item, entry.item);
+		}
+	}
+
+	// `a_outfit` no longer holds armor `a_armor` (FormIDs, any order; docs/wardrobe-edit.md §5):
+	// the items it leaves off on the row and the items it wears there in place of those it
+	// designates forget them, so that armor, added back later, is worn as the outfit gives it.
+	// Returns whether the row changed.
+	inline bool ForgetArmor(Row& a_row, std::uint32_t a_outfit, std::span<const std::uint32_t> a_armor)
+	{
+		const auto gone = [&a_armor](std::uint32_t a_id) { return std::ranges::find(a_armor, a_id) != a_armor.end(); };
+		bool       changed = false;
+		if (const auto found = std::ranges::find(a_row.excluded, a_outfit, &Exclusion::outfit); found != a_row.excluded.end()) {
+			changed = std::erase_if(found->armor, gone) > 0;
+			if (found->armor.empty()) {
+				a_row.excluded.erase(found);
+			}
+		}
+		const auto designated = std::erase_if(a_row.designations, [&](const StorageRules::Designation& a_entry) { return a_entry.outfit == a_outfit && gone(a_entry.item.item); });
+		return changed || designated > 0;
+	}
+
+	// At a co-save load (docs/wardrobe-edit.md §5): the items the row's outfits leave off and the
+	// items they wear in place of those they designate keep only the armor `a_holds(outfit, armor)`
+	// says the outfit still holds, as ForgetArmor would forget the rest. Returns how many entries
+	// went (an armor left off, a designation).
+	template <class Holds>
+	std::size_t KeepHeldArmor(Row& a_row, Holds&& a_holds)
+	{
+		std::size_t dropped = 0;
+		for (auto& exclusion : a_row.excluded) {
+			dropped += std::erase_if(exclusion.armor, [&](std::uint32_t a_armor) { return !a_holds(exclusion.outfit, a_armor); });
+		}
+		std::erase_if(a_row.excluded, [](const Exclusion& a_entry) { return a_entry.armor.empty(); });
+		dropped += std::erase_if(a_row.designations, [&](const StorageRules::Designation& a_entry) { return !a_holds(a_entry.outfit, a_entry.item.item); });
+		return dropped;
 	}
 
 	// The pieces worn of an outfit's `a_pieces`: those whose armor (`a_armorOf`) `a_excluded`
@@ -266,10 +357,10 @@ namespace OutfitRows
 	// already. Random off, the list keeps its length and each kind has its own chosen outfit
 	// (`chosen` for a base, `chosenLayer` for a layer): an outfit on the list becomes the one of
 	// its kind where it is; one not on it takes the place of the one of its kind, which leaves
-	// the list (the user replaces the outfit worn, the items it left off and its chance with
-	// it); with none of its kind, it goes in at `a_index`. Either way it is then the one of its
-	// kind. An outfit on the list keeps the items it leaves off and its chance. A base drops the
-	// row's pieces; a layer goes over them.
+	// the list (the user replaces the outfit worn, the items it left off, its chance and its row
+	// designations with it); with none of its kind, it goes in at `a_index`. Either way it is
+	// then the one of its kind. An outfit on the list keeps the items it leaves off, its chance
+	// and its row designations. A base drops the row's pieces; a layer goes over them.
 	// the Situations page's drop at a place in a row's list.
 	template <class IsLayer>
 	void Place(Row& a_row, std::uint32_t a_outfit, std::size_t a_index, IsLayer&& a_isLayer)
@@ -297,6 +388,7 @@ namespace OutfitRows
 			if (const auto worn = std::ranges::find(outfits, chosen); chosen != 0 && worn != outfits.end()) {
 				SetExcluded(a_row, chosen, {});
 				SetChance(a_row, chosen, kDefaultChance);
+				SetDesignations(a_row, chosen, {});
 				*worn = a_outfit;
 				chosen = a_outfit;
 				return;
@@ -350,13 +442,14 @@ namespace OutfitRows
 		}
 	}
 
-	// Takes `a_outfit` off `outfits`, with the items it left off and its chance; `chosen` or
-	// `chosenLayer` becomes 0 if it was that.
+	// Takes `a_outfit` off `outfits`, with the items it left off, its chance and its row
+	// designations; `chosen` or `chosenLayer` becomes 0 if it was that.
 	inline void Take(Row& a_row, std::uint32_t a_outfit)
 	{
 		std::erase(a_row.outfits, a_outfit);
 		SetExcluded(a_row, a_outfit, {});
 		SetChance(a_row, a_outfit, kDefaultChance);
+		SetDesignations(a_row, a_outfit, {});
 		if (a_row.chosen == a_outfit) {
 			a_row.chosen = 0;
 		}
@@ -382,15 +475,17 @@ namespace OutfitRows
 	}
 
 	// The row without the outfits `a_inLibrary` rejects, which a row from another save still
-	// names after Remove took them out of the library, the items they left off and their
-	// chances; `chosen` or `chosenLayer` becomes 0 if it was one. What the window shows and
-	// dressing sees: the co-save keeps them, so restoring outfits.json brings them back.
+	// names after Remove took them out of the library, the items they left off, their chances
+	// and their row designations; `chosen` or `chosenLayer` becomes 0 if it was one. What the
+	// window shows and dressing sees: the co-save keeps them, so restoring outfits.json brings
+	// them back.
 	template <class Has>
 	Row WithoutGone(Row a_row, Has&& a_inLibrary)
 	{
 		std::erase_if(a_row.outfits, [&a_inLibrary](std::uint32_t a_outfit) { return !a_inLibrary(a_outfit); });
 		std::erase_if(a_row.excluded, [&a_inLibrary](const Exclusion& a_entry) { return !a_inLibrary(a_entry.outfit); });
 		std::erase_if(a_row.chances, [&a_inLibrary](const Chance& a_entry) { return !a_inLibrary(a_entry.outfit); });
+		std::erase_if(a_row.designations, [&a_inLibrary](const StorageRules::Designation& a_entry) { return !a_inLibrary(a_entry.outfit); });
 		if (a_row.chosen != 0 && !a_inLibrary(a_row.chosen)) {
 			a_row.chosen = 0;
 		}
@@ -401,9 +496,10 @@ namespace OutfitRows
 	}
 
 	// `a_edited`, made from WithoutGone(a_stored), with `a_stored`'s gone outfits back at the
-	// end of its list, with the items they left off and their chances, and its gone `chosen` and
-	// `chosenLayer` back while `a_edited` chose none in that field, so an edit keeps what it
-	// could not show. An outfit given in a gone chosen outfit's place leaves it on the list.
+	// end of its list, with the items they left off, their chances and their row designations,
+	// and its gone `chosen` and `chosenLayer` back while `a_edited` chose none in that field, so
+	// an edit keeps what it could not show. An outfit given in a gone chosen outfit's place
+	// leaves it on the list.
 	template <class Has>
 	Row KeepGone(Row a_edited, const Row& a_stored, Has&& a_inLibrary)
 	{
@@ -412,6 +508,7 @@ namespace OutfitRows
 				a_edited.outfits.push_back(outfit);
 				SetExcluded(a_edited, outfit, ExcludedOf(a_stored, outfit));
 				SetChance(a_edited, outfit, ChanceOf(a_stored, outfit));
+				SetDesignations(a_edited, outfit, DesignationsOf(a_stored, outfit));
 			}
 		}
 		if (a_edited.chosen == 0 && a_stored.chosen != 0 && !a_inLibrary(a_stored.chosen)) {

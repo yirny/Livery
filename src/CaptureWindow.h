@@ -5,6 +5,7 @@
 #include "OutfitIcons.h"
 #include "OutfitRows.h"
 #include "SituationRules.h"
+#include "StorageRules.h"
 #include "Strings.h"
 #include "sarrai/FreeCamera.h"
 
@@ -28,11 +29,12 @@ namespace RE
 // QueueInput runs on the game thread from the input dispatch hook. All state is
 // guarded by one mutex. Nothing here touches the outfit library or the
 // assignments: the Save page's Create and Update hand the outfit (and Create and Apply
-// the row it is worn for) to Request::onSave, the Wardrobe page's Save, Duplicate and Remove the
-// outfit to Request::onManageUpdate, onManageDuplicate and onManageRemove and its Apply the outfit
-// and a row to onManageApply, its Category field, New category popup, category editor and that
-// editor's Remove to onOutfitFolder, onFolderCreate, onFolderUpdate and onFolderRemove, a drop
-// in an outfit list to onOutfitPlace or onFolderPlace,
+// the row it is worn for) to Request::onSave, the Wardrobe page's Duplicate and Remove the
+// outfit to Request::onManageDuplicate and onManageRemove, its Wear Now the outfits
+// and their rows to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
+// to onEditBegin, onEditSave, onEditRevert and onEditDone, its New category popup,
+// category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
+// the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -41,11 +43,13 @@ namespace RE
 // onGroupDuplicate, onGroupsSave, onGroupRemove and onGroupRestorePresets, the Dress page's and the Situations
 // page's title dropdown, and the Groups page's Dress and Set Situations, to onListTargets and
 // onSwitchTarget,
-// the Dress page's ticks to Request::onDressTicks and onDressCommit (a group's to onGroupTicks),
+// the Dress page's ticks to Request::onDressTicks (a group's to onGroupTicks),
 // its Update to onUpdateWorn,
 // Restore to Request::onRestore, a group's Clear Group Outfits (the Dress page's or the Groups
 // page's) to onClearGroup, each piece tick to
-// Request::onPieceToggled, each outfit selected on the outfit pages to
+// Request::onPieceToggled, the Wardrobe page's storage popups to onStorageList, onStore and onTake,
+// the Retrieve popup to onRetrieve,
+// each outfit selected on the outfit pages to
 // Request::onPreviewPieces and the Live Preview tick to Request::onPreviewOn /
 // onPreviewOff, in an SKSE task.
 namespace CaptureWindow
@@ -70,7 +74,69 @@ namespace CaptureWindow
 		kUnmanaged,     // worn, not put on by Livery, an outfit item (ExtraOutfitItem of any outfit)
 		kCarried,       // in the actor's inventory, not worn, or worn but neither put on by Livery nor an outfit item
 		kPlayer,        // an NPC's window only: in the player's inventory, not the NPC's
+		kStorage,       // the Dress page's item rows only (PieceItem): in the Wardrobe's storage, "Stored Items"
 		kNotCarried     // only a library outfit has it; listed while that outfit is loaded
+	};
+
+	// Where a real item of a piece's armor is (docs/wardrobe-storage.md §8.3).
+	enum class ItemPlace
+	{
+		kTarget,   // the window's actor's inventory
+		kPlayer,   // the player's, in an NPC's window
+		kStorage,  // the Wardrobe's storage
+	};
+
+	// What a save that holds a piece does with the Wardrobe's storage for the item its row stands
+	// for (docs/wardrobe-storage.md §4), as the game had it last; both false where a save stores
+	// nothing (a group, an actor the storage does not reach).
+	struct PieceStorage
+	{
+		bool stores = false;  // it goes into the storage, or stays on its wearer on loan, or a copy replaces it (StorageRules::SaveMove)
+		// Which of those, kNone where it does not (StorageRules::GoesIntoStorage).
+		StorageRules::SaveMove move = StorageRules::SaveMove::kNone;
+		// The item's values (Storage::SavedItems); nullopt while nobody carries one. One with a
+		// player enchantment may be designated (Storage::Designate), and one that is not the
+		// outfit's designated item (DesignatedItem) is asked about before an update.
+		std::optional<StorageRules::Identity> item;
+	};
+
+	// One real item of a piece's armor, or those with the same values in one place, on a row of its
+	// own on the Dress page (docs/wardrobe-storage.md §8.3).
+	struct PieceItem
+	{
+		StorageRules::Identity item;
+		ItemPlace              place = ItemPlace::kTarget;
+		// The item the piece's own row stands for, listed under the piece's heading (Piece::group):
+		// the one they wear, else the one a dressing of the outfit they wear puts on, else the one
+		// they or the player would hand over. Only the first item can be; the others are listed under
+		// their place's heading (Inventory, #{Player}'s Inventory, Stored Items).
+		bool         primary = false;
+		std::string  name;              // as the row shows it: the name the player gave it, else the armor's, with the count after it for two or more
+		bool         worn = false;      // the window's actor wears it
+		bool         favorite = false;  // one of the player's favorites: a star after its name
+		std::string  enchantment;       // as Piece::enchantment
+		std::string  temper;            // as Piece::temper
+		std::string  onLoan;            // the hover text of the filled wardrobe of an item on loan to the window's actor from the Wardrobe; "" for none
+		std::string  copy;              // the hover text of the outlined wardrobe of a copy Livery added to the window's actor; "" for none
+		std::string  savedIn;           // the hover text of the mark of an item an outfit designates (`Saved in {0}.`); "" for none
+		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
+		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.9), in an NPC's
+		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
+		// automatically.`), which a tick still takes; "" for none.
+		std::string  kept;
+		PieceStorage storage;           // what a save does with it, as Piece::storage
+		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
+		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by
+		// {0}.`), their name, whether they wear it (a tick asks first), and whether a copy then goes
+		// on them in its place (a piece Livery put on them) or they go without.
+		std::uint32_t lentTo = 0;
+		std::string   holder;
+		// The hover text of its person mark while the Dress page's tick on it would take it from them
+		// (docs/wardrobe-storage.md §8.3): whom it leaves, what that changes, and when it moves.
+		std::string   taking;
+		std::string   lentToName;
+		bool          lentWorn = false;
+		bool          copyInstead = false;
 	};
 
 	struct Piece
@@ -87,8 +153,22 @@ namespace CaptureWindow
 		std::uint32_t iconColor = 0;    // the icon's tint, 0xRRGGBB
 		std::uint32_t armor = 0;        // the armor's FormID, which the items a row's outfit leaves off name (OutfitRows::Exclusion)
 		std::string   enchantment;      // the hover text of the mark after an enchanted piece's name; "" for none (no mark)
+		bool          playerEnchanted = false;  // that enchantment is the player's (an item's own), its mark in its own colour
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
+		// Its look, as Variations reads it (VariationRules, VariationWords): the name of the armor it
+		// takes its look from (its template), else its own; its ArmorAddons' FormIDs, ascending;
+		// the words of that name its plugin uses often; and its armor class (light, heavy or
+		// clothing, as the game numbers them).
+		std::string                lookName;
+		std::vector<std::uint32_t> addons;
+		std::vector<std::string>   frequentWords;
+		std::uint32_t              armorClass = 0;
+		PieceStorage               storage;
+		// Its real items, each a row of the Dress page in place of the piece's own, which it lists
+		// only while the first is not `primary`; empty lists the piece alone (a group, an NPC whose
+		// 3D is not loaded, Save only, or nobody has one).
+		std::vector<PieceItem> items;
 	};
 
 	// One frame of mouse and key input over the game rather than the window,
@@ -101,6 +181,17 @@ namespace CaptureWindow
 	{
 		std::string plugin;
 		std::string name;  // as saved; its FormID within the plugin when the file has no name
+	};
+
+	// An item a library outfit designates for one of its pieces (docs/wardrobe-storage.md §8.2),
+	// as the game had it last.
+	struct DesignatedItem
+	{
+		StorageRules::Identity item;   // its values; the tempering is no part of a designation
+		Piece                  piece;  // its name, icon and marks; `selected`, `group` and `slots` are not read
+		// The player carries an item it names: the Dress page's warning on it, for an NPC whose list
+		// leaves it out, says so (docs/wardrobe-storage.md §8.4).
+		bool withPlayer = false;
 	};
 
 	// An outfit already in the library, listed on the outfit pages.
@@ -121,6 +212,8 @@ namespace CaptureWindow
 		// Who has it among Livery's assignments in this save, one line each, for Remove's
 		// popup: "Lydia: Default, Town", the actor's FormID when not in memory.
 		std::vector<std::string> users;
+		// Its designated items in this save (Storage::Designations), one per armor; empty for none.
+		std::vector<DesignatedItem> designated;
 	};
 
 	// A category of the Wardrobe (docs/outfit-categories.md; Library::Folder), a heading over its
@@ -149,6 +242,68 @@ namespace CaptureWindow
 		std::size_t                unloadedPieces = 0;  // its items whose plugin is not loaded; an update leaves them in it
 		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
+		// The kinds it shows its armor by in this game save (docs/wardrobe-storage.md §8.8;
+		// Storage::Representatives), the armor each one's `item`, one per armor at most.
+		std::vector<StorageRules::Identity> representatives;
+	};
+
+	// An armor the collection editor's visit stores an item of (Request::onChestStore): its FormID,
+	// and the kind the collection shows it by (ChestInfo::representatives; nullopt for none).
+	struct ChestStoreItem
+	{
+		std::uint32_t                         armor = 0;
+		std::optional<StorageRules::Identity> kind;
+	};
+
+	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one on loan from it, or
+	// one of the player's that may go into it, listed on Manage Stored Items' tabs.
+	struct StorageItem
+	{
+		Piece       piece;               // its name with its count, icon, marks, type and slots; `selected` and `group` are not read
+		std::string name;                // its name without the count: the one the player gave it, else the armor's (the search, the Name sort)
+		bool        fromPlayer = false;  // a logged item (StoreLog): the player's, not the NPC's
+		std::size_t count = 1;           // the items with the same values the row stands for (Storage::Item::count)
+		bool        lendable = false;    // in the storage with no player enchantment: a dressing of the player may borrow it for any outfit
+		float       health = 1.0f;       // its tempering (ExtraHealth), 1 for none
+		std::string className;           // the Class column (ArmorInfo::ClassOf): Light, Heavy, Clothing, Jewelry; "" for none
+		int         classOrder = 0;      // what the Class column sorts by
+		// The library outfits that use it (ExistingOutfit::id): those holding its armor, or for one
+		// with a player enchantment those that designate it, for everyone or on someone's row
+		// (docs/wardrobe-storage.md §8.2, §8.3). Empty: `Not used in any outfit.`
+		std::vector<std::uint32_t> outfits;
+		std::vector<std::uint32_t> collections;  // the collections holding its armor (ChestInfo::id)
+		// On loan (Manage Stored Items only): the hover text of its person mark, `Worn by {0}.` or
+		// `Held by {0}.`, with why it cannot be taken on a line of its own; "" for one in the storage.
+		std::string holder;
+		// Its tab's Take or Store may move it: not one on loan to an NPC whose 3D is not loaded, nor
+		// one the plain limit refuses (docs/wardrobe-storage.md §3), whose greyed row says so
+		// (`refusal`, "" for none).
+		bool        takeable = true;
+		std::string refusal;
+		// Worn by an NPC it is on loan to (`borrower`, their name): Take asks first, saying whether a
+		// copy goes on in its place (`copyInstead`, a piece Livery put on them) or they go without.
+		std::string borrower;
+		bool        copyInstead = false;
+	};
+
+	// The lists of Manage Stored Items' tabs, as the game has them.
+	struct StorageLists
+	{
+		std::vector<StorageItem> stored;    // Stored Items: in the storage and on loan
+		std::vector<StorageItem> storable;  // Your Inventory: the player's that may be stored, whoever the window's target is
+	};
+
+	// The items the window's last save that stored one put into the Wardrobe's storage
+	// (docs/wardrobe-storage.md §6.2), as many of each as the storage still holds: the line under
+	// the Dress, Save and Wardrobe pages and its Retrieve popup. Empty for none.
+	struct StoreLog
+	{
+		std::vector<StorageItem> items;    // the player's first (`fromPlayer`), then the NPC's, each by name
+		std::string              npcName;  // whose the NPC's items were; "" while none is listed
+		// The player's items the plain limit kept from the last save or Store that kept one, those
+		// named alike once with their count; shown only while `items` is empty (§3).
+		std::vector<std::string> kept;
+		std::size_t              keptCount = 0;  // the items `kept` stands for
 	};
 
 	// An NPC group not removed (docs/npc-groups.md), listed on the Groups page in groups.json's
@@ -235,6 +390,17 @@ namespace CaptureWindow
 		std::optional<SituationRules::Rules> rules;  // when they changed; nullopt keeps them. Never the Default's
 	};
 
+	// A real item the Dress page ticked (Piece::items): its piece, an index into Request::pieces,
+	// its values and where it is; for one on loan to an NPC, who (PieceItem::lentTo), 0 for none.
+	struct TickedItem
+	{
+		std::size_t            piece = 0;
+		StorageRules::Identity item;
+		ItemPlace              place = ItemPlace::kTarget;
+		std::uint32_t          lentTo = 0;
+		bool                   worn = false;  // as PieceItem::worn: a save takes that one, not an unworn twin
+	};
+
 	// One of the actor's rows as the Situations page leaves it.
 	struct RowEdit
 	{
@@ -261,21 +427,62 @@ namespace CaptureWindow
 		// apply now, even in what they wear and with no edit to save (Assignments::Refresh). On a
 		// group the handler reads it as any save: the preview follows the rows (FollowMemberPreview).
 		bool refresh = false;
+		// The Wardrobe page's ticks of a group's member (Request::member), alone in the save: the
+		// library outfit they wear now and its items unticked (armor FormIDs), which dress them for
+		// now (Assignments::WearMemberTicks); no row changes.
+		struct MemberTicks
+		{
+			std::uint32_t              outfit = 0;
+			std::vector<std::uint32_t> excluded;
+		};
+		std::optional<MemberTicks> memberTicks;
+		// The Wardrobe page's item dropdown chose for a row in `rows` a kind only an NPC has on loan
+		// (docs/wardrobe-storage.md §8.7), after the user agreed: these items (TickedItem::lentTo, item)
+		// go back into the storage from them before the actor is dressed for the rows, so that
+		// dressing lends one to the actor.
+		std::vector<TickedItem> recall;
+	};
+
+	// The actor is an NPC group's member (docs/npc-groups.md §6): the library outfits they wear now
+	// as the base and the layer (0 for none) and the items of those they leave off now, their rows'
+	// and their adjustment's (Assignments::MemberLeavesOff), which the Wardrobe page's ticks of
+	// those outfits read and change for now (SituationSave::memberTicks).
+	struct MemberWear
+	{
+		std::uint32_t              base = 0;
+		std::uint32_t              layer = 0;
+		std::vector<std::uint32_t> excluded;  // armor FormIDs
+
+		bool operator==(const MemberWear&) const = default;
+	};
+
+	// A choice of the item dropdown (docs/wardrobe-storage.md §8.7) as Request::onDesignate hands it
+	// over: on the actor's row `row`, library outfit `outfit`'s piece of armor `armor` wears the
+	// kind `item` names (its armor, player enchantment and name; the tempering is no part of it), or
+	// with nullopt what the outfit designates (`Use Outfit Default`).
+	struct ItemDesignation
+	{
+		std::uint32_t                         outfit = 0;
+		std::uint32_t                         armor = 0;
+		std::optional<StorageRules::Identity> item;
+		Situations::Situation                 row = Situations::Situation::kDefault;
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
 	// Request::pieces (ascending, maybe empty), and those of them the window lists under Player's
-	// Inventory now (PieceGroup::kPlayer), which move to the NPC first or are copied.
+	// Inventory now (PieceGroup::kPlayer, or an item there), which move to the NPC first or are
+	// copied; and the real item ticked for each of them that has one, in their order.
 	struct DressTicks
 	{
 		std::vector<std::size_t> pieces;
 		std::vector<std::size_t> fromPlayer;
+		std::vector<TickedItem>  items;
 	};
 
-	// The Dress page's ticks on a group target as Request::onGroupTicks hands them over: indices
-	// into Request::pieces (ascending, maybe empty), with what the preview shows the actor in view
-	// wearing as its member (Request::wornOutfit, wornFor, wornLayer, wornLayerFor), whose items
-	// the ticks leave off.
+	// The Dress page's ticks on a group target as Request::onGroupTicks or SaveRequest::groupTicks
+	// hand them over: indices into Request::pieces (ascending, maybe empty), with what the preview
+	// shows the actor in view wearing as its member (Request::wornOutfit, wornFor, wornLayer,
+	// wornLayerFor), whose items the ticks leave off.
 	struct GroupTicks
 	{
 		std::vector<std::size_t>             pieces;
@@ -283,12 +490,11 @@ namespace CaptureWindow
 		Situations::Situation                row = Situations::Situation::kDefault;
 		std::uint32_t                        layer = 0;
 		std::optional<Situations::Situation> layerRow;
-		bool                                 leaving = false;  // the window closes or turns to another target: no SetOutfits()
 	};
 
 	// What the Save page and the Wardrobe page's Save hand over: the outfit to write, and for
-	// Create and Apply or the Wardrobe page's Save and Apply the one row (an index into
-	// Request::assigned) that gets it and is dressed for.
+	// Create and Apply, the Update tab with Apply Now or the Wardrobe page's Save and Apply the one
+	// row (an index into Request::assigned) that gets it and is dressed for.
 	struct SaveRequest
 	{
 		std::uint32_t            outfit = 0;  // the outfit the Update tab replaces; 0 for Create
@@ -307,9 +513,15 @@ namespace CaptureWindow
 		// actor wears another outfit for now, after the user agreed, else the Default); nullopt
 		// for a save that changes no row.
 		std::optional<std::size_t> applyRow;
-		// Create and Apply: those of `pieces` the window lists under Player's Inventory, which
-		// move first; those that do not move stay out of the dressing. Empty otherwise.
+		// The Save page with `applyRow`: those of `pieces` the window lists under Player's
+		// Inventory, which move first; those that do not move stay out of the dressing. Empty
+		// otherwise.
 		std::vector<std::size_t> fromPlayer;
+		// On a group target (Request::groupTarget), a save of the Save page that applies the
+		// outfit (`applyRow`) or updates the one the preview shows the actor in view wearing: the
+		// Dress page's ticks, which go on the group's rows after the write as at a close
+		// (Request::onGroupTicks). nullopt otherwise.
+		std::optional<GroupTicks> groupTicks;
 		// With `applyRow` from the Wardrobe page: the armor (FormIDs) the outfit leaves off on that
 		// row, the items unticked in its piece list; empty wears all its items, as Create and
 		// Apply always does.
@@ -317,6 +529,54 @@ namespace CaptureWindow
 		// An update only: the outfit's pieces whose form is not found (ExistingOutfit::unloaded)
 		// leave it, by the Missing items popup's Remove; false keeps them.
 		bool removeMissing = false;
+		// An item of `pieces` goes into the storage or may be designated (Piece::storage), which the
+		// game asks again; false lets a save that dresses nobody leave the storage, the Live Preview
+		// and the Dress page alone.
+		bool keepsItems = false;
+		// An update only: the armor (FormIDs) whose designated item the user gave up for the item
+		// saved now, on the popup that asked (Storage::Undesignate); the others keep theirs.
+		std::vector<std::uint32_t> redesignate;
+		// The real item the Dress page ticked for each of `pieces` that has one
+		// (docs/wardrobe-storage.md §8.3): the one the save designates, stores or hands over.
+		std::vector<TickedItem> items;
+	};
+
+	// What the Edit page writes of the library outfit it edits (Request::onEditSave, onEditDone;
+	// docs/wardrobe-edit.md §3.3): the whole outfit as the page shows it.
+	struct EditSave
+	{
+		std::uint32_t outfit = 0;
+		std::string   name;  // trimmed, non-empty: the one typed, or the outfit's own while that cannot be kept
+		// Its loaded pieces: the page's ticked indices into Request::pieces, ascending, never empty,
+		// none Piece::npcOnly. Those whose plugin is not loaded stay, unless `removeMissing`.
+		std::vector<std::size_t> pieces;
+		OutfitIcons::Icon        icon;
+		bool                     layer = false;
+		bool                     keepBeneath = false;    // counts only with `layer`
+		bool                     removeMissing = false;  // Clean Up, after the Missing items popup's Remove
+	};
+
+	// One outfit the Wardrobe page's Wear Now gives (Request::onManageApply): library outfit
+	// `outfit` for row `row` of Request::assigned, leaving `excluded` (armor FormIDs, the items
+	// unticked in its piece list) off there.
+	struct ManageApply
+	{
+		std::uint32_t              outfit = 0;
+		std::size_t                row = 0;
+		std::vector<std::uint32_t> excluded;
+	};
+
+	// What Done on the Edit page hands over (Request::onEditDone; docs/wardrobe-edit.md §4).
+	struct EditDone
+	{
+		std::optional<EditSave> save;  // the edits not written yet; nullopt for none
+		// The real item the page chose for each of its ticked pieces that has one (Piece::items), as
+		// SaveRequest::items: the one Done designates or stores.
+		std::vector<TickedItem> items;
+		// The armor (FormIDs) of the pieces the outfit held as the page opened whose chosen item
+		// changed: what the outfit designates for them goes, and the item chosen is designated when
+		// it has a player enchantment.
+		std::vector<std::uint32_t> redesignate;
 	};
 
 	// The line under the title. With no outfit, `lead` alone is the whole sentence ("" for no
@@ -384,7 +644,7 @@ namespace CaptureWindow
 		// The target is an NPC whose 3D is not loaded (docs/target-switching.md §7): the window shows
 		// them as a dressing for the Default alone would leave them (`wornOutfit` and `wornLayer` the
 		// Default's), and nothing they wear changes while it is open, so a random row's die is no
-		// button and the ticks go on their rows for their next dressing (onDressCommit).
+		// button and the ticks go on their rows for their next dressing (onDressTicks).
 		bool unloaded = false;
 		// What `wornOutfit` is worn for as a row's key, kDefault for the default: Manage
 		// Wardrobe's Apply offers that situation.
@@ -399,6 +659,10 @@ namespace CaptureWindow
 		std::vector<CategoryOption>  categories;
 		std::vector<ExistingOutfit>  existingOutfits;  // listed on the outfit pages and the Update tab, in display order
 		std::vector<FolderInfo>      folders;          // the Wardrobe's categories, in the lists' order; none shows the lists with no headings
+		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
+		// library ids, newest first, StorageRules::kRecentOutfits at most; kept by the game until
+		// it closes, and replaced by SetOutfits.
+		std::vector<std::uint32_t>   recentOutfits;
 		std::vector<SituationInfo>   situations;       // one per row of `assigned`: the Default, then the situations not removed
 		std::vector<RowAssignment>   assigned;         // one per row, in `situations`' order
 		std::vector<std::string>     restoreChanges;   // what Restore Presets would change, one line each; empty while every preset is as installed
@@ -428,6 +692,20 @@ namespace CaptureWindow
 		// a chest is loaded). Off, `chests` is empty.
 		std::vector<ChestInfo> chests;
 		bool                   offersChests = false;
+		// [Debug] VariationTest (docs/DEVELOPMENT.md): the pieces of the armor its plugins define
+		// (VariationTest::HeldArmor), in `pieces` as PieceGroup::kNotCarried, which Variations counts
+		// as held by an outfit; ascending, empty while it is off. Indices stay valid until the
+		// window closes, as SetOutfits replaces none of them.
+		std::vector<std::size_t> variationTest;
+		// The Wardrobe's storage (docs/wardrobe-storage.md), with `offersStorage`: the Wardrobe
+		// page's Manage Stored Items (never with `saveOnly`, on a group or for an NPC whose 3D is
+		// not loaded). At Open `storage.stored` alone is filled, for the link's count;
+		// onStorageList fills both lists.
+		StorageLists storage;
+		bool         offersStorage = false;
+		// With `offersStorage`: the last save's stored items, as SetOutfits replaces them
+		// (OutfitList::storeLog); kept by the game across a switch, dropped as the window closes.
+		StoreLog storeLog;
 		// The NPC groups not removed (docs/npc-groups.md §9), in groups.json's order, and what
 		// Restore Presets would change on the Groups page, one line each (empty while every
 		// preset is as installed), with `offersGroups`: the Groups tab (Settings::NpcGroups at
@@ -440,17 +718,33 @@ namespace CaptureWindow
 		// hold) and the races (the playable ones, those the groups hold).
 		std::vector<GroupFormChoice> groupFactions;
 		std::vector<GroupFormChoice> groupRaces;
-		// The ticks move PieceGroup::kPlayer pieces to the NPC as they go on; off, the NPC gets copies.
+		// The ticks move PieceGroup::kPlayer pieces to the NPC as they go on; off (an NPC whose 3D is
+		// not loaded, a group), the NPC gets copies.
 		bool movesFromPlayer = true;
+		// The NPC is the player's follower now (the teammate flag, at Open): the player can trade
+		// with them, so no word is said before items move to them (docs/realtime-dress.md).
+		bool follower = false;
 		// The player's favorites are left out of PieceGroup::kPlayer (quest items always are).
 		bool protectsFavorites = true;
-		// The Dress page's count line ends in `Add from Wardrobe...`; off for the
-		// player while they dress from their inventory only (Settings::PlayerAddsMissingPieces).
+		// Armor of the player's is left out of PieceGroup::kPlayer only because all they have of it
+		// are copies Livery added to them, which never move (Dressing::IsAddedCopy).
+		bool copiesLeftOut = false;
+		// The Dress page's count line ends in `Add from Wardrobe...` (and `Add from Collection...`);
+		// off only for Save only. With no copies for the player a row no real item fills is greyed
+		// (docs/wardrobe-storage.md §8.4).
 		bool offersWardrobe = true;
-		// The player dresses from their inventory only (Settings::PlayerAddsMissingPieces off):
-		// every piece list fades PieceGroup::kNotCarried rows and says why on hover. Their ticks
-		// stay as they are: not carrying an item now leaves nothing off the outfit for good.
+		// A group's member's outfits worn now (docs/npc-groups.md §6); nullopt for one who is no
+		// member.
+		std::optional<MemberWear> member;
+		// The player gets no copies (Settings::PlayerAddsMissingPieces off): every piece list fades
+		// PieceGroup::kNotCarried rows and says why on hover. Their ticks stay as they are: not
+		// carrying an item now leaves nothing off the outfit for good.
 		bool carriedOnly = false;
+		// A dressing of the actor may borrow from the storage (docs/wardrobe-storage.md §8.1): the
+		// player but while they dress from their inventory only (Settings::PlayerEquipment), an NPC
+		// with Full management who is no group's member. With `carriedOnly`, a stored item the player
+		// may borrow counts as carried (FadesNotCarried).
+		bool borrowsStored = true;
 		// The window only saves what the actor wears as an outfit: `pieces` holds only that, its
 		// ticks stay as they are and dress nobody, and the Wardrobe and Situations tabs, Update and
 		// Create and Apply are gone. A Live Preview here must not dress them (onPieceToggled, onPreviewPieces empty).
@@ -459,8 +753,13 @@ namespace CaptureWindow
 
 		// Runs on the game thread when the user saves on the Save page: after Create, after
 		// Create and Apply (its popup first when it gives a situation or replaces the Default),
-		// or after confirming the Update tab's popup. The library write comes first; a refused or
-		// failed write assigns nothing. Only Create and Apply changes a row (`save.applyRow`).
+		// or after confirming the Update tab's popup (with Apply Now, the Apply popup in its place
+		// when it asks first). The library write comes first; a refused or failed write assigns
+		// nothing. Only Create and Apply and an update with Apply Now change a row
+		// (`save.applyRow`). Those and an update of the outfit the actor wears dress them first
+		// in the Dress page's ticks handed over (onDressTicks; a group's rows take
+		// `save.groupTicks`), after the write; the other saves leave the ticks to the window,
+		// which puts them back to what they wear (docs/realtime-dress.md).
 		// The window stays open: it must end by calling SetOutfits(), with the library as
 		// written, the actor's pieces as they are dressed now when it dressed them (Create and
 		// Apply, Update of the outfit they wear) and after Create the next name for the Create
@@ -468,32 +767,33 @@ namespace CaptureWindow
 		std::function<void(const SaveRequest& save)> onSave;
 
 		// Run on the game thread for an actor target (docs/realtime-dress.md), where the ticks
-		// dress the actor and the Dress page has no Apply: onDressTicks each time the Dress page's
-		// ticks change, with them, or nullopt once they are what the actor wears (a pick of
-		// `pieces`' `selected`, or the ticks of the last SetOutfits with OutfitList::actorPieces);
-		// onDressCommit as the window leaves the Dress page for a tab, which dresses the actor in
-		// the ticks last handed over, when there are any (an NPC whose 3D is not loaded on their
-		// rows for their next dressing), and then ends with SetOutfits() with their pieces as
-		// dressed. The close and a switch of the target dress them in those ticks too, with no
-		// handler of the window's. Both empty on a group (onGroupTicks).
+		// dress the actor and the Dress page has no Apply: each time the Dress page's ticks
+		// change, with them, or nullopt once they are what the actor wears (a pick of `pieces`'
+		// `selected`, or the ticks of the last SetOutfits with OutfitList::actorPieces). The ticks
+		// last handed over go on as the window closes or turns to another target, or with a save
+		// that dresses the actor (onSave, onUpdateWorn), with no other handler of the window's
+		// (an NPC whose 3D is not loaded on their rows for their next dressing); a tab leaves
+		// them as they are. Empty on a group (onGroupTicks).
 		std::function<void(const std::optional<DressTicks>& ticks)> onDressTicks;
-		std::function<void()>                                       onDressCommit;
-		// Run on the game thread for a group target (`groupTarget`) as the window leaves the Dress
-		// page for a tab, closes or turns to another target, queued before the close or the
-		// switch: the items of the outfit and the layer the preview shows left unticked go on
-		// their rows as left off (OutfitRows::ExcludedByTicks), the write first; the other ticks
-		// give the group nothing (HasUnappliedTicks). After a write it must end by calling
-		// SetOutfits(), the ticks staying as they are, or SetError(); for a close or a switch
-		// (GroupTicks::leaving) it calls neither. Empty for an actor.
+		// Run on the game thread for a group target (`groupTarget`) as the window closes or turns
+		// to another target, queued before the close or the switch: the items of the outfit and
+		// the layer the preview shows left unticked go on their rows as left off
+		// (OutfitRows::ExcludedByTicks), the write first; the other ticks give the group nothing
+		// (HasUnappliedTicks). It calls neither SetOutfits() nor SetError(). A save that applies
+		// or updates the outfit the preview shows hands the ticks with it (SaveRequest::groupTicks).
+		// Empty for an actor.
 		std::function<void(const GroupTicks& ticks)> onGroupTicks;
 		// Run on the game thread with onDressTicks when the user presses the Dress page's Update:
 		// library outfit `outfit` (`wornOutfit`) takes `outfitPieces`, the ticks less the layer's
 		// pieces, first, its pieces whose form is not found leaving it too with `removeMissing`
 		// (SaveRequest::removeMissing); a refused or failed write changes nothing. Then the actor
-		// is dressed in `ticks` as onDressCommit dresses them. On a group (`groupTarget`) it runs
+		// is dressed in `ticks` as the close dresses them. `redesignate` is as
+		// SaveRequest::redesignate. On a group (`groupTarget`) it runs
 		// with no onDressTicks: the outfit the preview shows is updated and nobody is dressed. It
 		// must end by calling SetOutfits(), with their pieces as dressed, or SetError().
-		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing)> onUpdateWorn;
+		std::function<void(std::uint32_t outfit, const std::vector<std::size_t>& outfitPieces, const DressTicks& ticks, bool removeMissing,
+			const std::vector<std::uint32_t>& redesignate)>
+			onUpdateWorn;
 
 		// Runs on the game thread when the user presses Restore, shown while
 		// `dressed`, with Live Preview's tick. Empty hides it. It must end by calling Switch(),
@@ -507,41 +807,52 @@ namespace CaptureWindow
 		// Empty hides both. It must end by calling SetOutfits() or SetError().
 		std::function<void(const std::string& key)> onClearGroup;
 
-		// Runs on the game thread when the user confirms the Wardrobe page's Save: `edit` holds
-		// the outfit, its new name and pieces; no row changes. The library
-		// write comes first; a refused or failed write assigns nothing. The window stays open: it
-		// must end by calling SetOutfits() with the library as written, or SetError(). With
-		// `apply` (Save and Apply, from Apply to #{Name} with unsaved edits) it then dresses
-		// the actor as onManageApply does, for `edit.applyRow`, and hands
-		// SetOutfits() their pieces as they are dressed now. Empty greys Update.
-		std::function<void(const SaveRequest& edit, bool apply)> onManageUpdate;
+		// Run on the game thread for the Edit page (docs/wardrobe-edit.md §3, §4), a session from its
+		// Edit... on the Wardrobe page to its Done: onEditBegin as it opens on library outfit
+		// `outfit`, which the handler keeps as stored then (it calls neither SetOutfits() nor
+		// SetError()); onEditSave with its edits, shortly after the last one, or Clean Up's after the
+		// Missing items popup's Remove; onEditRevert by Revert Changes after its popup, which writes
+		// the outfit back as it was as the session began; onEditDone by Done or Escape, with the
+		// edits not written yet, if any, and the items chosen, then ends the session (§4). Each write
+		// comes first, and a refused or failed one changes nothing else; no row and no designated item
+		// changes before Done, and nobody is dressed before it. onEditSave and onEditRevert must end
+		// by calling SetOutfits() (after onEditRevert with OutfitList::editReverted set) or
+		// SetError(); onEditDone by SetOutfits() with OutfitList::editDone set, or SetError() for a
+		// write refused, the session going on. A close the window did not ask for ends the session in
+		// the close's own handler (Request::onClose). Empty greys Edit....
+		std::function<void(std::uint32_t outfit)> onEditBegin;
+		std::function<void(const EditSave& edit)> onEditSave;
+		std::function<void(std::uint32_t outfit)> onEditRevert;
+		std::function<void(const EditDone& done)> onEditDone;
 
 		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
-		// outfit `outfit`. As onManageUpdate, it must end by calling SetOutfits() or SetError().
-		// Empty greys Remove.
+		// outfit `outfit`. The library write comes first; a refused or failed write assigns nothing.
+		// The window stays open: it must end by calling SetOutfits() with the library as written,
+		// or SetError(). Empty greys Remove.
 		std::function<void(std::uint32_t outfit)> onManageRemove;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Duplicate:
-		// library outfit `outfit` as the library has it (its unsaved edits given up first) is
-		// copied under `name`, an unused one; no row changes. The library write comes first. As
-		// onManageUpdate, it must end by calling SetOutfits(), with OutfitList::duplicatedOutfit
-		// naming the copy, or SetError(). Empty greys the link.
+		// library outfit `outfit` as the library has it is copied under `name`, an unused one; no
+		// row changes. The library write comes first. As onManageRemove, it must end by calling
+		// SetOutfits(), with OutfitList::duplicatedOutfit naming the copy, or SetError(). Empty
+		// greys the link.
 		std::function<void(std::uint32_t outfit, const std::string& name)> onManageDuplicate;
 
-		// Runs on the game thread when the user presses the Wardrobe page's "Apply to #{Name}"
-		// with no unsaved edits: library outfit `outfit`, as the library has it, goes to the
-		// actor for row `row` of `assigned` (the situation they wear another outfit for now,
-		// when the user agreed in Apply's popup, the one they wear it for, or the Default),
-		// leaving `excluded` (armor FormIDs, the items unticked in its piece list) off there,
-		// and they are dressed for their situations now. The window stays open: it must end by
-		// calling SetOutfits(), with the actor's pieces as they are dressed now, or SetError().
-		// Empty greys the button.
-		std::function<void(std::uint32_t outfit, std::size_t row, const std::vector<std::uint32_t>& excluded)> onManageApply;
+		// Runs on the game thread when the user presses the Wardrobe page's Wear Now (on a group
+		// "Apply to #{Name}"): each of `applies`, the selected outfit, or a base and a layer selected
+		// together (docs/wardrobe-edit.md §2.1), goes as the library has it to the actor for its row
+		// of `assigned` (the situation they wear another outfit for now, when the user agreed in
+		// Apply's popup, the one they wear it for, or the Default), leaving its `excluded` off
+		// there, and they are dressed once for their situations now. The window stays open: it must
+		// end by calling SetOutfits(), with the actor's pieces as they are dressed now, or
+		// SetError(). Empty greys the button.
+		std::function<void(const std::vector<ManageApply>& applies)> onManageApply;
 
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
 		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
 		// field chose, onFolderCreate with the New category popup's name and icon and the selected
-		// outfit, which goes into it, onFolderUpdate with the category editor's edits, shortly after the
+		// outfit, which goes into it (0 from Add Category..., which moves none), onFolderUpdate with
+		// the category editor's edits, shortly after the
 		// last one or as the editor is left, onFolderRemove with the category its Remove popup
 		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
 		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
@@ -566,7 +877,8 @@ namespace CaptureWindow
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after
 		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
-		// `refresh` as Refresh is,
+		// `refresh` as Refresh is; the Wardrobe page's ticks go through it too, as one row whose
+		// outfit leaves the unticked items off (docs/wardrobe-edit.md §2.2),
 		// onSituationCreate with the New situation popup's name (no conditions; OutfitList::
 		// createdSituation names it), onSituationDuplicate with the situation the Edit situation
 		// popup's Duplicate was pressed on and the copy's name (its conditions, right after it;
@@ -602,6 +914,44 @@ namespace CaptureWindow
 		std::function<void(const std::string& name)> onChestCreate;
 		std::function<void(const ChestEdit& edit)>   onChestUpdate;
 		std::function<void(std::uint32_t chest)>     onChestRemove;
+
+		// Run on the game thread from the Wardrobe page's storage popups (docs/wardrobe-storage.md):
+		// onStorageList as Manage Stored Items opens, onStore with its Your Inventory tab's ticked
+		// rows (indices into `storage.storable` as last handed over, ascending) and onTake with
+		// its Stored Items tab's (into `storage.stored`). A move takes one real item at a time and
+		// creates, copies or deletes none; one that did not take is named in OutfitList::error.
+		// Each must end by calling SetOutfits() with `storage` as the game has it then, or
+		// SetError(). Empty greys the button.
+		std::function<void()>                                      onStorageList;
+		std::function<void(const std::vector<std::size_t>& items)> onStore;
+		std::function<void(const std::vector<std::size_t>& items)> onTake;
+		// Run on the game thread with the Retrieve popup's ticked rows (indices into
+		// `storeLog.items` as last handed over, ascending): each row's items, as many as it
+		// counts, go to the player, as onTake moves them. Must end as onTake does.
+		std::function<void(const std::vector<std::size_t>& items)> onRetrieve;
+		// Run on the game thread from the item dropdown (docs/wardrobe-storage.md §8.7): onDesignate
+		// by a choice on the Dress page, which writes the actor's row (Assignments::Designate) and
+		// dresses nobody (the Dress page's ticks go on as ever; the Wardrobe page's choice goes
+		// through onSituationsSave, which dresses them at once); onStoreItem by `Store` under
+		// `AVAILABLE TO STORE`, which stores one of the player's items with the values `item` as
+		// onStore stores a row. onDesignate must end by calling SetOutfits() or SetError(),
+		// onStoreItem as onStore does. Empty: no dropdown.
+		std::function<void(const ItemDesignation& choice)>      onDesignate;
+		std::function<void(const StorageRules::Identity& item)> onStoreItem;
+		// Run on the game thread from the collection editor (docs/wardrobe-storage.md §8.8):
+		// onChestRepresent by its item dropdown's choice, which records kind `kind` as what
+		// collection `chest` shows its armor `armor` by (Storage::Represent) and must end by calling
+		// SetOutfits() or SetError(); onChestStore as the editor is left as the user asked (Back,
+		// Dress with Collection..., the window's close), with the armor its visit added and that
+		// whose kind it chose: one of the player's items of each goes into the storage, and it
+		// ends as onStore does. Never by the editor's own save of its edits, nor a close the
+		// window did not ask for. Empty: no dropdown there, nothing stored.
+		std::function<void(std::uint32_t chest, std::uint32_t armor, const StorageRules::Identity& kind)> onChestRepresent;
+		std::function<void(const std::vector<ChestStoreItem>& items)>                                     onChestStore;
+		// Run on the game thread by Recently Saved's Clear, after the window emptied
+		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
+		// nothing is handed back.
+		std::function<void()> onClearRecent;
 
 		// Run on the game thread from the Groups page (docs/npc-groups.md §9): onGroupCreate with
 		// the New group popup's name (a group at the bottom with no conditions and no outfit),
@@ -661,7 +1011,7 @@ namespace CaptureWindow
 		std::function<void(const ViewInput& input)> onViewInput;
 
 		// Runs on the game thread once the window has closed, whatever closed it:
-		// Exit, the game hiding the menu, a load, or onRestore calling Close() where it cannot
+		// Escape, the game hiding the menu, a load, or onRestore calling Close() where it cannot
 		// turn the window to the actor again.
 		// Empty for nothing to do.
 		std::function<void()> onClose;
@@ -683,12 +1033,24 @@ namespace CaptureWindow
 		std::uint32_t                        wornLayer = 0;
 		std::string                          layerName;
 		std::optional<Situations::Situation> wornLayerFor;
+		// One per Request::pieces: the hover texts of each row's marks (Piece::enchantment and
+		// temper) for the copy it stands for now; empty leaves the rows' marks as they are.
+		std::vector<std::string>  enchantments;
+		std::vector<std::uint8_t> playerEnchanted;  // Piece::playerEnchanted, 1 for true; with `enchantments`
+		std::vector<std::string>  tempers;
+		// One per Request::pieces: Piece::storage now; empty, or another size, for none.
+		std::vector<PieceStorage> storage;
+		// One per Request::pieces: Piece::items now; empty, or another size, leaves every piece
+		// with none.
+		std::vector<std::vector<PieceItem>> items;
 	};
 
 	// What SetOutfits replaces in the open window's Request, as Open had them.
 	struct OutfitList
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
+		std::vector<std::uint32_t>  recentOutfits;    // as Request::recentOutfits
+		bool                        savedRecent = false;  // a save went into them since the last list, its outfit their first already or not
 		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;
@@ -701,10 +1063,29 @@ namespace CaptureWindow
 		bool                        dressed = false;    // as Request::dressed
 		std::size_t                 piecesNotWorn = 0;  // as Request::piecesNotWorn
 		std::size_t                 extraWorn = 0;      // as Request::extraWorn
+		std::optional<MemberWear>   member;             // as Request::member
 		// Set when the change redressed the captured actor (with Live Preview on, the handler
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.
 		std::optional<ActorPieces> actorPieces;
+		// With `actorPieces` after a storage request moved an item, which gives no new instruction
+		// on what they wear: the Dress page's ticks that differ from what they wore stay, over what
+		// they wear now, and its loaded outfit stays (docs/wardrobe-storage.md §6).
+		bool keepTicks = false;
+		// After onStorageList, onStore or onTake: the storage popups' lists, which start again
+		// with nothing ticked; nullopt leaves Request::storage as it is.
+		std::optional<StorageLists> storage;
+		// Otherwise the stored items now, as StorageLists::stored, after any change, since a
+		// dressing lends and returns stored items (docs/wardrobe-storage.md §8.1); nullopt leaves
+		// them as they are.
+		std::optional<std::vector<StorageItem>> stored;
+		// With `stored`: the last save's stored items now (Request::storeLog). `newStoreLog`: a
+		// save just replaced them, and the line lights up. `explainStorage`: that save was the
+		// first ever to store an item (Settings::StorageExplained), and the window explains the
+		// storage once.
+		std::optional<StoreLog> storeLog;
+		bool                    newStoreLog = false;
+		bool                    explainStorage = false;
 		// After the Save page's Create: the first "New Outfit NNN" the library does not have yet,
 		// which the Create tab's name starts again from; "" leaves the tab as it is.
 		std::string suggestedName;
@@ -713,6 +1094,10 @@ namespace CaptureWindow
 		std::uint32_t created = 0;
 		// After onManageDuplicate: the copy's id, which the Wardrobe page then selects; 0 otherwise.
 		std::uint32_t duplicatedOutfit = 0;
+		// After onEditDone: the Edit page's session ended, and the window goes back to the Wardrobe
+		// page. After onEditRevert: the Edit page's edits start again from the outfit as written.
+		bool editDone = false;
+		bool editReverted = false;
 		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
 		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits, and
 		// the Situations page its edits, which no category write changes either.
@@ -777,7 +1162,8 @@ namespace CaptureWindow
 	// join the other worn pieces and Update no longer offers it.
 	// With `list.actorPieces` the Dress page lists the pieces as they say, its ticks become
 	// the pieces worn, the loaded outfit is let go, and the preview is left as the handler
-	// began it.
+	// began it; with `list.keepTicks` too, the ticks changed from what they wore stay and the
+	// loaded outfit stays.
 	// Contract: `list.actorPieces->groups` has one group per Request::pieces.
 	void SetOutfits(OutfitList list);
 

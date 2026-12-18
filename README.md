@@ -46,9 +46,9 @@ By default you can dress your followers and spouse, and save what your friends w
 
 1. Open Livery on the NPC.
 2. Select the items you want them to wear. They change at once; selecting an item deselects those on the same body slot.
-3. **Exit**.
+3. Press **Esc** (controller: **B**).
 
-**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC as you leave the page, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
+**Add from Wardrobe...** puts a saved outfit's items on the list. Items selected under your own inventory move to the NPC when you close Livery, switch characters, or apply an outfit, enchantments and tempering included. **Update** saves the selected items to the outfit they wear. Items you add over a saved outfit last until their situation changes; **Reset** puts the outfit back on as saved.
 
 Items Livery put on stay on: the NPC no longer swaps them for better armor you give them. Give them an enchanted or more tempered copy of an item they wear, and they put it on as the trade menu closes. An NPC Livery dresses wears only the items you selected and gear you can see in their inventory, so select the whole look: a wig on its own leaves them in nothing but the wig. **Restore Outfit** gives them back their own clothes.
 
@@ -56,7 +56,7 @@ Items Livery put on stay on: the NPC no longer swaps them for better armor you g
 
 1. Open Livery on yourself or the NPC, wearing what you want to save.
 2. Press **Save to Wardrobe...**
-3. Name it, pick an icon, **Create**, then **Exit**.
+3. Name it, pick an icon, **Create**, then press **Esc**.
 
 To change an existing outfit, use the **Update Existing Outfit** tab. On a friend, Livery saves what they wear but can't change it.
 
@@ -64,7 +64,7 @@ To change an existing outfit, use the **Update Existing Outfit** tab. On a frien
 
 1. Pick the **Wardrobe** tab on the left edge of the window.
 2. Select an outfit. Deselect an item to leave it off for this character only.
-3. **Apply**, then **Exit**.
+3. **Apply**, then press **Esc**.
 
 Rename an outfit, change its icon or items, or remove it on the same page. Livery asks before every update and every removal.
 
@@ -147,7 +147,7 @@ Settings live in `Data\SKSE\Plugins\Livery.ini`, created with defaults on first 
 | `Hotkey`     | `Gamepad`              | `0`              | A controller button that opens Livery as the hotkey does: an XInput code (`4096` A, `8192` B, `16384` X, `32768` Y), or `0` for none. In game, set it on the settings page, which shows it while a controller is enabled.        |
 | `Hotkey`     | `GamepadModifier`      | `0`              | Button to hold together with `Gamepad`: `0` none, `256` LB, `512` RB, `9` LT, `10` RT.                                                                                                                                           |
 | `Camera`     | `SpeedPercent`         | `100`            | Speed of the preview camera's movement, drags and wheel zoom, in percent (`10` to `200`).                                                                                                                                        |
-| `Player`     | `AddMissingPieces`     | `0`              | `1` lets an outfit you give yourself add the items you do not carry, which creates items; in game the tick **Dress yourself from inventory only** is its opposite.                                                               |
+| `Player`     | `Equipment`            | `ActualItems`    | Where the items you wear come from: `ItemsAndCopies` (your inventory and the Wardrobe, and free copies of items you don't have), `ActualItems` (no copies) or `InventoryOnly` (your inventory only; saving an outfit doesn't store your items in the Wardrobe); in game **Player equipment**. |
 | `Window`     | `ShowPlayerInventory`  | `1`              | `1` lists your armor in an NPC's window, under `<your name>'s Inventory`; never quest items.                                                                                                                                     |
 | `Window`     | `ShowPlayerWornPieces` | `0`              | `1` lists the armor you wear there too; `0` leaves it out unless you carry another copy; in game the tick **Exclude equipped items** is its opposite.                                                                            |
 | `Window`     | `ShowSlotColumn`       | `0`              | `1` adds a Slot column to the window's item list: each item's body slots by number.                                                                                                                                              |
@@ -157,7 +157,6 @@ Settings live in `Data\SKSE\Plugins\Livery.ini`, created with defaults on first 
 | `Window`     | `OutfitSortDescending` | `0`              | `1` reverses that order.                                                                                                                                                                                                         |
 | `Window`     | `ItemSort`             | `Name`           | How the item lists are sorted: `Name`, `Type` or `Slot`, saved the same way. Without `ShowSlotColumn`, and in an outfit's details, `Slot` sorts by name.                                                                         |
 | `Window`     | `ItemSortDescending`   | `0`              | `1` reverses that order.                                                                                                                                                                                                         |
-| `Transfer`   | `MoveFromPlayer`       | `1`              | `1`: items selected from that list move to the NPC; `0` gives the NPC new copies.                                                                                                                                                |
 | `Transfer`   | `ProtectFavorites`     | `1`              | `1` leaves your favorites out of that list.                                                                                                                                                                                      |
 | `Situations` | `NotifyChanges`        | `0`              | `1` shows a HUD message when a character changes outfit because a situation began or ended.                                                                                                                                      |
 | `Uninstall`  | `ReleaseEveryone`      | `0`              | `1` releases everyone at every save load, to uninstall without SKSE Menu Framework (see [Uninstall](#uninstall)); not on the settings page.                                                                                      |

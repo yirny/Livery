@@ -672,6 +672,48 @@ TEST_CASE("ForgetOutfit takes an outfit off every row, a row left empty with it"
 	CHECK_FALSE(GroupTable::ParseRows(GroupTable::SerializeRows(other), readBack));
 }
 
+TEST_CASE("ForgetPieces drops an outfit's items left off by plugin and FormID, a plugin not loaded's too", "[groups]")
+{
+	Table                                  table = Loaded();
+	const std::vector<PieceFile::PieceRef> helmet{ { "SKYRIM.ESM", 0x13911, "" } };  // case and name aside, the same item
+	CHECK_FALSE(GroupTable::ForgetPieces(table, 4, helmet));                         // outfit 4 leaves nothing off
+	REQUIRE(GroupTable::ForgetPieces(table, 3, helmet));
+	const auto town = std::ranges::find(table.rows, std::string{ "Town" }, &GroupTable::StoredRow::situation);
+	REQUIRE(town != table.rows.end());
+	REQUIRE(town->excludedRefs.size() == 1);
+	CHECK(town->excludedRefs[0].pieces == std::vector<PieceFile::PieceRef>{ { "Gone.esp", 0x801, "Lost Boots" } });
+
+	const std::vector<PieceFile::PieceRef> boots{ { "Gone.esp", 0x801, "Lost Boots" } };
+	REQUIRE(GroupTable::ForgetPieces(table, 3, boots));
+	CHECK(town->excludedRefs.empty());  // none left: the entry goes
+	CHECK(town->row.outfits == std::vector<std::uint32_t>{ 3, 4 });
+	Table readBack;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), readBack));
+	CHECK_FALSE(GroupTable::ParseRows(GroupTable::SerializeRows(table), readBack));
+}
+
+TEST_CASE("KeepHeldPieces drops the items left off that their outfit no longer holds", "[groups]")
+{
+	Table      table = Loaded();
+	const auto holdsAll = [](std::uint32_t, const PieceFile::PieceRef&) { return true; };
+	CHECK(GroupTable::KeepHeldPieces(table, holdsAll) == 0);
+	const auto town = std::ranges::find(table.rows, std::string{ "Town" }, &GroupTable::StoredRow::situation);
+	REQUIRE(town != table.rows.end());
+	REQUIRE(town->excludedRefs.size() == 1);
+	const auto before = town->excludedRefs[0].pieces.size();
+
+	// Outfit 3 holds the boots of the plugin not loaded alone.
+	const auto holdsBoots = [](std::uint32_t a_outfit, const PieceFile::PieceRef& a_piece) { return a_outfit != 3 || a_piece.localID == 0x801; };
+	CHECK(GroupTable::KeepHeldPieces(table, holdsBoots) == before - 1);
+	REQUIRE(town->excludedRefs.size() == 1);
+	CHECK(town->excludedRefs[0].pieces == std::vector<PieceFile::PieceRef>{ { "Gone.esp", 0x801, "Lost Boots" } });
+
+	const auto holdsNone = [](std::uint32_t, const PieceFile::PieceRef&) { return false; };
+	CHECK(GroupTable::KeepHeldPieces(table, holdsNone) >= 1);
+	CHECK(town->excludedRefs.empty());  // none left: the entry goes
+	CHECK(town->row.outfits == std::vector<std::uint32_t>{ 3, 4 });
+}
+
 TEST_CASE("StoredForm keeps a random row whole and a fixed one's worn base and layer alone", "[groups]")
 {
 	OutfitRows::Row row{ .outfits = { 3, 4, 5, 6 }, .random = true, .chosen = 4, .chosenLayer = 6 };

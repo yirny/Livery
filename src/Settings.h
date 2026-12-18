@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -99,7 +101,22 @@ namespace Settings
 	// Multiplier on the preview camera's movement, mouse drags and wheel zoom; 1 is normal. Safe from any thread.
 	float CameraSpeedScale();
 
-	// Whether dressing the player adds the pieces they do not carry, which creates items. Safe from any thread.
+	// Where the player's items come from as Livery dresses them ([Player] Equipment,
+	// docs/wardrobe-storage.md §6.1): their inventory and the Wardrobe's storage, with new copies of
+	// what neither holds; the same with no copies; or their inventory alone, which no save then
+	// stores from (Plugin.cpp's KeptFromStorage).
+	enum class PlayerEquipment
+	{
+		kItemsAndCopies,
+		kActualItems,
+		kInventoryOnly
+	};
+
+	// Safe from any thread.
+	PlayerEquipment PlayerEquipmentMode();
+
+	// PlayerEquipmentMode() is kItemsAndCopies: dressing the player adds the pieces they do not
+	// carry, which creates items. Safe from any thread.
 	bool PlayerAddsMissingPieces();
 
 	// What an NPC's capture window lists of the player's armor: any at all, also the pieces the
@@ -149,6 +166,24 @@ namespace Settings
 	void SetOutfitSort(SortOrder a_order);
 	void SetItemSort(SortOrder a_order);
 
+	// How the tabs of Manage Stored Items show their lists ([Window] StoredItemColumns,
+	// StoredItemSort; docs/wardrobe-storage.md §6): the columns shown past Name, a bit each by
+	// StorageBrowser::Column, and the sort's keys, the one clicked last first, each SortOrder's
+	// column by StorageBrowser::Column.
+	struct ItemTableView
+	{
+		std::uint32_t            columns = 0;
+		std::array<SortOrder, 3> sort{};  // StorageBrowser::kMaxSortKeys; the first `sortKeys` count
+		std::size_t              sortKeys = 1;
+	};
+
+	// The view as the player last left it; a column or a sort key Livery does not know is
+	// dropped. Safe from any thread.
+	ItemTableView StoredItemView();
+
+	// Remember the view the player chose, for SaveSorts to write. Safe from any thread.
+	void SetStoredItemView(const ItemTableView& a_view);
+
 	// Writes the sorts to the INI in one write when they changed since the last call; a game
 	// that crashes before then loses them. Safe from any thread.
 	// Contract: writes the file, so call it as the window closes, never per frame.
@@ -177,10 +212,12 @@ namespace Settings
 	// Contract: as SaveSorts'.
 	void SaveCollapsedCategories();
 
-	// Whether the Dress page's ticks (and Create and Apply) in an NPC's window move the ticked
-	// pieces from the player's inventory to the NPC; off, the NPC gets new copies. Safe from any
-	// thread.
-	bool MoveFromPlayer();
+	// Whether the window explained the Wardrobe's storage once, after the first save that stored
+	// an item ([Window] StorageExplained; docs/wardrobe-storage.md §6.2). SetStorageExplained
+	// writes it to the INI at once. Safe from any thread.
+	// Contract: SetStorageExplained writes the file, so call it once, never per frame.
+	bool StorageExplained();
+	void SetStorageExplained();
 
 	// Whether situations dress anyone ([Situations] Enable); off, Situations::Evaluate finds
 	// none, so everyone wears their Default, and no row or file changes. Safe from any thread.
@@ -221,6 +258,11 @@ namespace Settings
 	// DumpBiped, a testing aid not in the INI template: docs/DEVELOPMENT.md). Read once at Load.
 	// Safe from any thread.
 	bool DumpBiped();
+
+	// The plugins whose armor Variations counts as held by an outfit, which then logs why it lists
+	// each row ([Debug] VariationTest, a testing aid not in the INI template: docs/DEVELOPMENT.md);
+	// empty for off. Read once at Load, unchanged afterwards. Safe from any thread.
+	std::span<const std::string> VariationTestPlugins();
 
 	// The situation poll's interval in seconds while someone's turn was left to a later poll
 	// ([Situations] DressInterval, not in the INI template: docs/DEVELOPMENT.md). Read once at

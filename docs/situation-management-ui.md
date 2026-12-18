@@ -29,10 +29,10 @@ Per actor, per row:
   base on it; a layer goes over them. The page never shows them. A row never holds both:
   giving a base drops them, and giving them takes every base off `outfits` (Changes below).
 - `excluded`: per outfit on `outfits`, the armor FormIDs it leaves off for this actor
-  (`OutfitRows::Exclusion`; design.md §2). Set by Apply to #{Name} from the Wardrobe page's
+  (`OutfitRows::Exclusion`; design.md §2). Set by Wear Now from the Wardrobe page's
   ticks, by the ticks of the details of an outfit selected under the row (§5) and by the Dress
   page's ticks as they go on (`OutfitRows::ExcludedByTicks`; docs/realtime-dress.md); Create
-  and Apply gives the outfit with all its items. An outfit that
+  and Wear gives the outfit with all its items. An outfit that
   leaves `outfits` (taken off, or replaced as `chosen`) loses them. Kept in the co-save's
   `EXCL` record (design.md §5).
 - `chances`: per outfit on `outfits`, its selection chance, 0 to 200, 100 when not set
@@ -73,13 +73,13 @@ only the Default's `pieces` are kept as given.
 
 Changes:
 
-- Giving a row an outfit (Apply to #{Name}, Create and Apply, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
+- Giving a row an outfit (Wear Now, Create and Wear, a drop on the page; `OutfitRows::Give`, `Place`): random on, it goes to the front
   of `outfits` (a drop: the drop place), or moves there if it is on it already. Random off
   the list keeps its length: an outfit on it becomes the chosen one of its kind (`chosen` for
   a base, `chosenLayer` for a layer) where it is; one not on it takes the place of the one of
   its kind, and the replaced outfit leaves the list; with none of its kind it goes in at the
   front (a drop: the drop place). Either way it is the one of its kind, with no question.
-  Apply to #{Name} and Create and Apply then dress the actor; with random on and the row
+  Wear Now and Create and Wear then dress the actor; with random on and the row
   worn now, it is worn as the pick.
 - A base given to the Default, random on or off, drops its `pieces` (a drop on the page asks
   first, §4); a layer goes over them.
@@ -157,7 +157,6 @@ nothing for the Default; the summary line names the Default too. Only these:
 | Inventory summary line (`DescribeAssignment`) | `Wearing X for Town.`, `Wearing X as Default.`, each name with its icon in the palette's `Emphasis` colour (`Theme::SubtitleRun`); `Dressed by Livery.` for pieces that are not a saved outfit or an outfit gone from the library; with pieces Livery put on no longer worn (`Request::piecesNotWorn`), `Assigned X as Default, 1 item not worn.`, `Dressed by Livery, 2 items not worn.`; with worn armor Livery did not put on, `, 1 extra item worn` after them (`GapsOf`) |
 | Situation change HUD (`SituationChangeText`) | `Livery: Lydia now wears "X" for Town.` |
 | Assign HUD, nothing went on | `...; dressed now for Town.` |
-| Assign HUD | `Livery: Lydia now wears these for Town` |
 | Change HUD, the end | `. Dressed now for Town` |
 | Refresh HUD | `Livery: Lydia now wears "X" for Town` |
 
@@ -248,16 +247,16 @@ outfit for Town any more`.
   only. A row that wears nothing shows nothing under its heading, and so does a Default
   holding its `pieces` alone, its name shown as one that wears something; an id the library
   no longer has (another save's) shows nothing (§1).
-- While the player dresses from their inventory only (`Request::carriedOnly`), an outfit row
+- While the player gets no copies (`Request::carriedOnly`), an outfit row
   here, in the outfit list or as the name row of its details carries a dot nearest
   the name (`OutfitMarks::dot`, 7px across in a 21px square that takes the mouse too) for how
   many of its items the player has, those `PieceGroup::kNotCarried` missing: here only those
   the row puts on (the items it leaves off out), elsewhere all; none to put on, no dot. All: the
   palette's `Good` colour, tooltip `All items in this outfit are in your inventory.`. Some:
-  `Caution`, tooltip `Some items in this outfit aren't in your inventory.` and `With "Dress
-  yourself from inventory only" on, they won't be equipped.`. None: no dot; tooltip
-  `None of this outfit's items are in your inventory.` and `With "Dress yourself from
-  inventory only" on, nothing will be equipped.`, and the whole row faded as an item
+  `Caution`, tooltip `kOutfitNotCarriedHint` (`You don't have some items in this outfit, so
+  they won't be equipped.` and a line on Player equipment). None: no dot; tooltip
+  `kOutfitNoneCarriedHint` (`You don't have any items in this outfit, so nothing will be
+  equipped.` and the same line), and the whole row faded as an item
   list's rows not carried (`OutfitMarks::alpha`, `kNotCarriedAlpha`), that tooltip shown
   anywhere on the row but over another mark (`OutfitMarks::rowTooltip`); the row clicks and
   drags as any other. Each tooltip's sentences a line each.
@@ -416,8 +415,9 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 
 ## 6. Buttons and leaving
 
-- With `Enable custom situations`, `New Situation...` (the star before its label) then `Exit`,
-  else `Exit` alone, where the other pages put their buttons; New Situation... saves the
+- With `Enable custom situations`, `New Situation...` (the star before its label), where the
+  other pages put their buttons (else the row holds its links alone, a button's height); New
+  Situation... saves the
   page's edits, then opens the New situation popup (docs/custom-situations.md §7). At the row's right
   end `Restore Presets (?)`, a link drawn as the Edit situation popup's Remove Situation is, its
   `(?)` inside its click area, its text centred on the buttons' height
@@ -456,7 +456,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   of a rename (the log does); the redress has its usual HUD message. A save writes the global edits (names, conditions, the order; `SituationStore::Apply`, one write) to `situations.json` first, when there are any; a
   refused or failed write changes no row and shows the error. Then, when a row changed, it
   replaces the captured actor's rows at once (`Assignments::SetRows`, so the page shows them
-  even before the redress) and dresses them once (`Assignments::Refresh`), by
+  even before the redress) and dresses them once (`Assignments::Refresh`), unless the save left
+  what they wear as it was: the rows their base and layer are from unchanged, no random row they
+  wear gained a pick, nothing else due (`SaveLeftWornAsIs`); then nobody is dressed and the preview
+  stays as it is. Never so for one Livery has nothing on, whose rows wait for a dressing, or whom a
+  group dresses. The dressing goes by
   docs/outfit-management-ui.md §6 (at once, Live Preview on or off; with it on the preview
   begins again on the outfit selected (§4), else on what they wear); a random
   row they wear wears the outfit it gained first. A die's click (§4) saves at once, with
@@ -466,11 +470,11 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
 - HUD: `Livery: created the situation "X".` (Create, Duplicate), `Livery: removed the
   situation "X".` or `...; cleared from 2 characters.` (Remove), `Livery: restored the preset
   situations.` (Restore Presets).
-- Exit closes the window. Escape steps back one at a time: it clears the outfit list's
-  search, else closes the details, else deselects the outfit, else does what Exit does. While
+- Escape steps back one at a time: it clears the outfit list's search, else closes the
+  details, else deselects the outfit, else closes the window. While
   a write runs (a save, Remove, Restore Presets) the page takes no input, Remove and Restore
   Presets greying it, and Escape does nothing.
-- Exit, Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
+- Escape, another tab or an outfit's Open in Wardrobe with edits not saved yet saves them at once
   and goes once the write took; no alert asks. A refused save stays and shows the error, and
   leaving again with the error showing drops the edits and goes, so a write that keeps failing
   cannot hold the window open.
@@ -490,8 +494,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   `test/OutfitRowsTests.cpp` reaches.
 - `src/SituationPage.cpp`: the page, its drag and drop, popups and buttons;
   `CaptureWindowInternal.h` holds the page and its state. `CaptureWindow.cpp` has the tab
-  column's tabs and what leaving a page does (`RequestLeave`, `FinishLeave`), with the
-  Wardrobe page's unsaved-changes alert (`DrawLeavePopup`).
+  column's tabs and what leaving a page does (`RequestLeave`, `FinishLeave`).
 - `src/OutfitRows.h`: `Place`, a drop at a place in a row's list (`Give` is a drop at the
   front); `src/Assignments.cpp`: `SetRows`, `HoldersOf`, `Refresh`'s pick, `PickAnother`.
 - `Theme`: the tab icon (the star of `OutfitMarks`), the Situation List heading
@@ -526,7 +529,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   a chevron opening the details from either list in the third column and closing them (the
   outfit staying selected), the window keeping its left edge as it opens and closes (and on
   the screen near its right edge), each way of closing it and what leaves it open (§5), Escape's
-  steps (search, details, selection, Exit), a drag from a row's chevron, a drop on either column
+  steps (search, details, selection, the window), a drag from a row's chevron, a drop on either column
   taking an outfit off, the chevron by controller (Right from a row, Right again to the next
   column), its gap to a scroll bar, Open in Wardrobe, the labels' sort, and the preview; several drops in a row redressing
   once, about 0.5 s after the last (Live Preview on and off); Random Outfit on, picks at situation changes;
@@ -537,4 +540,4 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   the die of the row worn lit with its tooltip, a click picking anew, the same outfit at times (Live Preview on and off),
   the other dice unlit with their reasons;
   rename refused when empty or taken; Remove and its popup, the rows gone; Restore Presets brings it back empty; the
-  Exit, Escape and a tab right after an edit, saving before they go; the three skins.
+  Escape and a tab right after an edit, saving before they go; the three skins.

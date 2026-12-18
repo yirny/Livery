@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "StorageRules.h"
+
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <optional>
+#include <span>
 #include <vector>
 
 // Dresses an actor in a set of armor by handing them the items and equipping them,
@@ -19,7 +24,11 @@
 // the ExtraUniqueID this module gives it.
 namespace Dressing
 {
-	// One inventory instance of an armor: the armor and the ExtraUniqueID on its extra list.
+	// One inventory instance of an armor: the armor and the ExtraUniqueID on its extra list. The
+	// ID is unique only among the items an actor holds at once: the engine gives an item that
+	// arrives the lowest number not in use there, a departed item's too (seen in game,
+	// 2026-12-17), so a key kept after its item left names the next item given that number. With
+	// baseID 0 the key names no item (a piece whose item left them, Assignments::ForgetGoneItems).
 	struct InstanceKey
 	{
 		RE::FormID    armor = 0;
@@ -53,8 +62,19 @@ namespace Dressing
 		std::vector<RE::TESObjectARMO*> refused;     // the engine would not put it on (race, a slot another mod locked)
 	};
 
+	// How the copy of each armor is picked: the armor of `rules` by the Wardrobe storage's order
+	// (docs/wardrobe-storage.md §8: the designated item, else the most tempered with no player
+	// enchantment, else plain; a copy with another player enchantment never), a rule's exact item
+	// before all while they carry it (a plain one put on while their other copies are locked); any
+	// other armor, all with no rules, and the other copies of a rule only for its exact item
+	// (PieceRule::wardrobeOrder off), by the order Dress names.
+	using Rules = std::vector<StorageRules::PieceRule>;
+
 	// Puts `outfit` on them, per piece the instance they carry (enchanted, else the most
-	// tempered, else the one they wear, else plain), else a new plain copy when `addMissing`.
+	// tempered, else the one they wear, else plain; for armor of `rules` by their order, a worn
+	// copy it never wears taken off first), else a new plain copy when `addMissing`, put on
+	// while their other copies of that armor are locked, so the engine picks the new one. A copy
+	// the engine put on that `rules` never wears comes off again: the piece counts as refused.
 	// A piece sharing a body slot with one put on before it stays off. A worn copy another mod
 	// locked stays. With `lock`, every piece gets PreventRemoval. Once a piece is on, worn
 	// armor outside the outfit comes off, except non-playable armor that is
@@ -64,7 +84,7 @@ namespace Dressing
 	// worn before is tagged first, so those that are off at the end, taken off here or by the
 	// engine for a slot a piece filled, are listed in `takenOff`, unless a better copy of the
 	// same armor took their place.
-	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others);
+	Result Dress(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& outfit, bool lock, bool addMissing, Others others, const Rules& rules = {});
 
 	// Puts on again, with PreventRemoval, the pieces they still carry but no longer wear
 	// (another mod took them off, which clears the lock), and locks again a worn piece
@@ -143,21 +163,53 @@ namespace Dressing
 	// names the copy. A copy this module added of `copyable` armor that is gone stays gone, so
 	// taking it again and again makes no new copies; its armor is listed in `addedGone`. A piece of
 	// other armor with no copy carried leaves `pieces`, its slot left empty, and its armor is
-	// listed in `gone`.
+	// listed in `gone`. The copy is picked as Dress picks it, by `rules` for their armor.
 	Replenished Replenish(RE::Actor& actor, std::vector<Piece>& pieces, const std::vector<RE::FormID>& copyable, std::vector<InstanceKey>& lockedCopies,
-		bool shieldOff);
+		bool shieldOff, const Rules& rules = {});
 
 	// Puts on, locked, an unworn better copy of each worn piece (enchanted over not, then the
-	// more tempered), as Dress would pick it, and takes the replaced copy back when this module
-	// added it. The piece then names the copy worn; a piece another mod locked stays. A copy
-	// that does not go on leaves the piece as it was. Returns how many it swapped.
+	// more tempered; for armor of `rules` by their order), as Dress would pick it, and takes the
+	// replaced copy back when this module added it and it is still plain. The piece then names the copy worn; a piece
+	// another mod locked stays. A copy that does not go on leaves the piece as it was. Returns how
+	// many it swapped.
 	// Contract: not for the player, whose pieces are not locked, and not while the preview has
 	// the NPC's locks off.
-	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces);
+	std::size_t Upgrade(RE::Actor& actor, std::vector<Piece>& pieces, const Rules& rules = {});
+
+	// Takes the worn copy `piece` names off, its lock first, and hands it to `store`, which moves
+	// it away (into the Wardrobe's storage at a save, docs/wardrobe-storage.md §4.1; to the player
+	// at Manage Stored Items' Take of an item on loan to them, §6). Once that took, a copy of its
+	// armor goes on in its place, locked, picked as Dress picks it by `rules` (one they carry, else
+	// a new plain copy, then `added`), and the piece names it; when it did not, the copy goes back
+	// on, locked. Their model is rebuilt while the game is halted. Returns whether `store` took.
+	// Nothing for a piece not worn or locked by another mod.
+	// Contract: an NPC Livery dresses, their locks not suspended (no preview on); `piece` was
+	// theirs (not `added`).
+	bool StoreAndReplace(RE::Actor& actor, Piece& piece, const std::function<bool()>& store, const Rules& rules = {});
 
 	// Takes off the locks this module set; with `removeCopies`, also takes back the
-	// copies it added. Instances that were the actor's own stay with them.
+	// copies it added that are still plain. Instances that were the actor's own stay with them,
+	// and so does a copy the player enchanted, tempered or renamed.
 	void Release(RE::Actor& actor, const std::vector<Piece>& pieces, bool removeCopies);
+
+	// The values of the copy `key` names (Storage::IdentityOf); nullopt when they do not carry it.
+	std::optional<StorageRules::Identity> IdentityOf(RE::Actor& actor, const InstanceKey& key);
+
+	// Whether they wear the copy `key` names.
+	bool Wears(RE::Actor& actor, const InstanceKey& key);
+
+	// Whether the rule of `rules` for its armor never wears the copy `key` names, which they carry:
+	// one Dress took off for that rule, not for a better copy, is theirs to put back on.
+	bool RuleNeverWears(RE::Actor& actor, const Rules& rules, const InstanceKey& key);
+
+	// The keys of the armor items they carry that have an ExtraUniqueID, worn or not.
+	std::vector<InstanceKey> CarriedKeys(RE::Actor& actor);
+
+	// Whether the item of `armor` with extra list `extra` (nullptr for one with none) is one of
+	// `copies`, copies this module added (Piece::added), and still plain (StorageRules::IsPlain):
+	// such a copy is never one of the player's items (docs/wardrobe-storage.md §3). One the player
+	// enchanted, tempered or renamed is theirs: Release leaves it with them.
+	bool IsAddedCopy(const RE::TESObjectARMO& armor, const RE::ExtraDataList* extra, const std::vector<InstanceKey>& copies);
 
 	// Whether the game skips the actor update that shows an equip change: a menu pauses it
 	// (the trade menu), or the capture window froze it (Live Preview off).
@@ -189,7 +241,7 @@ namespace Dressing
 
 	// Marks the copies this module added (`added`) as items of the outfit `outfit`, the way the
 	// engine marks an NPC's own outfit items (ExtraOutfitItem), and returns the keys it marked;
-	// a copy gone or already marked is left alone. Nothing is flagged as changed: the mark is a
+	// a copy gone, already marked or no longer plain (IsAddedCopy) is left alone. Nothing is flagged as changed: the mark is a
 	// disguise for one engine call, and UnmarkOutfitItems takes it off before anything else runs.
 	// Contract: game thread; UnmarkOutfitItems with the returned keys follows in the same call.
 	std::vector<InstanceKey> MarkAsOutfitItems(RE::Actor& actor, const std::vector<Piece>& pieces, RE::FormID outfit);
@@ -203,11 +255,15 @@ namespace Dressing
 
 	// Moves one copy of each armor from the player to `npc` with its extra data (enchantment,
 	// tempering), as the container menu moves an item: an unworn copy, enchanted, else the most
-	// tempered, else plain; the worn copy only with `allowWorn` and no other to give. Returns the
-	// armor that did not reach `npc`, read from its inventory again after the moves.
+	// tempered, else plain; the worn copy only with `allowWorn` and no other to give. With
+	// `items` (one per armor, or empty), the copy with those values instead (the Dress page's
+	// ticked item, docs/wardrobe-storage.md §8.3), none when the player has none. Never one of
+	// `copies`, the player's copies this module added (IsAddedCopy). Returns the armor that did
+	// not reach `npc`, read from its inventory again after the moves.
 	// Contract: game thread; `npc` is not the player. A moved copy is the NPC's own from then on:
 	// Dress puts it on without counting it `added`, so Release leaves it with them.
-	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn);
+	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn,
+		const std::vector<InstanceKey>& copies, std::span<const std::optional<StorageRules::Identity>> items = {});
 
 	// Unequips what both hands hold: weapons, a torch, a shield. A spell stays: there is no
 	// unequip call for one. A shield that is one of `pieces`, locked by this module, keeps the

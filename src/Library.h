@@ -91,6 +91,16 @@ namespace Library
 	std::optional<std::string> Update(std::uint32_t a_id, std::string_view a_name, const std::vector<RE::TESObjectARMO*>& a_armor, const OutfitIcons::Icon& a_icon,
 		bool a_layer, bool a_keepBeneath, bool a_removeMissing);
 
+	// Puts outfit `a_outfit.id` back as `a_outfit` holds it, a copy taken from Outfits() earlier
+	// (the Edit page's Revert Changes, docs/wardrobe-edit.md §3.3): its name, every piece (those
+	// whose plugin is not loaded included), its icon, layer flags and folder (none for a folder gone
+	// since), at its place in `a_order` (the outfits' ids in the file's order, its folder's custom
+	// order, as that copy was taken) while the other outfits stand among themselves as there; when
+	// they do not (one moved, made or removed since), it keeps its place, so no other moves. Then
+	// writes the file. Refuses as Update does, having changed nothing; nothing, with no write, when
+	// it is so.
+	std::optional<std::string> Restore(const Outfit& a_outfit, std::span<const std::uint32_t> a_order);
+
 	// Adds a copy of outfit `a_id` as stored, named `a_name`: every piece (those whose plugin or
 	// form is not loaded included), its icon, its layer flags and its folder, under a new id, right
 	// after it in its folder's order; then writes the file. Returns why it refused, having changed nothing: the outfit is gone, an empty
@@ -107,7 +117,7 @@ namespace Library
 	// `Uncategorized` as shown, a folder or an outfit that is gone, or a file it cannot write.
 
 	// Adds a folder named `a_name` with icon `a_icon` (Folder::icon), first in the order, and
-	// moves outfit `a_outfit` into it, last in its order.
+	// moves outfit `a_outfit` into it, last in its order; with `a_outfit` 0 no outfit moves.
 	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon, std::uint32_t a_outfit);
 
 	// Renames folder `a_id` and gives it icon `a_icon`; its place and its outfits stay.

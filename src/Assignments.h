@@ -4,10 +4,12 @@
 #include "Dressing.h"
 #include "OutfitRows.h"
 #include "Situations.h"
+#include "Storage.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -27,8 +29,22 @@ namespace Assignments
 	// Contract: call once at kDataLoaded.
 	void RegisterSinks();
 
+	// Whether the hotkey gives Full management on an NPC, asked at each dressing of one assigned
+	// by hand: only then does it borrow items from the Wardrobe's storage
+	// (docs/wardrobe-storage.md §8), as the player may unless they dress from their inventory only.
+	// Contract: call once at kDataLoaded, before any dressing; `a_check` runs on the game thread.
+	void SetMayBorrow(bool (*a_check)(RE::Actor&));
+
+	// Before the first dressing by the Wardrobe storage's order in this save, once: the
+	// player-enchanted items Livery has on actors in memory as pieces of a Wardrobe outfit become
+	// that outfit's designated items (Storage::AddFirstDesignations). Nothing once it ran for the
+	// save. Every such dressing asks for it first; the load asks too.
+	// Contract: game thread.
+	void DesignateWornOnce();
+
 	// The uninstall step: ends every assignment, as Unassign does for one actor, Livery's
-	// copies deleted. Actors not in memory keep their locks and copies. Shows a HUD message.
+	// copies deleted, the items the Wardrobe's storage lent them returned to it. Actors not in
+	// memory keep their locks and copies. Shows a HUD message.
 	// Contract: game thread; a save is loaded and no preview is on (the capture window is closed).
 	void ReleaseEveryone();
 
@@ -39,10 +55,13 @@ namespace Assignments
 	// locked, or in a situation outfit they have. A library outfit is read from the library; its
 	// pieces not in `a_armor` stay out of this dressing only (pieces that could not be moved to
 	// them). NPCs get the pieces they lack, the player only when the settings allow it. Their own
-	// pieces that come off are noted and go back on at release. Shows the result as a HUD message.
+	// pieces that come off are noted and go back on at release. The log has the result; the HUD
+	// has a message only when they were not dressed.
 	// Returns whether they were dressed: false while the Default waits under a situation outfit.
+	// `a_items` go on first for their armor in this dressing only (the Dress page's ticked items,
+	// docs/wardrobe-storage.md §8.3).
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
-	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit);
+	bool Assign(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, const std::vector<StorageRules::Identity>& a_items = {});
 
 	// What the capture window changes for one actor (docs/situation-management-ui.md §1): the
 	// rows that get library outfit `outfit` (OutfitRows::Give) and those that lose it
@@ -57,15 +76,21 @@ namespace Assignments
 		// The armor `outfit` leaves off on the rows in `assign` from now on
 		// (OutfitRows::Exclusion); empty wears all its items.
 		std::vector<RE::FormID> excluded;
+		// The items that go on first for their armor in this dressing only, their tempering too
+		// (the Dress page's ticked items, docs/wardrobe-storage.md §8.3).
+		std::vector<StorageRules::Identity> items;
 	};
 
 	// Makes every change, then dresses them once, anew, for their situations now, so an
 	// outfit whose pieces changed goes on even for the situation they already wear; a random
 	// row in `assign` worn now wears `outfit` as its pick. The Dress page's adjustment made for
 	// a row in `assign` goes. Into another situation, its Unequip weapons as WearFor's. Shows
-	// one HUD message.
-	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists.
+	// one HUD message. Several changes (a base and a layer the Wardrobe page's Wear Now gives
+	// together) are made in turn before that one dressing, the message naming each.
+	// Contract: game thread; no preview is on (OutfitPreview::End ran); no row is in both lists of
+	// one change; at most one change gives a base and one a layer.
 	void Change(RE::Actor& a_actor, const Changes& a_changes);
+	void Change(RE::Actor& a_actor, std::span<const Changes> a_changes);
 
 	// --- An NPC whose 3D is not loaded (docs/target-switching.md §7) ---
 	// The window's writes for them change their rows only: nothing is put on them and nothing
@@ -79,8 +104,9 @@ namespace Assignments
 
 	// Change's rows without the dressing (`leaveOut` unused), its adjustment dropped as Change
 	// drops it, with one HUD message that says when it comes.
-	// Contract: game thread; their 3D is not loaded; no row is in both lists.
+	// Contract: game thread; their 3D is not loaded; as Change's.
 	void ChangeAway(RE::Actor& a_actor, const Changes& a_changes);
+	void ChangeAway(RE::Actor& a_actor, std::span<const Changes> a_changes);
 
 	// Their next dressing runs even in what they wear: after SetRows for them, or after the
 	// library outfit they wear changed. A record with nothing on them and nothing to put on ends
@@ -99,7 +125,7 @@ namespace Assignments
 	// Contract: game thread; their 3D is not loaded.
 	bool SetAdjustmentAway(RE::FormID a_actor, const OutfitRows::Adjustment& a_adjustment);
 
-	// The Dress page's ticks `a_ticked`, as the window leaves the Dress page or the actor
+	// The Dress page's ticks `a_ticked`, as the window leaves the actor or a save dresses them
 	// (docs/realtime-dress.md), less `a_leaveOut` (the player's items that did not move to
 	// them), then one dressing in what they make: their own clothes or the Default's items
 	// become the Default's items, never while a base is on the Default's list; otherwise the
@@ -109,8 +135,12 @@ namespace Assignments
 	// none ticked nothing is written, and they are dressed again in what they wore. A group's
 	// member keeps the rows as they are, every change in the adjustment, and stays a member; the
 	// player is dressed in theirs once and keeps none.
+	// `a_items`, the real items ticked (docs/wardrobe-storage.md §8.3), go on first for their
+	// armor in that dressing alone, their tempering too: a tick designates nothing, and their
+	// next dressing picks by the order again.
 	// Contract: game thread; no preview is on; their 3D is loaded.
-	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut);
+	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
+		std::vector<StorageRules::Identity> a_items = {});
 
 	// WearTicks for an NPC whose 3D is not loaded, read against what a dressing for the Default
 	// alone would put on them (AtDefaultOf; docs/target-switching.md §7): their own clothes or the
@@ -122,6 +152,21 @@ namespace Assignments
 	// dressed: their next dressing wears it when the Default is due with that outfit and layer.
 	// Contract: game thread; their 3D is not loaded.
 	void WearTicksAway(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_ticked);
+
+	// A group's member's items of library outfit `a_outfit`, one they wear now as the base or the
+	// layer, that their rows and their adjustment leave off now, as armor FormIDs (the Wardrobe
+	// page's ticks of it, docs/npc-groups.md §6); with `a_away` (their 3D not loaded) of the
+	// Default as a dressing for it alone would leave them (AtDefaultOf). nullopt for one who is no
+	// member or does not wear it.
+	// Contract: game thread.
+	std::optional<std::vector<RE::FormID>> MemberLeavesOff(RE::Actor& a_actor, std::uint32_t a_outfit, bool a_away);
+
+	// The Wardrobe page's ticks of a group's member (MemberLeavesOff's outfit): they wear it less
+	// `a_excluded` for now, the rest of what they wear as it is, by WearTicks (`a_away`:
+	// WearTicksAway) as the Dress page's ticks would dress them: their adjustment, their rows kept,
+	// a member still. Nothing for one who is no member or does not wear it.
+	// Contract: game thread; no preview is on; `a_away` as their 3D is loaded or not.
+	void WearMemberTicks(RE::Actor& a_actor, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded, bool a_away);
 
 	// What a dressing wears as the picks of the random rows they wear now (Refresh): `base` for
 	// the row their base is from, `layer` for the row their layer is from (0 there for a draw
@@ -146,10 +191,51 @@ namespace Assignments
 	// library outfit whose pieces just changed goes on at once; a random row keeps its pick
 	// while it is on the list, or with `a_picks` (SetRows, PickAnother) the rows they wear wear
 	// those while they are on their lists. `a_leaveOut` stays out of this dressing only (pieces
-	// that could not be moved to them). Into another situation, its Unequip weapons as WearFor's.
-	// Nothing for an actor Livery does not dress. Shows a HUD message.
+	// that could not be moved to them); `a_items` go on first for their armor in it (Assign).
+	// Into another situation, its Unequip weapons as WearFor's. Nothing for an actor Livery does
+	// not dress. Shows a HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
-	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {});
+	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {}, const std::vector<StorageRules::Identity>& a_items = {});
+
+	// A save changed what library outfit `a_outfit` designates for the pieces of `a_armor`
+	// (docs/wardrobe-storage.md §8.3): the actor's row designations for them go, on every row, so
+	// they wear what it designates now. Other actors keep theirs. Nobody is dressed here; returns
+	// how many went.
+	// Contract: game thread.
+	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
+
+	// The item dropdown (docs/wardrobe-storage.md §8.7): on the actor's row `a_row`, which holds
+	// library outfit `a_outfit`, its piece of armor `a_armor` wears the kind `a_item` names from now
+	// on (OutfitRows::SetDesignation; nullopt: what the outfit designates). Nobody is dressed here;
+	// returns whether the row changed (false for an actor with no assignment or a row without it).
+	// Contract: game thread.
+	bool Designate(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_outfit, RE::FormID a_armor, const std::optional<StorageRules::Identity>& a_item);
+
+	// Library outfit `a_outfit` no longer holds armor `a_armor` (the Edit page's session ended,
+	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, the items it leaves off
+	// and the row designations for that armor go (OutfitRows::ForgetArmor). Nobody is dressed
+	// here; returns how many rows changed.
+	// Contract: game thread.
+	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
+
+	// The pieces of the player's outfits in use (docs/wardrobe-storage.md §8.9): the Default's,
+	// with situations on those of the situations not removed, each random row's outfits with a
+	// chance, else each row's base and layer; less the items a row leaves off (`EXCL`); each with
+	// the item the row or the outfit designates for it. Empty while Livery does not dress them.
+	// Contract: game thread.
+	std::vector<StorageRules::Wanted> PlayerOutfitPieces();
+
+	// What an NPC's dressing leaves in the storage for the player's outfits in use
+	// (Storage::KeepFor of PlayerOutfitPieces): the copies Livery added to the player are no items
+	// of theirs, and nothing is kept while the player never borrows (Inventory only).
+	// Contract: game thread; no preview on the player.
+	Storage::Keep KeepForPlayer();
+
+	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
+	// this session has (not those it keeps for situations it lacks): what Manage Stored Items
+	// counts as an outfit using an item with a player enchantment.
+	// Contract: game thread.
+	std::vector<StorageRules::Designation> RowDesignations();
 
 	// New picks for random row `a_row` while they wear for it (its outfits gone from the library
 	// left out), for Refresh: when their base is from it a new pick among the bases, by the
@@ -337,6 +423,31 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
 
+	// How a dressing in what they wear now would pick each item of its library outfits, the row's
+	// designation before the outfit's (docs/wardrobe-storage.md §8.3): the item the Dress page's
+	// row of such a piece stands for. Empty for one Livery does not dress in a library outfit.
+	// Contract: game thread.
+	Dressing::Rules RulesNow(RE::FormID a_actor);
+
+	// The copies Livery added to them for what they wear now (Dressing::Piece::added): such a copy
+	// is not the player's item while it is plain (Dressing::IsAddedCopy), so the Wardrobe's storage
+	// never takes one and none moves to an NPC (docs/wardrobe-storage.md §3).
+	// Contract: game thread.
+	std::vector<Dressing::InstanceKey> AddedCopiesOf(RE::FormID a_actor);
+
+	// Whether the item of `a_armor` they wear is a piece Livery put on them that was theirs, not
+	// a copy it added: one a copy may replace at a save (docs/wardrobe-storage.md §4.1) or at
+	// Manage Stored Items' Take of an item on loan to them (§6).
+	// Contract: game thread.
+	bool WearsOwnPiece(RE::Actor& a_actor, RE::FormID a_armor);
+
+	// That piece (WearsOwnPiece) goes to `a_store`, which moves it away (into the storage, or to
+	// the player), and a copy of its armor takes its place, picked by their outfits' order
+	// (Dressing::StoreAndReplace). False, with the item still on them, for none, for the player,
+	// while the preview has their locks off, or when `a_store` did not take.
+	// Contract: game thread, no preview on.
+	bool StoreWornPiece(RE::Actor& a_actor, RE::FormID a_armor, const std::function<bool()>& a_store);
+
 	// What a dressing for the Default alone would leave on them, worked out without dressing
 	// them: how the window shows an NPC whose 3D is not loaded (docs/target-switching.md §7). A
 	// random row wears what they wear for it, else its last pick, else the first on its list;
@@ -351,11 +462,18 @@ namespace Assignments
 		// The armor they would wear: `choices.wornArmor`, and their own clothes beside a layer over
 		// them or with nothing of Livery's on them (those Livery took off back on).
 		std::vector<RE::FormID> worn;
-		// The copies Livery added that are none of `worn`: that dressing takes them back.
+		// The copies Livery added that are none of `worn` and still plain: that dressing takes
+		// them back (Dressing::Release).
 		std::vector<RE::FormID> takenBack;
 	};
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<AtDefault> AtDefaultOf(RE::Actor& a_actor);
+
+	// Forgets the keys Livery holds of items no longer on them (Dressing::InstanceKey): the preview
+	// tags what they wear as it begins, which could give such a key's number to another item.
+	// Nothing for an actor Livery does not dress.
+	// Contract: game thread; before anything that tags an item of theirs.
+	void ForgetGoneItems(RE::Actor& a_actor);
 
 	// Takes Livery's locks off the pieces it put on an assigned NPC and off their outfit
 	// copies, and holds off putting them back on, so the preview can dress them freely; the
