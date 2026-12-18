@@ -15,9 +15,10 @@
 //               ingredient of the loaded plugins with a visible effect; a spell's visible effects
 //   Poll      - a thread queues one SKSE task per interval; the task evaluates every
 //               assigned actor with situation outfits, the player included, and
-//               redresses at most one, the first in DressPriority's order
+//               redresses at most one, the first in DressPriority's order; the trade menu's
+//               opening runs one pass that redresses everyone due
 //   API       - Evaluate / RowsHold / PlacesAround / PlaceFacts / SpellsAround / AllSpells /
-//               VisibleEffectsOf / DressPriority / Start / Stop
+//               VisibleEffectsOf / DressPriority / Start / Stop / SetBartering
 //
 // The rules the presets are installed with (SituationTable::PresetRules) follow Tailor 3.0's
 // src/events/SituationHandler.cpp and its policy headers (SwimmingPolicy, SleepStatePolicy,
@@ -455,6 +456,22 @@ namespace
 		}
 	};
 
+	// Whether the trade menu is open (Situations::SetBartering). Contract: written from the
+	// menu event's thread, whose thread is not documented; read on the game thread.
+	std::atomic<bool> g_bartering{ false };
+
+	// The player while the trade menu is open; another actor while they are the merchant in it.
+	bool IsBartering(RE::Actor& a_actor)
+	{
+		if (!g_bartering) {
+			return false;
+		}
+		if (a_actor.IsPlayerRef()) {
+			return true;
+		}
+		return RE::TESObjectREFR::LookupByHandle(RE::BarterMenu::GetTargetRefHandle()).get() == &a_actor;
+	}
+
 	// Whether the actor is in one of State's `a_values` (SituationRules).
 	bool InState(std::uint32_t a_values, Facts& a_facts)
 	{
@@ -478,7 +495,10 @@ namespace
 		if ((a_values & SituationRules::kSneaking) && state && state->IsSneaking()) {  // the sneak flag, standing still too
 			return true;
 		}
-		return (a_values & SituationRules::kSleeping) && IsSleeping(actor);
+		if ((a_values & SituationRules::kSleeping) && IsSleeping(actor)) {
+			return true;
+		}
+		return (a_values & SituationRules::kBartering) && IsBartering(actor);
 	}
 
 	// Whether the actor's location has one of Location type's `a_values` by its keywords
@@ -964,17 +984,61 @@ namespace
 		std::erase(g_heldByScene, a_actor);
 	}
 
+	// An actor whose situations changed since they were last seen (CollectDue).
+	// Contract: the actor pointer is used within the task that collected it only.
+	struct Due
+	{
+		RE::Actor*             actor = nullptr;
+		Situations::Applicable now;
+		std::pair<bool, float> priority;
+	};
+
+	// Those of the actors the poll watches whose situations changed since they were last seen,
+	// less one another mod has in a scene or a bath (SceneMods), until it lets them go: it dresses
+	// them again itself. With `a_hold`, one redressed less than kRedressHold ago is left out too.
+	// Those left out are not marked seen, so they are evaluated again at a later pass. The player
+	// in beast form is forgotten: a redress then would put Livery's pieces in the transformation's
+	// way. Turned back, they are seen anew and redressed only when the outfit due differs. Drops
+	// what is remembered of those no longer watched.
+	// Contract: game thread (SKSE task).
+	std::vector<Due> CollectDue(std::chrono::steady_clock::time_point a_time, bool a_hold)
+	{
+		const auto actors = Assignments::ActorsWithSituations();
+		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
+		std::erase_if(g_lastSeen, gone);
+		std::erase_if(g_lastRedressed, gone);
+		std::erase_if(g_heldByScene, [&actors](RE::FormID a_actor) { return std::ranges::find(actors, a_actor) == actors.end(); });
+		// The player keeps their in-water record even with no situation outfit of their own: a
+		// row of someone else's situation may read them (SituationRules::Target::kPlayer).
+		const auto* player = RE::PlayerCharacter::GetSingleton();
+		const auto  playerID = player ? player->GetFormID() : 0;
+		std::erase_if(g_inWater, [&actors, playerID](RE::FormID a_actor) { return a_actor != playerID && std::ranges::find(actors, a_actor) == actors.end(); });
+		g_settled = actors.empty();
+		std::vector<Due> due;
+		for (const auto id : actors) {
+			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
+			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || Situations::IsPlayerInBeastForm(*actor)) {
+				Forget(id);  // seen anew when they load again or turn back
+				continue;
+			}
+			const auto now = Assignments::SituationsNow(*actor);
+			if (const auto seen = g_lastSeen.find(id); seen != g_lastSeen.end() && seen->second == now) {
+				continue;
+			}
+			if ((a_hold && IsHeld(id, a_time)) || IsHeldByScene(*actor)) {
+				continue;  // their turn comes at a later pass
+			}
+			due.push_back({ actor, now, Situations::DressPriority(*actor) });
+		}
+		return due;
+	}
+
 	// Nothing while the game is paused or loading, during a conversation (the dialogue menu does
 	// not pause the game, and a redress then would change the speaker mid-line), or while the
 	// capture window has an actor on the preview. At most one actor is dressed per poll, here
 	// or by the groups, so a change for everyone at once (the weather) is spread out: those whose
-	// situations changed are taken in DressPriority's order, and the others follow at the next
-	// polls, Settings::DressInterval() apart. An actor the
-	// poll redressed less than kRedressHold ago waits too, their change not yet marked seen,
-	// so it is evaluated again at a later poll, and so does one another mod has in a scene or a
-	// bath (SceneMods), until it lets them go: it dresses them again itself. The player in
-	// beast form is skipped: a redress then would put Livery's pieces in the transformation's
-	// way. Turned back, they are seen anew and redressed only when the outfit due differs.
+	// situations changed (CollectDue, their kRedressHold over) are taken in DressPriority's order,
+	// and the others follow at the next polls, Settings::DressInterval() apart.
 	// Contract: game thread (SKSE task).
 	void Poll()
 	{
@@ -988,42 +1052,8 @@ namespace
 			return;
 		}
 		const bool groupsDressed = GroupMembers::Resume();  // false at once while no NPC waits for the groups
-		const auto actors = Assignments::ActorsWithSituations();
-		const auto gone = [&actors](const auto& a_entry) { return std::ranges::find(actors, a_entry.first) == actors.end(); };
-		std::erase_if(g_lastSeen, gone);
-		std::erase_if(g_lastRedressed, gone);
-		std::erase_if(g_heldByScene, [&actors](RE::FormID a_actor) { return std::ranges::find(actors, a_actor) == actors.end(); });
-		// The player keeps their in-water record even with no situation outfit of their own: a
-		// row of someone else's situation may read them (SituationRules::Target::kPlayer).
-		const auto* player = RE::PlayerCharacter::GetSingleton();
-		const auto  playerID = player ? player->GetFormID() : 0;
-		std::erase_if(g_inWater, [&actors, playerID](RE::FormID a_actor) { return a_actor != playerID && std::ranges::find(actors, a_actor) == actors.end(); });
-		g_settled = actors.empty();
 		const auto time = std::chrono::steady_clock::now();
-		// Those whose situations changed since they were last seen, their hold over.
-		// Contract: the actor pointers are used within this task only.
-		struct Due
-		{
-			RE::Actor*             actor = nullptr;
-			Situations::Applicable now;
-			std::pair<bool, float> priority;
-		};
-		std::vector<Due> due;
-		for (const auto id : actors) {
-			auto* actor = RE::TESForm::LookupByID<RE::Actor>(id);
-			if (!actor || !actor->Is3DLoaded() || actor->IsDead() || Situations::IsPlayerInBeastForm(*actor)) {
-				Forget(id);  // seen anew when they load again or turn back
-				continue;
-			}
-			const auto now = Assignments::SituationsNow(*actor);
-			if (const auto seen = g_lastSeen.find(id); seen != g_lastSeen.end() && seen->second == now) {
-				continue;
-			}
-			if (IsHeld(id, time) || IsHeldByScene(*actor)) {
-				continue;  // their turn comes at a later poll
-			}
-			due.push_back({ actor, now, Situations::DressPriority(*actor) });
-		}
+		auto       due = CollectDue(time, true);
 		std::ranges::sort(due, {}, &Due::priority);
 		// Those left past `next` are not marked seen: their turn comes at a later poll.
 		std::size_t next = 0;
@@ -1037,6 +1067,31 @@ namespace
 			}
 		}
 		g_backlog = next < due.size() || GroupMembers::AnyWaiting();
+	}
+
+	// The trade menu pauses the game, so the poll never sees Bartering hold: one pass as it opens
+	// dresses everyone it changed for (the player, the merchant, those whose rows read the player)
+	// at once, kRedressHold or not. The conversation the menu was opened from does not stop it:
+	// nobody speaks while it is open. Its close needs none: the poll sees them out of it at its
+	// next run, once the conversation is over.
+	// Contract: game thread (SKSE task).
+	void PassForTrade()
+	{
+		if (!g_running || !g_bartering) {
+			return;  // closed again before the task ran
+		}
+		auto* ui = RE::UI::GetSingleton();
+		if (!ui || ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) || CaptureWindow::IsOpen() || OutfitPreview::IsActive()) {
+			return;
+		}
+		const auto time = std::chrono::steady_clock::now();
+		for (const auto& entry : CollectDue(time, false)) {
+			const auto id = entry.actor->GetFormID();
+			g_lastSeen[id] = entry.now;
+			if (Assignments::WearFor(*entry.actor, entry.now)) {
+				g_lastRedressed[id] = time;
+			}
+		}
 	}
 
 	// No task is queued while nobody is watched, no NPC waits for the groups and no sweep of
@@ -1243,5 +1298,16 @@ namespace Situations
 		g_lastSeen.clear();
 		g_lastRedressed.clear();
 		g_inWater.clear();
+	}
+
+	void SetBartering(bool a_open)
+	{
+		g_bartering = a_open;
+		if (!a_open) {
+			return;
+		}
+		if (auto* tasks = SKSE::GetTaskInterface()) {
+			tasks->AddTask(PassForTrade);
+		}
 	}
 }

@@ -72,6 +72,7 @@ namespace SituationRules
 	inline constexpr std::uint32_t kSwimming = 1u << 3;
 	inline constexpr std::uint32_t kSleeping = 1u << 4;
 	inline constexpr std::uint32_t kSneaking = 1u << 5;
+	inline constexpr std::uint32_t kBartering = 1u << 6;  // the trade menu open: the player, or the merchant in it
 	// Crafting's values, bits of Row::values: what the furniture the actor uses is for. Smithing
 	// is the forge, anvil, workbench and grindstone.
 	inline constexpr std::uint32_t kAlchemy = 1u << 0;
@@ -280,13 +281,14 @@ namespace SituationRules
 
 	// In combat's tip is the editor's while the situation applies in combat (AppliesInCombat); it
 	// warns with another while it does not.
-	inline constexpr std::array<Value, 6> kStates{ {
+	inline constexpr std::array<Value, 7> kStates{ {
 		{ kInCombat, "inCombat", Strings::Text::kValueInCombat, Strings::Text::kPhraseInCombat, Strings::Text::kTipInCombat },
 		{ kWeaponDrawn, "weaponDrawn", Strings::Text::kValueWeaponDrawn, Strings::Text::kPhraseWeaponDrawn, Strings::Text::kTipWeaponDrawn },
 		{ kWading, "wading", Strings::Text::kValueWading, Strings::Text::kPhraseWading, Strings::Text::kTipWading, true },  // fighting above, water below
 		{ kSwimming, "swimming", Strings::Text::kValueSwimming, Strings::Text::kPhraseSwimming, Strings::Text::kTipSwimming },
 		{ kSleeping, "sleeping", Strings::Text::kValueSleeping, Strings::Text::kPhraseSleeping, Strings::Text::kTipSleeping, true },
 		{ kSneaking, "sneaking", Strings::Text::kValueSneaking, Strings::Text::kPhraseSneaking, Strings::Text::kTipSneaking },
+		{ kBartering, "bartering", Strings::Text::kValueBartering, Strings::Text::kPhraseBartering, Strings::Text::kTipBartering, true },
 	} };
 
 	inline constexpr std::array<Value, 8> kCraftings{ {

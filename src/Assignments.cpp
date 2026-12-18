@@ -25,8 +25,8 @@
 //                 records through the same callbacks; at a load the rows and the designated
 //                 items forget armor their outfits no longer hold (ForgetArmorGone)
 //   Event sinks - TESObjectLoadedEvent, TESDeathEvent, TESEquipEvent (while a menu lists an
-//                 inventory), MenuOpenCloseEvent (also logs menus opening or closing while
-//                 the window is open), TESContainerChangedEvent (armor leaving an actor Livery
+//                 inventory), MenuOpenCloseEvent (also tells Situations of the trade menu,
+//                 and logs menus opening or closing while the window is open), TESContainerChangedEvent (armor leaving an actor Livery
 //                 dresses: the keys of what is gone forgotten)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetDesignations / ForgetArmor / SetRows / Refresh / PickAnother /
@@ -3238,6 +3238,9 @@ namespace
 			}
 			if (!a_event || (a_event->menuName != RE::ContainerMenu::MENU_NAME && a_event->menuName != RE::BarterMenu::MENU_NAME)) {
 				return RE::BSEventNotifyControl::kContinue;
+			}
+			if (a_event->menuName == RE::BarterMenu::MENU_NAME) {
+				Situations::SetBartering(a_event->opening);  // the State value Bartering
 			}
 			// Contract: this event's thread is not documented. BSTEventSource's Add/RemoveEventSink
 			// take its lock, defer while it notifies, and never add a sink twice
