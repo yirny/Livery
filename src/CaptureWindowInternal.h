@@ -970,7 +970,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
-	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking = false);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking = false, bool a_wardrobeMarks = true);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);
