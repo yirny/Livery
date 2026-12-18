@@ -1672,9 +1672,17 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		// The collection editor left as the user asked: its visit's items are stored
-		// (docs/wardrobe-storage.md §8.8), before a close or a switch is queued.
+		// (docs/wardrobe-storage.md §8.8). A close or a switch waits for the store's reply: one that
+		// moved an item drops the Dress page's ticks not gone on yet and has them handed over again
+		// (FollowActorPieces), which FinishLeave does before it leaves again.
 		if (a_state.page == Page::kChestEdit) {
 			RequestChestStore(a_state);
+			if ((a_leave.exit || a_leave.switchTo) && a_state.status == Status::kSaving) {
+				const PendingLeave pending = a_leave;  // a_leave may be State::leave's own
+				a_state.leave = pending;
+				a_state.leaveAfterSave = true;
+				return;
+			}
 		}
 		// A group target's ticks go on its rows before the close or the switch is queued
 		// (Request::onGroupTicks), an actor's in the close's or the switch's own handler
@@ -5577,8 +5585,10 @@ namespace CaptureWindow
 		// The chest editor's edits start again from the chest as written, its taken-out items
 		// staying listed, as each save ends here; a chest gone (Remove) sends the editor back to
 		// the Chests page. A category write changes no chest, so its edits stay, a save of them
-		// still waiting (a drop in the Load page's list, opened by Add from Wardrobe...).
-		if (a_list.folderChange) {
+		// still waiting (a drop in the Load page's list, opened by Add from Wardrobe...); so do
+		// those the editor's save still waits for (autosaveAt), as no chest write ends here then
+		// (a kind its item dropdown recorded, a store).
+		if (a_list.folderChange || (state.page == Page::kChestEdit && state.autosaveAt > 0.0)) {
 			state.chest.chest = IndexOfChest(state, editedChest);
 		} else {
 			auto takenOut = std::move(state.chest.takenOut);

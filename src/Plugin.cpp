@@ -3222,16 +3222,18 @@ namespace
 	}
 
 	// What Livery has on them as the window shows it (ShownChoices): the rows and outfits of the
-	// base and the layer and the armor. A change that leaves it as it was keeps the Dress page's
-	// ticks not gone on yet (docs/realtime-dress.md).
+	// base and the layer, the armor, and the row designations of those outfits, which pick the item
+	// of an armor (one changed puts another item of the same armor on). A change that leaves it as
+	// it was keeps the Dress page's ticks not gone on yet (docs/realtime-dress.md).
 	struct ShownWear
 	{
-		bool                                 dressed = false;
-		Situations::Situation                worn = Situations::Situation::kDefault;
-		std::uint32_t                        wornOutfit = 0;
-		std::optional<Situations::Situation> layerRow;
-		std::uint32_t                        layer = 0;
-		std::vector<RE::FormID>              armor;  // sorted
+		bool                                   dressed = false;
+		Situations::Situation                  worn = Situations::Situation::kDefault;
+		std::uint32_t                          wornOutfit = 0;
+		std::optional<Situations::Situation>   layerRow;
+		std::uint32_t                          layer = 0;
+		std::vector<RE::FormID>                armor;  // sorted
+		std::vector<StorageRules::Designation> designations;
 
 		bool operator==(const ShownWear&) const = default;
 	};
@@ -3251,6 +3253,11 @@ namespace
 			.layer = choices->layer,
 			.armor = choices->wornArmor };
 		std::ranges::sort(wear.armor);
+		const auto rowOf = [&](Situations::Situation situation) -> const OutfitRows::Row& { return choices->rows[OutfitRows::RowOf(situation)]; };
+		wear.designations = OutfitRows::DesignationsOf(rowOf(choices->worn), choices->wornOutfit);
+		if (choices->layerRow && choices->layer != 0) {
+			std::ranges::copy(OutfitRows::DesignationsOf(rowOf(*choices->layerRow), choices->layer), std::back_inserter(wear.designations));
+		}
 		return wear;
 	}
 
