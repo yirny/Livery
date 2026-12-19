@@ -445,8 +445,8 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   `Request::inventoryOwner`). Greyed while the preview is refused, its reason as the tooltip.
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
   Its help: `Brings the preset situations back as installed: a removed one returns, empty,
-  and a renamed or edited one gets its name and conditions back. Unequip weapons is turned
-  off. Their order and nobody's outfits change.` It always asks: `Restore the preset situations?`,
+  and a renamed or edited one gets its name, conditions and icon color back.`, `"Unequip
+  weapons" is turned off.`, `Situation order and outfit assignments stay the same.` It always asks: `Restore the preset situations?`,
   then the changes (`Town: restored`, `Home: name reset`, `Cold: conditions reset`,
   `Sleep: name and conditions reset`, Allow during combat counting as a condition; an Unequip
   weapons that is on has a line of its own after them, `Cold: Unequip weapons off`); `Restore` / `Cancel`. The page's edits are

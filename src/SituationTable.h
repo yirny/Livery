@@ -368,17 +368,14 @@ namespace SituationTable
 			return std::nullopt;
 		}
 
-		// `color`, an OutfitIcons key. Left out, `a_color` stays (a preset's installed colour, bone
-		// white for a user's situation). A value of another type, or a key not in the palette,
-		// cannot be read: a rewrite would drop it.
-		inline std::optional<std::string> ReadColor(const nlohmann::json& a_json, std::size_t a_position, std::string& a_color)
+		// `color`, an OutfitIcons key, ASCII case ignored. Left out, not text, or a key not in the
+		// palette, `a_color` stays (a preset's installed colour, bone white for a user's situation),
+		// as groups.json reads it; the next write drops such a value.
+		inline void ReadColor(const nlohmann::json& a_json, std::string& a_color)
 		{
 			const auto found = a_json.find("color");
-			if (found == a_json.end()) {
-				return std::nullopt;
-			}
-			if (!found->is_string()) {
-				return std::format("Situation {} has a color that is not text.", a_position);
+			if (found == a_json.end() || !found->is_string()) {
+				return;
 			}
 			auto text = found->get<std::string>();
 			for (char& letter : text) {
@@ -386,11 +383,9 @@ namespace SituationTable
 					letter = static_cast<char>(letter - 'A' + 'a');
 				}
 			}
-			if (OutfitIcons::ColorOrder(text) >= OutfitIcons::kColors.size()) {
-				return std::format("Situation {} has the unknown color \"{}\".", a_position, text);
+			if (OutfitIcons::ColorOrder(text) < OutfitIcons::kColors.size()) {
+				a_color = std::move(text);
 			}
-			a_color = std::move(text);
-			return std::nullopt;
 		}
 
 		// A preset's entry: its name and removed flag; from version 2 its rules too, and its place in
@@ -412,9 +407,7 @@ namespace SituationTable
 				return std::format("Situation {} has a name that is not text, or a removed that is not true or false.", a_position);
 			}
 			if (*situation != Situations::Situation::kDefault) {
-				if (auto problem = ReadColor(a_json, a_position, entry.color)) {
-					return problem;
-				}
+				ReadColor(a_json, entry.color);
 			}
 			if (a_version < 2 || *situation == Situations::Situation::kDefault) {
 				return std::nullopt;
@@ -449,9 +442,7 @@ namespace SituationTable
 				return problem;
 			}
 			entry.color = std::string{ OutfitIcons::kDefaultColor };
-			if (auto problem = ReadColor(a_json, a_position, entry.color)) {
-				return problem;
-			}
+			ReadColor(a_json, entry.color);
 			a_table.order.push_back(static_cast<Situations::Situation>(a_table.size()));
 			a_table.entries.push_back(std::move(entry));
 			return std::nullopt;
@@ -607,7 +598,8 @@ namespace SituationTable
 
 	// situations.json's text: version 1 while it holds the table (FitsVersion1), the presets that
 	// differ from as installed; else version 2, the window's list top to bottom (Table::order),
-	// every preset and every user's situation not removed, every field written, and version 3
+	// every preset and every user's situation not removed, every field written but a preset's
+	// colour as installed (left out, it follows the installed one: a later Livery's), and version 3
 	// with unequipWeapons added while a situation has it on (UnequipsWeapons); both with
 	// kPresetRevision. The Default is in version 1 only, when renamed.
 	// Contract: dump replaces bytes that are not UTF-8 instead of throwing.
@@ -640,7 +632,9 @@ namespace SituationTable
 			if (!IsUser(entry)) {
 				json["removed"] = entry.removed;
 			}
-			json["color"] = entry.color;
+			if (IsUser(entry) || entry.color != InstalledColor(situation)) {
+				json["color"] = entry.color;
+			}
 			json["applyInCombat"] = entry.rules.applyInCombat;
 			if (weapons) {
 				json["unequipWeapons"] = entry.rules.unequipWeapons;

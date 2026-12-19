@@ -206,10 +206,12 @@ the file was written against; a file without it was written against revision 1 (
 and before). As such a file is read (`Detail::UpdatePresetRules`), a preset whose conditions
 are still revision 1's as installed takes the next revision's: Cold's one Weather row gains
 Outdoors (§3). Only in the table: the next write keeps it, with the revision, so a row the
-user removes after that stays off. A newer revision is read as this one. Each entry but the
-Default carries `color`, an outfit-colour key (`SituationIcon`). Left out, a preset keeps the
-colour it was installed with and a user's situation is bone white; a key not in the palette
-cannot be read. Shape (version 2):
+user removes after that stays off. A newer revision is read as this one. An entry but the
+Default may carry `color`, an outfit-colour key (`SituationIcon`): a user's situation always, a
+preset only while it differs from the colour it was installed with, so a later Livery's
+installed colour reaches a preset the user did not recolour. Left out, not text, or not a key in
+the palette, a preset keeps its installed colour and a user's situation is bone white, and the
+rest of the file still loads; the next write drops such a value. Shape (version 2):
 
 ```json
 {
@@ -221,7 +223,7 @@ cannot be read. Shape (version 2):
       "key": "Town",
       "name": "City",
       "removed": false,
-      "color": "snowberry-red",
+      "color": "jazbay-blue",
       "applyInCombat": false,
       "conditions": [{ "kind": "locationType", "not": false, "values": ["town"] }]
     },
@@ -238,6 +240,7 @@ cannot be read. Shape (version 2):
     {
       "key": "user:2",
       "name": "Rainy town",
+      "color": "bone-white",
       "applyInCombat": false,
       "conditions": [
         { "kind": "locationType", "not": false, "values": ["town", "castle"] },

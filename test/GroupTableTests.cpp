@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -167,9 +168,12 @@ TEST_CASE("Restore Presets' lines name each preset that differs, in the list's o
 
 	GroupTable::Find(table, "Guards")->conditions.clear();
 	GroupTable::Find(table, "Guards")->name = "Watch";
+	GroupTable::Find(table, "Guards")->color = "jazbay-blue";
+	GroupTable::Find(table, "Commoners")->color = "jazbay-blue";  // removed: its restored line alone
 	GroupTable::Find(table, "Everyone")->conditions.clear();
 	const auto lines = GroupTable::RestoreChanges(table);
-	CHECK(lines == std::vector<std::string>{ "Everyone: conditions reset", "Watch: name and conditions reset", "Highwaymen: name reset", "Commoners: restored" });
+	CHECK(lines ==
+		  std::vector<std::string>{ "Everyone: conditions reset", "Watch: name and conditions reset", "Watch: icon color reset", "Highwaymen: name reset", "Commoners: restored" });
 }
 
 TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
@@ -524,6 +528,25 @@ TEST_CASE("A group's colour left out, not text or unknown is bone white, and a k
 	CHECK(Find(kept, "user:3")->color == "snowberry-red");
 }
 
+TEST_CASE("A preset's colour is written only when it differs from as installed, a user's always", "[groups]")
+{
+	Table table = GroupTable::Presets();
+	CHECK(GroupTable::AddUser(table, 1, "Riften guards") == "user:1");
+	const auto leftOut = [](const Table& a_table, std::string_view a_key) {  // no "color" in the entry's text
+		const auto text = GroupTable::Serialize(a_table);
+		const auto entry = text.find(std::format("\"key\": \"{}\"", a_key));
+		return text.substr(entry, text.find("\"conditions\"", entry) - entry).find("\"color\"") == std::string::npos;
+	};
+	CHECK(leftOut(table, "Guards"));
+	CHECK_FALSE(leftOut(table, "user:1"));
+
+	GroupTable::Find(table, "Guards")->color = "jazbay-blue";
+	CHECK_FALSE(leftOut(table, "Guards"));
+	Table read;
+	REQUIRE_FALSE(GroupTable::Parse(GroupTable::Serialize(table), read));
+	CHECK(read.entries == table.entries);
+}
+
 TEST_CASE("The right figure is the group's colour with 20% black", "[groups]")
 {
 	CHECK(GroupIcon::RightRgb(0xEAEAEAu) == 0xBBBBBBu);
@@ -641,6 +664,8 @@ TEST_CASE("Restore Presets brings the presets back as installed, in their places
 {
 	Table table = Loaded();
 	GroupTable::Find(table, "Guards")->conditions.clear();
+	GroupTable::Find(table, "Guards")->color = "jazbay-blue";
+	GroupTable::Find(table, "user:2")->color = "jazbay-blue";
 	const auto keys = Keys(table);
 	const auto restored = GroupTable::RestorePresets(table);
 
@@ -648,7 +673,9 @@ TEST_CASE("Restore Presets brings the presets back as installed, in their places
 	CHECK(Find(restored, "Bandits")->name == "Bandits");
 	CHECK_FALSE(Find(restored, "Commoners")->removed);
 	CHECK(Find(restored, "Guards")->conditions == GroupTable::Preset(*GroupTable::PresetOf("Guards")).conditions);
+	CHECK(Find(restored, "Guards")->color == GroupTable::Preset(*GroupTable::PresetOf("Guards")).color);
 	CHECK(Find(restored, "user:2")->name == "Whiterun guards");
+	CHECK(Find(restored, "user:2")->color == "jazbay-blue");
 	CHECK(restored.rows == table.rows);
 }
 

@@ -84,7 +84,7 @@ library outfits by id.
     {
       "key": "Bandits",
       "name": "Bandits",
-      "color": "bone-white",
+      "color": "dwarven-gold",
       "removed": false,
       "conditions": [
         { "kind": "faction", "not": false, "forms": [{ "plugin": "Skyrim.esm", "formId": "0x01BCC0", "name": "Bandits" }] }
@@ -148,12 +148,15 @@ library outfits by id.
   library no longer has stays in the file, as a co-save row keeps it, so restoring outfits.json
   brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
   the registry does not know is kept and written back.
-- A group's `color` is an outfit-icon palette key (`OutfitIcons::kColors`). Left out, not text, or
-  not a key, it is bone white, and the rest of the file still loads; the version stays 1, so a
-  build that ignores unknown fields keeps the groups. A write from this build stamps a colour on
-  every group. Duplicate copies the source's. Restore Presets does not change colours: a preset
-  has none as installed, and one a file already holds stays. An older Livery that writes the file
-  drops the field; the next load here reads bone white.
+- A group's `color` is an outfit-icon palette key (`OutfitIcons::kColors`), written for a user's
+  group always and for a preset only while it differs from its colour as installed (bone white
+  for every preset now), so a later Livery's installed colour reaches a preset the user did not
+  recolour. Left out, not text, or not a key, it is a preset's as installed, bone white for a
+  user's group, and the rest of the file still loads; the next write drops such a value. The
+  version stays 1, so a build that ignores unknown fields keeps the groups. Duplicate copies the
+  source's. Restore Presets brings a preset's colour back as installed, with a line of its own
+  in its popup (`Guards: icon color reset`). An older Livery that writes the file drops the
+  field; the next load here reads it as left out.
 - A group's name is unique among the groups not removed, as stored or as shown (ASCII case
   ignored). A preset not renamed is stored under its key and shown in the chosen language
   (`GroupTable::DisplayName`, `StoredName`), as situations.json keeps a preset situation's. A

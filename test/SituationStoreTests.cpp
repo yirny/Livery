@@ -1101,6 +1101,8 @@ TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]
 	const auto text = SituationTable::Serialize(table);
 	CHECK(text.find("\"version\": 2") != std::string::npos);
 	CHECK(text.find("\"color\": \"jazbay-blue\"") != std::string::npos);
+	// Only the preset whose colour is not as installed carries one.
+	CHECK(text.find("\"color\"") == text.rfind("\"color\""));
 	SituationTable::Table read;
 	REQUIRE_FALSE(SituationTable::Parse(text, read));
 	CHECK(read == table);
@@ -1112,10 +1114,17 @@ TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]
 		read));
 	CHECK(At(read, Situation::kTown).color == "snowberry-red");
 
-	CHECK(SituationTable::Parse(R"({ "version": 2, "nextKey": 2, "situations": [
-		{ "key": "user:1", "name": "Night", "color": "no-such", "applyInCombat": false, "conditions": [] } ] })",
+	// Not text or not a palette key: read as left out, and the file still loads.
+	REQUIRE_FALSE(SituationTable::Parse(R"({ "version": 2, "nextKey": 3, "situations": [
+		{ "key": "Town", "name": "Town", "removed": false, "color": "no-such", "applyInCombat": false,
+		  "conditions": [ { "kind": "locationType", "values": ["town"] } ] },
+		{ "key": "user:1", "name": "Night", "color": "no-such", "applyInCombat": false, "conditions": [] },
+		{ "key": "user:2", "name": "Dusk", "color": 1, "applyInCombat": false, "conditions": [] } ] })",
 		read));
-	CHECK(read == SituationTable::Presets());
+	CHECK(At(read, Situation::kTown).color == "snowberry-red");
+	REQUIRE(read.entries.size() == Situations::kPresetCount + 2);
+	CHECK(read.entries[Situations::kPresetCount].color == "bone-white");
+	CHECK(read.entries[Situations::kPresetCount + 1].color == "bone-white");
 }
 
 TEST_CASE("Situation faces follow the colour's turn", "[situations]")

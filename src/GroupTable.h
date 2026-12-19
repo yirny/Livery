@@ -37,7 +37,7 @@
 //
 // groups.json:
 //   { "version": 1, "nextKey": 412907734,
-//     "groups": [ { "key": "Everyone", "name": "Everyone", "color": "bone-white", "removed": false, "conditions": [ ... ] },
+//     "groups": [ { "key": "Everyone", "name": "Everyone", "removed": false, "conditions": [ ... ] },
 //                 { "key": "user:412907733", "name": "Whiterun guards", "color": "snowberry-red", "conditions": [ ... ] } ] }
 // group-rows.json:
 //   { "version": 1,
@@ -45,7 +45,8 @@
 //                                                "excluded": { "12": [ { "plugin": "Skyrim.esm", "formId": "0x013911", "name": "Iron Helmet" } ] } },
 //                                   "Town": { "outfits": [3, 4], "random": true, "chances": { "4": 150 } } } } }
 // (the conditions: GroupRules::ToJson; the items: PieceFile::ToJson). `color` left out, not text,
-// or not a palette key is bone white. An entry's other fields are ignored.
+// or not a palette key is a preset's as installed, bone white for a user's group; a preset's is
+// written only when it differs from that. An entry's other fields are ignored.
 //
 // FILE MAP
 //   Table  - Entry / StoredRow / Table, the presets
@@ -74,8 +75,8 @@ namespace GroupTable
 		friend bool operator==(const Entry&, const Entry&) = default;
 	};
 
-	// `a_color` when it is a palette key, ASCII case ignored; bone white otherwise.
-	inline std::string KeptColor(std::string_view a_color)
+	// `a_color` in lower case when it is a palette key, ASCII case ignored; else none.
+	inline std::optional<std::string> PaletteKey(std::string_view a_color)
 	{
 		std::string color{ a_color };
 		for (char& letter : color) {
@@ -83,7 +84,13 @@ namespace GroupTable
 				letter = static_cast<char>(letter - 'A' + 'a');
 			}
 		}
-		return OutfitIcons::ColorOrder(color) < OutfitIcons::kColors.size() ? color : std::string{ OutfitIcons::kDefaultColor };
+		return OutfitIcons::ColorOrder(color) < OutfitIcons::kColors.size() ? std::optional{ std::move(color) } : std::nullopt;
+	}
+
+	// `a_color` when it is a palette key, ASCII case ignored; bone white otherwise.
+	inline std::string KeptColor(std::string_view a_color)
+	{
+		return PaletteKey(a_color).value_or(std::string{ OutfitIcons::kDefaultColor });
 	}
 
 	inline bool IsUser(const Entry& a_entry)
@@ -234,8 +241,8 @@ namespace GroupTable
 	// What Restore Presets changes, one line per preset that differs from as installed, in the
 	// list's order, each under its name now (DisplayName), in the words of SituationTable's
 	// RestoreChanges: "Bandits: restored" for a removed one, else "Guards: name reset",
-	// "conditions reset" or "name and conditions reset". Empty while every preset is as
-	// installed.
+	// "conditions reset" or "name and conditions reset", then "Guards: icon color reset" when its
+	// colour differs. Empty while every preset is as installed.
 	inline std::vector<std::string> RestoreChanges(const Table& a_table)
 	{
 		using Strings::Text;
@@ -256,6 +263,9 @@ namespace GroupTable
 				lines.push_back(Strings::Format(Text::kRestoreLineName, DisplayName(entry)));
 			} else if (ruled) {
 				lines.push_back(Strings::Format(Text::kRestoreLineConditions, DisplayName(entry)));
+			}
+			if (!entry.removed && entry.color != installed.color) {
+				lines.push_back(Strings::Format(Text::kRestoreLineColor, DisplayName(entry)));
 			}
 		}
 		return lines;
@@ -301,13 +311,17 @@ namespace GroupTable
 			return std::nullopt;
 		}
 
-		// `color` when it is a palette key. Left out, not text, or unknown: bone white, and the
-		// file still loads. A later write stamps that.
+		// `color` when it is a palette key. Left out, not text, or unknown, the entry's stays (a
+		// preset's as installed, bone white for a user's group), and the file still loads; the next
+		// write drops such a value.
 		inline void ReadColor(const nlohmann::json& a_json, Entry& a_entry)
 		{
 			const auto found = a_json.find("color");
-			if (found != a_json.end() && found->is_string()) {
-				a_entry.color = KeptColor(found->get<std::string>());
+			if (found == a_json.end() || !found->is_string()) {
+				return;
+			}
+			if (auto color = PaletteKey(found->get<std::string>())) {
+				a_entry.color = std::move(*color);
 			}
 		}
 
@@ -640,7 +654,8 @@ namespace GroupTable
 	}
 
 	// groups.json's text: the list top to bottom, every preset and every user's group, every
-	// field written.
+	// field written but a preset's colour as installed (left out, it follows the installed one:
+	// a later Livery's).
 	// Contract: dump replaces bytes that are not UTF-8 instead of throwing.
 	inline std::string Serialize(const Table& a_table)
 	{
@@ -648,7 +663,11 @@ namespace GroupTable
 
 		auto groups = nlohmann::ordered_json::array();
 		for (const auto& entry : a_table.entries) {
-			nlohmann::ordered_json json{ { "key", entry.key }, { "name", entry.name }, { "color", entry.color } };
+			nlohmann::ordered_json json{ { "key", entry.key }, { "name", entry.name } };
+			const auto*            preset = IsUser(entry) ? nullptr : PresetOf(entry.key);
+			if (!preset || entry.color != Preset(*preset).color) {
+				json["color"] = entry.color;
+			}
 			if (!IsUser(entry)) {
 				json["removed"] = entry.removed;
 			}
@@ -800,8 +819,8 @@ namespace GroupTable
 		return true;
 	}
 
-	// `a_table` with every preset as installed: its name, removed flag and conditions, in its
-	// place; the order, the user's groups and the rows stay as they are.
+	// `a_table` with every preset as installed: its name, colour, removed flag and conditions, in
+	// its place; the order, the user's groups and the rows stay as they are.
 	inline Table RestorePresets(Table a_table)
 	{
 		for (auto& entry : a_table.entries) {
