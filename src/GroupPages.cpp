@@ -697,9 +697,14 @@ namespace CaptureWindow::Internal
 			return;
 		}
 
-		// Outside the columns: the picker opens and is drawn in the page's own ID scope.
+		// Outside the columns: the picker and the colour popup open and are drawn in the page's own
+		// ID scope.
 		if (DrawGroupPicker(a_state, editor.addForm) || editor.changed) {
 			ScheduleAutosave(a_state);
+		}
+		if (editor.color) {
+			QueueMenuSound(kOkSound);
+			OpenGroupColor(a_state, false);
 		}
 		if (editor.go) {
 			GoToGroupPage(a_state, *editor.go);

@@ -677,7 +677,7 @@ namespace CaptureWindow::Internal
 		// --- Column -----------------------------------------------------------
 
 		// `Name / Icon` over the figures and the name's field, red with the reason under it while the
-		// name typed cannot be kept. A click on the figures opens the colour popup. Sets `a_result`'s
+		// name typed cannot be kept. A click on the figures sets `a_result`'s `color`. Sets its
 		// `changed` as the name is typed, and `holdsSave` while the field is being typed or cannot
 		// be kept.
 		void DrawGroupNameField(State& a_state, const CaptureWindow::GroupInfo& a_group, GroupEditorResult& a_result)
@@ -685,16 +685,15 @@ namespace CaptureWindow::Internal
 			auto&      name = a_state.groupForm.editName;
 			const auto problem = NameProblem(a_state, a_group, Trimmed(name.data()));
 			const auto icon = GroupRowIcon(a_state.groupForm.color);
-			bool       iconClicked = false;
 			bool       edited = false;
 			bool       active = false;
-			DrawNameField(a_state, name, nullptr, &iconClicked, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active);
+			// The editor is drawn before the page's popups and the picker: the focus they ask for
+			// (focusNameField) is theirs, not this field's.
+			const bool focus = std::exchange(a_state.focusNameField, false);
+			DrawNameField(a_state, name, nullptr, &a_result.color, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active);
+			a_state.focusNameField = focus;
 			a_result.changed = edited || a_result.changed;
 			a_result.holdsSave = active || !NameKeeps(a_state, a_group);
-			if (iconClicked) {
-				QueueMenuSound(kOkSound);
-				OpenGroupColor(a_state, false);
-			}
 		}
 
 		// Height of Clear Group Outfits' line with the item spacing under it, less the trim on

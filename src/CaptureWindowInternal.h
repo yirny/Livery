@@ -1244,6 +1244,8 @@ namespace CaptureWindow::Internal
 	bool SaveGroupEdits(State& a_state);
 
 	// Opens the group's colour popup on the New group popup (`a_forNew`) or the editor.
+	// Contract: called in the ID scope DrawGroupColorPopup is drawn in (the New group popup's, or
+	// the page's outside the columns); ImGui finds a popup by the ID stack it was opened under.
 	void OpenGroupColor(State& a_state, bool a_forNew);
 	// The colour popup: the figures in the colour under the mouse, then the outfit colours, then
 	// OK / Cancel. OK on the editor saves as any edit does. Hover writes nothing.
@@ -1276,7 +1278,8 @@ namespace CaptureWindow::Internal
 		bool                changed = false;    // an edit was made: a save is due (ScheduleAutosave)
 		bool                holdsSave = false;  // the name is being typed, or cannot be kept: no save now
 		bool                addForm = false;    // a picker is asked for (GroupForm::pickerRow)
-		std::optional<Page> go;                 // Dress (Page::kCapture) or Set Situations (Page::kSituations) was pressed
+		bool                color = false;      // the figures were clicked: the colour popup is asked for
+		std::optional<Page> go;               // Dress (Page::kCapture) or Set Situations (Page::kSituations) was pressed
 		bool                clear = false;      // Clear Group Outfits was pressed
 		bool                duplicate = false;  // Duplicate was pressed
 		bool                remove = false;     // Remove was pressed

@@ -1956,8 +1956,9 @@ namespace CaptureWindow::Internal
 		// read only unless the page offers the editor (Request::customSituations); then Random
 		// Outfit (for #{Name}), another's Unequip weapons (DrawUnequipWeapons), and while Random
 		// Outfit is on, the row's Selection Chances (DrawSelectionChances). Returns the condition
-		// clicked in the Applies text (index into rules.rows), or -1.
-		int DrawSituationSettings(State& a_state, std::size_t a_entry)
+		// clicked in the Applies text (index into rules.rows), or -1. `a_colorClicked` says
+		// whether Icon Color was clicked: the caller opens its popup outside the columns.
+		int DrawSituationSettings(State& a_state, std::size_t a_entry, bool& a_colorClicked)
 		{
 			auto&       form = a_state.situationForm;
 			auto&       entry = form.entries[a_entry];
@@ -1983,7 +1984,7 @@ namespace CaptureWindow::Internal
 					QueueMenuSound(kOkSound);
 					form.colorPick = entry.color;
 					form.colorHover.clear();
-					ImGui::OpenPopup(kSituationColorPopup);
+					a_colorClicked = true;
 				}
 				if (ImGui::IsItemHovered()) {
 					Theme::Tooltip(Strings::Get(Text::kSituationColor));
@@ -2915,13 +2916,14 @@ namespace CaptureWindow::Internal
 			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { SituationRun(title.c_str(), selected == 0, entry.color) }).Parts());
 			ImGui::PushID(form.selected);
 			bool  addForm = false;
+			bool  colorClicked = false;
 			float columnsBottom = 0.0f;  // the lower column's content's bottom, screen Y; 0 while not laid out
 			if (!conditions) {
-				DrawSituationSettings(a_state, selected);  // no link to click: the Default's, or greyed
+				DrawSituationSettings(a_state, selected, colorClicked);  // no link to click: the Default's, or greyed
 				columnsBottom = LaidOutBottom();
 			} else if (BeginColumns("edit", 2, settings)) {
 				NextColumn();
-				if (const int clicked = DrawSituationSettings(a_state, selected); clicked >= 0) {
+				if (const int clicked = DrawSituationSettings(a_state, selected, colorClicked); clicked >= 0) {
 					QueueMenuSound(kFocusSound);
 					form.editorFocus = clicked;
 					form.editorFocusFrom = ImGui::GetTime();
@@ -2933,6 +2935,11 @@ namespace CaptureWindow::Internal
 				DrawConditionsColumn(a_state, entry.rules, addForm);
 				columnsBottom = (std::max)(columnsBottom, LaidOutBottom());
 				EndColumns();
+			}
+			// Contract: opened outside the columns, in the ID scope it is drawn in; a table's ID
+			// scope (BeginColumns) would give it another ID.
+			if (colorClicked) {
+				ImGui::OpenPopup(kSituationColorPopup);
 			}
 			DrawSituationColorPopup(a_state);
 			ImGui::PopID();
