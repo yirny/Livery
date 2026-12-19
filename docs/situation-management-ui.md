@@ -204,15 +204,15 @@ outfit for Town any more`.
   square 4px short of the name's line height, grey), its square ending 8px short of `Edit`;
   and `Edit` at the pane's right end, in the small heading style, lit as the chevron is. A heading
   without a chevron is never folded: random off shows its one outfit; a heading with nothing
-  under it wears nothing and its name and star are in the `Subheading` colour at half opacity,
-  its count, chevron and rule at half theirs (`SituationHeadingLook::faint`).
+  under it wears nothing and its name is in the `Subheading` colour at half opacity, its star,
+  count, chevron and rule at half theirs (`SituationHeadingLook::faint`).
   Every heading is open when the page opens.
-  The name and star of the situation worn now (the one the base is from: the lowest that
+  The name of the situation worn now (the one the base is from: the lowest that
   applies and has a base, or the Default; and the one the layer is from, `EntriesWornNow`, by
-  the rows as edited) are in the palette's `Positive` colour; those of a situation met now but outranked
+  the rows as edited) is in the palette's `Positive` colour; that of a situation met now but outranked
   by a lower one, in that colour at half opacity; any other in the `Subheading` colour, a
   heading wearing nothing at half its opacity; the never-worn error colour wins
-  (`SituationHeadingLook::nameColor`). While the page shows the
+  (`SituationHeadingLook::nameColor`). The star keeps its own colour through all of these. While the page shows the
   list, the window asks `Request::onCheckSituations` what applies now, at once and every 0.5 s
   once answered (`Assignments::SituationsNow`, the poll's reading; `CaptureWindow::
   SetSituationsNow` takes the latest ask's answer); nothing is coloured before the first answer.
