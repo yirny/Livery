@@ -372,8 +372,8 @@ page (docs/wardrobe-edit.md §1).
     rows change (`ChangeAway`). On a group the button is `Apply to #{Group}`, the group's name
     after the Groups tab's people in the label's colour and no dressed form
     (`ManageApplyRuns`, `Theme::Button(id, parts)`), the popup's `Apply`, and the tooltip
-    names the row: `Dress #{Group} in this outfit for Town.` / `Set this outfit as this
-    group's default outfit.`
+    names the row: `Assign this outfit to #{Group} for Town.` / `Assign this outfit to
+    #{Group} as the default outfit.`
   - Through `Request::onManageApply` with the row; a waiting save of the ticks is called off,
     as this one writes them. Greyed with no outfit selected, with no piece loaded
     (`kNoLoadedPiece`), and while the actor wears the outfit now, every piece Livery put on

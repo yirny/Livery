@@ -65,7 +65,7 @@ dressing itself.
   (Name and Type only), written to the INI (`[Window] ItemSort`, `ItemSortDescending`) as the
   window closes and the order every item list starts in when the window opens; Name ascending until one is clicked,
   and while it is Slot, on a list without that column.
-- The count line `x of y items selected` sits under the list, ending in `Add from
+- The count line `x of y selected` sits under the list, ending in `Add from
   Wardrobe...` (the Load page; docs/outfit-management-ui.md §2). `Unequip All` sits at the left
   end of the line below it (`Add from Collection...`'s, or a line of its own without it), tooltip
   `Unequip every item.`, not on a group: it unticks every item, each to the preview as a click on
@@ -155,9 +155,9 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   NNN`, then the Wardrobe page's `Layered outfit (?)` and `Keep items beneath (?)` ticks, off
   as the tab starts and after a Create (`State::createLayer`, `createKeepBeneath`; Create and
   Apply then gives the new outfit as a layer), then the page's tick rows (`DrawSaveTicks`): each piece with the Dress page's icon, in its
-  order, faded when nobody carries it, under `N of M items selected`, then the `Apply Now`
-  tick (`State::createApplyNow`), its `(?)` reading `Wear the new outfit as soon as it is
-  saved.` / `Off: only save it.`: on as the window opens, kept while it is open (a target
+  order, faded when nobody carries it, under `N of M selected`, then the `Apply Now`
+  tick (`State::createApplyNow`), its `(?)` reading `Wear the new outfit immediately.` (on a
+  group `Apply the new outfit to the group immediately.`): on as the window opens, kept while it is open (a target
   switch included), not in the INI; none in a Save only window. Buttons `Create`,
   `Back`; Enter is Create, Create and Apply with the tick on (`CreateApplies`).
 - The icon follows the page's ticks until the user presses OK in `Choose icon`, which keeps it until
@@ -192,17 +192,18 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   and shows the ticks. Choosing the outfit already chosen keeps the name typed. Create and
   Back show the ticks again. Under `NEW ITEMS` the `Apply Now` tick (`State::updateApplyNow`):
   off as the window opens, kept while it is open (a target switch included), none in a Save
-  only window, greyed while no outfit is chosen; its `(?)` reads `Wear the outfit as soon as
-  it is updated.` / `Off: only update it.`. For an outfit they wear now, as the base or the
-  layer (on a group, the one its preview shows; `UpdatesWornOutfit`), it is ticked and greyed,
-  its `(?)` reading `This outfit is worn now, so the changes go on as soon as it is updated.`.
+  only window, greyed while no outfit is chosen; its `(?)` reads `Wear the updated outfit
+  immediately.` (on a group `Apply the updated outfit to the group immediately.`). For an
+  outfit they wear now, as the base or the layer (on a group, the one its preview shows;
+  `UpdatesWornOutfit`), it is ticked and greyed, its `(?)` reading `This outfit is already being
+  worn.`, `Changes take effect when you save.`.
   Buttons `Update #{Outfit}` (`Update`,
   greyed with `kNeedOutfit`, while none is chosen) and `Back`; Escape clears the search
   first.
 - The name may be changed: a name must be unused, ASCII case ignored, by any other outfit
   (CLAUDE.md §2.1); `Library::Update` takes the name. The Update tab keeps the outfit's
   layer flags.
-- Update's confirm popup (`Replace items?`): `Replace A's N items with the M selected
+- Update's confirm popup (`Replace items?`): `Replace the items in A with the selected
   items?` and a line for a rename (`New name: B`), then `Confirm` / `Cancel`. No row changes
   but with `Apply Now`: then the outfit gets the row the Wardrobe page's Apply gives when it
   asks nothing (`ConfirmedApplyRow`). When that Apply would ask (`ApplyAsksFirst`), its popup

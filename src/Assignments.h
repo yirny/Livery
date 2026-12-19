@@ -221,7 +221,8 @@ namespace Assignments
 	// The pieces of the player's outfits in use (docs/wardrobe-storage.md §8.9): the Default's,
 	// with situations on those of the situations not removed, each random row's outfits with a
 	// chance, else each row's base and layer; less the items a row leaves off (`EXCL`); each with
-	// the item the row or the outfit designates for it. Empty while Livery does not dress them.
+	// the item the row or the outfit designates for it. Empty while they have no rows (never
+	// assigned, or released); rows kept after their items left them still count.
 	// Contract: game thread.
 	std::vector<StorageRules::Wanted> PlayerOutfitPieces();
 

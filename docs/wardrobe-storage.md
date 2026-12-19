@@ -721,8 +721,8 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   column, an outfit row with the wardrobe and no grip, then the `Outfit List` label over the search
   and the outfits (the label shows on every outfit Load page). Selected, the right column shows
   its name with the wardrobe as an outfit's name shows, `N items` and its rows read only with their marks, those the Dress page
-  greys greyed with their reason; the preview keeps the ticks. Greyed with `Stored items are not
-  available while the NPC is far away.` / `Move closer to the NPC to access them.` for an NPC
+  greys greyed with their reason; the preview keeps the ticks. Greyed with `Move closer to
+  #{Name} to access stored items.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
 - Every target but Save only has Add from Wardrobe... and Add from Collection...
   (`Request::offersWardrobe`), the player who gets no copies (§6.1) too, Stored Items on the Load
@@ -971,8 +971,9 @@ followers do not take it automatically. No setting.
 - The player's outfits in use (`Assignments::PlayerOutfitPieces`): the Default's row, and with
   situations on the rows of the situations not removed; a random row's outfits with a chance
   above 0, else a row's base and layer; less the items a row leaves off (`EXCL`). Each piece with
-  the item the row or the outfit designates (`StorageRules::DesignatedFor`). None while Livery
-  does not dress the player. An outfit only in the library, or a collection, keeps nothing.
+  the item the row or the outfit designates (`StorageRules::DesignatedFor`). None while the
+  player has no rows (never assigned, or released); rows kept after their items left them still
+  count. An outfit only in the library, or a collection, keeps nothing.
 - Their needs (`StorageRules::NeedsOf`, unit-tested): per armor, the designated kind while the
   player may have an item of it, else, or with none designated, any item with no player
   enchantment, as their dressing would wear one in its place. One per armor and kind, however

@@ -370,7 +370,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   tips `Fighting.`, `A weapon, spell or fists at the ready.`, `Wading in water, not
   swimming.`, `Deep enough to swim.`, `Going to bed, in it or getting up.`, `Crouched in
   sneak mode.`; In combat's tip
-  is `Fighting.` then, after a blank line, `Never holds while Allow during combat is off.` while
+  is `Fighting.` then, after a blank line, `Never holds while "Allow during combat" is off.` while
   the situation does not apply in combat and the row is not negated (§2); Crafting's Alchemy, Cooking, Enchanting / Smithing, Smelting, Tanning / Mining, Woodcutting, with tips on Cooking (`A cooking pot, spit or oven.`) and Smithing (`A forge, anvil, workbench or grindstone.`); Weather's Rain / Snow above the
   regions, the weather now apart from the climate. Time of day's are `[time] and [time]`, two
   dropdowns

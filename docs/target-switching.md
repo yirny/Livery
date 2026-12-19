@@ -242,8 +242,8 @@ window gets no camera input, as at Open. Game thread.
   written, and the group's members wearing it are dressed anew once the window is closed
   (`Assignments::MarkPending`). `Create and Apply` and the Wardrobe page's Apply
   give the outfit to a row of the group's as they give an actor's: the Default (the
-  popup asks first when the Default holds another of its kind: `Apply A as this group's
-  Default?`, the title naming the group), or, while the preview wears another outfit for a
+  popup asks first when the Default holds another of its kind: `Set A as the default
+  outfit for #{Group}?`), or, while the preview wears another outfit for a
   situation, that situation's row after Yes on the popup an actor gets (`#{Name} is wearing B
   for Town.`, naming the actor in view). On a group these keep Apply in their labels (`Apply to
   #{Group}`, `Apply Now`, `Create and Apply`), since they dress nobody. The Wardrobe

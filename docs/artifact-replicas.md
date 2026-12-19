@@ -24,7 +24,7 @@ the only one in the world.
   the only one in the world. Skyrim and its DLC only. Not derived from record data (enchanted
   and without a template, a keyword), and not taken from another mod. Armor added by mods is
   out of scope for now.
-- Built on the wardrobe storage (docs/memo-storage-actual-items.md): the real artifact is a
+- Built on the wardrobe storage (docs/wardrobe-storage.md): the real artifact is a
   stored actual item, handed to one wearer at a time.
 - The replica is a copy of the artifact's own base form whose enchantment is overridden on the
   instance: an `ExtraEnchantment` holding an enchantment without effect, made through the
