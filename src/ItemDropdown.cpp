@@ -546,13 +546,12 @@ namespace CaptureWindow::Internal
 			}
 		};
 
-		// The look of `a_entry`, its item's marks as its row shows them while the Dress page's tick
-		// is on row `a_tickedRow` (-1 for none).
-		EntryLook EntryLookOf(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry, int a_tickedRow)
+		// The look of `a_entry`, its item's marks as its row shows them.
+		EntryLook EntryLookOf(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry)
 		{
 			EntryLook look{ .icon = { a_piece.icon, a_piece.iconColor } };
 			if (a_entry.shown >= 0) {
-				look.marks = ItemMarksOf(a_piece.items[static_cast<std::size_t>(a_entry.shown)], a_entry.shown == a_tickedRow);
+				look.marks = ItemMarksOf(a_piece.items[static_cast<std::size_t>(a_entry.shown)]);
 			}
 			if (a_entry.what == KindEntry::What::kOutfitDefault) {
 				look.inner = true;
@@ -577,13 +576,12 @@ namespace CaptureWindow::Internal
 		}
 
 		// An entry's row (EntryLookOf), greyed with its reason, else on hover who has a kind only on
-		// loan and that choosing it takes it from them, what Use Outfit Default wears, or what the
-		// plain kind does. Returns true when clicked.
-		bool DrawEntry(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry, int a_tickedRow)
+		// loan, what Use Outfit Default wears, or what the plain kind does. Returns true when clicked.
+		bool DrawEntry(const CaptureWindow::Piece& a_piece, const KindEntry& a_entry)
 		{
 			using What = KindEntry::What;
 			const auto* shown = a_entry.shown >= 0 ? &a_piece.items[static_cast<std::size_t>(a_entry.shown)] : nullptr;
-			const auto  look = EntryLookOf(a_piece, a_entry, a_tickedRow);
+			const auto  look = EntryLookOf(a_piece, a_entry);
 			bool        ticked = a_entry.chosen;
 			ImGui::BeginDisabled(!a_entry.reason.empty());
 			const bool clicked = Theme::DropdownRow(a_entry.label.c_str(), &ticked, false, look.Look());
@@ -594,7 +592,7 @@ namespace CaptureWindow::Internal
 			} else if (hovered && !a_entry.reason.empty()) {
 				Theme::Tooltip(a_entry.reason.c_str());
 			} else if (hovered && a_entry.row < 0 && a_entry.lentRow >= 0 && shown) {
-				Theme::Tooltip((shown->holder + "\n" + Strings::Get(Text::kChoosingTakesIt)).c_str());
+				Theme::Tooltip(shown->holder.c_str());
 			} else if (hovered && a_entry.what == What::kOutfitDefault) {
 				DrawOutfitDefaultTip(a_piece, a_entry);
 			} else if (hovered && a_entry.what == What::kNoEnchantment) {
@@ -759,7 +757,7 @@ namespace CaptureWindow::Internal
 		ImGui::PopFont();
 		float width = 0.0f;
 		for (const auto& entry : entries.entries) {
-			const auto look = EntryLookOf(piece, entry, -1);
+			const auto look = EntryLookOf(piece, entry);
 			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, look.Look()));
 		}
 		const Theme::RowIcon icon{ piece.icon, piece.iconColor };
@@ -767,17 +765,13 @@ namespace CaptureWindow::Internal
 			const auto marks = StoreMarksOf(piece, entry, inventory);
 			width = (std::max)(width, Theme::DropdownRowWidth(entry.label.c_str(), false, { .icon = icon, .marks = marks.Shown() }) + ImGui::GetStyle().ItemSpacing.x + linkWidth);
 		}
-		// The Dress page's item row ticked for the piece; as the Wardrobe page's and the collection
-		// editor's choices stand, nothing moves.
-		const bool                 dressPage = !at.wardrobe && !at.editor && a_state.pieceTicked && at.piece < a_state.pieceItem.size();
-		const int                  tickedRow = dressPage && a_state.pieceTicked[at.piece] ? a_state.pieceItem[at.piece] : -1;
 		const bool                 open = Theme::BeginRowDropdown(kItemDropdown, at.min.x, at.min.y, at.max.x, at.max.y, width);
 		std::optional<std::size_t> picked;
 		std::optional<std::size_t> stored;
 		if (open) {
 			for (std::size_t i = 0; i < entries.entries.size(); ++i) {
 				ImGui::PushID(static_cast<int>(i));
-				if (DrawEntry(piece, entries.entries[i], tickedRow)) {
+				if (DrawEntry(piece, entries.entries[i])) {
 					picked = i;
 				}
 				ImGui::PopID();

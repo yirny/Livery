@@ -667,10 +667,9 @@ namespace CaptureWindow::Internal
 
 		// --- Take worn items ----------------------------------------------------
 
-		// Inside Manage Stored Items, before a Take of items NPCs wear (StorageItem::borrower):
-		// `Take worn items?` over a line for each, naming who wears it and whether a copy goes on
-		// in its place, then Take and Back (Escape). Returns the rows to take, the frame Take is
-		// pressed; empty otherwise.
+		// Inside Manage Stored Items, before a Take of items NPCs wear (StorageItem::borrower): a
+		// line for each, `Take <item> from X?`, the item after its icon, then Take and Back
+		// (Escape). Returns the rows to take, the frame Take is pressed; empty otherwise.
 		// Contract: between Manage Stored Items' BeginModal and EndPopup, every frame.
 		std::vector<std::size_t> DrawTakeWornPopup(State& a_state)
 		{
@@ -686,12 +685,10 @@ namespace CaptureWindow::Internal
 				ImGui::EndPopup();
 				return {};
 			}
-			ImGui::TextUnformatted(Strings::Get(Text::kTakeWornQuestion));
 			for (const auto row : form.takeAsked) {
 				if (row < items.size() && !items[row].borrower.empty()) {
 					const auto& item = items[row];
-					RunLine(item.copyInstead ? Text::kTakeWornCopy : Text::kTakeWornNoCopy,
-						{ TextRun(item.piece.name.c_str()), Theme::SubtitleRun{ .text = item.borrower.c_str(), .isName = true } });
+					RunLine(Text::kTakeItemFrom, { ItemRun(item.piece, item.piece.name), Theme::SubtitleRun{ .text = item.borrower.c_str(), .isName = true } });
 				}
 			}
 			const char* takeLabel = Strings::Get(Text::kTake);

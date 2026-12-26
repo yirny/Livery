@@ -165,19 +165,20 @@ namespace CaptureWindow::Internal
 	{
 		std::size_t piece = 0;
 		int         item = -1;
-		// Under a loaded outfit's heading or Recently Saved: the library id of the outfit whose
-		// designated item for the piece cannot be ticked, which the row shows with a warning in
-		// place of its own item (StandInFor, §8.4); 0 for none. The tick stays the row's own.
+		// Under a loaded outfit's heading: the library id of the outfit whose designated item for
+		// the piece cannot be ticked (StandInFor, §8.4); 0 for none. The tick stays the row's own:
+		// the Dress page's row shows its own item with a warning that names the designated one,
+		// the Edit page's the designated item with a warning.
 		std::uint32_t standIn = 0;
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
-	// hover text of each: enchanted, tempered, a favorite, on loan, on loan to an NPC, an outfit's
-	// designated item.
+	// hover text of each: enchanted, tempered, a favorite, on loan, a copy, on loan to an NPC, a
+	// stand-in's warning (StandInMarksOf).
 	struct PieceMarks
 	{
-		std::array<Theme::RowMark, 6>     marks{};
-		std::array<const std::string*, 6> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
+		std::array<Theme::RowMark, 7>     marks{};
+		std::array<const std::string*, 7> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
 		std::size_t                       count = 0;
 
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
@@ -606,14 +607,12 @@ namespace CaptureWindow::Internal
 
 	// The Dress page's click that would tick an item on loan to an NPC (PieceItem::lentTo,
 	// docs/wardrobe-storage.md §8.3), held for kTakeLentPopup: its piece and its row's values and
-	// borrower, read again as the popup draws (a dressing may list the items anew); with `instead`,
-	// a stand-in row's (PieceRow::standIn), whose own item the popup offers too (DefaultItemOf).
+	// borrower, read again as the popup draws (a dressing may list the items anew).
 	struct LentAsk
 	{
 		std::size_t            piece = 0;
 		StorageRules::Identity item;
 		std::uint32_t          lentTo = 0;
-		bool                   instead = false;
 		bool                   variation = false;  // a click on a Variations row, whose tick keeps Variations as it is (VariationList::picked)
 		// The item dropdown's choice of a kind only that NPC has (docs/wardrobe-storage.md §8.7),
 		// which Take makes: on the Dress page the tick and the row's choice, on the Wardrobe page
@@ -986,7 +985,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
-	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking = false, bool a_wardrobeMarks = true);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks = true);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);
@@ -1716,18 +1715,6 @@ namespace CaptureWindow::Internal
 		return RgbOf(ImGui::GetStyleColorVec4(ImGuiCol_Text));
 	}
 
-	// The red of error text (Theme::ErrorColor), 0xRRGGBB: a warning mark's.
-	inline std::uint32_t ErrorRgb()
-	{
-		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::ErrorColor()));
-	}
-
-	// The yellow of a mark that part of it is missing (Theme::CautionColor), 0xRRGGBB.
-	inline std::uint32_t CautionRgb()
-	{
-		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::CautionColor()));
-	}
-
 	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
 	inline Theme::RowIcon FolderRowIcon(std::string_view a_key)
 	{
@@ -1760,6 +1747,17 @@ namespace CaptureWindow::Internal
 	inline Theme::SubtitleRun OutfitRun(const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		return OutfitRun(a_outfit.name, a_outfit.icon, a_outfit.layer);
+	}
+
+	// An item under name `a_name` after its piece's icon, as its row shows it: no icon for a piece
+	// with none or one whose PNG is missing (a stack's key not found draws the default outfit icon).
+	inline Theme::SubtitleRun ItemRun(const CaptureWindow::Piece& a_piece, const std::string& a_name)
+	{
+		Theme::SubtitleRun run{ .text = a_name.c_str(), .isName = true };
+		if (Theme::HasOutfitIcon(a_piece.icon)) {
+			run.layers[0] = { a_piece.icon, a_piece.iconColor };
+		}
+		return run;
 	}
 
 	// The situation star in `a_color` (SituationIcon). The layer keys outlive the call.

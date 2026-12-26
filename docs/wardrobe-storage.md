@@ -299,9 +299,9 @@ list, as wide as its column and level with Wear Now, N the stored items.
   (`Storage::EndPlayerLoan`, log `Storage: ended the loan of armor ...`). One on loan to an NPC
   (`MoveFromBorrower`) moves from them to the player and is no longer on loan, nor theirs if it was
   (`Storage::TakeLoan`, log `Storage: took from its borrower armor ...`): a row of one they carry
-  unworn moves at once; a row of one they wear asks first (`kTakeWornPopup`, `Take worn items?`,
-  a line per such row: `{0}: {1} will wear a copy instead.` / `{0}: {1} will no longer wear it.`,
-  Take / Back), then the worn one moves: a piece Livery put on them through
+  unworn moves at once; a row of one they wear asks first (`kTakeWornPopup`, a line per such
+  row: `Take {0} from {1}?`, the item after its icon, then who wears it; Take / Back), then the
+  worn one moves: a piece Livery put on them through
   `Assignments::StoreWornPiece` (taken off, moved, and a copy of its armor put on, locked, picked
   as their dressing picks it: one they carry, else a new plain copy), any other worn item taken
   off and moved with its slot left to them (refused while a lock keeps it on; it goes on again
@@ -615,14 +615,10 @@ Save only keep one row per armor.
   an NPC; any other (on loan to the player, to an NPC whose 3D is not loaded, adding `Not
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
   greyed with that text, but for one who never borrows with the reason above alone, as a stored
-  one. While a tick of the Dress page is on it (not the Edit page's), its person
-  mark is in the caution colour and reads what the tick changes (`PieceItem::taking`):
-  `{0}: {1} will wear a copy instead.` or `{0}: {1} will no longer wear it.` for one they wear,
-  `Held by {0}.` for one they carry, then `The item will be transferred when you close Livery, switch targets, or apply an outfit.`; so does the Dress page's item dropdown on the entry that shows
-  the ticked item. A tick on one they wear asks first
-  (`kTakeLentPopup`: `Take this item from {0}?`; `{0}: {1} will wear a copy instead.` for a piece
-  Livery put on them, else `{0}: {1} will no longer wear it.`; `The item will be transferred when you close Livery, switch targets, or apply an outfit.`; Take / Back); one they carry is ticked at
-  once. Nothing moves at the tick: as the ticks go on (the close, a switch, Create with Wear Now, an
+  one. Its mark and text are the same ticked or not. A tick on one they wear asks first
+  (`kTakeLentPopup`: the one line `Take {0} from {1}?`, the item after its icon, then the NPC;
+  Take / Back); one they carry is ticked at once. Nothing moves at the tick, so the NPC still
+  wears it, and its mark still reads `Worn by {0}.`, until then: as the ticks go on (the close, a switch, Create with Wear Now, an
   update that dresses them; `RecallTicked` right before the dressing) the item comes back into
   the storage from them (`Storage::Recall`, log `Storage: recalled from its borrower armor ...`;
   as Take of §6 does: their worn piece through `Assignments::StoreWornPiece`, a copy put on, any
@@ -637,7 +633,12 @@ Save only keep one row per armor.
   (§8's order, `Assignments::RulesNow`), or for other armor the best by player enchantment, then
   tempering; else, for a piece under Player's Inventory, the player's they would hand over. Its
   other items are listed under their places' headings. With no primary item the piece keeps its
-  own row (an outfit's piece nobody carries: a copy).
+  own row (an outfit's piece nobody carries: a copy). Beside items of its armor that row's hover
+  tells what its tick puts on: `A stored item will be worn.` for a piece with a stored item a
+  dressing borrows unnamed (`OwnRowBorrows`, `BorrowedRow`; §8.1), on the Dress page only for a
+  piece of the outfit or the layer they wear, the only pieces the ticks' dressing borrows for
+  without a tick on the item (§8), on the Edit page, which tells of a dressing of its outfit,
+  for any; else `A copy will be worn instead.`
 - Ticks: one row per piece at a time (`State::pieceItem`); ticking another item of a ticked piece
   changes only which one goes on, and the Live Preview, which shows the armor, is left as it is.
   Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), Wear on a
@@ -685,36 +686,41 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   listed (§6, `ListStoredTicks`).
 - Rows: an outfit's heading (`"#{Name}"`, the bare form) and a collection's (the chest) list one
   row per armor (`SourceItemOf`): the outfit's designated item (§8.2) while it can be ticked at
-  once (`TickableAtOnce`: not greyed, not on loan to an NPC) or while the piece is ticked on it on
-  loan to an NPC (`TakenLentRow`), else the piece's own row's item (`DefaultItemOf`). Stored
+  once (`TickableAtOnce`: not greyed, not on loan to an NPC), else that item on loan to an NPC it
+  may be taken from (§8.3), the one the piece is ticked on first (`TakenLentRow`,
+  `DesignatedLentRow`), unticked until the user ticks it, else the piece's own row's item
+  (`DefaultItemOf`), else for an outfit, where that is no item, the stored item a dressing of the
+  outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
+  tempered one not kept for the player's outfits, §8.9), so that the tick names it: the ticks'
+  dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
   Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
   on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
   once. An item with the same armor but other values is another row, never ticked with it.
-- A designated item that cannot be ticked at once (`StandInFor`, `PieceRow::standIn`): the
-  outfit's row for the piece keeps the item `DefaultItemOf` gives, its tick and its effect, but
-  shows the designated item's name and marks with a warning mark after them
-  (`Theme::HeadingIcon::kWarning` in the error colour), never silently another item. A tick on
-  that row, while the designated item is on loan to an NPC it may be taken from (§8.3,
-  `DesignatedLentRow`), worn or carried, asks first (`kTakeLentPopup`, as §8.3 says): Take ticks
-  the designated item, and the row then shows it with its person mark; `Wear Another Item` or
-  `Wear a Copy` (as the warning says, none when nothing would go on) ticks the row's own item;
-  Back ticks nothing. Wear and Reset tick the row's own item, never one on loan to an NPC not
-  ticked yet. The mark's hover text (`StandInWarning`): why, its greyed row's reason or who has it
-  (`Worn by {0}.`, `Held by {0}.`, the refusals of §8.3), else `In your inventory.` for an item
+- A designated item the outfit has no row for (`StandInFor`, `PieceRow::standIn`: greyed, the
+  player's that the list leaves out, or not found; one on loan to an NPC it may be taken from has
+  its own row, above): the outfit's row for the piece is the item `DefaultItemOf` gives, with
+  its tick and its effect, and shows what that tick puts on, never the designated item: the
+  real item's name and marks, or the armor's name for a copy, then a warning mark
+  (`Theme::HeadingIcon::kWarning` in the text colour: nothing the user has to act on), so no
+  other item goes on silently. The mark's hover text (`StandInWarning`): `This outfit was saved with {0}.`
+  with the designated item's name; then why it is not used, its greyed row's reason (`Worn by
+  {0}.` or `Held by {0}.` with the refusals of §8.3), else `In your inventory.` for an item
   the player carries that the list leaves out (`DesignatedItem::withPlayer`, read with the
-  outfits), else `The item saved with this outfit could not be found.`; then what goes on when
-  the row is ticked (`WornInstead`): `Another
-  item will be worn instead.` for a real item (the row's, or a stored one a dressing lends, §8.1,
-  `Request::borrowsStored` now for an NPC too), `A copy will be worn instead.`, or nothing for a
+  outfits), else no line for one not found; then, for a row with no real item, what goes on
+  when it is ticked (`WornInstead`): `Another item will be worn instead.` for a stored one a
+  dressing lends (§8.1, `OwnRowBorrows`: on the Dress page only for a piece of the outfit or the
+  layer they wear), `A copy will be worn instead.`, or nothing for a
   row faded as not carried. A save of that row designates or stores the item it wears, as for
   any row; an update of that outfit asks as §4.1 says. None where the Dress page lists no real
   items (a group, an NPC whose 3D is not loaded, Save only: `ListsRealItems`), which cannot tell.
 - Wear on a loaded outfit's heading (`WearRows`; the worn outfit's Reset text and tooltip): the
   ticks become exactly its pieces, each on its row's item, and the Live Preview follows as for
-  Reset. Not offered while those are the ticks, nor for Save only; a collection and Stored Items
-  have none.
+  Reset. A row whose item is on loan to an NPC is left out unless the piece is ticked on it
+  already (`WearSkips`: only a tick on that row takes an item from someone), with the tooltip's
+  `Only available items will be equipped.` (below). Not offered while those are the ticks, nor
+  for Save only; a collection and Stored Items have none.
 - The Load page from the Dress page, for an actor (not a group): `Stored Items` first in the left
   column, an outfit row with the wardrobe and no grip, then the `Outfit List` label over the search
   and the outfits (the label shows on every outfit Load page). Selected, the right column shows
@@ -759,10 +765,9 @@ one).
   a Duplicate, a category change and an Apply add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
 - Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
-  `SourceItemOf`, a designated item's warning too), the newest outfit's first, each outfit's in
-  the column sort; a row a newer outfit lists as it is shown is not listed again
-  (`SameShownRow`: one in a designated item's place and the same item row without it are both
-  listed, two in the places of items alike once). The same row under another heading ticks with
+  `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
+  outfit lists is not listed again. No row has a designated item's warning: the heading names
+  no outfit. The same row under another heading ticks with
   it. Its rows show no wardrobe mark (§8.3; the other headings' still do) and no item dropdown.
   No row, no heading.
 - `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
@@ -785,7 +790,7 @@ but Save only; never on the Edit page.
   list's order. Made again when the ticks change other than by a click on its own rows (a row
   under another heading, Reset, Wear, Unequip All, a dressing, a storage move, Clear), as the
   request begins and as the items are read again (`FollowActorPieces`). A click on its rows, and
-  Take or Wear Another Item on the word such a click asks first (`LentAsk::variation`), keeps it:
+  Take on the word such a click asks first (`LentAsk::variation`), keeps it:
   a base unticked stays listed, so the user can go back to it.
 - Looks: Variations offers another look, never the base's: armor with the same ArmorAddons
   (`Piece::addons`) looks the same, so the base's other items and armor of its look are not
@@ -878,8 +883,8 @@ enchantment's form (§3), not by the text shown.
     (`StorageRules::BestOfKind`): theirs, a stored one they may borrow (§8.1) or, on the Dress
     page of an NPC, the player's under Player's Inventory, which the ticks hand over; of equal
     tempering the one they wear, then theirs, then a stored one, then the player's. With none,
-    one on loan to an NPC it may be taken from (§8.3), its person mark naming who has it and the
-    hover adding `Selecting this item will take it from them.`; else greyed with its items' reason
+    one on loan to an NPC it may be taken from (§8.3), its person mark and the entry's hover
+    naming who has it (`Worn by {0}.`, `Held by {0}.`); else greyed with its items' reason
     (`Only followers can use stored items.`, `Worn by {0}.` with `Not available until
     they are nearby.`). The row's own kind and the outfit's are listed while no item stands for
     them, greyed with `The item saved with this outfit could not be found.`.
@@ -905,8 +910,7 @@ enchantment's form (§3), not by the text shown.
   changes nothing.
 - A choice on the Wardrobe page: the row with the designation, and the page's ticks of that row
   with it, is saved as the page's ticks are (`onSituationsSave`), which dresses the target at
-  once. A kind only on loan to an NPC asks first (`kTakeLentPopup` with no line on when it moves);
-  Take brings the item back into the storage from them before the dressing
+  once. A kind only on loan to an NPC asks first (`kTakeLentPopup`); Take brings the item back into the storage from them before the dressing
   (`SituationSave::recall`, `RecallTicked`), which lends it.
 - A save or the Edit page's Done that changes what the outfit designates for a piece drops the
   saving target's row designations of it (§4.1); other actors keep theirs.
@@ -1038,8 +1042,7 @@ followers do not take it automatically. No setting.
    - 5D (built): a designated item that cannot be ticked shown with a warning in its place
      (§8.4, §8.5).
    - 5E (built): an item on loan to an NPC ticked on the Dress page, after a word at the click
-     for one they wear or an outfit's stand-in row, and taken from them as the ticks go on
-     (§8.3, §8.4).
+     for one they wear, and taken from them as the ticks go on (§8.3, §8.4).
 6. The Dress page's Variations, in three parts, each with its own approval:
    - 6A (built): the rules by armor, collection and plugin with base name, the heading, its bases
      kept while its own rows are ticked, the debug log (§8.6).
@@ -1064,8 +1067,7 @@ stage of it is built, this file tells what the code does.
 - R5 (built): Add from Wardrobe... and Add from Collection... for the player with no copies, rows
   no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
 - R6 (built): items kept for the player's outfits (§8.9).
-- The marks of the revision (built): the filled and the outlined wardrobe, and the person mark in
-  the caution colour while a tick would move its item (§8.3).
+- The marks of the revision (built): the filled and the outlined wardrobe.
 
 ## 10. Texts awaiting translation
 

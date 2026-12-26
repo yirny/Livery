@@ -41,8 +41,8 @@
 //                  Outfits (in Restore Outfit's place) hands over to onClearGroup, and leaving
 //                  its other ticks changed asks to discard them; on an NPC who is not the
 //                  player's follower, leaving with ticks that give them the player's items asks
-//                  first (Give, Discard Changes, Back); a tick that takes an item from an NPC it
-//                  is on loan to asks first (Take, Wear Another Item or Wear a Copy, Back)
+//                  first (Give, Discard Changes, Back); a tick that takes an item from an NPC
+//                  who wears it on loan asks first (Take, Back)
 //   Save page    - Create New Outfit / Update Existing Outfit tabs, each with its own name:
 //                  Create shows the ticked pieces read only and an icon they suggest until
 //                  one is chosen (CreateIcon, Choose icon); with Apply Now ticked (on at Open)
@@ -942,10 +942,37 @@ namespace CaptureWindow::Internal
 		return item && item->lentTo != 0 && StorageRules::Designates(a_designated.item, item->item) ? a_state.pieceItem[a_piece] : -1;
 	}
 
+	// Whether a dressing that names no item for a piece of the outfit it puts on borrows stored
+	// item `a_item` for the window's actor (Storage::Lend, docs/wardrobe-storage.md §8.1): one a
+	// tick takes at once, with no player enchantment, for an NPC a tempered one their dressing does
+	// not keep for the player's outfits (PieceItem::kept, §8.9).
+	bool BorrowedUnnamed(const CaptureWindow::Request& a_request, const CaptureWindow::PieceItem& a_item)
+	{
+		return a_request.borrowsStored && a_item.place == CaptureWindow::ItemPlace::kStorage && TickableAtOnce(a_item) && a_item.item.enchantment == 0 &&
+		       (a_request.actorIsPlayer || (!StorageRules::SameHealth(a_item.item.health, 1.0f) && a_item.kept.empty()));
+	}
+
+	// The row of the stored item of `a_piece` such a dressing borrows (BorrowedUnnamed): the most
+	// tempered, the first met of equals; -1 for none.
+	int BorrowedRow(const CaptureWindow::Request& a_request, const CaptureWindow::Piece& a_piece)
+	{
+		const auto& items = a_piece.items;
+		int         best = -1;
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			if (BorrowedUnnamed(a_request, items[i]) &&
+				(best < 0 || StorageRules::Outranks({ .health = items[i].item.health }, { .health = items[static_cast<std::size_t>(best)].item.health }))) {
+				best = static_cast<int>(i);
+			}
+		}
+		return best;
+	}
+
 	// The item row a loaded outfit or chest lists for piece `a_piece`: for an outfit the item it
-	// designates (ExistingOutfit::designated) while that can be ticked at once, or while the piece is
-	// ticked on it on loan to an NPC (TakenLentRow), else the one the piece's row stands for
-	// (DefaultItemOf), a dressing's pick, which StandInFor marks; for a collection the item its
+	// designates (ExistingOutfit::designated) while that can be ticked at once, else that item on
+	// loan to an NPC it may be taken from, the one the piece is ticked on first (TakenLentRow,
+	// DesignatedLentRow), else the one the piece's row stands for (DefaultItemOf), a dressing's
+	// pick, which StandInFor marks, else where the Dress page lists real items the stored one a
+	// dressing of the outfit borrows (BorrowedRow); for a collection the item its
 	// kind shows (CollectionItemOf, docs/wardrobe-storage.md §8.8), while the piece is not ticked
 	// on another item of it, which a tick or its dropdown chose for that wearing.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
@@ -960,7 +987,16 @@ namespace CaptureWindow::Internal
 		if (row < 0 && designated) {
 			row = TakenLentRow(a_state, a_piece, *designated);
 		}
-		return row >= 0 ? row : DefaultItemOf(piece);
+		if (row < 0 && designated) {
+			row = DesignatedLentRow(piece, *designated);
+		}
+		if (row < 0) {
+			row = DefaultItemOf(piece);
+		}
+		// Contract: the ticks' dressing borrows from the storage only for a piece of the outfit or
+		// the layer they wear, or for the item a tick names (Storage::Lend), so a piece no item of
+		// theirs fills is listed on the stored item itself: its own row would borrow nothing here.
+		return row >= 0 || !ListsRealItems(a_state) ? row : BorrowedRow(a_state.request, piece);
 	}
 
 	// Whether the Dress page lists the target's real items (docs/wardrobe-storage.md §8.3): not
@@ -972,13 +1008,18 @@ namespace CaptureWindow::Internal
 	}
 
 	// PieceRow::standIn of piece `a_piece`'s row under library outfit `a_id`: `a_id` while the
-	// item it designates for the piece cannot be ticked at once and is not ticked (SourceItemOf;
-	// docs/wardrobe-storage.md §8.4), else 0. None where the Dress page lists no real items, which
-	// could not tell.
+	// item it designates for the piece has no row the outfit lists (SourceItemOf: greyed, with the
+	// player and left out, or not found; docs/wardrobe-storage.md §8.4), else 0. None where the
+	// Dress page lists no real items, which could not tell.
 	std::uint32_t StandInFor(const State& a_state, std::uint32_t a_id, std::size_t a_piece)
 	{
 		const auto* designated = ListsRealItems(a_state) ? DesignatedFor(a_state, a_id, a_piece) : nullptr;
-		return designated && DesignatedItemRow(a_state.request.pieces[a_piece], *designated, true) < 0 && TakenLentRow(a_state, a_piece, *designated) < 0 ? a_id : 0;
+		if (!designated) {
+			return 0;
+		}
+		const auto& piece = a_state.request.pieces[a_piece];
+		const bool  listed = DesignatedItemRow(piece, *designated, true) >= 0 || TakenLentRow(a_state, a_piece, *designated) >= 0 || DesignatedLentRow(piece, *designated) >= 0;
+		return listed ? 0 : a_id;
 	}
 
 	// The row of piece `a_piece` of an item `a_designated` names that the Edit page ticks: any but a
@@ -1020,18 +1061,6 @@ namespace CaptureWindow::Internal
 		return designated && EditDesignatedRow(a_state.request.pieces[a_piece], *designated) < 0 ? a_id : 0;
 	}
 
-	// Whether rows `a_left` and `a_right` show the same: the same item row, and no designated item
-	// or two alike in their place (StandInFor).
-	bool SameShownRow(const State& a_state, const PieceRow& a_left, const PieceRow& a_right)
-	{
-		if (a_left.piece != a_right.piece || a_left.item != a_right.item || (a_left.standIn == 0) != (a_right.standIn == 0)) {
-			return false;
-		}
-		const auto* left = a_left.standIn != 0 ? DesignatedFor(a_state, a_left.standIn, a_left.piece) : nullptr;
-		const auto* right = a_right.standIn != 0 ? DesignatedFor(a_state, a_right.standIn, a_right.piece) : nullptr;
-		return !left || !right || StorageRules::Designates(left->item, right->item);
-	}
-
 	// Whether loaded source `a_source` of `a_list` lists row `a_row`: Stored Items every item row in
 	// the Wardrobe's storage or on loan from it; an outfit or a chest one row per piece
 	// (ListedItemOf), so an item under the actor's headings is listed under its heading too, ticked
@@ -1055,8 +1084,9 @@ namespace CaptureWindow::Internal
 	}
 
 	// Recently Saved's rows (docs/wardrobe-storage.md §8.5): its outfits' newest first, each
-	// outfit's in the list's order (State::rowOrder), marked where they stand in for a designated
-	// item (StandInFor); a row a newer one lists as it shows (SameShownRow) is not listed again.
+	// outfit's in the list's order (State::rowOrder); a row a newer one lists is not listed again.
+	// None is marked as standing in for a designated item (PieceRow::standIn): the heading names no
+	// outfit a warning could speak of.
 	std::vector<PieceRow> RecentRows(const State& a_state)
 	{
 		std::vector<PieceRow> rows;
@@ -1071,10 +1101,8 @@ namespace CaptureWindow::Internal
 				if (!std::ranges::binary_search(pieces, listed.piece) || listed.item != SourceItemOf(a_state, source, listed.piece)) {
 					continue;
 				}
-				auto row = listed;
-				row.standIn = StandInFor(a_state, id, row.piece);
-				if (std::ranges::none_of(rows, [&](const PieceRow& a_other) { return SameShownRow(a_state, a_other, row); })) {
-					rows.push_back(row);
+				if (std::ranges::none_of(rows, [&listed](const PieceRow& a_other) { return a_other.piece == listed.piece && a_other.item == listed.item; })) {
+					rows.push_back(listed);
 				}
 			}
 		}
@@ -2108,14 +2136,13 @@ namespace CaptureWindow::Internal
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
-	// it may be taken from (PieceItem::holder; in the caution colour with PieceItem::taking while
-	// `a_taking`, the Dress page's tick on it). The two wardrobes only with `a_wardrobeMarks`
-	// (Recently Saved has none, §8.5).
-	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking, bool a_wardrobeMarks)
+	// it may be taken from (PieceItem::holder), ticked or not. The two wardrobes only with
+	// `a_wardrobeMarks` (Recently Saved has none, §8.5).
+	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks)
 	{
 		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
-		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text, std::uint32_t a_rgb = TextRgb()) {
-			marks.marks[marks.count] = { a_icon, a_rgb };
+		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
+			marks.marks[marks.count] = { a_icon, TextRgb() };
 			marks.texts[marks.count] = a_text;
 			++marks.count;
 		};
@@ -2128,59 +2155,72 @@ namespace CaptureWindow::Internal
 		if (a_wardrobeMarks && !a_item.copy.empty()) {
 			add(Theme::HeadingIcon::kWardrobe, &a_item.copy);
 		}
-		if (a_taking && !a_item.taking.empty()) {
-			add(Theme::HeadingIcon::kPerson, &a_item.taking, CautionRgb());
-		} else if (!a_item.holder.empty()) {
+		if (!a_item.holder.empty()) {
 			add(Theme::HeadingIcon::kPerson, &a_item.holder);
 		}
 		return marks;
 	}
 
-	// A stand-in row's marks (PieceRow::standIn, docs/wardrobe-storage.md §8.4): those of the item
-	// the outfit designates, then a warning in the error colour, whose hover text `a_warning` the
-	// row fills only while it is hovered (StandInWarning).
-	PieceMarks StandInMarksOf(const CaptureWindow::DesignatedItem& a_designated, const std::string& a_warning)
+	// A stand-in row's marks (PieceRow::standIn, docs/wardrobe-storage.md §8.4): `a_marks`, those
+	// of what the row shows, then a warning in the text colour (nothing the user has to act on),
+	// whose hover text `a_warning` the row fills only while it is hovered (StandInWarning).
+	PieceMarks StandInMarksOf(PieceMarks a_marks, const std::string& a_warning)
 	{
-		auto marks = PieceMarksOf(a_designated.piece);
-		marks.marks[marks.count] = { Theme::HeadingIcon::kWarning, ErrorRgb() };
-		marks.texts[marks.count] = &a_warning;
-		++marks.count;
-		return marks;
+		a_marks.marks[a_marks.count] = { Theme::HeadingIcon::kWarning, TextRgb() };
+		a_marks.texts[a_marks.count] = &a_warning;
+		++a_marks.count;
+		return a_marks;
 	}
 
-	// What goes on for stand-in row `a_row` ticked: its own item, else a stored one a dressing
-	// lends them (docs/wardrobe-storage.md §8.1: any item with no player enchantment to the player,
-	// a tempered one to an NPC), else a copy (kAnotherItemInstead, kCopyInstead); nullopt when
-	// nothing does (FadesNotCarried).
-	std::optional<Text> WornInstead(const State& a_state, const PieceRow& a_row)
+	// Whether a tick on piece `a_piece`'s own row, which names no item, has a stored one lent to
+	// the window's actor (BorrowedRow): on the Dress page only for a piece of the outfit or the
+	// layer they wear, the only ones its dressing borrows for unnamed (Storage::Lend); on the Edit
+	// page (`a_edit`), which tells of a dressing of the outfit it edits, for any.
+	bool OwnRowBorrows(const State& a_state, std::size_t a_piece, bool a_edit)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto& piece = a_state.request.pieces[a_piece];
+		return (a_edit || piece.group == Group::kLiveryOutfit || piece.group == Group::kLiveryLayer) && BorrowedRow(a_state.request, piece) >= 0;
+	}
+
+	// What goes on for stand-in row `a_row` ticked, where the row does not show it: on the Edit
+	// page (`a_edit`), whose row names the designated item, the row's own item; on both pages for
+	// a row with no item a stored one a dressing lends them (OwnRowBorrows), else a copy
+	// (kAnotherItemInstead, kCopyInstead); nullopt for the Dress page's row of a real item, which
+	// shows that item, and when nothing goes on (FadesNotCarried).
+	std::optional<Text> WornInstead(const State& a_state, const PieceRow& a_row, bool a_edit)
 	{
 		if (a_row.item >= 0) {
-			return Text::kAnotherItemInstead;
+			return a_edit ? std::optional{ Text::kAnotherItemInstead } : std::nullopt;
 		}
 		if (FadesNotCarried(a_state, a_row.piece)) {
 			return std::nullopt;
 		}
-		const auto& request = a_state.request;
-		const bool  lent = request.borrowsStored && std::ranges::any_of(request.pieces[a_row.piece].items, [&request](const CaptureWindow::PieceItem& a_item) {
-			return a_item.place == CaptureWindow::ItemPlace::kStorage && TickableAtOnce(a_item) && a_item.item.enchantment == 0 &&
-			       (request.actorIsPlayer || !StorageRules::SameHealth(a_item.item.health, 1.0f));
-		});
-		return lent ? Text::kAnotherItemInstead : Text::kCopyInstead;
+		return OwnRowBorrows(a_state, a_row.piece, a_edit) ? Text::kAnotherItemInstead : Text::kCopyInstead;
 	}
 
-	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): why the
-	// item `a_designated` cannot be ticked at once, its greyed row's reason or who has it on loan,
-	// else `In your inventory.` for one the player carries that the list leaves out, else that it
-	// could not be found; then what goes on in its place (WornInstead).
-	std::string StandInWarning(const State& a_state, const PieceRow& a_row, const CaptureWindow::DesignatedItem& a_designated)
+	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): on the
+	// Dress page, whose row shows what its tick puts on, first the item `a_designated` the outfit
+	// was saved with (kSavedWith); then why that item has no row there, its greyed row's reason
+	// (one on loan to an NPC it may be taken from has its own row, StandInFor), else `In your
+	// inventory.` for one the player carries that the list leaves out, else on the Edit page
+	// (`a_edit`) that it could not be found, which kSavedWith alone says; then what goes on in
+	// its place that the row does not show (WornInstead).
+	std::string StandInWarning(const State& a_state, const PieceRow& a_row, const CaptureWindow::DesignatedItem& a_designated, bool a_edit)
 	{
 		const auto& piece = a_state.request.pieces[a_row.piece];
 		const int   other = DesignatedItemRow(piece, a_designated, false);
 		const auto* item = other >= 0 ? &piece.items[static_cast<std::size_t>(other)] : nullptr;
-		std::string text = item                    ? (item->unavailable.empty() ? item->holder : item->unavailable) :
-		                   a_designated.withPlayer ? Strings::Get(Text::kInYourInventory) :
-		                                             Strings::Get(Text::kSavedItemNotFound);
-		if (const auto instead = WornInstead(a_state, a_row)) {
+		std::string reason = item                    ? item->unavailable :
+		                     a_designated.withPlayer ? Strings::Get(Text::kInYourInventory) :
+		                     a_edit                  ? Strings::Get(Text::kSavedItemNotFound) :
+		                                               "";
+		std::string text = a_edit ? std::move(reason) : Strings::Format(Text::kSavedWith, a_designated.piece.name);
+		if (!a_edit && !reason.empty()) {
+			text += '\n';
+			text += reason;
+		}
+		if (const auto instead = WornInstead(a_state, a_row, a_edit)) {
 			text += '\n';
 			text += Strings::Get(*instead);
 		}
@@ -2188,20 +2228,9 @@ namespace CaptureWindow::Internal
 	}
 
 	// The word a tick on row `a_row` asks first (kTakeLentPopup, docs/wardrobe-storage.md §8.3):
-	// for item `a_item` on loan to an NPC who wears it, or for a stand-in row whose designated item
-	// `a_standIn` is on loan to an NPC it may be taken from, worn or carried (DesignatedLentRow),
-	// whose own item the word offers too; nullopt for a tick that goes at once.
-	std::optional<LentAsk> LentAskFor(const State& a_state, const PieceRow& a_row, const CaptureWindow::PieceItem* a_item, const CaptureWindow::DesignatedItem* a_standIn)
+	// for item `a_item` on loan to an NPC who wears it; nullopt for a tick that goes at once.
+	std::optional<LentAsk> LentAskFor(const PieceRow& a_row, const CaptureWindow::PieceItem* a_item)
 	{
-		const auto& piece = a_state.request.pieces[a_row.piece];
-		if (a_standIn) {
-			const int lent = DesignatedLentRow(piece, *a_standIn);
-			if (lent < 0) {
-				return std::nullopt;
-			}
-			const auto& item = piece.items[static_cast<std::size_t>(lent)];
-			return LentAsk{ .piece = a_row.piece, .item = item.item, .lentTo = item.lentTo, .instead = true };
-		}
 		if (a_item && a_item->lentTo != 0 && a_item->lentWorn) {
 			return LentAsk{ .piece = a_row.piece, .item = a_item->item, .lentTo = a_item->lentTo };
 		}
@@ -2982,6 +3011,19 @@ namespace CaptureWindow::Internal
 		return worn == Ticked(a_state, a_list) && ownItems ? std::nullopt : std::optional{ std::move(worn) };
 	}
 
+	// Whether Wear on a loaded outfit's heading leaves row `a_row` out (docs/wardrobe-storage.md
+	// §8.4): one no real item fills, or one whose item is on loan to an NPC, whom only a tick on
+	// that row takes it from (kTakeLentPopup), unless the piece is ticked on it already.
+	bool WearSkips(const State& a_state, const PieceRow& a_row)
+	{
+		if (a_row.item < 0) {
+			return FadesNotCarried(a_state, a_row.piece);
+		}
+		const auto& item = a_state.request.pieces[a_row.piece].items[static_cast<std::size_t>(a_row.item)];
+		const bool  ticked = a_state.pieceTicked && a_state.pieceTicked[a_row.piece] && a_state.pieceItem[a_row.piece] == a_row.item;
+		return item.lentTo != 0 && !ticked;
+	}
+
 	// The Dress page's ticks Wear on loaded outfit `a_source`'s heading gives: its pieces, each on
 	// the item its row there stands for (SourceItemOf); nullopt where Wear is not offered: on
 	// another source, with the outfit gone or Save only, or with those ticks already.
@@ -2990,13 +3032,13 @@ namespace CaptureWindow::Internal
 		if (a_source.kind != ShownSource::Kind::kOutfit || a_state.request.saveOnly || IndexOfOutfit(a_state, a_source.id) < 0) {
 			return std::nullopt;
 		}
-		// A row no real item fills is left out (docs/wardrobe-storage.md §8.4): the heading's tooltip
-		// says so (WearLeavesOut).
+		// A row Wear cannot fill by itself is left out (WearSkips): the heading's tooltip says so
+		// (WearLeavesOut).
 		std::vector<PieceRow>    rows;
 		std::vector<std::size_t> pieces;
 		for (const auto piece : a_source.pieces) {
 			const auto row = PieceRow{ .piece = piece, .item = SourceItemOf(a_state, a_source, piece) };
-			if (row.item < 0 && FadesNotCarried(a_state, piece)) {
+			if (WearSkips(a_state, row)) {
 				continue;
 			}
 			rows.push_back(row);
@@ -3087,7 +3129,7 @@ namespace CaptureWindow::Internal
 			Theme::BeginTooltip();
 			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
 			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
-			if (a_leavesOut) {  // rows no real item fills (WearRows)
+			if (a_leavesOut) {  // rows Wear leaves out (WearSkips)
 				ImGui::TextUnformatted(Strings::Get(Text::kOnlyAvailableEquipped));
 			}
 			Theme::EndTooltip();
@@ -3095,11 +3137,12 @@ namespace CaptureWindow::Internal
 		return wear;
 	}
 
-	// Whether Wear on loaded outfit `a_source`'s heading leaves out a row no real item fills
-	// (WearRows).
+	// Whether Wear on loaded outfit `a_source`'s heading leaves a row out (WearRows, WearSkips).
 	bool WearLeavesOut(const State& a_state, const ShownSource& a_source)
 	{
-		return std::ranges::any_of(a_source.pieces, [&](std::size_t a_piece) { return SourceItemOf(a_state, a_source, a_piece) < 0 && FadesNotCarried(a_state, a_piece); });
+		return std::ranges::any_of(a_source.pieces, [&](std::size_t a_piece) {
+			return WearSkips(a_state, { .piece = a_piece, .item = SourceItemOf(a_state, a_source, a_piece) });
+		});
 	}
 
 	// A loaded source's heading (ListSections): an outfit's with the bare form, ending in Wear
@@ -3254,17 +3297,21 @@ namespace CaptureWindow::Internal
 	// One row of DrawPieceRows: a piece's own, or one of its real items (`a_row.item`,
 	// docs/wardrobe-storage.md §8.3), which shows the item's name and marks and is greyed with its
 	// reason when it cannot be ticked (PieceItem::unavailable); one standing in for an outfit's
-	// designated item shows that item with a warning (PieceRow::standIn, §8.4). A row is ticked
+	// designated item (PieceRow::standIn, §8.4) shows a warning after its marks, and on the Edit
+	// page that item's name and marks in place of its own. A row is ticked
 	// while its piece is, on that item (ItemChoices); ticking another item of the same piece only
 	// changes which one goes on, or on the Edit page which one the outfit names, so the preview,
 	// which shows the armor, is left as it is. On the Dress page a tick that would take an item from
-	// an NPC it is on loan to asks first and changes nothing here (LentAskFor, kTakeLentPopup), the
-	// word told whether the row is Variations' (`a_variation`); Recently Saved's (`a_recent`) shows
+	// an NPC who wears it on loan asks first and changes nothing here (LentAskFor, kTakeLentPopup),
+	// the word told whether the row is Variations' (`a_variation`); Recently Saved's (`a_recent`) shows
 	// no wardrobe mark. Returns whether the tick toggled; `a_toggledOn` gets a change of the piece's
 	// tick for onPieceToggled.
 	bool DrawPieceRow(State& a_state, const PieceList& a_list, const PieceRow& a_row, std::span<const float> a_columnX, std::optional<bool>& a_toggledOn, bool a_variation,
 		bool a_recent, const std::optional<ItemDropdownAt>& a_dropdown)
 	{
+		// Contract: the Dress page's row shows what its tick puts on, never the item an outfit
+		// designates in its place (`namesSaved`: only the Edit page's row names that, its tick being
+		// the outfit's choice).
 		auto&                            choices = ItemChoices(a_state, a_list);
 		const auto                       i = a_row.piece;
 		const auto&                      piece = a_state.request.pieces[i];
@@ -3272,8 +3319,9 @@ namespace CaptureWindow::Internal
 		const auto*                      standIn = a_row.standIn != 0 ? DesignatedFor(a_state, a_row.standIn, i) : nullptr;
 		const bool                       locked = a_state.request.saveOnly;
 		const bool                       unavailable = item && !item->unavailable.empty();
-		const auto&                      name = standIn ? standIn->piece.name : item ? item->name :
-		                                                                               piece.name;
+		const bool                       namesSaved = standIn && a_list.edit;
+		const auto&                      name = namesSaved ? standIn->piece.name : item ? item->name :
+		                                                                                  piece.name;
 		const std::array<const char*, 3> cells{ name.c_str(), piece.type.c_str(), piece.slotText.c_str() };
 		// Save only: the row takes no click and shows no hover, yet does not grey (DisabledAlpha 1).
 		// Times the current alpha: a page greyed by BeginDisabled stays greyer still. An item row is
@@ -3288,12 +3336,13 @@ namespace CaptureWindow::Internal
 		}
 		const std::string warning;  // a stand-in's warning mark's text, made only while it is hovered
 		// The piece's own row beside its items stands for a copy (SortPieces), which has no marks of theirs.
-		const bool        copyRow = !item && !standIn && !piece.items.empty();
+		const bool        copy = !item && !piece.items.empty();
+		const bool        copyRow = copy && !standIn;
 		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
-		// Ticked on the Dress page, an item on loan to an NPC moves as the ticks go on (§8.3).
-		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item, ticked && !a_list.edit, !a_recent) :
-		                                                                    copyRow  ? PieceMarks{} :
-		                                                                               PieceMarksOf(piece);
+		const auto        shownMarks = namesSaved ? PieceMarksOf(standIn->piece) : item ? ItemMarksOf(*item, !a_recent) :
+		                                                                       copy ? PieceMarks{} :
+		                                                                              PieceMarksOf(piece);
+		const auto        marks = standIn ? StandInMarksOf(shownMarks, warning) : shownMarks;
 		const auto        cellsShown = std::span(cells).first(a_columnX.size());
 		bool              arrowClicked = false;
 		const bool        toggled = a_dropdown ? Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown(),
@@ -3303,13 +3352,15 @@ namespace CaptureWindow::Internal
 			ImGui::PopStyleVar();
 		}
 		if (const auto* hint = HoveredMarkText(marks)) {
-			Theme::Tooltip(hint == &warning ? StandInWarning(a_state, a_row, *standIn).c_str() : hint->c_str());
+			Theme::Tooltip(hint == &warning ? StandInWarning(a_state, a_row, *standIn, a_list.edit).c_str() : hint->c_str());
 		} else if (unavailable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(item->unavailable).c_str());
 		} else if (faded && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
-			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
+			// An own row a dressing borrows a stored item for (OwnRowBorrows) wears that, not a copy.
+			const bool borrows = OwnRowBorrows(a_state, i, a_list.edit);
+			Theme::Tooltip(AfterClippedText(Strings::Get(borrows ? Text::kStoredItemWorn : Text::kCopyInstead)).c_str());
 		} else if (item && !item->copyOnly.empty() && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(item->copyOnly).c_str());  // a tick puts a copy on; the item stays stored
 		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {
@@ -3335,7 +3386,7 @@ namespace CaptureWindow::Internal
 		}
 		// A tick that would take an item from an NPC asks first; the page opens the word in its own
 		// ID scope.
-		if (const auto ask = ticked && !a_list.edit ? LentAskFor(a_state, a_row, item, standIn) : std::nullopt) {
+		if (const auto ask = ticked && !a_list.edit ? LentAskFor(a_row, item) : std::nullopt) {
 			QueueMenuSound(kFocusSound);
 			a_state.lentAsk = ask;
 			a_state.lentAsk->variation = a_variation;
@@ -3476,7 +3527,6 @@ namespace CaptureWindow::Internal
 					const auto& row = section.rows[r];
 					ImGui::PushID(static_cast<int>(row.piece));
 					ImGui::PushID(row.item);
-					ImGui::PushID(static_cast<int>(row.standIn));  // Recently Saved may list a row twice, once in a designated item's place
 					std::optional<bool> toggledOn;
 					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations, section.recent, arrows[r])) {
 						QueueMenuSound(kFocusSound);
@@ -3487,7 +3537,6 @@ namespace CaptureWindow::Internal
 							SKSE::GetTaskInterface()->AddTask([onToggled, i = row.piece, ticked = *toggledOn] { onToggled(i, ticked); });
 						}
 					}
-					ImGui::PopID();
 					ImGui::PopID();
 					ImGui::PopID();
 				}
@@ -4206,11 +4255,10 @@ namespace CaptureWindow::Internal
 		return found != a_piece.items.end() ? static_cast<int>(found - a_piece.items.begin()) : -1;
 	}
 
-	// The Dress page's word before a tick takes an item from an NPC it is on loan to (State::lentAsk,
-	// docs/wardrobe-storage.md §8.3): `Take item from X?`, for an item they wear whether a copy goes
-	// on them in its place, and that it moves only as the ticks go on; then Take, for a stand-in
-	// row `Wear Another Item` or `Wear a Copy` as its warning says (WornInstead), and Back (Escape).
-	// Take ticks the item, the other the row's own item (DefaultItemOf); Back ticks nothing.
+	// The word before a tick or an item dropdown's choice takes an item from an NPC it is on loan
+	// to (State::lentAsk, docs/wardrobe-storage.md §8.3, §8.7): the one line `Take <item> from X?`,
+	// the item after its icon, then Take and Back (Escape). Take ticks the item, or makes the
+	// dropdown's choice; Back changes nothing.
 	void DrawTakeLentPopup(State& a_state)
 	{
 		if (!BeginModal(kTakeLentPopup)) {
@@ -4226,40 +4274,21 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return;
 		}
-		const auto&              item = piece->items[static_cast<std::size_t>(row)];
-		const Theme::SubtitleRun npc{ .text = item.lentToName.c_str(), .isName = true };
-		RunLine(Text::kTakeLentQuestion, { npc });
-		if (item.lentWorn) {
-			RunLine(item.copyInstead ? Text::kTakeWornCopy : Text::kTakeWornNoCopy, { TextRun(item.name.c_str()), npc });
-		}
-		if (!ask->wardrobe) {  // the Wardrobe page's item dropdown takes it at once
-			ImGui::TextUnformatted(Strings::Get(Text::kTakeLentWhen));
-		}
-		const int   own = DefaultItemOf(*piece);
-		const auto  instead = ask->instead ? WornInstead(a_state, { .piece = ask->piece, .item = own }) : std::nullopt;
+		const auto& item = piece->items[static_cast<std::size_t>(row)];
+		RunLine(Text::kTakeItemFrom, { ItemRun(*piece, item.name), Theme::SubtitleRun{ .text = item.lentToName.c_str(), .isName = true } });
 		const char* takeLabel = Strings::Get(Text::kTake);
-		const char* insteadLabel = instead ? Strings::Get(*instead == Text::kCopyInstead ? Text::kWearACopy : Text::kWearAnotherItem) : nullptr;
 		const char* backLabel = Strings::Get(Text::kBack);
-		if (insteadLabel) {
-			BeginButtonRow({ takeLabel, insteadLabel, backLabel });
-		} else {
-			BeginButtonRow({ takeLabel, backLabel });
-		}
+		BeginButtonRow({ takeLabel, backLabel });
 		const bool take = Theme::Button(takeLabel);
-		bool       wearInstead = false;
-		if (insteadLabel) {
-			ImGui::SameLine();
-			wearInstead = Theme::Button(insteadLabel);
-		}
 		ImGui::SameLine();
 		const bool back = Theme::Button(backLabel) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 		EndButtonRow();
-		if (take || wearInstead || back) {
-			QueueMenuSound(take || wearInstead ? kOkSound : kCancelSound);
+		if (take || back) {
+			QueueMenuSound(take ? kOkSound : kCancelSound);
 			if (take && ask->designate) {
 				ChooseLentItem(a_state, *ask, row);  // the item dropdown's choice (docs/wardrobe-storage.md §8.7)
-			} else if (take || wearInstead) {
-				TickItemRow(a_state, InventoryPieces(a_state), ask->piece, take ? row : own);
+			} else if (take) {
+				TickItemRow(a_state, InventoryPieces(a_state), ask->piece, row);
 				a_state.variations.picked = a_state.variations.picked || ask->variation;
 			}
 			a_state.lentAsk.reset();

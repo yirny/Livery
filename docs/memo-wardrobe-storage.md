@@ -176,8 +176,7 @@ built: docs/wardrobe-storage-revision.md.
   outfit) leaves its slot to them: no copy, as an untracked copy would not be hidden in trade or
   taken back at release.
 - The copy put on in place of a piece is the one their dressing would pick, so it may be another
-  item of theirs of that armor rather than a new copy, which `will wear a copy instead` does not
-  tell apart.
+  item of theirs of that armor rather than a new copy.
 - The HUD line of a Take counts items taken from an NPC as taken from the Wardrobe.
 
 ## Stage 5A limits
@@ -214,8 +213,11 @@ built: docs/wardrobe-storage-revision.md.
 - An item ticked on loan to an NPC moves only at the commit: one no longer with them then (or
   whose 3D is no longer loaded) is let go with a log line, and the dressing picks by the order;
   the window says nothing.
-- A stand-in row's word is asked for an item the NPC only carries too (to offer the row's own
-  item); a Stored Items row of one they carry is ticked at once.
+- An item on loan the NPC only carries is ticked with no word, under an outfit's heading too.
+- While an outfit lists its designated item on loan to an NPC, its heading offers no row for the
+  item a dressing would pick in its place; that item's own row under its place's heading does.
+- The popups (`Take {0} from {1}?`) no longer say whether a copy goes on the NPC in the item's
+  place, nor that the item moves only as the ticks go on.
 - The copy put on the NPC in place of their piece is the one their dressing would pick (as
   Take's, stage 4B limits).
 
@@ -263,7 +265,7 @@ built: docs/wardrobe-storage-revision.md.
   is now Wear Now, and Apply Now and Create and Apply on the Save page are now Wear Now and Create
   and Wear.`; `Removed Apply as Default: to change the default outfit while a situation's outfit
   is worn, use the Situations page.`
-- Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`,
-  `kTakeLentWhen`) and the Save page's tick help, shown on a group too (`Wear the new outfit as
+- Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`) and the Save
+  page's tick help, shown on a group too (`Wear the new outfit as
   soon as it is saved.`), wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
   `Apply to [character name]`).
