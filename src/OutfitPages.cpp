@@ -2911,14 +2911,19 @@ namespace CaptureWindow::Internal
 			}
 			// The page's button row, in a row of the columns of its own, so the two line up
 			// whichever column is taller. The cells' padding under the row above and over this one
-			// counts toward its gap; ListBottom keeps room for a button row's.
+			// counts toward its gap; ListBottom keeps room for a button row's. The gap goes only over a
+			// button drawn: a cell left with the cursor moved and no item trips ImGui's boundary check.
 			const float gap = (std::max)(0.0f, kPageRowGap * Theme::Scale() - ImGui::GetStyle().CellPadding.y * 2.0f);
 			NextColumn();
-			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
-			storage = DrawStorageButton(a_state);
+			if (a_state.request.offersStorage) {
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
+				storage = DrawStorageButton(a_state);
+			}
 			NextColumn();
-			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
-			wear = DrawWearNowButton(a_state);
+			if (a_state.manage.outfit >= 0 && a_state.folderForm.folder == 0) {
+				ImGui::SetCursorPosY(ImGui::GetCursorPosY() + gap);
+				wear = DrawWearNowButton(a_state);
+			}
 			EndColumns();
 		}
 		if (!a_state.error.empty()) {

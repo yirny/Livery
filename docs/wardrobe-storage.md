@@ -222,11 +222,9 @@ before the save.
   with a save that dresses the outfit (Create with Wear Now, an Update of the outfit they wear, the
   Dress page's Update) only a plain item in an NPC's window, as the dressing puts the others on and
   they stay on loan; none the save gives an NPC who is no follower (`GiftPieces`); none the plain
-  limit refuses. No line for none; `{0} item will be stored in the Wardrobe.` for one. Under it, while
-  the save keeps a worn item on loan that the count leaves out (`KeepsWornOnLoan`: `SaveMove::
-  kKeepOnLoan`, not given, never an NPC's plain one), `Equipped items stay on and will be stored
-  at the next outfit change.`. Both lines' tooltip: `Use Manage Stored Items on the Wardrobe page
-  to take items back.`.
+  limit refuses. No line for none; `{0} item will be stored in the Wardrobe.` for one. A worn item
+  the save keeps on loan has no line of its own. The line's tooltip: `Use Manage Stored Items on
+  the Wardrobe page to take items back.`.
 
 ## 5. Co-save
 
@@ -1140,7 +1138,7 @@ Stage 2 (checks 12-23 passed on 2026-12-09; 21-23 check the fixes they led to):
 Stage 3A (covered by the batch of 2026-12-16):
 
 26. On the player: tick an unworn tempered item and a worn player-enchanted one, then Save to
-    Wardrobe...: the note reads `1 item will be stored in the Wardrobe.`, then the equipped items' line. Create with Wear Now
+    Wardrobe...: the note reads `1 item will be stored in the Wardrobe.`. Create with Wear Now
     off: the unworn one leaves the inventory (`Storage: stored armor ...`), the worn one stays on
     (`Storage: kept on loan armor ...`, `Storage: outfit N wears armor ... with enchantment ...
     (name "...") as designated by a save`); the HUD reads `Livery: stored 1 item in the Wardrobe.`; `Manage Stored Items (N)` goes

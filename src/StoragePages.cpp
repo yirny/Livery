@@ -906,20 +906,6 @@ namespace CaptureWindow::Internal
 			}));
 		}
 
-		// Whether the save keeps a worn item on its wearer, on loan from the storage, which goes into
-		// it at their next outfit change (docs/wardrobe-storage.md §4.1): one StoredCount leaves out,
-		// never an NPC's plain one (theirs, unmanaged: KeepSavedItems).
-		bool KeepsWornOnLoan(const State& a_state, const std::vector<std::size_t>& a_pieces, bool a_dresses)
-		{
-			const bool npc = !a_state.request.actorIsPlayer;
-			const auto gifts = a_dresses ? GiftPieces(a_state, a_pieces) : std::vector<std::size_t>{};
-			return std::ranges::any_of(a_pieces, [&](std::size_t a_piece) {
-				const auto& storage = ChosenStorage(a_state, a_piece);
-				return storage.item && storage.move == StorageRules::SaveMove::kKeepOnLoan && std::ranges::find(gifts, a_piece) == gifts.end() &&
-				       !StorageRules::GoesIntoStorage(*storage.item, storage.move, a_dresses, npc) && !(npc && StorageRules::IsPlain(*storage.item));
-			});
-		}
-
 		// A note line with the way to take items back on hover (keyboard focus too).
 		void DrawStoreNoteLine(const std::string& a_text, const char* a_focusId)
 		{
@@ -935,11 +921,6 @@ namespace CaptureWindow::Internal
 	{
 		if (const auto count = StoredCount(a_state, a_pieces, a_dresses); count > 0) {
 			DrawStoreNoteLine(Strings::Format(count == 1 ? Text::kItemsWillBeStoredOne : Text::kItemsWillBeStored, count), "##storeNote");
-		}
-		// The equipped items the count leaves out, which the save puts under the Wardrobe's
-		// management all the same.
-		if (KeepsWornOnLoan(a_state, a_pieces, a_dresses)) {
-			DrawStoreNoteLine(Strings::Get(Text::kEquippedStoredLater), "##equippedNote");
 		}
 	}
 
