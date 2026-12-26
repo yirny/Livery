@@ -1384,9 +1384,10 @@ namespace CaptureWindow::Internal
 	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as
 	// a one-row list with no grip (the Situations page only), `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
 	// over their count line, which ends by screen Y `a_bottom`; the list scrolls when it needs
-	// more (one row shows at least). Returns true when `a_excluded` changed.
+	// more (one row shows at least); `a_row`, the row they are of (DrawPieceChoices). Returns true
+	// when `a_excluded` changed.
 	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom,
-		std::vector<std::uint32_t>* a_excluded = nullptr);
+		std::vector<std::uint32_t>* a_excluded = nullptr, const OutfitRows::Row* a_row = nullptr);
 
 	// An outfit's piece count line, the pieces whose plugin is not loaded included.
 	std::string PieceCountText(std::size_t a_loaded, std::size_t a_unloaded);
@@ -1425,10 +1426,12 @@ namespace CaptureWindow::Internal
 	// every row is unticked and takes no click. The list ends by screen Y `a_bottom` and scrolls
 	// when it needs more; one row shows at least. With `a_dropdownOutfit`, the library outfit the
 	// rows are of, a row of an outfit the target wears ends in the item dropdown's arrow
-	// (ItemDropdownFor); the caller draws the dropdown (DrawItemDropdown). Returns true when
-	// `a_excluded` changed.
+	// (ItemDropdownFor); the caller draws the dropdown (DrawItemDropdown). With `a_outfit`, the
+	// library outfit the rows are of, worn on row `a_row` (nullptr: by what the outfit designates),
+	// a row of an outfit the target does not wear names the item that wearing it puts on, with its
+	// marks (WornItemOf). Returns true when `a_excluded` changed.
 	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX,
-		std::uint32_t a_dropdownOutfit = 0);
+		std::uint32_t a_dropdownOutfit = 0, std::uint32_t a_outfit = 0, const OutfitRows::Row* a_row = nullptr);
 
 	// `a_pieces` less those whose armor `a_excluded` names, or all of them when that leaves
 	// none, as dressing wears them (OutfitRows::WornPieces).
@@ -1888,6 +1891,11 @@ namespace CaptureWindow::Internal
 	// something to offer; nullopt where the row has none (a group, a group's member, an NPC whose
 	// 3D is not loaded, Save only, an outfit they do not wear).
 	std::optional<ItemDropdownAt> ItemDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, bool a_wardrobe);
+	// The item row of piece `a_piece` a dressing in library outfit `a_outfit` on row `a_row` puts
+	// on, as the Wardrobe page's Wear Now hands items over (the item dropdown's Use Outfit Default,
+	// by the row's designation before the outfit's; nullptr reads the outfit's alone); -1 for none,
+	// where a copy goes on or nothing.
+	int WornItemOf(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, const OutfitRows::Row* a_row);
 	// The dropdown of piece `a_piece`'s row of collection `a_chest` (docs/wardrobe-storage.md §8.8):
 	// in the collection editor (`a_editor`), or under its heading on the Dress page; nullopt where
 	// the window lists no real items or the list has fewer than two kinds to choose.

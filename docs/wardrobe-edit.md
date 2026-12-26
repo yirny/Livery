@@ -74,6 +74,13 @@ at once, both rows shown selected (`ManageForm::paired` holds the one the column
 
 - The list chooses which of the outfit's items the target wears; the outfit never changes from
   here. The last ticked item cannot be unticked (as today).
+- A row names the item it stands for, with its marks: for an outfit the target wears, the copy
+  they have of it; for one they do not, the item Wear Now puts on (`WornItemOf`, the item
+  dropdown's Use Outfit Default by the designations of the row Wear Now uses), its name the one
+  the player gave it, else the armor's; with none, the armor's name and only its own enchantment
+  (a copy goes on). The Situations page's outfit details read the row they were opened from.
+  None of this where the window lists no real items (a group, an NPC whose 3D is not loaded,
+  Save only).
 - The row a tick writes is the row Wear Now uses (§2.3). While the outfit is on that row, each tick
   saves the row's `EXCL` at once (the 0.5 s autosave, `kAutosaveDelay`), and a target who wears the
   outfit now is redressed by it. No other row is ever touched: an outfit that leaves the helmet

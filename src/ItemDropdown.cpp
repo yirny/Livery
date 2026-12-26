@@ -658,6 +658,15 @@ namespace CaptureWindow::Internal
 		return OpensNow(a_state, at) ? std::optional{ at } : std::nullopt;
 	}
 
+	int WornItemOf(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, const OutfitRows::Row* a_row)
+	{
+		const auto& piece = a_state.request.pieces[a_piece];
+		const auto* outfitDefault = DesignatedFor(a_state, a_outfit, a_piece);
+		const auto  designated = StorageRules::DesignatedFor(a_row ? OutfitRows::DesignationOf(*a_row, a_outfit, piece.armor) : std::nullopt,
+			outfitDefault ? std::optional{ outfitDefault->item } : std::nullopt);
+		return PickedRow(piece, WearableRows(piece, true), designated);
+	}
+
 	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor)
 	{
 		const auto& request = a_state.request;
