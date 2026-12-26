@@ -154,7 +154,9 @@ N items are not loaded.  Clean Up
 - The outfit's own heading (its quoted name) comes first, listing each of its loaded pieces as the
   page opened by its designated item while a row of it can be ticked, one on loan to an NPC
   included, else by the item the target would wear (`EditItemOf`); one whose designated item no
-  row can tick shows the stage 5D warning (`PieceRow::standIn`), its tick on the row's own item.
+  row can tick shows the designated item's name and marks with a warning mark
+  (`PieceRow::standIn`; its hover: why, then what is worn instead), its tick on the row's own
+  item.
 - Then the target's headings (Inventory, Player's Inventory, ...) and what the page's Load listed:
   an outfit loaded (its pieces ticked, each on the item its heading lists), a collection, or
   Stored Items (the Load page offers it from the Edit page too). Duplicates are allowed: each

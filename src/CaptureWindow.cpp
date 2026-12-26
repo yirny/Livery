@@ -1029,18 +1029,6 @@ namespace CaptureWindow::Internal
 		return designated && EditDesignatedRow(a_state.request.pieces[a_piece], *designated) < 0 ? a_id : 0;
 	}
 
-	// Whether rows `a_left` and `a_right` show the same: the same item row, and no designated item
-	// or two alike in their place (StandInFor).
-	bool SameShownRow(const State& a_state, const PieceRow& a_left, const PieceRow& a_right)
-	{
-		if (a_left.piece != a_right.piece || a_left.item != a_right.item || (a_left.standIn == 0) != (a_right.standIn == 0)) {
-			return false;
-		}
-		const auto* left = a_left.standIn != 0 ? DesignatedFor(a_state, a_left.standIn, a_left.piece) : nullptr;
-		const auto* right = a_right.standIn != 0 ? DesignatedFor(a_state, a_right.standIn, a_right.piece) : nullptr;
-		return !left || !right || StorageRules::Designates(left->item, right->item);
-	}
-
 	// Whether loaded source `a_source` of `a_list` lists row `a_row`: Stored Items every item row in
 	// the Wardrobe's storage or on loan from it; an outfit or a chest one row per piece
 	// (ListedItemOf), so an item under the actor's headings is listed under its heading too, ticked
@@ -1064,8 +1052,9 @@ namespace CaptureWindow::Internal
 	}
 
 	// Recently Saved's rows (docs/wardrobe-storage.md §8.5): its outfits' newest first, each
-	// outfit's in the list's order (State::rowOrder), marked where they stand in for a designated
-	// item (StandInFor); a row a newer one lists as it shows (SameShownRow) is not listed again.
+	// outfit's in the list's order (State::rowOrder); a row a newer one lists is not listed again.
+	// None is marked as standing in for a designated item (PieceRow::standIn): the heading names no
+	// outfit a warning could speak of.
 	std::vector<PieceRow> RecentRows(const State& a_state)
 	{
 		std::vector<PieceRow> rows;
@@ -1080,10 +1069,8 @@ namespace CaptureWindow::Internal
 				if (!std::ranges::binary_search(pieces, listed.piece) || listed.item != SourceItemOf(a_state, source, listed.piece)) {
 					continue;
 				}
-				auto row = listed;
-				row.standIn = StandInFor(a_state, id, row.piece);
-				if (std::ranges::none_of(rows, [&](const PieceRow& a_other) { return SameShownRow(a_state, a_other, row); })) {
-					rows.push_back(row);
+				if (std::ranges::none_of(rows, [&listed](const PieceRow& a_other) { return a_other.piece == listed.piece && a_other.item == listed.item; })) {
+					rows.push_back(listed);
 				}
 			}
 		}
@@ -2142,26 +2129,27 @@ namespace CaptureWindow::Internal
 		return marks;
 	}
 
-	// A stand-in row's marks (PieceRow::standIn, docs/wardrobe-storage.md §8.4): those of the item
-	// the outfit designates, then a warning in the text colour (nothing the user has to act on),
+	// A stand-in row's marks (PieceRow::standIn, docs/wardrobe-storage.md §8.4): `a_marks`, those
+	// of what the row shows, then a warning in the text colour (nothing the user has to act on),
 	// whose hover text `a_warning` the row fills only while it is hovered (StandInWarning).
-	PieceMarks StandInMarksOf(const CaptureWindow::DesignatedItem& a_designated, const std::string& a_warning)
+	PieceMarks StandInMarksOf(PieceMarks a_marks, const std::string& a_warning)
 	{
-		auto marks = PieceMarksOf(a_designated.piece);
-		marks.marks[marks.count] = { Theme::HeadingIcon::kWarning, TextRgb() };
-		marks.texts[marks.count] = &a_warning;
-		++marks.count;
-		return marks;
+		a_marks.marks[a_marks.count] = { Theme::HeadingIcon::kWarning, TextRgb() };
+		a_marks.texts[a_marks.count] = &a_warning;
+		++a_marks.count;
+		return a_marks;
 	}
 
-	// What goes on for stand-in row `a_row` ticked: its own item, else a stored one a dressing
-	// lends them (docs/wardrobe-storage.md §8.1: any item with no player enchantment to the player,
-	// a tempered one to an NPC), else a copy (kAnotherItemInstead, kCopyInstead); nullopt when
-	// nothing does (FadesNotCarried).
-	std::optional<Text> WornInstead(const State& a_state, const PieceRow& a_row)
+	// What goes on for stand-in row `a_row` ticked, where the row does not show it: on the Edit
+	// page (`a_edit`), whose row names the designated item, the row's own item; on both pages for
+	// a row with no item a stored one a dressing lends them (docs/wardrobe-storage.md §8.1: any
+	// item with no player enchantment to the player, a tempered one to an NPC), else a copy
+	// (kAnotherItemInstead, kCopyInstead); nullopt for the Dress page's row of a real item, which
+	// shows that item, and when nothing goes on (FadesNotCarried).
+	std::optional<Text> WornInstead(const State& a_state, const PieceRow& a_row, bool a_edit)
 	{
 		if (a_row.item >= 0) {
-			return Text::kAnotherItemInstead;
+			return a_edit ? std::optional{ Text::kAnotherItemInstead } : std::nullopt;
 		}
 		if (FadesNotCarried(a_state, a_row.piece)) {
 			return std::nullopt;
@@ -2174,20 +2162,28 @@ namespace CaptureWindow::Internal
 		return lent ? Text::kAnotherItemInstead : Text::kCopyInstead;
 	}
 
-	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): why the
-	// item `a_designated` has no row there, its greyed row's reason (one on loan to an NPC it may
-	// be taken from has its own row, StandInFor), else `In your inventory.` for one the player
-	// carries that the list leaves out, else that it could not be found; then what goes on in its
-	// place (WornInstead).
-	std::string StandInWarning(const State& a_state, const PieceRow& a_row, const CaptureWindow::DesignatedItem& a_designated)
+	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): on the
+	// Dress page, whose row shows what its tick puts on, first the item `a_designated` the outfit
+	// was saved with (kSavedWith); then why that item has no row there, its greyed row's reason
+	// (one on loan to an NPC it may be taken from has its own row, StandInFor), else `In your
+	// inventory.` for one the player carries that the list leaves out, else on the Edit page
+	// (`a_edit`) that it could not be found, which kSavedWith alone says; then what goes on in
+	// its place that the row does not show (WornInstead).
+	std::string StandInWarning(const State& a_state, const PieceRow& a_row, const CaptureWindow::DesignatedItem& a_designated, bool a_edit)
 	{
 		const auto& piece = a_state.request.pieces[a_row.piece];
 		const int   other = DesignatedItemRow(piece, a_designated, false);
 		const auto* item = other >= 0 ? &piece.items[static_cast<std::size_t>(other)] : nullptr;
-		std::string text = item                    ? item->unavailable :
-		                   a_designated.withPlayer ? Strings::Get(Text::kInYourInventory) :
-		                                             Strings::Get(Text::kSavedItemNotFound);
-		if (const auto instead = WornInstead(a_state, a_row)) {
+		std::string reason = item                    ? item->unavailable :
+		                     a_designated.withPlayer ? Strings::Get(Text::kInYourInventory) :
+		                     a_edit                  ? Strings::Get(Text::kSavedItemNotFound) :
+		                                               "";
+		std::string text = a_edit ? std::move(reason) : Strings::Format(Text::kSavedWith, a_designated.piece.name);
+		if (!a_edit && !reason.empty()) {
+			text += '\n';
+			text += reason;
+		}
+		if (const auto instead = WornInstead(a_state, a_row, a_edit)) {
 			text += '\n';
 			text += Strings::Get(*instead);
 		}
@@ -3259,7 +3255,8 @@ namespace CaptureWindow::Internal
 	// One row of DrawPieceRows: a piece's own, or one of its real items (`a_row.item`,
 	// docs/wardrobe-storage.md §8.3), which shows the item's name and marks and is greyed with its
 	// reason when it cannot be ticked (PieceItem::unavailable); one standing in for an outfit's
-	// designated item shows that item with a warning (PieceRow::standIn, §8.4). A row is ticked
+	// designated item (PieceRow::standIn, §8.4) shows a warning after its marks, and on the Edit
+	// page that item's name and marks in place of its own. A row is ticked
 	// while its piece is, on that item (ItemChoices); ticking another item of the same piece only
 	// changes which one goes on, or on the Edit page which one the outfit names, so the preview,
 	// which shows the armor, is left as it is. On the Dress page a tick that would take an item from
@@ -3270,6 +3267,9 @@ namespace CaptureWindow::Internal
 	bool DrawPieceRow(State& a_state, const PieceList& a_list, const PieceRow& a_row, std::span<const float> a_columnX, std::optional<bool>& a_toggledOn, bool a_variation,
 		bool a_recent, const std::optional<ItemDropdownAt>& a_dropdown)
 	{
+		// Contract: the Dress page's row shows what its tick puts on, never the item an outfit
+		// designates in its place (`namesSaved`: only the Edit page's row names that, its tick being
+		// the outfit's choice).
 		auto&                            choices = ItemChoices(a_state, a_list);
 		const auto                       i = a_row.piece;
 		const auto&                      piece = a_state.request.pieces[i];
@@ -3277,8 +3277,9 @@ namespace CaptureWindow::Internal
 		const auto*                      standIn = a_row.standIn != 0 ? DesignatedFor(a_state, a_row.standIn, i) : nullptr;
 		const bool                       locked = a_state.request.saveOnly;
 		const bool                       unavailable = item && !item->unavailable.empty();
-		const auto&                      name = standIn ? standIn->piece.name : item ? item->name :
-		                                                                               piece.name;
+		const bool                       namesSaved = standIn && a_list.edit;
+		const auto&                      name = namesSaved ? standIn->piece.name : item ? item->name :
+		                                                                                  piece.name;
 		const std::array<const char*, 3> cells{ name.c_str(), piece.type.c_str(), piece.slotText.c_str() };
 		// Save only: the row takes no click and shows no hover, yet does not grey (DisabledAlpha 1).
 		// Times the current alpha: a page greyed by BeginDisabled stays greyer still. An item row is
@@ -3293,11 +3294,13 @@ namespace CaptureWindow::Internal
 		}
 		const std::string warning;  // a stand-in's warning mark's text, made only while it is hovered
 		// The piece's own row beside its items stands for a copy (SortPieces), which has no marks of theirs.
-		const bool        copyRow = !item && !standIn && !piece.items.empty();
+		const bool        copy = !item && !piece.items.empty();
+		const bool        copyRow = copy && !standIn;
 		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
-		const auto        marks = standIn ? StandInMarksOf(*standIn, warning) : item ? ItemMarksOf(*item, !a_recent) :
-		                                                                    copyRow  ? PieceMarks{} :
-		                                                                               PieceMarksOf(piece);
+		const auto        shownMarks = namesSaved ? PieceMarksOf(standIn->piece) : item ? ItemMarksOf(*item, !a_recent) :
+		                                                                       copy ? PieceMarks{} :
+		                                                                              PieceMarksOf(piece);
+		const auto        marks = standIn ? StandInMarksOf(shownMarks, warning) : shownMarks;
 		const auto        cellsShown = std::span(cells).first(a_columnX.size());
 		bool              arrowClicked = false;
 		const bool        toggled = a_dropdown ? Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown(),
@@ -3307,7 +3310,7 @@ namespace CaptureWindow::Internal
 			ImGui::PopStyleVar();
 		}
 		if (const auto* hint = HoveredMarkText(marks)) {
-			Theme::Tooltip(hint == &warning ? StandInWarning(a_state, a_row, *standIn).c_str() : hint->c_str());
+			Theme::Tooltip(hint == &warning ? StandInWarning(a_state, a_row, *standIn, a_list.edit).c_str() : hint->c_str());
 		} else if (unavailable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(item->unavailable).c_str());
 		} else if (faded && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
@@ -3478,7 +3481,6 @@ namespace CaptureWindow::Internal
 					const auto& row = section.rows[r];
 					ImGui::PushID(static_cast<int>(row.piece));
 					ImGui::PushID(row.item);
-					ImGui::PushID(static_cast<int>(row.standIn));  // Recently Saved may list a row twice, once in a designated item's place
 					std::optional<bool> toggledOn;
 					if (DrawPieceRow(a_state, a_list, row, columnX, toggledOn, section.variations, section.recent, arrows[r])) {
 						QueueMenuSound(kFocusSound);
@@ -3489,7 +3491,6 @@ namespace CaptureWindow::Internal
 							SKSE::GetTaskInterface()->AddTask([onToggled, i = row.piece, ticked = *toggledOn] { onToggled(i, ticked); });
 						}
 					}
-					ImGui::PopID();
 					ImGui::PopID();
 					ImGui::PopID();
 				}

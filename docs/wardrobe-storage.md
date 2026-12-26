@@ -694,17 +694,17 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   once. An item with the same armor but other values is another row, never ticked with it.
 - A designated item the outfit has no row for (`StandInFor`, `PieceRow::standIn`: greyed, the
   player's that the list leaves out, or not found; one on loan to an NPC it may be taken from has
-  its own row, above): the outfit's row for the piece keeps the item `DefaultItemOf` gives, its
-  tick and its effect, but shows the designated item's name and marks with a warning mark after
-  them (`Theme::HeadingIcon::kWarning` in the text colour: nothing the user has to act on),
-  never silently another item. The mark's hover text (`StandInWarning`): why, its greyed row's
-  reason (`Worn by {0}.` or `Held by {0}.` with the refusals of §8.3), else `In your inventory.`
-  for an item
+  its own row, above): the outfit's row for the piece is the item `DefaultItemOf` gives, with
+  its tick and its effect, and shows what that tick puts on, never the designated item: the
+  real item's name and marks, or the armor's name for a copy, then a warning mark
+  (`Theme::HeadingIcon::kWarning` in the text colour: nothing the user has to act on), so no
+  other item goes on silently. The mark's hover text (`StandInWarning`): `This outfit was saved with {0}.`
+  with the designated item's name; then why it is not used, its greyed row's reason (`Worn by
+  {0}.` or `Held by {0}.` with the refusals of §8.3), else `In your inventory.` for an item
   the player carries that the list leaves out (`DesignatedItem::withPlayer`, read with the
-  outfits), else `The item saved with this outfit could not be found.`; then what goes on when
-  the row is ticked (`WornInstead`): `Another
-  item will be worn instead.` for a real item (the row's, or a stored one a dressing lends, §8.1,
-  `Request::borrowsStored` now for an NPC too), `A copy will be worn instead.`, or nothing for a
+  outfits), else no line for one not found; then, for a row with no real item, what goes on
+  when it is ticked (`WornInstead`): `Another item will be worn instead.` for a stored one a
+  dressing lends (§8.1, `Request::borrowsStored` now for an NPC too), `A copy will be worn instead.`, or nothing for a
   row faded as not carried. A save of that row designates or stores the item it wears, as for
   any row; an update of that outfit asks as §4.1 says. None where the Dress page lists no real
   items (a group, an NPC whose 3D is not loaded, Save only: `ListsRealItems`), which cannot tell.
@@ -758,10 +758,9 @@ one).
   a Duplicate, a category change and an Apply add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
 - Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
-  `SourceItemOf`, a designated item's warning too), the newest outfit's first, each outfit's in
-  the column sort; a row a newer outfit lists as it is shown is not listed again
-  (`SameShownRow`: one in a designated item's place and the same item row without it are both
-  listed, two in the places of items alike once). The same row under another heading ticks with
+  `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
+  outfit lists is not listed again. No row has a designated item's warning: the heading names
+  no outfit. The same row under another heading ticks with
   it. Its rows show no wardrobe mark (§8.3; the other headings' still do) and no item dropdown.
   No row, no heading.
 - `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no

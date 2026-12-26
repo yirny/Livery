@@ -165,19 +165,20 @@ namespace CaptureWindow::Internal
 	{
 		std::size_t piece = 0;
 		int         item = -1;
-		// Under a loaded outfit's heading or Recently Saved: the library id of the outfit whose
-		// designated item for the piece cannot be ticked, which the row shows with a warning in
-		// place of its own item (StandInFor, §8.4); 0 for none. The tick stays the row's own.
+		// Under a loaded outfit's heading: the library id of the outfit whose designated item for
+		// the piece cannot be ticked (StandInFor, §8.4); 0 for none. The tick stays the row's own:
+		// the Dress page's row shows its own item with a warning that names the designated one,
+		// the Edit page's the designated item with a warning.
 		std::uint32_t standIn = 0;
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
-	// hover text of each: enchanted, tempered, a favorite, on loan, on loan to an NPC, an outfit's
-	// designated item.
+	// hover text of each: enchanted, tempered, a favorite, on loan, a copy, on loan to an NPC, a
+	// stand-in's warning (StandInMarksOf).
 	struct PieceMarks
 	{
-		std::array<Theme::RowMark, 6>     marks{};
-		std::array<const std::string*, 6> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
+		std::array<Theme::RowMark, 7>     marks{};
+		std::array<const std::string*, 7> texts{};  // into the piece's or the item's fields; nullptr for a mark with none
 		std::size_t                       count = 0;
 
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
