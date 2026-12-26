@@ -739,10 +739,10 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   anywhere left of its link (Reset, Wear, Clear) or of the list's right end; the "(?)" shows its
   help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
   and the list's height leaves them out; their ticks stay and go on as ever, so a closed heading
-  holding a ticked row is marked where a ticked row's mark goes (Vanilla and Nordic: the equipped
-  mark; Modern: a dot in the accent's colour), the heading's text starting past that column then;
-  unmarked, it starts where a list heading's does (in Vanilla and Nordic left of a tick row's
-  text, so it moves right as a heading holding a ticked row closes). The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
+  holding a ticked row is marked in the heading's colour (Vanilla and Nordic: the equipped mark,
+  where a ticked row's goes, the heading's text starting past that column; Modern: a dot where the
+  heading's icon starts, the icon and text moved past it); unmarked, it starts where a list
+  heading's does, so it moves right as a heading holding a ticked row closes. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
   game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
   with its source, and a Load of it lists it open. The Edit page's headings fold alike, the
   actor's groups' sharing their folds with the Dress page's.
