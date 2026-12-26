@@ -3046,11 +3046,6 @@ namespace
 				row.holder = std::move(why);
 				row.lentToName = label;
 				row.lentWorn = entry.worn;
-				row.copyInstead = entry.worn && Assignments::WearsOwnPiece(*borrower, entry.item.item);
-				// What a tick on it changes (kTakeLentPopup's lines), shown while it is ticked.
-				row.taking = entry.worn ? Strings::Format(row.copyInstead ? Strings::Text::kTakeWornCopy : Strings::Text::kTakeWornNoCopy, row.name, label) :
-				                          Strings::Format(Strings::Text::kHeldBy, label);
-				row.taking += "\n" + std::string{ Strings::Get(Strings::Text::kTakeLentWhen) };
 			} else {
 				row.unavailable = !refusal.empty() ? refusal : std::move(why);
 			}
@@ -4829,7 +4824,6 @@ namespace
 					row.holder += "\n" + std::string{ Strings::Get(Strings::Text::kNotAvailableUntilNearby) };
 				} else if (entry.worn) {
 					row.borrower = label;
-					row.copyInstead = Assignments::WearsOwnPiece(*borrower, entry.armor->GetFormID());
 				}
 			}
 			rows.push_back({ .borrower = entry.actor, .identity = entry.item, .name = row.name, .worn = entry.worn });

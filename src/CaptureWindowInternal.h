@@ -606,14 +606,12 @@ namespace CaptureWindow::Internal
 
 	// The Dress page's click that would tick an item on loan to an NPC (PieceItem::lentTo,
 	// docs/wardrobe-storage.md §8.3), held for kTakeLentPopup: its piece and its row's values and
-	// borrower, read again as the popup draws (a dressing may list the items anew); with `instead`,
-	// a stand-in row's (PieceRow::standIn), whose own item the popup offers too (DefaultItemOf).
+	// borrower, read again as the popup draws (a dressing may list the items anew).
 	struct LentAsk
 	{
 		std::size_t            piece = 0;
 		StorageRules::Identity item;
 		std::uint32_t          lentTo = 0;
-		bool                   instead = false;
 		bool                   variation = false;  // a click on a Variations row, whose tick keeps Variations as it is (VariationList::picked)
 		// The item dropdown's choice of a kind only that NPC has (docs/wardrobe-storage.md §8.7),
 		// which Take makes: on the Dress page the tick and the row's choice, on the Wardrobe page
@@ -986,7 +984,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
-	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_taking = false, bool a_wardrobeMarks = true);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks = true);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);
@@ -1757,6 +1755,17 @@ namespace CaptureWindow::Internal
 	inline Theme::SubtitleRun OutfitRun(const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		return OutfitRun(a_outfit.name, a_outfit.icon, a_outfit.layer);
+	}
+
+	// An item under name `a_name` after its piece's icon, as its row shows it: no icon for a piece
+	// with none or one whose PNG is missing (a stack's key not found draws the default outfit icon).
+	inline Theme::SubtitleRun ItemRun(const CaptureWindow::Piece& a_piece, const std::string& a_name)
+	{
+		Theme::SubtitleRun run{ .text = a_name.c_str(), .isName = true };
+		if (Theme::HasOutfitIcon(a_piece.icon)) {
+			run.layers[0] = { a_piece.icon, a_piece.iconColor };
+		}
+		return run;
 	}
 
 	// The situation star in `a_color` (SituationIcon). The layer keys outlive the call.

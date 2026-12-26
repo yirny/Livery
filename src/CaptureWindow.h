@@ -126,16 +126,11 @@ namespace CaptureWindow
 		PieceStorage storage;           // what a save does with it, as Piece::storage
 		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
 		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by
-		// {0}.`), their name, whether they wear it (a tick asks first), and whether a copy then goes
-		// on them in its place (a piece Livery put on them) or they go without.
+		// {0}.`), their name, and whether they wear it (a tick asks first).
 		std::uint32_t lentTo = 0;
 		std::string   holder;
-		// The hover text of its person mark while the Dress page's tick on it would take it from them
-		// (docs/wardrobe-storage.md §8.3): whom it leaves, what that changes, and when it moves.
-		std::string   taking;
 		std::string   lentToName;
 		bool          lentWorn = false;
-		bool          copyInstead = false;
 	};
 
 	struct Piece
@@ -280,10 +275,8 @@ namespace CaptureWindow
 		// (`refusal`, "" for none).
 		bool        takeable = true;
 		std::string refusal;
-		// Worn by an NPC it is on loan to (`borrower`, their name): Take asks first, saying whether a
-		// copy goes on in its place (`copyInstead`, a piece Livery put on them) or they go without.
+		// Worn by an NPC it is on loan to (`borrower`, their name): Take asks first.
 		std::string borrower;
-		bool        copyInstead = false;
 	};
 
 	// The lists of Manage Stored Items' tabs, as the game has them.
