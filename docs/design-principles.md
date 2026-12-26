@@ -129,6 +129,12 @@ discoverability at the moment of need, cognitive load. The numbered ones below r
    neutral marker), but always leave a way to find out why. More rows is accepted; add a layer
    (folding, a submenu) only where the length of a list hinders the task more than the hidden level
    costs (the Dress page's headings fold, and Recently Saved starts closed).
+   - **A warning colour means there is something to act on.** A warning icon or a mark takes a
+     warning colour only for an anomaly the user should deal with (a situation that is never
+     worn: reorder or edit it). A state worth knowing but needing no action gets the same mark
+     in the text colour (an outfit's item an NPC has on loan; a substitute worn for a saved item
+     that is away or could not be found). A colour spent on what needs no action reads as a
+     fault and stops being noticed where it matters.
 10. **Management of a real item starts only by an act that means it**: a save or an update, within
     the pieces it saved or changed, or an explicit Store. Wearing, ticking or carrying an item
     never makes it managed. A partial update of saved content changes neither the management state
