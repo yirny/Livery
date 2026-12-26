@@ -890,14 +890,21 @@ namespace CaptureWindow::Internal
 		return columnX;
 	}
 
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom, std::uint32_t a_dropdownOutfit)
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom, std::uint32_t a_dropdownOutfit,
+		std::uint32_t a_outfit, const OutfitRows::Row* a_row)
 	{
 		const auto  columnX = DrawOutfitPieceLabels(a_state, a_pieces);
-		const auto& pieces = a_state.request.pieces;
-		const bool  locked = a_excluded == nullptr;
-		const auto  isOff = [&](std::size_t a_index) { return !locked && std::ranges::binary_search(*a_excluded, pieces[a_index].armor); };
-		const auto  ticked = std::ranges::count_if(a_pieces, [&](std::size_t a_index) { return !isOff(a_index); });
-		bool        changed = false;
+		const auto& request = a_state.request;
+		const auto& pieces = request.pieces;
+		// A piece's row stands for the copy the target has (Piece's marks); for an outfit they do not
+		// wear, for the item wearing it puts on, so a better copy it never wears is not shown
+		// (docs/wardrobe-edit.md §2.2). With none, a copy: the armor's own enchantment alone.
+		const bool        foretells = a_outfit != 0 && a_outfit != request.wornOutfit && a_outfit != request.wornLayer && ListsRealItems(a_state);
+		const std::string none;
+		const bool        locked = a_excluded == nullptr;
+		const auto        isOff = [&](std::size_t a_index) { return !locked && std::ranges::binary_search(*a_excluded, pieces[a_index].armor); };
+		const auto        ticked = std::ranges::count_if(a_pieces, [&](std::size_t a_index) { return !isOff(a_index); });
+		bool              changed = false;
 		PushListRowSpacing();                                                               // as the outfit list beside it
 		const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;  // Theme::TickRow's
 		const float room = a_bottom - ImGui::GetCursorScreenPos().y;
@@ -905,7 +912,10 @@ namespace CaptureWindow::Internal
 		if (Theme::BeginList("outfitPieces", listHeight)) {
 			for (const auto i : a_state.outfitPieceOrder.shown) {
 				bool                             on = !locked && !isOff(i);
-				const std::array<const char*, 2> cells{ pieces[i].name.c_str(), pieces[i].type.c_str() };
+				const int                        wornItem = foretells ? WornItemOf(a_state, i, a_outfit, a_row) : -1;
+				const auto*                      item = wornItem >= 0 ? &pieces[i].items[static_cast<std::size_t>(wornItem)] : nullptr;
+				const auto&                      name = item && !item->item.name.empty() ? item->item.name : pieces[i].name;
+				const std::array<const char*, 2> cells{ name.c_str(), pieces[i].type.c_str() };
 				ImGui::PushID(static_cast<int>(i));
 				// Read only: unticked, so nothing marks it as chosen; it takes no click and shows no hover, yet does not grey (DisabledAlpha 1).
 				ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, locked ? 1.0f : ImGui::GetStyle().DisabledAlpha);
@@ -921,7 +931,9 @@ namespace CaptureWindow::Internal
 				}
 				// TickRow flips `on`; the last ticked piece stays ticked. The item dropdown's arrow ends the
 				// row of an outfit they wear (docs/wardrobe-storage.md §8.7).
-				const auto marks = PieceMarksOf(pieces[i]);
+				const auto marks = item      ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) :
+				                   foretells ? EnchantMarks(pieces[i].playerEnchanted ? none : pieces[i].enchantment, none, false) :
+				                               PieceMarksOf(pieces[i]);
 				const auto dropdown = !locked && a_dropdownOutfit != 0 ? ItemDropdownFor(a_state, i, a_dropdownOutfit, true) : std::nullopt;
 				bool       arrowClicked = false;
 				const bool toggled = dropdown ? Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown(),
@@ -1015,7 +1027,8 @@ namespace CaptureWindow::Internal
 	// nothing; the outfit list beside it drags the outfit); no situation star, as the field
 	// under it names them. Then the situations' label with that star, as the Situation List's
 	// headings have it, and `a_situations`; neither while that is empty.
-	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom, std::vector<std::uint32_t>* a_excluded)
+	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom, std::vector<std::uint32_t>* a_excluded,
+		const OutfitRows::Row* a_row)
 	{
 		const auto& outfit = OutfitAt(a_state, a_index);
 		Theme::SectionGap();  // as the label beside it opens (Theme::LabelText)
@@ -1033,7 +1046,7 @@ namespace CaptureWindow::Internal
 		}
 		Theme::AfterFieldGap();
 		// A frame's height holds the count line under the list, in every skin's small font.
-		const bool changed = DrawPieceChoices(a_state, outfit.pieces, a_excluded, a_bottom - ImGui::GetFrameHeightWithSpacing());
+		const bool changed = DrawPieceChoices(a_state, outfit.pieces, a_excluded, a_bottom - ImGui::GetFrameHeightWithSpacing(), 0, outfit.id, a_row);
 		DrawCountLine(PieceCountText(outfit.pieces.size(), outfit.unloadedPieces).c_str(), outfit.unloaded, false);
 		return changed;
 	}
@@ -2143,7 +2156,11 @@ namespace CaptureWindow::Internal
 		const float lines = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
 		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
-		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under, ManagedOutfitId(a_state))) {
+		// Its rows name what Wear Now puts on, by the designations of the row it gives the outfit.
+		const auto  shown = ManagedOutfitId(a_state);
+		const auto  wearRow = TickRow(a_state, shown);
+		const auto& assigned = a_state.request.assigned;
+		if (DrawPieceChoices(a_state, form.pieces, &form.excluded, ListBottom() - under, shown, shown, wearRow < assigned.size() ? &assigned[wearRow].row : nullptr)) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 			if (SavesManageTicks(a_state)) {
 				ScheduleAutosave(a_state);
