@@ -1711,18 +1711,6 @@ namespace CaptureWindow::Internal
 		return RgbOf(ImGui::GetStyleColorVec4(ImGuiCol_Text));
 	}
 
-	// The red of error text (Theme::ErrorColor), 0xRRGGBB: a warning mark's.
-	inline std::uint32_t ErrorRgb()
-	{
-		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::ErrorColor()));
-	}
-
-	// The yellow of a mark that part of it is missing (Theme::CautionColor), 0xRRGGBB.
-	inline std::uint32_t CautionRgb()
-	{
-		return RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::CautionColor()));
-	}
-
 	// A category's icon `a_key` (FolderInfo::icon) as a row icon, in the text colour.
 	inline Theme::RowIcon FolderRowIcon(std::string_view a_key)
 	{
