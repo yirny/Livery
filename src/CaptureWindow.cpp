@@ -4936,13 +4936,42 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The popup of a save that applies (Create with Apply Now on, or Update with it on), opened when
-	// it asks first (ApplyAsksFirst): the Wardrobe page's Apply popup for the outfit Create makes
-	// first (`Create A, then ...?`, A after the icon Create gives it), or for the Update tab's
-	// outfit with its changes saved first (`Save changes and ...?`, under it the lines of the
-	// Update tab's confirm popup, which it stands in for). Returns the row the user applies it
-	// to, or nullopt; Cancel saves nothing.
-	std::optional<std::size_t> DrawSaveApplyPopup(const State& a_state)
+	// What the Save page's Apply popup is about (DrawSaveApplyPopup): the outfit Create makes
+	// first (`Create A, then ...?`, A after the icon Create gives it), or the Update tab's outfit
+	// with its changes saved first (`Save changes and ...?`, under it the lines of the Update
+	// tab's confirm popup, which the popup stands in for).
+	// Contract: on the Update tab an outfit is chosen.
+	ApplySubject SaveApplySubject(const State& a_state)
+	{
+		const bool group = a_state.request.groupTarget;
+		if (a_state.updateTab) {
+			const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
+			return { .name = Trimmed(a_state.updateName.data()),
+				.icon = outfit.icon,
+				.id = outfit.id,
+				.applyLabel = Strings::Get(group ? Text::kSaveAndApply : Text::kSaveAndWear),
+				.saveFirst = ApplySubject::SaveFirst::kEdits,
+				.drawSaveLines = &DrawUpdateChangeLines,
+				.layer = outfit.layer };
+		}
+		return { .name = Trimmed(a_state.createName.data()),
+			.icon = CreateIcon(a_state, SavePieces(a_state)),
+			.applyLabel = Strings::Get(group ? Text::kCreateAndApply : Text::kCreateAndWear),
+			.saveFirst = ApplySubject::SaveFirst::kCreate,
+			.layer = a_state.createLayer };
+	}
+
+	// The popup of a save that applies (Create with Wear Now on, or Update with it on), opened when
+	// it asks first (ApplyAsksFirst): the lines of the Wardrobe page's Apply popup for
+	// SaveApplySubject, the tab's Wear Now tick (on a group Apply Now), then its apply label in
+	// both of that popup's forms and Cancel. Unticked, the lines say the row stays as it is
+	// (DrawKeptRowLines) and the button is Create (Save), which saves as Create with the tick off
+	// or a confirmed Update does. The tick is the tab's own, so it stays as left after Cancel. Returns
+	// nullopt while it is open or on Cancel, which saves nothing; else the row the save gives the
+	// outfit, nullopt with the tick off.
+	// Contract: the replaced outfit or items are named here before the apply label (CLAUDE.md §2.1);
+	// the tick off gives no row.
+	std::optional<std::optional<std::size_t>> DrawSaveApplyPopup(State& a_state)
 	{
 		if (!BeginModal(kCreateApplyPopup)) {
 			return std::nullopt;
@@ -4952,23 +4981,26 @@ namespace CaptureWindow::Internal
 			ImGui::EndPopup();
 			return std::nullopt;
 		}
-		std::optional<std::size_t> row;
-		const bool                 group = a_state.request.groupTarget;
-		if (a_state.updateTab) {
-			const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
-			row = DrawApplyPopupBody(a_state, { .name = Trimmed(a_state.updateName.data()),
-												  .icon = outfit.icon,
-												  .id = outfit.id,
-												  .applyLabel = Strings::Get(group ? Text::kSaveAndApply : Text::kSaveAndWear),
-												  .saveFirst = ApplySubject::SaveFirst::kEdits,
-												  .drawSaveLines = &DrawUpdateChangeLines,
-												  .layer = outfit.layer });
+		const auto subject = SaveApplySubject(a_state);
+		bool&      wear = a_state.updateTab ? a_state.updateApplyNow : a_state.createApplyNow;
+		if (wear) {
+			DrawApplyLines(a_state, subject);
 		} else {
-			const auto name = Trimmed(a_state.createName.data());
-			row = DrawApplyPopupBody(a_state, { .name = name, .icon = CreateIcon(a_state, SavePieces(a_state)), .applyLabel = Strings::Get(group ? Text::kCreateAndApply : Text::kCreateAndWear), .saveFirst = ApplySubject::SaveFirst::kCreate, .layer = a_state.createLayer });
+			DrawKeptRowLines(a_state, subject);
+		}
+		Theme::SectionGap();
+		// On a group it gives a row and dresses nobody, so it keeps Apply.
+		if (Theme::Checkbox(Strings::Get(a_state.request.groupTarget ? Text::kApplyNow : Text::kWearNow), &wear)) {
+			QueueMenuSound(kFocusSound);
+		}
+		const char*                               label = wear ? subject.applyLabel.c_str() : Strings::Get(a_state.updateTab ? Text::kSave : Text::kCreate);
+		std::optional<std::optional<std::size_t>> answer;
+		if (DrawApplyPopupButtons(label)) {
+			const auto row = OfferedRow(a_state, subject.id, subject.layer).value_or(DirectApplyRow(a_state, subject.layer));
+			answer.emplace(wear ? std::optional<std::size_t>(row) : std::nullopt);
 		}
 		ImGui::EndPopup();
-		return row;
+		return answer;
 	}
 
 	// Update tab: returns true when the user confirmed replacing the outfit's pieces with

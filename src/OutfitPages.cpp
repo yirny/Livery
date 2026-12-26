@@ -2370,8 +2370,6 @@ namespace CaptureWindow::Internal
 		RunLine(QuestionFor(a_subject.saveFirst, texts), { OutfitRun(a_subject.name, a_subject.icon, a_subject.layer), RowRun(a_state, a_row) });
 	}
 
-	// An Apply popup's `a_label` (Yes, or the subject's apply label) and Cancel, either closing it.
-	// Returns true on the first.
 	bool DrawApplyPopupButtons(const char* a_label)
 	{
 		BeginButtonRow({ a_label, Strings::Get(Text::kCancel) });
@@ -2386,21 +2384,24 @@ namespace CaptureWindow::Internal
 		return apply;
 	}
 
+	void DrawWearingLine(const State& a_state, const ApplySubject& a_subject, std::size_t a_row)
+	{
+		const auto& request = a_state.request;
+		const bool  random = request.assigned[a_row].row.random && WornOfKind(a_state, a_subject.layer && request.wornLayer != 0) != 0;
+		const auto& wearer = request.groupTarget && !request.actorSummary.previewingOn.empty() ? request.actorSummary.previewingOn : request.actorName;
+		RunLine(random ? Text::kWearingOneOf : Text::kWearingFor, { TextRun(wearer.c_str()), WornOutfitRun(a_state, a_subject.layer), RowRun(a_state, a_row) });
+	}
+
 	// The lines of Apply's popup when it offers row `a_row`, the situation the actor wears another
-	// outfit for now: `Lydia is wearing B for Town.` (`Lydia is wearing B, one of their Town
-	// outfits.` with random on; the row's items are never one of them; on a group the wearer
-	// named is the actor in view its preview dresses), the question (DrawOfferQuestion), the lines
-	// of what is saved first, `This replaces items that are not a saved outfit.` when a base takes
-	// the row's items' place. The Default is set from here only while it is in effect; the
+	// outfit for now: the wearer's line (DrawWearingLine), the question (DrawOfferQuestion), the
+	// lines of what is saved first, `This replaces items that are not a saved outfit.` when a base
+	// takes the row's items' place. The Default is set from here only while it is in effect; the
 	// Situations page sets it otherwise.
 	// Contract: the replaced items are named here, before Yes (CLAUDE.md §2.1).
 	void DrawOfferLines(const State& a_state, const ApplySubject& a_subject, std::size_t a_row)
 	{
-		const auto& request = a_state.request;
-		const auto& row = request.assigned[a_row].row;
-		const bool  random = row.random && WornOfKind(a_state, a_subject.layer && request.wornLayer != 0) != 0;
-		const auto& wearer = request.groupTarget && !request.actorSummary.previewingOn.empty() ? request.actorSummary.previewingOn : request.actorName;
-		RunLine(random ? Text::kWearingOneOf : Text::kWearingFor, { TextRun(wearer.c_str()), WornOutfitRun(a_state, a_subject.layer), RowRun(a_state, a_row) });
+		const auto& row = a_state.request.assigned[a_row].row;
+		DrawWearingLine(a_state, a_subject, a_row);
 		DrawOfferQuestion(a_state, a_subject, a_row);
 		if (a_subject.drawSaveLines) {
 			a_subject.drawSaveLines(a_state);
@@ -2462,6 +2463,36 @@ namespace CaptureWindow::Internal
 		return offered ? DrawOfferPopupBody(a_state, a_subject, *offered) : DrawDirectApplyPopupBody(a_state, a_subject);
 	}
 
+	void DrawApplyLines(const State& a_state, const ApplySubject& a_subject)
+	{
+		if (const auto offered = OfferedRow(a_state, a_subject.id, a_subject.layer)) {
+			DrawOfferLines(a_state, a_subject, *offered);
+		} else {
+			DrawDirectLines(a_state, a_subject);
+		}
+	}
+
+	void DrawKeptRowLines(const State& a_state, const ApplySubject& a_subject)
+	{
+		const auto& request = a_state.request;
+		const auto  offered = OfferedRow(a_state, a_subject.id, a_subject.layer);
+		const auto  row = offered.value_or(DirectApplyRow(a_state, a_subject.layer));
+		if (a_subject.drawSaveLines) {
+			a_subject.drawSaveLines(a_state);
+		}
+		if (offered) {
+			DrawWearingLine(a_state, a_subject, row);
+		}
+		const bool  random = request.assigned[row].row.random;
+		const auto& name = request.actorName;
+		if (request.groupTarget) {
+			// No possessive of a group's name, as kApplyAsGroup.
+			RunLine(random ? Text::kGroupOutfitsUnchanged : Text::kGroupOutfitUnchanged, { RowRun(a_state, row), TextRun(name.c_str()) });
+		} else {
+			RunLine(random ? Text::kOutfitsUnchanged : Text::kOutfitUnchanged, { TextRun(name.c_str()), RowRun(a_state, row) });
+		}
+	}
+
 	// The row Wear Now gives library outfit `a_outfit` (a layer with `a_layer`): the one its popup
 	// offers, else DirectApplyRow, as DrawApplyPopupBody returns it.
 	std::size_t ApplyRowOf(const State& a_state, std::uint32_t a_outfit, bool a_layer)
@@ -2494,11 +2525,7 @@ namespace CaptureWindow::Internal
 				Theme::SectionGap();
 			}
 			first = false;
-			if (const auto offered = OfferedRow(a_state, subject.id, subject.layer)) {
-				DrawOfferLines(a_state, subject, *offered);
-			} else {
-				DrawDirectLines(a_state, subject);
-			}
+			DrawApplyLines(a_state, subject);
 		}
 		return DrawApplyPopupButtons(SubjectAt(a_state, a_indices.front()).applyLabel.c_str());
 	}

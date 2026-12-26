@@ -168,14 +168,20 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   outfit's icon and shows it before the name, as the Wardrobe page's icon field without its
   click, hover fill or tooltip (the default icon, greyed with the name, while none is chosen).
 - Create and Apply saves as Create does and gives the new outfit the row the Wardrobe page's
-  Apply would (docs/outfit-management-ui.md §4), through the same popup body
-  (`ApplySubject`), its question starting `Create #{Outfit}, then`:
+  Apply would (docs/outfit-management-ui.md §4), through the same popup lines
+  (`ApplySubject`, `DrawApplyLines`), its question starting `Create #{Outfit}, then`:
   - while the actor wears another outfit for a situation: `Lydia is wearing B for Town.`, `Create A, then make it their new Town outfit?`
-    (random on: `Create A, add it to their Town outfits, and dress them in it?`); Yes gives it
-    that row, Apply as Default (?) the Default;
+    (random on: `Create A, add it to their Town outfits, and dress them in it?`), which gives it
+    that row;
   - else the Default; when the Default holds an outfit or pieces it asks first: `Create A,
-    then apply it as Lydia's Default?`, `This replaces B.`,
-    `Create and Apply` / `Cancel`; else it saves at once.
+    then set it as Lydia's Default outfit?`, `This replaces B.`; else it saves at once.
+  The popup (`DrawSaveApplyPopup`) has, under the lines, the tab's `Wear Now` tick (on a group
+  `Apply Now`; `State::createApplyNow` itself, so it stays as left after Cancel), then `Create
+  and Wear` (on a group `Create and Apply`) / `Cancel` in both forms. Unticked, the question
+  and `This replaces` give way to `Lydia's Town outfit will remain unchanged.` (`Lydia's Town
+  outfits ...` with random on; on a group `The Town outfit for Bandits will remain
+  unchanged.`; `DrawKeptRowLines`), under the wearer's line while a situation is offered, and
+  the button is `Create`, which saves as Create with the tick off does, giving no row.
   Cancel saves nothing. The Dress page's ticks go on first (docs/realtime-dress.md), their
   Player's Inventory pieces moving with them; with none pending the saved Player's Inventory
   pieces move. Those that do not move stay out of the dressing (`SaveRequest::fromPlayer`,
@@ -208,8 +214,10 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   but with `Apply Now`: then the outfit gets the row the Wardrobe page's Apply gives when it
   asks nothing (`ConfirmedApplyRow`). When that Apply would ask (`ApplyAsksFirst`), its popup
   opens in the confirm popup's place (`DrawSaveApplyPopup`): the question starting `Save
-  changes and`, the confirm popup's lines under it, `Save and Apply` for the button of the
-  popup that offers no situation; Cancel saves nothing (`OpenUpdateQuestion`).
+  changes and`, the confirm popup's lines under it, the Update tab's `Wear Now` tick
+  (`State::updateApplyNow`), `Save and Wear` (on a group `Save and Apply`) / `Cancel`.
+  Unticked: the confirm popup's lines, then the Create tab's unticked lines, and `Save`, which
+  saves as Confirm does. Cancel saves nothing (`OpenUpdateQuestion`).
   An outfit holding pieces that are not loaded shows the Missing items popup first
   (docs/outfit-management-ui.md §1).
 - Order: Create and Apply on an actor no longer there sets its error before any write; then
@@ -229,11 +237,13 @@ neither the Dress page's ticks nor the preview, and Create (Apply Now on or off)
 save only the pieces ticked there and are greyed with none; Create with Apply Now off saves,
 changes no row and goes back to the Dress page, its ticks back to what they wear, the Create
 tab then named with the next free `New Outfit NNN`; Create and Apply while wearing a Town
-outfit asks (Yes, Apply as Default, Cancel saves nothing), with a Default held asks before
+outfit asks (Create and Wear, Cancel saves nothing), with a Default held asks before
 replacing it, and with neither dresses at once, the window open, Live Preview on and off;
 Update renames, changes no row and dresses the actor again when they wear it (its Apply Now
 ticked and greyed); Update of another outfit with Apply Now on asks as Create and Apply does
-(one popup in the confirm popup's place) or confirms and dresses at once; a failed write
+(one popup in the confirm popup's place) or confirms and dresses at once; in that popup the
+tick off turns its lines and button (`Create`, `Save`), which save with no row, and Cancel
+leaves the tab's tick off; a failed write
 assigns nothing and stays on the Save page with its error.
 
 ## 5. Dressing by the ticks
