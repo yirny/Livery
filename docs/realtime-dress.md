@@ -154,10 +154,13 @@ The Dress page has no Apply: a tick dresses the actor.
   The Player's Inventory items move first (once: Create and Wear moves only those not among
   the ticks), each the real item ticked (`DressTicks::items`); then `EXCL` is written for the
   base and the layer (`ExcludedByTicks`; the items ticked designate nothing,
-  docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`WornRowsArmor`;
+  docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`RowsArmor`;
   under a layer over their own clothes those clothes count, and unticking one of them is not
   kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
-  (`Refresh`), the real items ticked first; the items they keep stay on through it (a dressing of
+  (`Refresh`, given the same picks), the real items ticked first. Both are for what that dressing
+  wears (`DueFor`, the rows as `LiveRows` sees them): what they wear, unless an outfit of it has
+  left the library since (another save's co-save, a file removed), when its row wears what it
+  holds now and the ticks go on over that; the items they keep stay on through it (a dressing of
   what they wear already, docs/design.md §2). With no tick nothing is written and `Refresh`
   dresses them in what they wore.
   The poll after the close finds them in what is due and leaves the adjustment on.

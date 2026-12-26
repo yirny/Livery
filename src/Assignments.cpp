@@ -1203,22 +1203,29 @@ namespace
 		return worn;
 	}
 
-	// What the rows put on for what they wear now (`worn`, `wornOutfit`, `layerRow`, `layer`), as
-	// Wear puts it together, without their adjustment: the base's armor and the layer's that
-	// LayerOver keeps. Under a layer over their own clothes (`overOwn`) their clothes count as the
-	// base, as the Dress page ticks them (docs/realtime-dress.md).
+	// What the rows put on for `a_due`, as Wear puts it together, without their adjustment: the
+	// base's armor and the layer's that LayerOver keeps. Under a layer over their own clothes their
+	// clothes count as the base, as the Dress page ticks them (docs/realtime-dress.md): `overOwn`
+	// for what they wear, else as Wear decides it (no base armor, a layer's).
 	// Contract: game thread; no preview is on, so what they wear is what Livery left on them.
-	std::vector<RE::TESObjectARMO*> WornRowsArmor(const Assignment& a_assignment, RE::Actor& a_actor)
+	std::vector<RE::TESObjectARMO*> RowsArmor(const Assignment& a_assignment, RE::Actor& a_actor, const Due& a_due)
 	{
-		auto base = ArmorFor(a_assignment, a_assignment.worn, a_assignment.wornOutfit);
-		if (!a_assignment.layerRow || a_assignment.layer == 0) {
+		auto base = ArmorFor(a_assignment, a_due.row, a_due.outfit);
+		if (!a_due.layerRow || a_due.layer == 0) {
 			return base;
 		}
-		const auto layer = ArmorFor(a_assignment, *a_assignment.layerRow, a_assignment.layer);
-		auto       layered = LayerOver(a_assignment.overOwn ? OwnClothes(a_actor, &a_assignment) : base, layer, a_assignment.layer);
+		const auto layer = ArmorFor(a_assignment, *a_due.layerRow, a_due.layer);
+		const bool overOwn = IsWorn(a_assignment, a_due) ? a_assignment.overOwn : a_due.outfit != OutfitRows::kNothing && base.empty() && !layer.empty();
+		auto       layered = LayerOver(overOwn ? OwnClothes(a_actor, &a_assignment) : base, layer, a_due.layer);
 		auto       armor = std::move(layered.base);
 		armor.insert(armor.end(), layered.layer.begin(), layered.layer.end());
 		return armor;
+	}
+
+	// RowsArmor for what they wear now (`worn`, `wornOutfit`, `layerRow`, `layer`).
+	std::vector<RE::TESObjectARMO*> WornRowsArmor(const Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		return RowsArmor(a_assignment, a_actor, WornDue(a_assignment));
 	}
 
 	// `a_ticked` with the items of what the rows put on that the player does not carry: with no
@@ -3598,10 +3605,15 @@ namespace Assignments
 				ExcludeUnticked(*assignment, *assignment->layerRow, assignment->layer, ticked);
 			}
 		}
-		OutfitRows::Adjustment adjustment{ .row = assignment->worn, .outfit = assignment->wornOutfit, .layerRow = assignment->layerRow, .layer = assignment->layer };
-		OutfitRows::SetTicks(adjustment, WornRowsArmor(*assignment, a_actor), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
+		// Made for what the dressing below wears, the rows as dressing sees them (LiveRows): what
+		// they wear, unless an outfit of it has left the library since (another save's co-save, a
+		// file removed) and its row wears what it holds now; one made for the gone outfit would be
+		// erased there (WithAdjustment). Its picks go to that dressing, so a random row draws once.
+		const auto             due = DueFor(*assignment, LiveRows(*assignment), Situations::Evaluate(a_actor, assignment->rows), {});
+		OutfitRows::Adjustment adjustment{ .row = due.row, .outfit = due.outfit, .layerRow = due.layerRow, .layer = due.layer };
+		OutfitRows::SetTicks(adjustment, RowsArmor(*assignment, a_actor, due), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		assignment->adjustment = std::move(adjustment);
-		Refresh(a_actor, a_leaveOut, {}, a_items);
+		Refresh(a_actor, a_leaveOut, { .base = due.outfit, .layer = due.layerRow ? std::optional{ due.layer } : std::nullopt }, a_items);
 		// Contract: the player keeps no adjustment (SetAdjustmentAway refuses them too): theirs dressed them once, and
 		// their next dressing wears what the rows put on.
 		if (auto* again = player ? FindAssignment(id) : nullptr) {
