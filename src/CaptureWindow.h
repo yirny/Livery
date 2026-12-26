@@ -123,6 +123,11 @@ namespace CaptureWindow
 		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
 		// automatically.`), which a tick still takes; "" for none.
 		std::string  kept;
+		// A stored plain item in an NPC's window, never lent to them (StorageRules::MayLend): its hover
+		// text (`Followers wear copies of unmodified items instead.`, `A copy will be worn instead.`).
+		// A tick still takes it, and the dressing puts on a copy of its armor; it stays stored. ""
+		// for none.
+		std::string  copyOnly;
 		PieceStorage storage;           // what a save does with it, as Piece::storage
 		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
 		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by

@@ -97,13 +97,15 @@ namespace CaptureWindow::Internal
 		}
 
 		// Whether the target may wear item row `a_item` as the page hands items over: not greyed, not on
-		// loan to an NPC (a choice asks first), and on the Wardrobe page not the player's, which its
+		// loan to an NPC (a choice asks first), not a stored one that dresses in a copy (it never goes
+		// on; the plain entry's copy is the same), and on the Wardrobe page not the player's, which its
 		// dressing never hands over (AVAILABLE TO STORE lists them).
 		bool Wearable(const CaptureWindow::PieceItem& a_item, bool a_wardrobe)
 		{
 			// On the Wardrobe page an item kept for the player's outfits is not either: its choice dresses
 			// them at once, which never lends it (docs/wardrobe-storage.md §8.9).
-			return a_item.unavailable.empty() && a_item.lentTo == 0 && !(a_wardrobe && (a_item.place == Place::kPlayer || !a_item.kept.empty()));
+			return a_item.unavailable.empty() && a_item.lentTo == 0 && a_item.copyOnly.empty() &&
+			       !(a_wardrobe && (a_item.place == Place::kPlayer || !a_item.kept.empty()));
 		}
 
 		// The order a choice takes items of equal tempering in: the one the target wears, then theirs,
