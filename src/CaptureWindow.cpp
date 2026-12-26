@@ -3353,8 +3353,8 @@ namespace CaptureWindow::Internal
 		} else if (faded && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
-			// The Dress page's own row of a piece of what they wear borrows a stored item, not a copy.
-			const bool borrows = !a_list.edit && OwnRowBorrows(a_state, i, false);
+			// An own row a dressing borrows a stored item for (OwnRowBorrows) wears that, not a copy.
+			const bool borrows = OwnRowBorrows(a_state, i, a_list.edit);
 			Theme::Tooltip(AfterClippedText(Strings::Get(borrows ? Text::kStoredItemWorn : Text::kCopyInstead)).c_str());
 		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(item->kept).c_str());  // kept for the player's outfits; a tick still takes it

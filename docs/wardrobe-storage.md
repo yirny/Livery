@@ -636,10 +636,11 @@ Save only keep one row per armor.
   tempering; else, for a piece under Player's Inventory, the player's they would hand over. Its
   other items are listed under their places' headings. With no primary item the piece keeps its
   own row (an outfit's piece nobody carries: a copy). Beside items of its armor that row's hover
-  tells what its tick puts on: on the Dress page `A stored item will be worn.` for a piece of
-  the outfit or the layer they wear with a stored item a dressing borrows unnamed
-  (`OwnRowBorrows`, `BorrowedRow`; §8.1), the only pieces the ticks' dressing borrows for
-  without a tick on the item (§8), else `A copy will be worn instead.`
+  tells what its tick puts on: `A stored item will be worn.` for a piece with a stored item a
+  dressing borrows unnamed (`OwnRowBorrows`, `BorrowedRow`; §8.1), on the Dress page only for a
+  piece of the outfit or the layer they wear, the only pieces the ticks' dressing borrows for
+  without a tick on the item (§8), on the Edit page, which tells of a dressing of its outfit,
+  for any; else `A copy will be worn instead.`
 - Ticks: one row per piece at a time (`State::pieceItem`); ticking another item of a ticked piece
   changes only which one goes on, and the Live Preview, which shows the armor, is left as it is.
   Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), Wear on a
