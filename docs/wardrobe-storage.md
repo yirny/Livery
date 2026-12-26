@@ -635,7 +635,11 @@ Save only keep one row per armor.
   (§8's order, `Assignments::RulesNow`), or for other armor the best by player enchantment, then
   tempering; else, for a piece under Player's Inventory, the player's they would hand over. Its
   other items are listed under their places' headings. With no primary item the piece keeps its
-  own row (an outfit's piece nobody carries: a copy).
+  own row (an outfit's piece nobody carries: a copy). Beside items of its armor that row's hover
+  tells what its tick puts on: on the Dress page `A stored item will be worn.` for a piece of
+  the outfit or the layer they wear with a stored item a dressing borrows unnamed
+  (`OwnRowBorrows`, `BorrowedRow`; §8.1), the only pieces the ticks' dressing borrows for
+  without a tick on the item (§8), else `A copy will be worn instead.`
 - Ticks: one row per piece at a time (`State::pieceItem`); ticking another item of a ticked piece
   changes only which one goes on, and the Live Preview, which shows the armor, is left as it is.
   Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), Wear on a
@@ -686,7 +690,10 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   once (`TickableAtOnce`: not greyed, not on loan to an NPC), else that item on loan to an NPC it
   may be taken from (§8.3), the one the piece is ticked on first (`TakenLentRow`,
   `DesignatedLentRow`), unticked until the user ticks it, else the piece's own row's item
-  (`DefaultItemOf`). Stored
+  (`DefaultItemOf`), else for an outfit, where that is no item, the stored item a dressing of the
+  outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
+  tempered one not kept for the player's outfits, §8.9), so that the tick names it: the ticks'
+  dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
   Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
@@ -704,7 +711,8 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   the player carries that the list leaves out (`DesignatedItem::withPlayer`, read with the
   outfits), else no line for one not found; then, for a row with no real item, what goes on
   when it is ticked (`WornInstead`): `Another item will be worn instead.` for a stored one a
-  dressing lends (§8.1, `Request::borrowsStored` now for an NPC too), `A copy will be worn instead.`, or nothing for a
+  dressing lends (§8.1, `OwnRowBorrows`: on the Dress page only for a piece of the outfit or the
+  layer they wear), `A copy will be worn instead.`, or nothing for a
   row faded as not carried. A save of that row designates or stores the item it wears, as for
   any row; an update of that outfit asks as §4.1 says. None where the Dress page lists no real
   items (a group, an NPC whose 3D is not loaded, Save only: `ListsRealItems`), which cannot tell.

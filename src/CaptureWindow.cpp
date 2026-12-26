@@ -942,11 +942,37 @@ namespace CaptureWindow::Internal
 		return item && item->lentTo != 0 && StorageRules::Designates(a_designated.item, item->item) ? a_state.pieceItem[a_piece] : -1;
 	}
 
+	// Whether a dressing that names no item for a piece of the outfit it puts on borrows stored
+	// item `a_item` for the window's actor (Storage::Lend, docs/wardrobe-storage.md §8.1): one a
+	// tick takes at once, with no player enchantment, for an NPC a tempered one their dressing does
+	// not keep for the player's outfits (PieceItem::kept, §8.9).
+	bool BorrowedUnnamed(const CaptureWindow::Request& a_request, const CaptureWindow::PieceItem& a_item)
+	{
+		return a_request.borrowsStored && a_item.place == CaptureWindow::ItemPlace::kStorage && TickableAtOnce(a_item) && a_item.item.enchantment == 0 &&
+		       (a_request.actorIsPlayer || (!StorageRules::SameHealth(a_item.item.health, 1.0f) && a_item.kept.empty()));
+	}
+
+	// The row of the stored item of `a_piece` such a dressing borrows (BorrowedUnnamed): the most
+	// tempered, the first met of equals; -1 for none.
+	int BorrowedRow(const CaptureWindow::Request& a_request, const CaptureWindow::Piece& a_piece)
+	{
+		const auto& items = a_piece.items;
+		int         best = -1;
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			if (BorrowedUnnamed(a_request, items[i]) &&
+				(best < 0 || StorageRules::Outranks({ .health = items[i].item.health }, { .health = items[static_cast<std::size_t>(best)].item.health }))) {
+				best = static_cast<int>(i);
+			}
+		}
+		return best;
+	}
+
 	// The item row a loaded outfit or chest lists for piece `a_piece`: for an outfit the item it
 	// designates (ExistingOutfit::designated) while that can be ticked at once, else that item on
 	// loan to an NPC it may be taken from, the one the piece is ticked on first (TakenLentRow,
 	// DesignatedLentRow), else the one the piece's row stands for (DefaultItemOf), a dressing's
-	// pick, which StandInFor marks; for a collection the item its
+	// pick, which StandInFor marks, else where the Dress page lists real items the stored one a
+	// dressing of the outfit borrows (BorrowedRow); for a collection the item its
 	// kind shows (CollectionItemOf, docs/wardrobe-storage.md §8.8), while the piece is not ticked
 	// on another item of it, which a tick or its dropdown chose for that wearing.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
@@ -964,7 +990,13 @@ namespace CaptureWindow::Internal
 		if (row < 0 && designated) {
 			row = DesignatedLentRow(piece, *designated);
 		}
-		return row >= 0 ? row : DefaultItemOf(piece);
+		if (row < 0) {
+			row = DefaultItemOf(piece);
+		}
+		// Contract: the ticks' dressing borrows from the storage only for a piece of the outfit or
+		// the layer they wear, or for the item a tick names (Storage::Lend), so a piece no item of
+		// theirs fills is listed on the stored item itself: its own row would borrow nothing here.
+		return row >= 0 || !ListsRealItems(a_state) ? row : BorrowedRow(a_state.request, piece);
 	}
 
 	// Whether the Dress page lists the target's real items (docs/wardrobe-storage.md §8.3): not
@@ -2140,10 +2172,20 @@ namespace CaptureWindow::Internal
 		return a_marks;
 	}
 
+	// Whether a tick on piece `a_piece`'s own row, which names no item, has a stored one lent to
+	// the window's actor (BorrowedRow): on the Dress page only for a piece of the outfit or the
+	// layer they wear, the only ones its dressing borrows for unnamed (Storage::Lend); on the Edit
+	// page (`a_edit`), which tells of a dressing of the outfit it edits, for any.
+	bool OwnRowBorrows(const State& a_state, std::size_t a_piece, bool a_edit)
+	{
+		using Group = CaptureWindow::PieceGroup;
+		const auto& piece = a_state.request.pieces[a_piece];
+		return (a_edit || piece.group == Group::kLiveryOutfit || piece.group == Group::kLiveryLayer) && BorrowedRow(a_state.request, piece) >= 0;
+	}
+
 	// What goes on for stand-in row `a_row` ticked, where the row does not show it: on the Edit
 	// page (`a_edit`), whose row names the designated item, the row's own item; on both pages for
-	// a row with no item a stored one a dressing lends them (docs/wardrobe-storage.md §8.1: any
-	// item with no player enchantment to the player, a tempered one to an NPC), else a copy
+	// a row with no item a stored one a dressing lends them (OwnRowBorrows), else a copy
 	// (kAnotherItemInstead, kCopyInstead); nullopt for the Dress page's row of a real item, which
 	// shows that item, and when nothing goes on (FadesNotCarried).
 	std::optional<Text> WornInstead(const State& a_state, const PieceRow& a_row, bool a_edit)
@@ -2154,12 +2196,7 @@ namespace CaptureWindow::Internal
 		if (FadesNotCarried(a_state, a_row.piece)) {
 			return std::nullopt;
 		}
-		const auto& request = a_state.request;
-		const bool  lent = request.borrowsStored && std::ranges::any_of(request.pieces[a_row.piece].items, [&request](const CaptureWindow::PieceItem& a_item) {
-			return a_item.place == CaptureWindow::ItemPlace::kStorage && TickableAtOnce(a_item) && a_item.item.enchantment == 0 &&
-			       (request.actorIsPlayer || !StorageRules::SameHealth(a_item.item.health, 1.0f));
-		});
-		return lent ? Text::kAnotherItemInstead : Text::kCopyInstead;
+		return OwnRowBorrows(a_state, a_row.piece, a_edit) ? Text::kAnotherItemInstead : Text::kCopyInstead;
 	}
 
 	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): on the
@@ -3316,7 +3353,9 @@ namespace CaptureWindow::Internal
 		} else if (faded && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
-			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
+			// The Dress page's own row of a piece of what they wear borrows a stored item, not a copy.
+			const bool borrows = !a_list.edit && OwnRowBorrows(a_state, i, false);
+			Theme::Tooltip(AfterClippedText(Strings::Get(borrows ? Text::kStoredItemWorn : Text::kCopyInstead)).c_str());
 		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(item->kept).c_str());  // kept for the player's outfits; a tick still takes it
 		} else {

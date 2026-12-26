@@ -337,6 +337,7 @@
 | kSavedItemNotFound | Edit ページの衣装の見出しの下の行（衣装が指定した品の名前を見せる）の警告マーク（文字色）のホバー1行目 / アイテムのドロップダウン（Dress・Wardrobe ページ）の灰色の項目の理由 | The item saved with this outfit could not be found. | — | 全文。衣装が指定した品が見つからないとき。ドロップダウンでは行（その場面）の指定の種類にも同じ文を使う。警告マークでは次の行に kAnotherItemInstead か kCopyInstead |
 | kAnotherItemInstead | Dress・Edit ページの警告マークのホバーの最終行 | Another item will be worn instead. | — | 全文。Dress ページでは行に本物の品がなく、保管から貸し出される品を着るとき。Edit ページではその行の品を着るときも |
 | kCopyInstead | ↑の警告マークのホバーの最終行 / Dress ページでアイテム行と並んで出る部位自身の行（コピー）のホバー | A copy will be worn instead. | — | 全文。代わりにコピーを着るとき |
+| kStoredItemWorn | Dress ページでアイテム行と並んで出る部位自身の行のホバー | A stored item will be worn. | — | 全文。着ている衣装かレイヤーの部位で、チェックすると保管から貸し出される品を着るとき（それ以外は kCopyInstead） |
 
 ### Dress ページの Variations
 
