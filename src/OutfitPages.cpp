@@ -1139,8 +1139,8 @@ namespace CaptureWindow::Internal
 				Theme::TickRow(cells, columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown());
 				if (const auto* hint = HoveredMarkText(marks)) {
 					Theme::Tooltip(hint->c_str());
-				} else if (unavailable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-					Theme::Tooltip(AfterClippedText(item.unavailable).c_str());
+				} else if ((unavailable || !item.copyOnly.empty()) && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+					Theme::Tooltip(AfterClippedText(unavailable ? item.unavailable : item.copyOnly).c_str());
 				} else {
 					ShowClippedTip();
 				}
@@ -1148,8 +1148,8 @@ namespace CaptureWindow::Internal
 				ImGui::PopStyleVar();
 				// The keyboard still reaches the row, so the list scrolls.
 				if (FocusStandIn("##row")) {
-					if (unavailable) {
-						Theme::Tooltip(AfterClippedText(item.unavailable, true).c_str());
+					if (unavailable || !item.copyOnly.empty()) {
+						Theme::Tooltip(AfterClippedText(unavailable ? item.unavailable : item.copyOnly, true).c_str());
 					} else {
 						ShowClippedTip(true);
 					}

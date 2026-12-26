@@ -2327,6 +2327,7 @@ namespace CaptureWindow::Internal
 		std::optional<StorageRules::Identity> item;
 		CaptureWindow::ItemPlace              place = CaptureWindow::ItemPlace::kTarget;
 		std::uint32_t                         lentTo = 0;
+		bool                                  copyOnly = false;  // on a stored row that dresses in a copy (PieceItem::copyOnly)
 	};
 
 	std::vector<TickChange> TickChangesOf(const State& a_state)
@@ -2344,6 +2345,7 @@ namespace CaptureWindow::Internal
 				change.item = item->item;
 				change.place = item->place;
 				change.lentTo = item->lentTo;
+				change.copyOnly = !item->copyOnly.empty();
 			}
 			changes.push_back(std::move(change));
 		}
@@ -2353,7 +2355,9 @@ namespace CaptureWindow::Internal
 	// The row of `a_piece`, as its items are now, that a tick `a_change` stands for: an item with
 	// its values that can be ticked, in its place first, else in another (a Store, a Take or a
 	// Retrieve moved it), on loan to the same NPC or to none (a tick takes an item from an NPC only
-	// as the user agreed); for its own row the one DefaultItemOf gives; nullopt when none is left.
+	// as the user agreed); a tick for a copy (PieceItem::copyOnly) only on such a row, and no other
+	// on one, as one puts a copy on and the other hands a real item over; for its own row the one
+	// DefaultItemOf gives; nullopt when none is left.
 	std::optional<int> ItemRowFor(const CaptureWindow::Piece& a_piece, const TickChange& a_change)
 	{
 		if (!a_change.item) {
@@ -2364,8 +2368,8 @@ namespace CaptureWindow::Internal
 		for (const auto lentTo : { a_change.lentTo, std::uint32_t{ 0 } }) {
 			for (const bool samePlace : { true, false }) {
 				const auto found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_item) {
-					return a_item.unavailable.empty() && a_item.lentTo == lentTo && (!samePlace || a_item.place == a_change.place) &&
-					       StorageRules::SameItem(a_item.item, *a_change.item);
+					return a_item.unavailable.empty() && a_item.lentTo == lentTo && a_item.copyOnly.empty() != a_change.copyOnly &&
+					       (!samePlace || a_item.place == a_change.place) && StorageRules::SameItem(a_item.item, *a_change.item);
 				});
 				if (found != items.end()) {
 					return static_cast<int>(found - items.begin());
@@ -2388,7 +2392,7 @@ namespace CaptureWindow::Internal
 			return DefaultItemOf(a_piece);
 		}
 		const auto&      item = a_before[static_cast<std::size_t>(a_row)];
-		const TickChange change{ .ticked = true, .item = item.item, .place = item.place, .lentTo = item.lentTo };
+		const TickChange change{ .ticked = true, .item = item.item, .place = item.place, .lentTo = item.lentTo, .copyOnly = !item.copyOnly.empty() };
 		return ItemRowFor(a_piece, change).value_or(DefaultItemOf(a_piece));
 	}
 
@@ -2613,14 +2617,15 @@ namespace CaptureWindow::Internal
 
 	// Where piece `a_piece`'s item `a_item` stands among its items with the same values, the first
 	// the one Variations lists for them all: the one ticked, then the actor's, the player's, the
-	// storage's, one on loan to an NPC it may be taken from, one greyed.
+	// storage's, one on loan to an NPC it may be taken from, one greyed or one for a copy
+	// (PieceItem::copyOnly), which Variations lists only as greyed ones were.
 	int VariationItemRank(const State& a_state, std::size_t a_piece, int a_item)
 	{
 		const auto& item = a_state.request.pieces[a_piece].items[static_cast<std::size_t>(a_item)];
 		if (a_state.pieceTicked[a_piece] && a_state.pieceItem[a_piece] == a_item) {
 			return 0;
 		}
-		if (!item.unavailable.empty()) {
+		if (!item.unavailable.empty() || !item.copyOnly.empty()) {
 			return 5;
 		}
 		switch (item.place) {
@@ -3305,6 +3310,8 @@ namespace CaptureWindow::Internal
 			Theme::Tooltip(AfterClippedText(kNotCarriedHint).c_str());
 		} else if (copyRow && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kCopyInstead)).c_str());
+		} else if (item && !item->copyOnly.empty() && ImGui::IsItemHovered()) {
+			Theme::Tooltip(AfterClippedText(item->copyOnly).c_str());  // a tick puts a copy on; the item stays stored
 		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(item->kept).c_str());  // kept for the player's outfits; a tick still takes it
 		} else {

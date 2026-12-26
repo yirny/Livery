@@ -2970,8 +2970,9 @@ namespace
 	}
 
 	// The Stored Items rows of each of `armors`, after `items`' others: the stored items
-	// (Storage::Stored), greyed with `refusal` while the window's actor never borrows (StorageRefusal)
-	// and for an NPC a plain one (PlainRefusal), then those on loan to anyone else
+	// (Storage::Stored), greyed with `refusal` while the window's actor never borrows (StorageRefusal),
+	// but for an NPC a plain one, which stays tickable for a copy (PieceItem::copyOnly; no lend ever
+	// takes it, PlainRefusal), then those on loan to anyone else
 	// (Storage::Loans), those alike with one borrower once, with who has them (`Worn by {0}.`,
 	// `Held by {0}.`): an NPC's whose 3D is loaded may be ticked for a window's actor who borrows
 	// (BorrowsStored; docs/wardrobe-storage.md §8.3) when it is no plain one for an NPC, taken from
@@ -2992,8 +2993,14 @@ namespace
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
 				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage);
-				row.unavailable = !refusal.empty() ? refusal : PlainRefusal(target, stored.identity);
-				if (row.unavailable.empty() && Storage::KeptForPlayer(keep, stored.identity)) {
+				// A tick on it dresses an NPC in a copy (Lend refuses it, Dressing adds one), whether
+				// they borrow or not; nothing leaves the storage, so nothing is kept for the player.
+				if (!PlainRefusal(target, stored.identity).empty()) {
+					row.copyOnly = Strings::Get(refusal.empty() ? Strings::Text::kFollowersWearCopy : Strings::Text::kCopyInstead);
+				} else {
+					row.unavailable = refusal;
+				}
+				if (row.unavailable.empty() && row.copyOnly.empty() && Storage::KeptForPlayer(keep, stored.identity)) {
 					row.kept = std::format("{}\n{}", Strings::Get(Strings::Text::kReservedForYou), Strings::Get(Strings::Text::kFollowersWontEquip));
 				}
 				row.storage.item = stored.identity;
