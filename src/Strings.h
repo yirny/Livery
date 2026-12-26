@@ -258,6 +258,10 @@
 	X(kWearingFor, "{0} is wearing {1} for {2}.")                                                                                                                                               \
 	X(kWearingOneOf, "{0} is wearing {1}, one of their {2} outfits.")                                                                                                                           \
 	X(kThisReplaces, "This replaces {0}.")                                                                                                                                                      \
+	X(kOutfitUnchanged, "{0}'s {1} outfit will remain unchanged.")                                                                                                                              \
+	X(kOutfitsUnchanged, "{0}'s {1} outfits will remain unchanged.")                                                                                                                            \
+	X(kGroupOutfitUnchanged, "The {0} outfit for {1} will remain unchanged.")                                                                                                                   \
+	X(kGroupOutfitsUnchanged, "The {0} outfits for {1} will remain unchanged.")                                                                                                                 \
 	X(kDuplicateOutfit, "Duplicate")                                                                                                                                                            \
 	X(kDuplicateOutfitTip, "Create a copy of this outfit.")                                                                                                                                     \
 	X(kEditOutfit, "Edit...")                                                                                                                                                                   \

@@ -1483,6 +1483,24 @@ namespace CaptureWindow::Internal
 	// to, or nullopt.
 	std::optional<std::size_t> DrawApplyPopupBody(const State& a_state, const ApplySubject& a_subject);
 
+	// The parts of an Apply popup, as DrawApplyPopupBody draws them, for a popup that sets them
+	// out itself (the Save page's, DrawSaveApplyPopup).
+	// The lines of an Apply popup above its buttons: with a row offered (OfferedRow) the offer's,
+	// else the direct question's.
+	void DrawApplyLines(const State& a_state, const ApplySubject& a_subject);
+	// `Lydia is wearing B for Town.` for offered row `a_row` (`Lydia is wearing B, one of their
+	// Town outfits.` with random on; the row's items are never one of them; on a group the wearer
+	// named is the actor in view its preview dresses).
+	void DrawWearingLine(const State& a_state, const ApplySubject& a_subject, std::size_t a_row);
+	// In place of DrawApplyLines when the save gives no row: the lines of what is saved, the
+	// wearer's line with a row offered (DrawWearingLine), then `Lydia's Town outfit will remain
+	// unchanged.` for the row Apply would give (`... outfits ...` with random on; on a group `The
+	// Town outfit for Bandits ...`).
+	void DrawKeptRowLines(const State& a_state, const ApplySubject& a_subject);
+	// `a_label` (Yes, or the subject's apply label) and Cancel, either closing the popup. Returns
+	// true on the first.
+	bool DrawApplyPopupButtons(const char* a_label);
+
 	// --- Condition editor parts (ConditionParts.cpp) --------------------------
 	//
 	// What a condition editor draws its rows with, knowing no kind of condition: the Situations
