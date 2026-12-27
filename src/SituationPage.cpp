@@ -263,22 +263,19 @@ namespace CaptureWindow::Internal
 		// An outfit dropped on situation `a_target`, before what it shows at `a_index` (the
 		// front with random off, where only `chosen` shows): from the outfit list a copy, all its
 		// items worn, with the default chance; from a situation moved, off its row first (its
-		// `chosen` 0 if it was that) with the items it left off there, its chance and its row
-		// designations (docs/wardrobe-storage.md §8.3), which it keeps on the new row unless that
-		// has it already; or within its own row reordered. A base drops the Default's pieces
-		// (OutfitRows::Place), as Assignments does: DropOrAsk asks before that.
+		// `chosen` 0 if it was that) with the items it left off there and its chance, which it keeps
+		// on the new row unless that has it already; or within its own row reordered. A base drops
+		// the Default's pieces (OutfitRows::Place), as Assignments does: DropOrAsk asks before that.
 		void DropOnSituation(State& a_state, std::size_t a_target, std::size_t a_index, const OutfitPayload& a_payload)
 		{
-			auto&                                  form = a_state.situationForm;
-			const bool                             moved = a_payload.from >= 0 && static_cast<std::size_t>(a_payload.from) != a_target;
-			std::vector<std::uint32_t>             carried;
-			auto                                   chance = OutfitRows::kDefaultChance;
-			std::vector<StorageRules::Designation> designations;
+			auto&                      form = a_state.situationForm;
+			const bool                 moved = a_payload.from >= 0 && static_cast<std::size_t>(a_payload.from) != a_target;
+			std::vector<std::uint32_t> carried;
+			auto                       chance = OutfitRows::kDefaultChance;
 			if (moved) {
 				auto& source = form.entries[static_cast<std::size_t>(a_payload.from)].row;
 				carried = OutfitRows::ExcludedOf(source, a_payload.outfit);
 				chance = OutfitRows::ChanceOf(source, a_payload.outfit);
-				designations = OutfitRows::DesignationsOf(source, a_payload.outfit);
 				OutfitRows::Take(source, a_payload.outfit);
 			}
 			auto&      row = form.entries[a_target].row;
@@ -287,7 +284,6 @@ namespace CaptureWindow::Internal
 			if (moved && arrives) {
 				OutfitRows::SetExcluded(row, a_payload.outfit, std::move(carried));
 				OutfitRows::SetChance(row, a_payload.outfit, chance);
-				OutfitRows::SetDesignations(row, a_payload.outfit, designations);
 			}
 			ScheduleAutosave(a_state);
 		}
@@ -1661,7 +1657,7 @@ namespace CaptureWindow::Internal
 			const float under = ImGui::GetFrameHeightWithSpacing() * 2.0f + kLinkRowGap * Theme::Scale() + ButtonRowGap() + Theme::ButtonHeight() +
 			                    ImGui::GetStyle().ItemSpacing.y;
 			auto        excluded = OutfitRows::ExcludedOf(entry.row, outfit.id);
-			if (DrawPieceChoices(a_state, outfit.pieces, excluded, ListBottom() - under, 0, outfit.id, &entry.row)) {
+			if (DrawPieceChoices(a_state, outfit.pieces, excluded, ListBottom() - under, outfit.id)) {
 				OutfitRows::SetExcluded(entry.row, outfit.id, std::move(excluded));
 				QueuePreview(a_state, ViewedOutfitPieces(a_state));
 				ScheduleAutosave(a_state);

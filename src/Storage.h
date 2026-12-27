@@ -36,8 +36,7 @@ namespace Storage
 	// The values of one item of `a_armor`: `a_extra` its extra list, nullptr for an item with none.
 	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra);
 
-	// An item's values in a co-save record, as LOAN, OWND and DSGN hold them (and Assignments'
-	// RDSG): the armor's FormID, the enchantment's (0 for none), the tempering only with `a_health`
+	// An item's values in a co-save record, as LOAN, OWND and DSGN hold them: the armor's FormID, the enchantment's (0 for none), the tempering only with `a_health`
 	// (a designation compares none), then the name (16-bit length, then its bytes). ReadItem's
 	// `a_resolved` is false when the plugin of the armor or the enchantment is not loaded now; it
 	// returns false when the record ends early.

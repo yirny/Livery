@@ -124,21 +124,16 @@ TEST_CASE("StorageRules: a plain item is lent to the player alone", "[storage-ru
 	CHECK(StorageRules::MayLend({ .item = kCuirass, .name = "Renamed" }, false));
 }
 
-TEST_CASE("StorageRules: a row's item comes before the outfit's, one with no enchantment or name naming none", "[storage-rules]")
+TEST_CASE("StorageRules: an item follows the outfit when it is the designated one, or with none designated an unmarked one", "[storage-rules]")
 {
 	const Identity outfit{ .item = kCuirass, .enchantment = kEnchantment };
-	const Identity row{ .item = kCuirass, .enchantment = kEnchantment + 1 };
+	const Identity other{ .item = kCuirass, .enchantment = kEnchantment + 1 };
 	const Identity named{ .item = kCuirass, .name = "Dawn" };
-	CHECK(StorageRules::DesignatedFor(std::nullopt, outfit) == outfit);
-	CHECK(StorageRules::DesignatedFor(row, outfit) == row);
-	CHECK(StorageRules::DesignatedFor(named, std::nullopt) == named);
-	CHECK_FALSE(StorageRules::DesignatedFor(Identity{ .item = kCuirass }, outfit));
-
 	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f }, outfit));
 	CHECK_FALSE(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, outfit));
 	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, std::nullopt));
 	CHECK_FALSE(StorageRules::FollowsOutfit(named, std::nullopt));
-	CHECK_FALSE(StorageRules::FollowsOutfit(row, std::nullopt));
+	CHECK_FALSE(StorageRules::FollowsOutfit(other, std::nullopt));
 }
 
 TEST_CASE("StorageRules: the first designations take each worn enchanted item, none where two fit one piece", "[storage-rules]")
@@ -292,31 +287,16 @@ TEST_CASE("StorageRules: Recently Saved puts the outfit saved first, once, and k
 	CHECK(StorageRules::NoteRecent({ 3, 2 }, 3) == Ids{ 3, 2 });
 }
 
-TEST_CASE("StorageRules: the item dropdown lists each kind once, the plain kind on its own entry", "[storage-rules]")
+TEST_CASE("StorageRules: a kind leaves the tempering out, and the plain kind has no enchantment or name", "[storage-rules]")
 {
-	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.1f };
-	const Identity enchantedFlawless{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.5f };
-	const Identity named{ .item = kCuirass, .name = "Dawn" };
-	const Identity tempered{ .item = kCuirass, .health = 1.3f };
-	const Identity plain{ .item = kCuirass };
-
-	const std::vector<Identity> items{ tempered, enchanted, plain, named, enchantedFlawless };
-	const auto                  kinds = StorageRules::KindsOf(items);
-	REQUIRE(kinds.size() == 2);
-	CHECK(kinds[0] == Identity{ .item = kCuirass, .enchantment = kEnchantment });  // its tempering left out
-	CHECK(kinds[1] == named);
-	CHECK(StorageRules::IsPlainKind(StorageRules::KindOf(tempered)));
-	CHECK_FALSE(StorageRules::IsPlainKind(named));
-
-	// The most tempered of a kind, the first met of equals; the plain kind holds the tempered one.
-	CHECK(StorageRules::BestOfKind(items, kinds[0]) == 4u);
-	CHECK(StorageRules::BestOfKind(items, Identity{ .item = kCuirass }) == 0u);
-	CHECK(StorageRules::BestOfKind(items, Identity{ .item = kBoots }) == std::nullopt);
-	const std::vector<Identity> equals{ plain, plain };
-	CHECK(StorageRules::BestOfKind(equals, plain) == 0u);
+	const Identity tempered{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f, .name = "Dawn" };
+	CHECK(StorageRules::KindOf(tempered) == Identity{ .item = kCuirass, .enchantment = kEnchantment, .name = "Dawn" });
+	CHECK(StorageRules::IsPlainKind(StorageRules::KindOf({ .item = kCuirass, .health = 1.3f })));
+	CHECK_FALSE(StorageRules::IsPlainKind({ .item = kCuirass, .name = "Dawn" }));
+	CHECK_FALSE(StorageRules::IsPlainKind({ .item = kCuirass, .enchantment = kEnchantment }));
 }
 
-TEST_CASE("StorageRules: the item dropdown's pick is the one a dressing puts on", "[storage-rules]")
+TEST_CASE("StorageRules: the window's pick is the one a dressing puts on", "[storage-rules]")
 {
 	const Identity enchanted{ .item = kCuirass, .enchantment = kEnchantment };
 	const Identity named{ .item = kCuirass, .name = "Dawn" };

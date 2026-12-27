@@ -880,8 +880,7 @@ namespace CaptureWindow::Internal
 		return columnX;
 	}
 
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom, std::uint32_t a_dropdownOutfit,
-		std::uint32_t a_outfit, const OutfitRows::Row* a_row)
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom, std::uint32_t a_outfit)
 	{
 		const auto  columnX = DrawOutfitPieceLabels(a_state, a_pieces);
 		const auto& request = a_state.request;
@@ -901,7 +900,7 @@ namespace CaptureWindow::Internal
 		if (Theme::BeginList("outfitPieces", listHeight)) {
 			for (const auto i : a_state.outfitPieceOrder.shown) {
 				bool                             on = !isOff(i);
-				const int                        wornItem = foretells ? WornItemOf(a_state, i, a_outfit, a_row) : -1;
+				const int                        wornItem = foretells ? WornItemOf(a_state, i, a_outfit) : -1;
 				const auto*                      item = wornItem >= 0 ? &pieces[i].items[static_cast<std::size_t>(wornItem)] : nullptr;
 				const auto&                      name = item && !item->item.name.empty() ? item->item.name : pieces[i].name;
 				const std::array<const char*, 2> cells{ name.c_str(), pieces[i].type.c_str() };
@@ -915,19 +914,11 @@ namespace CaptureWindow::Internal
 				if (refused) {
 					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
 				}
-				// TickRow flips `on`; the last ticked piece stays ticked. The item dropdown's arrow ends the
-				// row of an outfit they wear (docs/wardrobe-storage.md §8.7).
+				// TickRow flips `on`; the last ticked piece stays ticked.
 				const auto marks = item      ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) :
 				                   foretells ? EnchantMarks(pieces[i].playerEnchanted ? none : pieces[i].enchantment, none, false) :
 				                               PieceMarksOf(pieces[i]);
-				const auto dropdown = a_dropdownOutfit != 0 ? ItemDropdownFor(a_state, i, a_dropdownOutfit, true) : std::nullopt;
-				bool       arrowClicked = false;
-				const bool toggled = dropdown ? Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown(),
-													{ .open = IsItemDropdownOpen(a_state, *dropdown), .clicked = &arrowClicked }) :
-				                                Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
-				if (arrowClicked) {
-					ClickItemDropdown(a_state, *dropdown);
-				}
+				const bool toggled = Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
 				if (refused) {
 					ImGui::PopStyleColor();
 				}
@@ -2104,17 +2095,12 @@ namespace CaptureWindow::Internal
 		const float lines = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
 		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
-		// Its rows name what Wear Now puts on, by the designations of the row it gives the outfit.
-		const auto  shown = ManagedOutfitId(a_state);
-		const auto  wearRow = TickRow(a_state, shown);
-		const auto& assigned = a_state.request.assigned;
-		if (DrawPieceChoices(a_state, form.pieces, form.excluded, ListBottom() - under, shown, shown, wearRow < assigned.size() ? &assigned[wearRow].row : nullptr)) {
+		if (DrawPieceChoices(a_state, form.pieces, form.excluded, ListBottom() - under, ManagedOutfitId(a_state))) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 			if (SavesManageTicks(a_state)) {
 				ScheduleAutosave(a_state);
 			}
 		}
-		DrawItemDropdown(a_state);
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
 		return DrawManageFormButtons(a_state);
 	}
@@ -2776,11 +2762,6 @@ namespace CaptureWindow::Internal
 	// the outfit.
 	void DrawManagePopups(State& a_state)
 	{
-		// The item dropdown's word before it takes an item from an NPC (docs/wardrobe-storage.md §8.7).
-		if (std::exchange(a_state.openLentAsk, false)) {
-			ImGui::OpenPopup(kTakeLentPopup);
-		}
-		DrawTakeLentPopup(a_state);
 		if (const auto icon = DrawIconPopup(a_state, a_state.folderForm.folder != 0, false)) {
 			a_state.folderForm.icon = icon->key;
 			ScheduleAutosave(a_state);

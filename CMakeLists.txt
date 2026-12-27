@@ -122,7 +122,6 @@ else()
         src/GroupMembers.cpp
         src/GroupPages.cpp
         src/GroupStore.cpp
-        src/ItemDropdown.cpp
         src/Library.cpp
         src/MovementHold.cpp
         src/NpcReaction.cpp
