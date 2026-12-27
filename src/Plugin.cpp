@@ -1257,7 +1257,7 @@ namespace
 		std::vector<CaptureWindow::ChestInfo> chests;
 		chests.reserve(stored.size());
 		for (const auto* chest : stored) {
-			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .color = chest->color, .representatives = Storage::Representatives(chest->id) };
+			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .color = chest->color };
 			for (auto* armor : Chests::LoadedPieces(*chest, &info.unloadedPieces)) {
 				if (const auto index = indexOf(armor)) {
 					info.pieces.push_back(*index);
@@ -4616,7 +4616,6 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			Storage::KeepRepresentatives(edit.chest, picked);  // the kinds of armor it no longer holds go (docs/wardrobe-storage.md §8.8)
 			auto text = edit.name == oldName ? std::format("Livery: updated the chest \"{}\" ({} items)", edit.name, picked.size()) :
 			                                   std::format("Livery: updated the chest \"{}\", renamed from \"{}\" ({} items)", edit.name, oldName, picked.size());
 			if (unloaded) {
@@ -4635,7 +4634,6 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			Storage::KeepRepresentatives(id, {});  // this save's; another save's stay unused, as the id is never given again
 			Notify(Strings::Format(Strings::Text::kHudRemovedChest, name));
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
@@ -5017,13 +5015,13 @@ namespace
 		return moves;
 	}
 
-	// The collection editor's leave (docs/wardrobe-storage.md §8.8): for each of `items`, one of the
-	// player's items of its armor goes into the storage, under Store's rules: the most tempered of
-	// the collection's kind, else as its row shows one (the most tempered with no player
-	// enchantment, else the most tempered other); none with Inventory only. One the plain limit
-	// refuses stays with them, told as a save tells it. What went in is the window's log (LogStored).
+	// The collection editor's leave (docs/wardrobe-storage.md §8.8): of each of `armor` (FormIDs) one
+	// of the player's items goes into the storage, under Store's rules, as its row shows one: the
+	// most tempered with no player enchantment, else the most tempered other; none with Inventory
+	// only. One the plain limit refuses stays with them, told as a save tells it. What went in is
+	// the window's log (LogStored).
 	// Contract: as StorageListsNow's; `actor` is the window's.
-	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<CaptureWindow::ChestStoreItem>& items)
+	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<std::uint32_t>& armor)
 	{
 		StorageMoves moves;
 		auto*        player = RE::PlayerCharacter::GetSingleton();
@@ -5034,27 +5032,24 @@ namespace
 		const auto               allowed = StorableFor(player->GetFormID(), known);
 		std::vector<LoggedItem>  stored;
 		std::vector<std::string> kept;
-		for (const auto& wanted : items) {
+		for (const auto wanted : armor) {
 			std::vector<Storage::Identity> values;
 			for (const auto& candidate : Storage::Candidates(*player, allowed)) {
-				if (candidate.identity.item == wanted.armor) {
+				if (candidate.identity.item == wanted) {
 					values.push_back(candidate.identity);
 				}
 			}
-			auto pick = wanted.kind ? StorageRules::BestOfKind(values, *wanted.kind) : std::nullopt;
-			if (!pick && !wanted.kind) {
-				pick = StorageRules::PickedFor(values, std::nullopt);
-			}
-			if (!pick && !wanted.kind && !values.empty()) {
+			auto pick = StorageRules::PickedFor(values, std::nullopt);
+			if (!pick && !values.empty()) {
 				pick = static_cast<std::size_t>(std::ranges::max_element(values, {}, &Storage::Identity::health) - values.begin());
 			}
 			if (!pick) {
 				continue;  // none of theirs: stored already, worn, or never carried
 			}
 			const auto& item = values[*pick];
-			const auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
-			const auto  name = !item.name.empty() ? item.name : armor ? DisplayName(*armor) :
-			                                                            std::string{};
+			const auto* form = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
+			const auto  name = !item.name.empty() ? item.name : form ? DisplayName(*form) :
+			                                                           std::string{};
 			if (Storage::RefusesPlain(item)) {
 				Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
 				kept.push_back(name);
@@ -5212,17 +5207,12 @@ namespace
 			const StorageMove move{ [&item] { return StorePlayerItem(item); }, Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);
 		};
-		// The collection editor (docs/wardrobe-storage.md §8.8): its dropdown records the kind a
-		// collection shows its armor by, in this save; its leave stores an item of the armor its
-		// visit added or chose.
-		request.onChestRepresent = [actorID = actor.GetFormID(), armors](std::uint32_t chest, std::uint32_t armor, const StorageRules::Identity& kind) {
-			Storage::Represent(chest, armor, kind);
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
-		};
-		request.onChestStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<CaptureWindow::ChestStoreItem>& items) {
-			const StorageMove move{ [&items, handle] {
+		// The collection editor's leave stores an item of the armor its visit added
+		// (docs/wardrobe-storage.md §8.8).
+		request.onChestStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::uint32_t>& armor) {
+			const StorageMove move{ [&armor, handle] {
 									   const auto actor = handle.get();
-									   return actor ? StoreCollectionItems(*actor, items) : StorageMoves{};
+									   return actor ? StoreCollectionItems(*actor, armor) : StorageMoves{};
 								   },
 				Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);

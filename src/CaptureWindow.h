@@ -242,17 +242,6 @@ namespace CaptureWindow
 		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
 		std::string                color;              // an OutfitIcons::kColors key; bone-white when the file has none
-		// The kinds it shows its armor by in this game save (docs/wardrobe-storage.md §8.8;
-		// Storage::Representatives), the armor each one's `item`, one per armor at most.
-		std::vector<StorageRules::Identity> representatives;
-	};
-
-	// An armor the collection editor's visit stores an item of (Request::onChestStore): its FormID,
-	// and the kind the collection shows it by (ChestInfo::representatives; nullopt for none).
-	struct ChestStoreItem
-	{
-		std::uint32_t                         armor = 0;
-		std::optional<StorageRules::Identity> kind;
 	};
 
 	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one on loan from it, or
@@ -947,16 +936,12 @@ namespace CaptureWindow
 		// onStoreItem as onStore does. Empty: no dropdown.
 		std::function<void(const ItemDesignation& choice)>      onDesignate;
 		std::function<void(const StorageRules::Identity& item)> onStoreItem;
-		// Run on the game thread from the collection editor (docs/wardrobe-storage.md §8.8):
-		// onChestRepresent by its item dropdown's choice, which records kind `kind` as what
-		// collection `chest` shows its armor `armor` by (Storage::Represent) and must end by calling
-		// SetOutfits() or SetError(); onChestStore as the editor is left as the user asked (Back,
-		// Dress with Collection..., the window's close), with the armor its visit added and that
-		// whose kind it chose: one of the player's items of each goes into the storage, and it
-		// ends as onStore does. Never by the editor's own save of its edits, nor a close the
-		// window did not ask for. Empty: no dropdown there, nothing stored.
-		std::function<void(std::uint32_t chest, std::uint32_t armor, const StorageRules::Identity& kind)> onChestRepresent;
-		std::function<void(const std::vector<ChestStoreItem>& items)>                                     onChestStore;
+		// Run on the game thread as the collection editor is left as the user asked (Back, Dress
+		// with Collection..., the window's close; docs/wardrobe-storage.md §8.8), with the armor its
+		// visit added (FormIDs): one of the player's items of each goes into the storage, and it
+		// ends as onStore does. Never by the editor's own save of its edits, nor a close the window
+		// did not ask for. Empty: nothing stored.
+		std::function<void(const std::vector<std::uint32_t>& armor)> onChestStore;
 		// Run on the game thread by Recently Saved's Clear, after the window emptied
 		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
 		// nothing is handed back.

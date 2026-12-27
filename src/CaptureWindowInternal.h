@@ -456,12 +456,10 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        takenOut;   // items taken out that nobody carries, listed left under their own heading until the page is left; ascending
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
 		// The editor's visit (docs/wardrobe-storage.md §8.8), from its opening on the Chests page to
-		// the page's leave: the chest's id (0 for none), its items as the visit began, and those
-		// whose kind it chose; a leave the user asked for stores an item of the armor added and
-		// chosen (RequestChestStore).
+		// the page's leave: the chest's id (0 for none) and its items as the visit began; a leave the
+		// user asked for stores an item of the armor added (RequestChestStore).
 		std::uint32_t            visitChest = 0;
 		std::vector<std::size_t> visitPieces;
-		std::vector<std::size_t> chosen;
 		// The editor's colour and the New chest popup's, each an OutfitIcons::kColors key.
 		// `colorPick` is the colour popup's choice until OK; `colorHover` (empty for none) is the
 		// swatch under the mouse last frame, shown in its place. `colorForNew` says OK writes `newColor`.
@@ -634,11 +632,6 @@ namespace CaptureWindow::Internal
 		bool          wardrobe = false;
 		ImVec2        min{};
 		ImVec2        max{};
-		// A collection's row (§8.8) in place of an outfit's: its id (0 for none), and whether it is
-		// the collection editor's, whose choice is the collection's kind, else the Dress page's,
-		// whose choice is a tick for that wearing.
-		std::uint32_t chest = 0;
-		bool          editor = false;
 	};
 
 	// The item dropdown's Store of a kind of which the player has several items told apart (its
@@ -1897,22 +1890,15 @@ namespace CaptureWindow::Internal
 	// by the row's designation before the outfit's; nullptr reads the outfit's alone); -1 for none,
 	// where a copy goes on or nothing.
 	int WornItemOf(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit, const OutfitRows::Row* a_row);
-	// The dropdown of piece `a_piece`'s row of collection `a_chest` (docs/wardrobe-storage.md §8.8):
-	// in the collection editor (`a_editor`), or under its heading on the Dress page; nullopt where
-	// the window lists no real items or the list has fewer than two kinds to choose.
-	std::optional<ItemDropdownAt> CollectionDropdownFor(const State& a_state, std::size_t a_piece, std::uint32_t a_chest, bool a_editor);
-	// The item row collection `a_chest` shows piece `a_piece` by (§8.8): the best of its kind the
-	// target may have at once, else one with no player enchantment, else another real item, a
-	// stand-in never written back; DefaultItemOf's with none of those.
-	int CollectionItemOf(const State& a_state, std::uint32_t a_chest, std::size_t a_piece);
+	// The item row a collection shows piece `a_piece` by (§8.8), of those the target may have at
+	// once: the most tempered with no player enchantment, else the most tempered of the others;
+	// DefaultItemOf's with neither.
+	int CollectionItemOf(const State& a_state, std::size_t a_piece);
 	// The item row a loaded outfit or collection lists piece `a_piece` on (CaptureWindow.cpp); -1
 	// for the piece's own row.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece);
-	// The kind collection `a_chest` shows its armor `a_armor` by in this save
-	// (ChestInfo::representatives); nullopt for none.
-	std::optional<StorageRules::Identity> RepresentativeOf(const State& a_state, std::uint32_t a_chest, std::uint32_t a_armor);
-	// A leave of the collection editor the user asked for (Leave): the armor its visit added and
-	// that whose kind it chose go to Request::onChestStore; the visit ends.
+	// A leave of the collection editor the user asked for (Leave): the armor its visit added goes to
+	// Request::onChestStore; the visit ends.
 	void RequestChestStore(State& a_state);
 	// Whether the dropdown `a_at` names is open, for its row's arrow (Theme::RowArrow::open).
 	bool IsItemDropdownOpen(const State& a_state, const ItemDropdownAt& a_at);
