@@ -936,7 +936,7 @@ namespace CaptureWindow::Internal
 	void                                 EndColumns(int a_count = 2);
 	std::size_t                          GroupIndex(CaptureWindow::PieceGroup a_group);
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
-	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece);
+	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit = 0);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
 	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks = true);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none

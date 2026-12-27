@@ -2177,8 +2177,9 @@ namespace CaptureWindow::Internal
 
 	// A stored item the player may borrow (StorageItem::lendable) counts as carried while they
 	// borrow at all (Request::borrowsStored): a dressing lends it (docs/wardrobe-storage.md §8.1).
-	// A stored player-enchanted one does not, as only an outfit that designates it borrows it.
-	bool FadesNotCarried(const State& a_state, std::size_t a_piece)
+	// A stored player-enchanted one does only for library outfit `a_outfit` that designates it, as
+	// no other borrows it.
+	bool FadesNotCarried(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit)
 	{
 		const auto& request = a_state.request;
 		if (!request.carriedOnly || request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
@@ -2188,7 +2189,11 @@ namespace CaptureWindow::Internal
 			return true;
 		}
 		const auto armor = request.pieces[a_piece].armor;
-		return std::ranges::none_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; });
+		if (std::ranges::any_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; })) {
+			return false;
+		}
+		const auto* designated = a_outfit != 0 ? DesignatedFor(a_state, a_outfit, a_piece) : nullptr;
+		return !designated || DesignatedItemRow(request.pieces[a_piece], *designated, true) < 0;
 	}
 
 	// A blue lightning bolt on an enchanted piece, as SkyUI marks one (a purple one `a_byPlayer`,
@@ -4549,7 +4554,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// Under its count line, the pieces the Save page lists, in the Dress page's order, a tick row
-	// each with the Dress page's icon; one nobody carries is faded as there, and a ticked
+	// each with the Dress page's icon; one no real item fills is faded as there, and a ticked
 	// Piece::npcOnly one, which greys Create and Update (NpcOnlyProblem), is in the error colour.
 	// A tick changes only what Create and Update save (SavePieces): never the preview or the
 	// Dress page's ticks.
@@ -4566,7 +4571,8 @@ namespace CaptureWindow::Internal
 					continue;
 				}
 				const auto& piece = a_state.request.pieces[index];
-				const bool  faded = FadesNotCarried(a_state, index);
+				const auto* item = ChosenItem(a_state, index);  // the real item the Dress page ticked (docs/wardrobe-storage.md §8.3)
+				const bool  faded = !item && FadesNotCarried(a_state, index);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
@@ -4575,7 +4581,6 @@ namespace CaptureWindow::Internal
 				if (refused) {
 					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
 				}
-				const auto* item = ChosenItem(a_state, index);  // the real item the Dress page ticked (docs/wardrobe-storage.md §8.3)
 				const char* cells[] = { item ? item->name.c_str() : piece.name.c_str() };
 				if (Theme::TickRow(cells, columnX, &a_state.saveTicked[index], { piece.icon, piece.iconColor })) {
 					QueueMenuSound(kFocusSound);

@@ -470,23 +470,23 @@ namespace CaptureWindow::Internal
 		kNone,
 	};
 
-	// How many of the items `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing
+	// How many of the items `a_outfit` puts on, less `a_excluded` (none for nullptr) as dressing
 	// leaves them off, the player has (FadesNotCarried).
-	Carried CarriedOf(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
+	Carried CarriedOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::vector<std::uint32_t>* a_excluded)
 	{
 		if (!a_state.request.carriedOnly) {
 			return Carried::kNotShown;
 		}
 		std::vector<std::size_t>        kept;
-		const std::vector<std::size_t>* worn = &a_pieces;
+		const std::vector<std::size_t>* worn = &a_outfit.pieces;
 		if (a_excluded && !a_excluded->empty()) {
-			kept = WornOf(a_state, a_pieces, *a_excluded);
+			kept = WornOf(a_state, a_outfit.pieces, *a_excluded);
 			worn = &kept;
 		}
 		if (worn->empty()) {
 			return Carried::kNotShown;
 		}
-		const auto missing = std::ranges::count_if(*worn, [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); });
+		const auto missing = std::ranges::count_if(*worn, [&](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece, a_outfit.id); });
 		if (missing == 0) {
 			return Carried::kAll;
 		}
@@ -537,7 +537,7 @@ namespace CaptureWindow::Internal
 			situations = &editedSituations;
 		}
 		const bool               shownCarried = a_state.page == Page::kSituations || a_state.page == Page::kManage;
-		const auto               carried = shownCarried ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
+		const auto               carried = shownCarried ? CarriedOf(a_state, outfit, a_excluded) : Carried::kNotShown;
 		const bool               noneLoaded = !nothing && outfit.pieces.empty();  // puts nothing on (kNoLoadedPiece on hover, below)
 		const bool               faded = carried == Carried::kNone || noneLoaded;
 		const char*              carriedTooltip = CarriedTooltip(carried);
@@ -808,7 +808,7 @@ namespace CaptureWindow::Internal
 			for (const auto index : a_pieces) {
 				const auto&          piece = a_state.request.pieces[index];
 				const Theme::RowIcon icon{ piece.icon, piece.iconColor };  // the Dress page's
-				const bool           faded = FadesNotCarried(a_state, index);
+				const bool           faded = FadesNotCarried(a_state, index, a_outfit);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
@@ -941,7 +941,7 @@ namespace CaptureWindow::Internal
 				bool                             on = !isOff(i);
 				const std::array<const char*, 2> cells{ rows[shown].name->c_str(), pieces[i].type.c_str() };
 				ImGui::PushID(static_cast<int>(i));
-				const bool faded = FadesNotCarried(a_state, i);
+				const bool faded = FadesNotCarried(a_state, i, a_outfit);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
@@ -2569,7 +2569,7 @@ namespace CaptureWindow::Internal
 		for (const int index : ApplyIndices(a_state)) {
 			auto& outfit = missing.emplace_back();
 			for (const auto i : WornAt(a_state, index)) {
-				if (FadesNotCarried(a_state, i)) {
+				if (FadesNotCarried(a_state, i, OutfitAt(a_state, index).id)) {
 					outfit.push_back(i);
 				}
 			}
