@@ -1,6 +1,6 @@
 # Livery UI 新設文言一覧（v1.3.1 以降）
 
-`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較。新設 165 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 24 件（最後から 2 番目の節）、削除 39 件（一覧なし）。
+`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較。新設 167 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 26 件（最後から 2 番目の節）、削除 40 件（一覧なし）。
 「【保留】」の印は今回の英文改修で見直していない文言（アイテムのドロップダウンの改修と並行していたため）。
 新設分の日本語訳は `Livery_JAPANESE.txt` にまだ 1 件もない（リリース前に一括で翻訳する方針）ので、日本語列はすべて —。
 形式は docs/memo-strings-review.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
@@ -11,7 +11,7 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kSomeItemsNotLoaded | 衣装行の右端の警告マークのツールチップ（Wardrobe・Load・Save ページ Update タブ・Situations の衣装一覧、Situation List の衣装行、Situations の衣装詳細の名前行） | Some items in this outfit could not be loaded. | — | 全文。読み込まれていないプラグインのアイテムを含み、1 つ以上は読み込まれているときのみ。1 つも読み込まれていなければ警告マークに文はなく、行全体のツールチップ kNoLoadedPiece が出る。Missing items ポップアップの kMissingItemsBody と同文 |
+| kSomeItemsNotLoaded | 衣装行の右端の警告マークのツールチップ（Wardrobe・Load・Save ページ Update タブ・Situations の衣装一覧、Situation List の衣装行） | Some items in this outfit could not be loaded. | — | 全文。読み込まれていないプラグインのアイテムを含み、1 つ以上は読み込まれているときのみ。1 つも読み込まれていなければ警告マークに文はなく、行全体のツールチップ kNoLoadedPiece が出る。Missing items ポップアップの kMissingItemsBody と同文 |
 
 ## Dress ページ（7 件）
 
@@ -371,6 +371,13 @@
 | kFollowersWontEquip | ↑の2行目 | Followers won't automatically equip this item. | — | 全文。kKeptForPlayerRule と同じ語順（won't automatically equip） |
 | kKeptForPlayerRule | Dress ページの Stored Items 見出しの (?) のホバーの3行目（保管品を借りる NPC が対象のとき） | Followers won't automatically equip the last item you need for an outfit. | — | 全文。前の2行は kStoredItemsHelp。プレイヤーの使用中の衣装に要る最後の1品はフォロワーの着替えで貸し出さない規則 |
 
+## Situations ページ（2 件）
+
+| ID | 場面 | English | 日本語 | 備考 |
+|---|---|---|---|---|
+| kOutfitForActor | Situation List の衣装行をクリックすると右列に出る衣装詳細の、衣装名の下の行 | {0} outfit for {1} | — | {0} = シチュエーション名（アイコン付き、Default も）、{1} = 対象の名前（グループならグループ名）。断片。どちらも強調色 |
+| kBackToOutfitList | ↑の衣装詳細の一番下のボタン | Back to Outfit List | — | ボタン名。衣装詳細を閉じて Outfit List に戻る（Escape も同じ）。Outfit List は kOutfitList と同じ語 |
+
 ## 設定ページ（SKSE Menu Framework）（4 件）
 
 <sub>The settings page on SKSE Menu Framework, drawn in the framework's font (Settings.cpp draws it in English while that font lacks the language's letters). Its tooltips end in kSetDefault's line after a blank one. LanguageName is the language's name in English letters, for kSetFontHint, which is always shown in English.</sub>
@@ -382,7 +389,7 @@
 | kSetActualItemsOnly | ↑ ドロップダウンの選択肢（既定） | Actual items only | — | 短く。INI 値 ActualItems。kSetPlayerEquipmentTip の {1} と Default 行の値 |
 | kSetPlayerEquipmentTip | ↑ ドロップダウンのツールチップ | Where Livery gets the items you wear.⏎ {0}: Uses your inventory and the Wardrobe. Creates copies as needed.⏎ Not recommended if you want to preserve vanilla game balance.⏎ {1}: Uses your inventory and the Wardrobe. No copies.⏎ {2}: Uses only your inventory. Your items stay there when you save an outfit. | — | {0} = kSetItemsAndCopies、{1} = kSetActualItemsOnly、{2} = kSetInventoryOnly。5 行、選択肢の行は「選択肢名: 説明」（説明は大文字始まり、3 行目は {0} の補足）。コピーの有無、バランスへの影響、保存時に所持品が残ることを示す。Default 行（Actual items only）は設定ページが空行のあとに付ける。「Wardrobe」はタブ名 |
 
-## 英文が変わった既存の文言（24 件）
+## 英文が変わった既存の文言（26 件）
 
 日本語列は `Livery_JAPANESE.txt` の現状。行のないものは旧英文の訳を（旧訳）として示す。
 
@@ -393,7 +400,7 @@
 | kApplyAs | Wardrobe ページ Wear Now の Apply ポップアップの質問（ベース衣装を Default に入れ、Default に別の衣装があるとき） | Apply {0} as {1}'s {2}? | Set {0} as {1}'s {2} outfit? | （行なし。旧訳: {0}を{1}の{2}として適用しますか?） | {0} = 衣装名（アイコン付き）、{1} = キャラクター名（プレイヤーも名前）、{2} = 行の名前（Default のほか、今着ているシチュエーションの行）。全文。Wear Now が Default の変更を伴うことを示す。次の行に kThisReplaces。ボタン Wear Now / Cancel。プレイヤー・NPC のみ（グループは kApplyAsGroup） |
 | kApplyAsCreate | 同（Save ページ Create New Outfit タブで Wear Now オンの Create：衣装を先に作る） | Create {0}, then apply it as {1}'s {2}? | Create {0}, then set it as {1}'s {2} outfit? | （行なし。旧訳: {0}を作成し、{1}の{2}として適用しますか?） | 値は kApplyAs と同じ（{0} = 新しい衣装名）。ボタン Create and Wear / Cancel |
 | kApplyAsEdits | 同（Save ページ Update Existing Outfit タブで Wear Now オンの更新：変更を先に保存） | Save changes and apply {0} as {1}'s {2}? | Save changes and set {0} as {1}'s {2} outfit? | （行なし。旧訳: 変更を保存し、{0}を{1}の{2}として適用しますか?） | 値は kApplyAs と同じ（{0} = タブに入力した名前）。下に変更行（kReplaceItems、kNewName）。ボタン Save and Wear / Cancel |
-| kOutfitNotCarriedHint | Situations・Wardrobe ページの衣装行（衣装一覧、Situation List の衣装行、Situations の衣装詳細の名前行）の黄ドットのツールチップ | Some items in this outfit aren't in your inventory.⏎ With \"Dress yourself from inventory only\" on, they won't be equipped. | Some items in this outfit are unavailable and won't be equipped.⏎ Your \"Player equipment\" setting does not allow copies. | （行なし。旧訳: この衣装には所持品にないアイテムがあります。⏎ 「自分は所持品だけで着替える」がオンのときは装備されません。） | 全文 2 行。対象がプレイヤーで Player equipment が Items and copies 以外のときのみ。一部のアイテムが使えないとき（Situation List の行ではその行で外すアイテムを除いて数える）。2 行目は kNotCarriedHint と同じ |
+| kOutfitNotCarriedHint | Situations・Wardrobe ページの衣装行（衣装一覧、Situation List の衣装行）の黄ドットのツールチップ | Some items in this outfit aren't in your inventory.⏎ With \"Dress yourself from inventory only\" on, they won't be equipped. | Some items in this outfit are unavailable and won't be equipped.⏎ Your \"Player equipment\" setting does not allow copies. | （行なし。旧訳: この衣装には所持品にないアイテムがあります。⏎ 「自分は所持品だけで着替える」がオンのときは装備されません。） | 全文 2 行。対象がプレイヤーで Player equipment が Items and copies 以外のときのみ。一部のアイテムが使えないとき（Situation List の行ではその行で外すアイテムを除いて数える）。2 行目は kNotCarriedHint と同じ |
 | kOutfitNoneCarriedHint | ↑同、薄くなった行全体のツールチップ | None of this outfit's items are in your inventory.⏎ With \"Dress yourself from inventory only\" on, nothing will be equipped. | None of this outfit's items are available.⏎ Your \"Player equipment\" setting does not allow copies. | （行なし。旧訳: この衣装のアイテムは所持品に一つもありません。⏎ 「自分は所持品だけで着替える」がオンのときは何も装備されません。） | 全文 2 行。条件は↑と同じ。どのアイテムも使えないとき（ほかのマークの上では出ない）。2 行目は kNotCarriedHint と同じ |
 | kSetInventoryOnly | Player equipment ドロップダウンの選択肢 | Dress yourself from inventory only | Inventory only | （行なし。旧訳: 自分は所持品だけで着替える） | 短く。INI 値 InventoryOnly。kSetPlayerEquipmentTip の {2}。旧チェックボックス「Dress yourself from inventory only」から選択肢名に変わった |
 | kNoLoadedPiece | 衣装・コレクションの行と Load ページの Add などの灰色化の理由（読み込まれたアイテムがないとき） | None of its items is loaded. | None of its items are loaded. | 読み込まれているアイテムがありません。 | 全文。複数の品を指すので are（kEditNoneLoaded・kNoneAvailable と揃える） |
@@ -412,6 +419,8 @@
 | kHudUpdatedRenamedUnloaded | HUD メッセージ（改名して更新、読み込まれていないアイテムを残したとき） | Livery: updated {0}, renamed from {3} ({1} items); kept {2} missing items. | Livery: updated {0}, renamed from {3}; items not loaded were kept. | Livery: {3}を{0}に改名して更新しました（アイテム {1}個）。見つからないアイテム {2}個は残しました。 | 値は ↑と同じ。全文。件数を外した |
 | kRestorePresetsHelp | Situations ページ Restore Presets ポップアップの説明 | Brings the preset situations back as installed: a removed one returns, empty, and a renamed or edited one gets its name and conditions back.⏎ Unequip weapons is turned off.⏎ Situation order and outfit assignments stay the same. | Brings the preset situations back as installed: a removed one returns, empty, and a renamed or edited one gets its name and conditions back.⏎ \"Unequip weapons\" is turned off.⏎ Situation order and outfit assignments stay the same. | プリセットのシチュエーションをインストール時の状態に戻します。削除したものは空の状態で戻り、名前や条件を変えたものは元の名前と条件に戻ります。⏎ 「武器を外す」はオフになります。⏎ シチュエーションの並び順と衣装の割り当ては変わりません。 | 全文 3 行。2 行目の設定名に引用符を付けた（訳は既に「」付き） |
 | kTipInCombatNotAllowed | Situation List の戦闘中の行のツールチップ（Allow during combat がオフ） | Fighting.⏎ ⏎ Never holds while Allow during combat is off. | Fighting.⏎ ⏎ Never holds while \"Allow during combat\" is off. | 戦闘している状態です。⏎ ⏎ 「戦闘中も適用」がオフの間は該当しません。 | 2 行（空行あり）。設定名に引用符を付けた（訳は既に「」付き） |
+| kSituationListHelp | Situation List の (?) のツールチップ | Each situation lists the outfits {0} can wear in it.⏎ The lowest applicable situation takes priority. Otherwise, the default outfit is worn. | Each situation lists the outfits {0} can wear in it.⏎ The lowest applicable situation takes priority. Otherwise, the default outfit is worn.⏎ Click an outfit to choose which of its items are worn in that situation. | 各シチュエーションには、そこで{0}が着られる衣装が並びます。⏎ 当てはまるシチュエーションのうち、一番下のものが優先されます。どれも当てはまらなければ、デフォルトの衣装を着ます。 | {0} = 対象の名前。全文 3 行。3 行目を足した。後ろに kSituationListHelpDrag が続くことがある |
+| kOutfitListHelp | Situations ページの Outfit List の (?) のツールチップ | Drag an outfit onto a situation to add it, or between outfits to set its position.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to preview it, or its arrow to see its items. | Drag an outfit onto a situation to add it.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to preview it. | 衣装をシチュエーションにドラッグすると追加され、衣装の間にドラッグすると位置が決まります。⏎ 別のシチュエーションにドラッグすると移動し、ここに戻すと外れます。⏎ 衣装をクリックするとプレビューされ、矢印をクリックするとアイテムを確認できます。 | 全文 3 行。並び順と矢印の説明を外した（行の矢印は廃止） |
 
 ## 既存の件数の単数形（新設）（9 件）
 

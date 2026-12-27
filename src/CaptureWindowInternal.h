@@ -368,17 +368,15 @@ namespace CaptureWindow::Internal
 		int                                   selected = -1;               // the one the Edit situation popup and Remove's popup are for: index into entries; -1 for none
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
-		std::uint32_t                         viewedOutfit = 0;            // the library outfit selected in either list, on the preview and in the third column while that is open; 0 for none
-		bool                                  detailsOpen = false;         // the third column is open (a row's chevron): it shows `viewedOutfit`'s details
-		bool                                  detailsShown = false;        // that column is drawn this frame: set by Draw, which widens the window for it and keeps its left edge as it opens or closes
-		int                                   viewedRow = -1;              // the entry under whose heading it was selected, whose row its piece list's ticks edit; -1 for the outfit list's (read only)
+		std::uint32_t                         viewedOutfit = 0;            // the library outfit selected in either list, on the preview; 0 for none
+		int                                   viewedRow = -1;              // the entry under whose heading it was clicked, whose row its details' ticks edit; -1 for one selected on the outfit list
 		bool                                  scrollToSelected = false;    // the Situation List scrolls to the selected heading on its next draw
 		int                                   nameEditing = -1;            // the entry whose name field is active: index into entries; -1 for none
 		ImGuiID                               nameField = 0;               // that field's ImGui ID
 		int                                   dragHover = -1;              // the folded heading a drag hovers: index into entries; -1 for none
 		int                                   warningHovered = -1;         // the heading whose never-worn mark is hovered, this frame so far: index into entries; -1 for none
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
-		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List keeps it
+		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List and an outfit's details keep it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
 		std::string                           colorPick;                   // the Edit situation popup's colour popup: the choice
 		std::string                           colorHover;                  // the swatch under the mouse last frame; "" for none
@@ -686,7 +684,6 @@ namespace CaptureWindow::Internal
 		bool                     ticksBackAfterSave = false;
 		bool                     updateTab = false;  // the Save page shows the Update tab
 		int                      chosenOutfit = -1;  // the Update tab's outfit: index into request.existingOutfits, -1 for none
-		std::string              situationsLabel;    // "SITUATIONS (#{Name})", over the Situations page's outfit details
 		std::string              error;
 		bool                     focusNameField = false;
 		std::vector<InputRecord> pending;
@@ -1028,7 +1025,7 @@ namespace CaptureWindow::Internal
 	// switch of the target with ticks not applied first turns to the Dress page and opens its alert
 	// (kApplyChangesPopup). Else it closes the window, turns it to `switchTo` (RequestSwitch), or switches
 	// to the tab's page, which keeps every page's ticks and edits but the Situations page's
-	// outfit details, which close, and the Wardrobe page's ticks that are Wear Now's choice, which
+	// selected outfit, which is deselected, and the Wardrobe page's ticks that are Wear Now's choice, which
 	// go; with `manageOutfit`, the Wardrobe page first selects it; with `loadChest`, the Dress page
 	// first loads it as its Load does (LoadChest). The preview shows the Wardrobe page's selected
 	// outfit as ticked there, the Dress page's ticks on the other tabs.
@@ -1329,14 +1326,13 @@ namespace CaptureWindow::Internal
 
 	// The outfit list under the browser. Returns the index into request.existingOutfits of the
 	// outfit clicked, or -1. `a_draggable`: the Situations page's list, whose rows have a grip
-	// and drag a copy of their outfit, and a chevron (OutfitChevron) whose click sets
-	// `*a_chevronClicked` to that index (-1 for none; null to ignore). With request.folders, a
-	// heading per category; with `a_editFolder` (the Wardrobe page) each has Edit, whose click sets
-	// `*a_editFolder` to its id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
+	// and drag a copy of their outfit. With request.folders, a heading per category; with
+	// `a_editFolder` (the Wardrobe page) each has Edit, whose click sets `*a_editFolder` to its
+	// id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
 	// rows and the categories' headings drag and drop within the list, written at once
 	// (docs/outfit-categories.md §5). `a_alsoSelected` is highlighted as `a_selected` is (the
 	// Wardrobe page's paired outfit; -1 for none).
-	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false, int* a_chevronClicked = nullptr,
+	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false,
 		std::uint32_t* a_editFolder = nullptr, int a_alsoSelected = -1);
 
 	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
@@ -1363,30 +1359,15 @@ namespace CaptureWindow::Internal
 	// takes the right column when the selected one is gone.
 	void RefillManageForm(State& a_state, int a_index, bool a_keepEdits, bool a_showFolder, bool a_sameOutfit = false);
 
-	// The chevron of a Situations page outfit row (Theme::OutfitMarks::chevron): pointing left on
-	// the selected row (`a_selected`) while its details are open, which it closes; else right.
-	Theme::RowChevron OutfitChevron(const State& a_state, bool a_selected);
-
 	// One outfit of a list, `a_index` into request.existingOutfits, with its marks (the star of
 	// one chosen for a situation only with `a_situationMark`; on the Situations page the dot of how
 	// many of its items the player has, less `a_excluded`, the row's left off); `a_grip` places the
-	// drag grip, `a_chevron` the chevron after the marks, whose click sets `*a_chevronClicked`.
-	// Returns true when clicked.
-	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
-		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
+	// drag grip. Returns true when clicked.
+	bool DrawOutfitRow(const State& a_state, const OutfitBrowser::State& a_browser, int a_index, bool a_selected, Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
 	// DrawOutfitRow of `a_outfit`, Nothing (NothingOutfit) too, its situations as the browser
 	// words them `a_situations` (read only off the Situations page).
 	bool DrawOutfitRowOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::string& a_situations, bool a_selected,
-		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr,
-		Theme::RowChevron a_chevron = Theme::RowChevron::kNone, bool* a_chevronClicked = nullptr);
-
-	// Outfit `a_index` (into request.existingOutfits) in the Wardrobe page's order: its name as
-	// a one-row list with no grip (the Situations page only), `a_situations` under the "SITUATIONS (#{Name})" label (neither when it is ""), then its pieces (DrawPieceChoices)
-	// over their count line, which ends by screen Y `a_bottom`; the list scrolls when it needs
-	// more (one row shows at least); `a_row`, the row they are of (DrawPieceChoices). Returns true
-	// when `a_excluded` changed.
-	bool DrawOutfitSummary(State& a_state, int a_index, const std::string& a_situations, float a_bottom,
-		std::vector<std::uint32_t>* a_excluded = nullptr, const OutfitRows::Row* a_row = nullptr);
+		Theme::Grip a_grip = Theme::Grip::kNone, bool a_situationMark = true, const std::vector<std::uint32_t>* a_excluded = nullptr);
 
 	// An outfit's piece count line, the pieces whose plugin is not loaded included.
 	std::string PieceCountText(std::size_t a_loaded, std::size_t a_unloaded);
@@ -1421,15 +1402,14 @@ namespace CaptureWindow::Internal
 	// An outfit's pieces (indices into request.pieces) under Name and Type labels that sort them
 	// (OutfitPieceOrder), as the Dress page's tick rows, with their icons: a ticked one is worn
 	// with the outfit, an unticked one left off, its armor in `a_excluded` (FormIDs, ascending).
-	// A click ticks or unticks one, but the last ticked one stays ticked. With no `a_excluded`
-	// every row is unticked and takes no click. The list ends by screen Y `a_bottom` and scrolls
-	// when it needs more; one row shows at least. With `a_dropdownOutfit`, the library outfit the
+	// A click ticks or unticks one, but the last ticked one stays ticked. The list ends by screen
+	// Y `a_bottom` and scrolls when it needs more; one row shows at least. With `a_dropdownOutfit`, the library outfit the
 	// rows are of, a row of an outfit the target wears ends in the item dropdown's arrow
 	// (ItemDropdownFor); the caller draws the dropdown (DrawItemDropdown). With `a_outfit`, the
 	// library outfit the rows are of, worn on row `a_row` (nullptr: by what the outfit designates),
 	// a row of an outfit the target does not wear names the item that wearing it puts on, with its
 	// marks (WornItemOf). Returns true when `a_excluded` changed.
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>* a_excluded, float a_bottom = FLT_MAX,
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom = FLT_MAX,
 		std::uint32_t a_dropdownOutfit = 0, std::uint32_t a_outfit = 0, const OutfitRows::Row* a_row = nullptr);
 
 	// `a_pieces` less those whose armor `a_excluded` names, or all of them when that leaves
