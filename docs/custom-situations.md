@@ -289,7 +289,8 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   help says so (docs/situation-management-ui.md §4).
 - With `Request::customSituations`, the page's button row gains `New Situation...`: the
   `New situation` popup asks
-  for a name (Create / Cancel, as the New chest popup; a name another situation has or a
+  for a colour and a name (`Name / Icon`: the star's field, which opens the outfit colours, bone
+  white until changed, then the name; Create / Cancel, as the New group popup; a name another situation has or a
   preset's as installed turns the field red as it is typed, the reason under it, and greys
   Create), saving the page's edits first; the new
   situation, with no conditions, is appended last, where it wins over every other, the
@@ -459,7 +460,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
 - The editor's edits save once its popup closes (the page's autosave waits while a popup is
   open) or as the page is left, the file first. The captured actor is dressed for the changed conditions at once when another row or outfit is due; for the others the poll, which waits
   while the window is open, follows them once it closes.
-- While a situation is never worn (§8a), its Edit situation popup says so under Icon Color, after a field's
+- While a situation is never worn (§8a), its Edit situation popup says so under Name / Icon, after a field's
   gap, in the error colour, each sentence wrapped (`Theme::RunTextWrapped`): `Never worn:
   <name> takes priority whenever this situation applies.` / `Add a condition, edit <name>, or
   change their order.`, naming the nearest after its star, both in the

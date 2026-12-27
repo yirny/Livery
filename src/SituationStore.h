@@ -69,12 +69,12 @@ namespace SituationStore
 	// not Offered()'s situations, or a file it cannot write.
 	std::optional<std::string> Apply(const std::vector<Edit>& a_edits, std::span<const Situations::Situation> a_order);
 
-	// Makes a user's situation named `a_name`, with no rules (it never applies until it has
-	// some), last in the order, writes the file, then adds it to the registry as `a_created`. Returns why it
-	// refused, having changed nothing: a name rule broken, the registry full
-	// (Situations::kMaxSituations, removed ones included until the game is closed), or a file
-	// it cannot write.
-	std::optional<std::string> Create(const std::string& a_name, Situations::Situation& a_created);
+	// Makes a user's situation named `a_name`, in `a_color` (bone white when it is not a palette
+	// key), with no rules (it never applies until it has some), last in the order, writes the
+	// file, then adds it to the registry as `a_created`. Returns why it refused, having changed
+	// nothing: a name rule broken, the registry full (Situations::kMaxSituations, removed ones
+	// included until the game is closed), or a file it cannot write.
+	std::optional<std::string> Create(const std::string& a_name, std::string_view a_color, Situations::Situation& a_created);
 
 	// Makes a user's situation named `a_name` with the rules of `a_source` (its conditions and
 	// Allow during combat; no outfit: rows are the co-save's), right after it in the order, so it

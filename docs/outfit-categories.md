@@ -48,10 +48,10 @@ Update tab) behave alike, but for `Edit`.
 - With one or more: a heading per category in the categories' order, each over its outfits,
   then `Uncategorized` over the outfits in None, always last. `Uncategorized` shows even when
   empty (it is a drop target) and is never dragged, edited or removed.
-- A heading: chevron, the category's icon and name, `(n)`, the number of its outfits the list
+- A heading: the fold chevron at its left end, the category's icon and name, `(n)`, the number of its outfits the list
   shows (those the search finds while it narrows the list), in the name's colour as a Situation heading's count,
   and on the Wardrobe page `Edit` at its right end (as a Situation heading's). A click
-  anywhere else on the row opens or closes it. The name and the icon are drawn in the
+  anywhere else on the row, the chevron included, opens or closes it. The name and the icon are drawn in the
   palette's `Subheading` colour, as a Situation heading's; so is the copy that follows the
   mouse while it is dragged (§5).
 - An empty category shows its heading with no count, its name and icon at half that colour's

@@ -169,18 +169,22 @@ TEST_CASE("Restore Presets' lines name each preset that differs, in the list's o
 	GroupTable::Find(table, "Guards")->conditions.clear();
 	GroupTable::Find(table, "Guards")->name = "Watch";
 	GroupTable::Find(table, "Guards")->color = "jazbay-blue";
-	GroupTable::Find(table, "Commoners")->color = "jazbay-blue";  // removed: its restored line alone
+	GroupTable::Find(table, "Commoners")->color = "glass-teal";  // removed: its restored line alone
 	GroupTable::Find(table, "Everyone")->conditions.clear();
 	const auto lines = GroupTable::RestoreChanges(table);
 	CHECK(lines ==
 		  std::vector<std::string>{ "Everyone: conditions reset", "Watch: name and conditions reset", "Watch: icon color reset", "Highwaymen: name reset", "Commoners: restored" });
 }
 
-TEST_CASE("The presets are installed in order, named by their keys", "[groups]")
+TEST_CASE("The presets are installed in order, named by their keys, each in its colour", "[groups]")
 {
 	const auto table = GroupTable::Presets();
 	REQUIRE(table.entries.size() == GroupFactions::kPresets.size());
 	CHECK(table.entries.front().key == "Everyone");
+	CHECK(Find(table, "Everyone")->color == "bone-white");
+	CHECK(Find(table, "Commoners")->color == "jazbay-blue");
+	CHECK(Find(table, "Guards")->color == "dwarven-gold");
+	CHECK(Find(table, "Bandits")->color == "snowberry-red");
 	CHECK(table.entries.front().conditions ==
 		  std::vector<GroupRules::Row>{ { .kind = GroupRules::Kind::kSex, .values = GroupRules::kMale | GroupRules::kFemale } });
 	for (const auto& entry : table.entries) {

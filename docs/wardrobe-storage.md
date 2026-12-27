@@ -740,20 +740,21 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
   page and the collection editor it keeps the actor's name.
 - Folding (`Theme::FoldListHeading`, `IsFolded`): every heading of the Dress page folds, a click
-  anywhere left of its link (Reset, Wear, Clear) or of the list's right end; the "(?)" shows its
+  anywhere left of its link (Reset, Wear, Clear) or of the list's right end; its chevron comes
+  first, at the heading's left end, left of the mark, the icon and the text; the "(?)" shows its
   help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
   and the list's height leaves them out; their ticks stay and go on as ever, so a closed heading
-  holding a ticked row is marked in the heading's colour (Vanilla and Nordic: the equipped mark,
-  where a ticked row's goes, the heading's text starting past that column; Modern: a dot where the
-  heading's icon starts, the icon and text moved past it); unmarked, it starts where a list
-  heading's does, so it moves right as a heading holding a ticked row closes. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
+  holding a ticked row is marked in the heading's colour (Vanilla and Nordic: the equipped mark
+  in a column as a ticked row's, right after the chevron's room, the heading's text starting past that column; Modern: a dot where the
+  heading's icon starts, the icon and text moved past it); unmarked, its icon and text start
+  right after the chevron's room, so they move right as a heading holding a ticked row closes. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
   game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
   with its source, and a Load of it lists it open. The Edit page's headings fold alike, the
   actor's groups' sharing their folds with the Dress page's.
 
 ### 8.5 Recently Saved
 
-The Dress page lists the items of the outfits saved last under `Recently Saved`, its last
+The Dress page lists the items of the outfits saved last under `Recently Saved to Wardrobe`, its last
 heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
 one).
 

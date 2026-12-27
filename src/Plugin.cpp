@@ -1754,6 +1754,7 @@ namespace
 		return { .text = isDefault ? (wearing ? Text::kSummaryWearingAs : Text::kSummaryAssignedAs) : (wearing ? Text::kSummaryWearingFor : Text::kSummaryAssignedFor),
 			.outfit = base && layer ? Strings::Format(Text::kOutfitOver, layer->name, baseName) : (base ? baseName : layer->name),
 			.iconKey = stored ? stored->icon.key : (layer ? layer->icon.key : std::string{}),
+			.iconColor = stored ? stored->icon.color : (layer ? layer->icon.color : std::string{}),
 			.iconBadge = stored ? stored->layer : layer && layer->layer,
 			.situation = SituationStore::Name(row),
 			.situationColor = isDefault ? std::string{} : std::string{ SituationStore::Color(row) },
@@ -4360,9 +4361,9 @@ namespace
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// A user's situation with no conditions: it never applies, and nobody's rows change.
-		request.onSituationCreate = [actorID, armors](const std::string& name) {
+		request.onSituationCreate = [actorID, armors](const std::string& name, const std::string& color) {
 			auto created = Situations::Situation::kDefault;
-			if (const auto error = SituationStore::Create(name, created)) {
+			if (const auto error = SituationStore::Create(name, color, created)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
@@ -5865,6 +5866,7 @@ namespace
 		summary.text = isDefault ? Strings::Text::kSummaryWearingAs : Strings::Text::kSummaryWearingFor;
 		summary.outfit = hasBase && layer ? Strings::Format(Strings::Text::kOutfitOver, layer->name, baseName) : (hasBase ? baseName : layer->name);
 		summary.iconKey = base ? base->icon.key : (layer ? layer->icon.key : std::string{});  // none for Nothing alone
+		summary.iconColor = base ? base->icon.color : (layer ? layer->icon.color : std::string{});
 		summary.iconBadge = base ? base->layer : layer && layer->layer;
 		summary.situation = SituationStore::Name(row);
 		summary.situationColor = isDefault ? std::string{} : std::string{ SituationStore::Color(row) };

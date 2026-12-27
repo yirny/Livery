@@ -1093,14 +1093,14 @@ TEST_CASE("Never worn: a place within another, and a place whose every location 
 TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]")
 {
 	auto table = SituationTable::Presets();
-	CHECK(At(table, Situation::kTown).color == "snowberry-red");
+	CHECK(At(table, Situation::kTown).color == "jazbay-blue");
 	CHECK(At(table, Situation::kDefault).color.empty());
 	CHECK(SituationTable::Serialize(table).find("color") == std::string::npos);
 
-	At(table, Situation::kTown).color = "jazbay-blue";
+	At(table, Situation::kTown).color = "glass-teal";
 	const auto text = SituationTable::Serialize(table);
 	CHECK(text.find("\"version\": 2") != std::string::npos);
-	CHECK(text.find("\"color\": \"jazbay-blue\"") != std::string::npos);
+	CHECK(text.find("\"color\": \"glass-teal\"") != std::string::npos);
 	// Only the preset whose colour is not as installed carries one.
 	CHECK(text.find("\"color\"") == text.rfind("\"color\""));
 	SituationTable::Table read;
@@ -1112,7 +1112,7 @@ TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]
 		{ "key": "Town", "name": "Town", "removed": false, "applyInCombat": false,
 		  "conditions": [ { "kind": "locationType", "values": ["town"] } ] } ] })",
 		read));
-	CHECK(At(read, Situation::kTown).color == "snowberry-red");
+	CHECK(At(read, Situation::kTown).color == "jazbay-blue");
 
 	// Not text or not a palette key: read as left out, and the file still loads.
 	REQUIRE_FALSE(SituationTable::Parse(R"({ "version": 2, "nextKey": 3, "situations": [
@@ -1121,7 +1121,7 @@ TEST_CASE("A colour is kept, and a colour alone is not version 1", "[situations]
 		{ "key": "user:1", "name": "Night", "color": "no-such", "applyInCombat": false, "conditions": [] },
 		{ "key": "user:2", "name": "Dusk", "color": 1, "applyInCombat": false, "conditions": [] } ] })",
 		read));
-	CHECK(At(read, Situation::kTown).color == "snowberry-red");
+	CHECK(At(read, Situation::kTown).color == "jazbay-blue");
 	REQUIRE(read.entries.size() == Situations::kPresetCount + 2);
 	CHECK(read.entries[Situations::kPresetCount].color == "bone-white");
 	CHECK(read.entries[Situations::kPresetCount + 1].color == "bone-white");

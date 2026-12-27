@@ -64,7 +64,7 @@ namespace SituationTable
 		using Situation = Situations::Situation;
 		switch (a_situation) {
 		case Situation::kTown:
-			return "snowberry-red";
+			return "jazbay-blue";
 		case Situation::kCastle:
 			return "dwarven-gold";
 		case Situation::kHome:

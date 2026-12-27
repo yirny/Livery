@@ -49,10 +49,11 @@
 //   Edit page    - the outfit itself (docs/wardrobe-edit.md §3), a session from Edit... to Done
 //                  (onEditBegin, onEditDone): Name / Icon, Category (written at once), its items
 //                  as the Dress page's item rows with the page's own ticks and item choice, its
-//                  own heading first, Add from Wardrobe..., Revert Changes (Revert changes?,
-//                  onEditRevert), the line of the items not loaded ending in Clean Up (Missing
-//                  items: Remove / Cancel), the layer flags and Live Preview; each edit written
-//                  shortly after the last one (onEditSave); Done hands the items chosen over
+//                  own heading first, Add from Wardrobe..., the line of the items not loaded
+//                  ending in Clean Up (Missing items: Remove / Cancel), the layer flags and Live
+//                  Preview; each edit written shortly after the last one (onEditSave); Done hands
+//                  the items chosen over, Revert Changes (Revert changes?, onEditRevert) at its
+//                  line's right end
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -3291,19 +3292,13 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onDone, done = std::move(done)] { onDone(done); });
 	}
 
-	// Revert Changes at the left end of the line under the count line's, where the Dress page has
-	// Unequip All: greyed while there is nothing to undo (HasEditChanges). Returns true when
-	// clicked.
-	// Contract: right after DrawPieceCount with its links.
+	// Revert Changes at the right end of Done's line, where the Wardrobe page has Remove: greyed
+	// while there is nothing to undo (HasEditChanges). Returns true when clicked.
+	// Contract: right after the Done button, on its line.
 	bool DrawRevertLink(const State& a_state)
 	{
-		if (!a_state.request.offersChests) {
-			// A line of its own, as the chest link's would be, for LeftLineLink to sit on.
-			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + kLinkRowGap * Theme::Scale());
-			ImGui::Dummy(ImVec2(0.0f, 0.0f));
-		}
 		BeginItemDisabled(a_state, !a_state.request.onEditRevert || !HasEditChanges(a_state));
-		const bool clicked = Theme::LeftLineLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRevertChanges));
+		const bool clicked = Theme::LineLink(Theme::LinkIcon::kTurnBack, Strings::Get(Text::kRevertChanges));
 		const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		EndItemDisabled();
 		// After EndDisabled, so the tooltip is not drawn faded.
@@ -3350,9 +3345,9 @@ namespace CaptureWindow::Internal
 	};
 
 	// The page's fields, top to bottom: Name / Icon, Category, the items (the last ticked one stays
-	// ticked), their count line with the Add from links, Revert Changes, the line of the pieces not
-	// loaded while there are any, the layer flags, Live Preview, then why an item ticked cannot go
-	// in an outfit and the last write's refusal, and Done.
+	// ticked), their count line with the Add from links, the line of the pieces not loaded while
+	// there are any, the layer flags, Live Preview, then why an item ticked cannot go in an outfit
+	// and the last write's refusal, and Done with Revert Changes at its line's right end.
 	EditClicks DrawEditFields(State& a_state)
 	{
 		EditClicks  clicks;
@@ -3383,7 +3378,6 @@ namespace CaptureWindow::Internal
 			}
 		}
 		clicks.links = DrawPieceCount(a_state, list, true);
-		clicks.revert = DrawRevertLink(a_state);
 		clicks.cleanUp = outfit.unloadedPieces > 0 && DrawUnloadedLine(a_state, outfit);
 		Theme::SectionGap();
 		float layerX = 0.0f;
@@ -3403,6 +3397,7 @@ namespace CaptureWindow::Internal
 		}
 		BeginButtonRow({ Strings::Get(Text::kDone) });
 		clicks.done = Theme::Button(Strings::Get(Text::kDone)) || (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
+		clicks.revert = DrawRevertLink(a_state);
 		EndButtonRow();
 		return clicks;
 	}

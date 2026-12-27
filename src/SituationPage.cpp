@@ -1948,22 +1948,36 @@ namespace CaptureWindow::Internal
 			}
 		}
 
-		// The Edit situation popup's settings, its left column: the name (the Default says what it
-		// is under it), why it is never
+		// The Edit situation popup's settings, its left column: Name / Icon, the star's field before
+		// the name on one line (the Default, with no star, has Name and says what it is under it), why it is never
 		// worn, the situations it always overrides, `Applies` over the conditions, the Default's
 		// read only, another's Applies text (DrawAppliesLinks) with the label's help, greyed and
 		// read only unless the page offers the editor (Request::customSituations); then Random
 		// Outfit (for #{Name}), another's Unequip weapons (DrawUnequipWeapons), and while Random
 		// Outfit is on, the row's Selection Chances (DrawSelectionChances). Returns the condition
 		// clicked in the Applies text (index into rules.rows), or -1. `a_colorClicked` says
-		// whether Icon Color was clicked: the caller opens its popup outside the columns.
+		// whether the star's field was clicked: the caller opens the colour popup outside the columns.
 		int DrawSituationSettings(State& a_state, std::size_t a_entry, bool& a_colorClicked)
 		{
 			auto&       form = a_state.situationForm;
 			auto&       entry = form.entries[a_entry];
 			const auto& name = a_state.request.actorName;
 			const bool  isDefault = a_entry == 0;
-			Theme::LabelText(Strings::Get(Text::kNameLabel));
+			Theme::LabelText(Strings::Get(isDefault ? Text::kNameLabel : Text::kNameIconLabel));
+			if (!isDefault) {
+				const auto icon = SituationStar(entry.color);
+				if (Theme::IconField("##situationColor", icon)) {
+					QueueMenuSound(kOkSound);
+					form.colorForNew = false;
+					form.colorPick = entry.color;
+					form.colorHover.clear();
+					a_colorClicked = true;
+				}
+				if (ImGui::IsItemHovered()) {
+					Theme::Tooltip(Strings::Get(Text::kSituationColor));
+				}
+				ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+			}
 			ImGui::SetNextItemWidth(-FLT_MIN);
 			const auto              problem = NameEditProblem(a_state, a_entry);
 			const Theme::FieldStyle style{ .look = problem.empty() ? Theme::FieldLook::kNormal : Theme::FieldLook::kError };
@@ -1975,19 +1989,6 @@ namespace CaptureWindow::Internal
 			}
 			if (!problem.empty()) {
 				DrawError(problem);
-			}
-			if (!isDefault) {
-				Theme::LabelText(Strings::Get(Text::kSituationColor));
-				const auto icon = SituationStar(entry.color);
-				if (Theme::IconField("##situationColor", icon)) {
-					QueueMenuSound(kOkSound);
-					form.colorPick = entry.color;
-					form.colorHover.clear();
-					a_colorClicked = true;
-				}
-				if (ImGui::IsItemHovered()) {
-					Theme::Tooltip(Strings::Get(Text::kSituationColor));
-				}
 			}
 			if (isDefault) {
 				DrawDefaultNote(a_state);
@@ -2221,28 +2222,44 @@ namespace CaptureWindow::Internal
 			}
 		}
 
-		// The New situation popup: the name, then Create (Enter with a name typed) / Cancel
-		// (Escape). Returns true on Create; the name is SituationForm::newName.
+		void DrawSituationColorPopup(State& a_state);
+
+		// The New situation popup: the star in its colour and the name, then Create (Enter with a
+		// name typed) / Cancel (Escape). Returns true on Create; the name is SituationForm::newName
+		// and the colour SituationForm::newColor. Escape over the colour popup closes that alone.
 		bool DrawNewSituationPopup(State& a_state)
 		{
 			if (!BeginModal(kNewSituationPopup)) {
 				return false;
 			}
-			auto& name = a_state.situationForm.newName;
+			auto& form = a_state.situationForm;
+			auto& name = form.newName;
 			ImGui::TextUnformatted(Strings::Get(Text::kNameNewSituation));
 			const auto problem = SituationNameProblem(a_state, ExampleMod::TrimWhitespace(name.data()), std::nullopt);
-			const bool enter = DrawNameField(a_state, name, nullptr, nullptr, Strings::Get(Text::kSituationNameHint), false, problem);
+			const auto icon = SituationStar(form.newColor);
+			bool       iconClicked = false;
+			const bool enter = DrawNameField(a_state, name, nullptr, &iconClicked, Strings::Get(Text::kSituationNameHint), false, problem,
+				Strings::Get(Text::kSituationColor), false, &icon);
 			BeginButtonRow({ Strings::Get(Text::kCreate), Strings::Get(Text::kCancel) });
 			const bool  typed = !Trimmed(name.data()).empty();
 			const char* reason = problem.empty() ? nullptr : problem.c_str();
 			const bool  create = ReasonButton(Strings::Get(Text::kCreate), typed ? reason : kNeedName) || enter;
 			ImGui::SameLine();
-			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+			const bool picking = ImGui::IsPopupOpen(kSituationColorPopup);
+			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || (!picking && ImGui::IsKeyPressed(ImGuiKey_Escape, false));
 			EndButtonRow();
 			if (create || cancel) {
 				QueueMenuSound(create ? kOkSound : kCancelSound);
 				ImGui::CloseCurrentPopup();
 			}
+			if (iconClicked) {
+				QueueMenuSound(kOkSound);
+				form.colorForNew = true;
+				form.colorPick = form.newColor;
+				form.colorHover.clear();
+				ImGui::OpenPopup(kSituationColorPopup);
+			}
+			DrawSituationColorPopup(a_state);
 			ImGui::EndPopup();
 			return create;
 		}
@@ -2603,7 +2620,7 @@ namespace CaptureWindow::Internal
 				[onRemove, situation = a_state.request.situations[static_cast<std::size_t>(a_state.situationForm.selected)].situation] { onRemove(situation); });
 		}
 
-		// Hands the New situation popup's name to onSituationCreate; the page is greyed until the
+		// Hands the New situation popup's name and colour to onSituationCreate; the page is greyed until the
 		// handler ends with SetOutfits or SetError.
 		// Contract: the handler writes situations.json first and changes nothing for a refused
 		// or failed write (CLAUDE.md §2.1).
@@ -2612,7 +2629,8 @@ namespace CaptureWindow::Internal
 			a_state.status = Status::kSaving;
 			a_state.error.clear();
 			auto onCreate = a_state.request.onSituationCreate;
-			SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.situationForm.newName.data())] { onCreate(name); });
+			SKSE::GetTaskInterface()->AddTask(
+				[onCreate, name = Trimmed(a_state.situationForm.newName.data()), color = a_state.situationForm.newColor] { onCreate(name, color); });
 		}
 
 		// Hands the selected situation and its copy's name (CopyName among the names as saved,
@@ -2724,10 +2742,11 @@ namespace CaptureWindow::Internal
 			Theme::EndScrollArea();
 		}
 
-		// The colour popup over the Edit situation popup: the star in the colour under the mouse
-		// last frame (the choice when none was), then the outfit colours, then OK / Cancel. OK
-		// keeps the choice and saves it as any edit is. Hover writes nothing. Escape closes this
-		// popup alone.
+		// The colour popup over the Edit situation popup or the New situation popup: the star in
+		// the colour under the mouse last frame (the choice when none was), then the outfit
+		// colours, then OK / Cancel. OK keeps the choice: the selected situation's, saved as any
+		// edit is, or with SituationForm::colorForNew the new situation's. Hover writes nothing.
+		// Escape closes this popup alone.
 		void DrawSituationColorPopup(State& a_state)
 		{
 			constexpr int   kColumns = 10;
@@ -2781,7 +2800,9 @@ namespace CaptureWindow::Internal
 			ImGui::SameLine();
 			const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
 			EndButtonRow();
-			if (ok && form.selected > 0 && static_cast<std::size_t>(form.selected) < form.entries.size()) {
+			if (ok && form.colorForNew) {
+				form.newColor = form.colorPick;
+			} else if (ok && form.selected > 0 && static_cast<std::size_t>(form.selected) < form.entries.size()) {
 				auto& kept = form.entries[static_cast<std::size_t>(form.selected)].color;
 				if (kept != form.colorPick) {
 					kept = form.colorPick;
@@ -3168,6 +3189,7 @@ namespace CaptureWindow::Internal
 		case SituationAction::kNew:
 			QueueMenuSound(kOkSound);
 			form.newName.fill('\0');
+			form.newColor = std::string{ OutfitIcons::kDefaultColor };
 			a_state.error.clear();
 			a_state.focusNameField = true;
 			OpenAfterSave(a_state, kNewSituationPopup);

@@ -137,10 +137,13 @@ namespace GroupTable
 		friend bool operator==(const Table&, const Table&) = default;
 	};
 
-	// As Livery installs it: named as its key, with its conditions as installed.
+	// As Livery installs it: named as its key, in its colour, with its conditions as installed.
 	inline Entry Preset(const GroupFactions::Preset& a_preset)
 	{
-		return { .key = std::string{ a_preset.key }, .name = std::string{ a_preset.key }, .conditions = GroupFactions::PresetRows(a_preset) };
+		return { .key = std::string{ a_preset.key },
+			.name = std::string{ a_preset.key },
+			.conditions = GroupFactions::PresetRows(a_preset),
+			.color = std::string{ a_preset.color } };
 	}
 
 	inline Table Presets()

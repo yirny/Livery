@@ -594,6 +594,7 @@ namespace CaptureWindow
 		Strings::Text text{};
 		std::string   outfit;
 		std::string   iconKey;            // OutfitIcons::Icon::key
+		std::string   iconColor;          // OutfitIcons::Icon::color, the icon drawn in it
 		bool          iconBadge = false;  // the icon is a layer's: under its badge, `outfit` in the layer's colour
 		std::string   situation;
 		std::string   situationColor;              // the situation's palette key; "" with the Default
@@ -887,16 +888,16 @@ namespace CaptureWindow
 		// the last one or as the page is left, or with them and `reroll` as a die is clicked or
 		// `refresh` as Refresh is; the Wardrobe page's ticks go through it too, as one row whose
 		// outfit leaves the unticked items off (docs/wardrobe-edit.md §2.2),
-		// onSituationCreate with the New situation popup's name (no conditions; OutfitList::
-		// createdSituation names it), onSituationDuplicate with the situation the Edit situation
-		// popup's Duplicate was pressed on and the copy's name (its conditions, right after it;
-		// createdSituation names it too), onSituationRemove with the situation Remove Situation's
-		// popup confirmed, onRestorePresets after Restore Presets' popup. Each writes
+		// onSituationCreate with the New situation popup's name and colour, a palette key (no
+		// conditions; OutfitList::createdSituation names it), onSituationDuplicate with the
+		// situation the Edit situation popup's Duplicate was pressed on and the copy's name (its
+		// conditions, right after it; createdSituation names it too), onSituationRemove with the
+		// situation Remove Situation's popup confirmed, onRestorePresets after Restore Presets' popup. Each writes
 		// situations.json first, when it has anything to write, and a refused or failed write
 		// changes no row; each must end by calling SetOutfits() or SetError(). Empty greys the
 		// button.
 		std::function<void(const SituationSave& save)>                             onSituationsSave;
-		std::function<void(const std::string& name)>                               onSituationCreate;
+		std::function<void(const std::string& name, const std::string& color)>     onSituationCreate;
 		std::function<void(Situations::Situation source, const std::string& name)> onSituationDuplicate;
 		std::function<void(Situations::Situation situation)>                       onSituationRemove;
 		std::function<void()>                                                      onRestorePresets;
