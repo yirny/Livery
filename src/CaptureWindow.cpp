@@ -4280,7 +4280,7 @@ namespace CaptureWindow::Internal
 		}
 		const auto& item = piece->items[static_cast<std::size_t>(row)];
 		RunLine(Text::kTakeItemFrom, { ItemRun(*piece, item.name), Theme::SubtitleRun{ .text = item.lentToName.c_str(), .isName = true } });
-		const char* takeLabel = Strings::Get(Text::kTake);
+		const char* takeLabel = Strings::Get(Text::kTakeFromNpc);
 		const char* backLabel = Strings::Get(Text::kBack);
 		BeginButtonRow({ takeLabel, backLabel });
 		const bool take = Theme::Button(takeLabel);
