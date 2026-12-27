@@ -884,7 +884,7 @@
 	X(kColorSprigganGreenDark, "Spriggan green - Dark")       \
 	X(kColorLunaYellowDark, "Luna yellow - Dark")             \
 	X(kColorDwarvenGoldDark, "Dwarven gold - Dark")           \
-	X(kColorInkBlack, "Ink black")                            \
+	X(kColorEbonyBlack, "Ebony black")                        \
 	X(kColorSnowberryRedMuted, "Snowberry red - Muted")       \
 	X(kColorSheogorathPinkMuted, "Sheogorath pink - Muted")   \
 	X(kColorDeathbellPurpleMuted, "Deathbell purple - Muted") \

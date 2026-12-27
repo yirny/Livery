@@ -47,7 +47,7 @@ namespace SituationIcon
 	};
 
 	// The turn for a palette key. Bone white, Nordic silver and Ash grey darken 15% and 10%.
-	// Ink black darkens 10% and 5%. Snowberry red, Luna yellow, Dwarven gold and Glass teal, and
+	// Ebony black darkens 10% and 5%. Snowberry red, Luna yellow, Dwarven gold and Glass teal, and
 	// their light, dark and muted keys, turn −20° and −10°. Sheogorath pink turns −20° and +20°.
 	// Every other key turns +20° and +10°. A key not in the palette is bone white's.
 	inline Shift ShiftOf(std::string_view a_key)
