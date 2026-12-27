@@ -802,13 +802,16 @@ namespace CaptureWindow::Internal
 
 	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces, std::uint32_t a_outfit)
 	{
+		// Faded as the Dress page would list them loaded (NothingWearable): a row there on a real
+		// item, one the outfit does not designate too, can be ticked.
+		const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = a_outfit };
 		PushListRowSpacing();  // as the outfit list beside it
 		const float rowHeight = Theme::SelectRowHeight() + ImGui::GetStyle().ItemSpacing.y;
 		if (Theme::BeginList("outfitPieces", ListHeight(a_pieces.size(), rowHeight))) {
 			for (const auto index : a_pieces) {
 				const auto&          piece = a_state.request.pieces[index];
 				const Theme::RowIcon icon{ piece.icon, piece.iconColor };  // the Dress page's
-				const bool           faded = FadesNotCarried(a_state, index, a_outfit);
+				const bool           faded = FadesNotCarried(a_state, index) && (a_outfit == 0 || SourceItemOf(a_state, source, index) < 0);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}

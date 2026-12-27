@@ -555,8 +555,12 @@ pick by the same order, from what the actor carries.
   so `Manage Stored Items (N)` follows a loan or a return. With ActualItems, a stored item with no
   player enchantment (`StorageItem::lendable`) counts as one the player carries
   (`FadesNotCarried`): its row is not faded, and the outfit lists' carried mark
-  and the Wardrobe page's Wear Now count it. A stored player-enchanted item counts only for an
-  outfit that designates it, as no other borrows it.
+  and the Wardrobe page's Wear Now count it. For a library outfit an item counts only when a
+  dressing of the outfit would pick it (`OutfitFinds`), stored or carried: one with no player
+  enchantment, or the one the outfit designates, so an enchanted item worn for another outfit
+  does not fill it. One worn for the outfit itself counts whatever its enchantment. The Load page
+  and the Save page's Current Items fade a row as the Dress page would list it loaded
+  (`SourceItemOf`), where a tick takes any item.
 
 A loan is known by the item's values (§3): of two items alike, either answers it.
 
@@ -1311,4 +1315,6 @@ Designated items and collections (not checked yet):
      Wardrobe page. After the save (`returned armor ...`) its row is not faded, the outfit's dot
      stays green, and a tick puts it on again (`lent armor ...`). Wear another outfit, then this one
      with Wear Now: no popup of items not carried, and the enchanted item is worn. Another outfit
-     that holds the armor and designates nothing, nobody carrying it: its row is faded.
+     that holds the armor and designates nothing: with the player's only item of it the enchanted
+     one, its row is faded and its dot not green, the enchanted item worn or not, and its Wear Now
+     first lists the armor as not carried.

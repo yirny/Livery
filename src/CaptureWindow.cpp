@@ -2175,25 +2175,44 @@ namespace CaptureWindow::Internal
 
 	// --- Capture page ---------------------------------------------------------
 
-	// A stored item the player may borrow (StorageItem::lendable) counts as carried while they
-	// borrow at all (Request::borrowsStored): a dressing lends it (docs/wardrobe-storage.md §8.1).
-	// A stored player-enchanted one does only for library outfit `a_outfit` that designates it, as
-	// no other borrows it.
+	// Whether a real item goes on for piece `a_piece` in library outfit `a_outfit`: one they wear
+	// for it now, else one a dressing picks (WornItemOf): with no player enchantment, or with the
+	// one the outfit designates (StorageRules::RankFor).
+	bool OutfitFinds(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit)
+	{
+		const auto& request = a_state.request;
+		const auto& items = request.pieces[a_piece].items;
+		const bool  wears = a_outfit == request.wornOutfit || a_outfit == request.wornLayer;
+		if (std::ranges::any_of(items, [wears](const CaptureWindow::PieceItem& a_item) { return (wears && a_item.worn) || (a_item.item.enchantment == 0 && WearableAtOnce(a_item, true)); })) {
+			return true;
+		}
+		const auto* designated = items.empty() ? nullptr : DesignatedFor(a_state, a_outfit, a_piece);
+		return designated && std::ranges::any_of(items, [designated](const CaptureWindow::PieceItem& a_item) {
+			return WearableAtOnce(a_item, true) && StorageRules::Designates(designated->item, a_item.item);
+		});
+	}
+
+	// For library outfit `a_outfit` the player gets a piece only with an item the outfit finds
+	// (OutfitFinds): carrying one of its armor is not enough. For none (0), they carry one, or may
+	// borrow a stored one (StorageItem::lendable) while they borrow at all (Request::borrowsStored):
+	// a dressing lends it (docs/wardrobe-storage.md §8.1).
 	bool FadesNotCarried(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit)
 	{
 		const auto& request = a_state.request;
-		if (!request.carriedOnly || request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
+		if (!request.carriedOnly) {
+			return false;
+		}
+		if (a_outfit != 0 && ListsRealItems(a_state)) {
+			return !OutfitFinds(a_state, a_piece, a_outfit);
+		}
+		if (request.pieces[a_piece].group != CaptureWindow::PieceGroup::kNotCarried) {
 			return false;
 		}
 		if (!request.borrowsStored) {
 			return true;
 		}
 		const auto armor = request.pieces[a_piece].armor;
-		if (std::ranges::any_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; })) {
-			return false;
-		}
-		const auto* designated = a_outfit != 0 ? DesignatedFor(a_state, a_outfit, a_piece) : nullptr;
-		return !designated || DesignatedItemRow(request.pieces[a_piece], *designated, true) < 0;
+		return std::ranges::none_of(request.storage.stored, [armor](const CaptureWindow::StorageItem& a_item) { return a_item.lendable && a_item.piece.armor == armor; });
 	}
 
 	// A blue lightning bolt on an enchanted piece, as SkyUI marks one (a purple one `a_byPlayer`,
