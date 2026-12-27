@@ -1134,26 +1134,42 @@ namespace CaptureWindow::Internal
 
 	namespace
 	{
-		// The rows of the popup: of `a_pieces`, those whose armor outfit `a_outfit` designates an
-		// item for while the item its row stands for is another (StorageRules::Designates); none for
-		// a piece nobody carries, whose designation stays.
+		// The index of the item `a_outfit` designates for armor `a_armor` in its `designated`;
+		// nullopt for none.
+		std::optional<std::size_t> DesignatedIndex(const CaptureWindow::ExistingOutfit& a_outfit, std::uint32_t a_armor)
+		{
+			const auto& designated = a_outfit.designated;
+			const auto  found = std::ranges::find(designated, a_armor, [](const CaptureWindow::DesignatedItem& a_item) { return a_item.item.item; });
+			return found != designated.end() ? std::optional{ static_cast<std::size_t>(found - designated.begin()) } : std::nullopt;
+		}
+
+		// The rows of the popup: of `a_pieces`, those whose item changes what outfit `a_outfit` has
+		// for them (ItemChangeOf). Current is chosen at first for an item only the user's act puts
+		// there, Original for one that may be no more than the designated item's substitute.
 		std::vector<DesignationRow> DesignationConflicts(const State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces)
 		{
 			std::vector<DesignationRow> rows;
-			const auto&                 designated = OutfitAt(a_state, a_outfit).designated;
+			const auto&                 outfit = OutfitAt(a_state, a_outfit);
 			for (const auto index : a_pieces) {
-				const auto& piece = a_state.request.pieces[index];
-				const auto& storage = ChosenStorage(a_state, index);
-				if (!storage.item) {
-					continue;
-				}
-				for (std::size_t i = 0; i < designated.size(); ++i) {
-					if (designated[i].item.item == piece.armor && !StorageRules::Designates(designated[i].item, *storage.item)) {
-						rows.push_back({ .piece = index, .designated = i });
-					}
+				const auto change = ItemChangeOf(a_state, outfit, index);
+				if (change != StorageRules::ItemChange::kNone) {
+					rows.push_back({ .piece = index,
+						.designated = DesignatedIndex(outfit, a_state.request.pieces[index].armor),
+						.current = change == StorageRules::ItemChange::kPlayerChosen });
 				}
 			}
 			return rows;
+		}
+
+		// The Original line's item: the outfit's designated one, else the armor with no marks, as
+		// the outfit names no item for the piece.
+		CaptureWindow::Piece OriginalPiece(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const DesignationRow& a_row)
+		{
+			if (a_row.designated) {
+				return a_outfit.designated[*a_row.designated].piece;
+			}
+			const auto& piece = a_state.request.pieces[a_row.piece];
+			return { .name = piece.name, .icon = piece.icon, .iconColor = piece.iconColor };
 		}
 
 		// The Current line's item: the piece's icon with the name and marks of the item the Dress
@@ -1193,8 +1209,8 @@ namespace CaptureWindow::Internal
 			return toggled && on;  // the chosen line stays chosen
 		}
 
-		// The rows, three lines each: the piece's name as a heading, then Original (the outfit's
-		// designated item) and Current (the item saved now), one of them chosen.
+		// The rows, three lines each: the piece's name as a heading, then Original (what the outfit
+		// has for it, OriginalPiece) and Current (the item saved now), one of them chosen.
 		void DrawDesignationRows(State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
 		{
 			const auto& request = a_state.request;
@@ -1209,13 +1225,14 @@ namespace CaptureWindow::Internal
 				const float columnX[] = { Theme::RowIconRoom(), Theme::RowIconRoom() + labelWidth + marksRoom + ImGui::GetStyle().ItemSpacing.x };
 				for (std::size_t i = 0; i < a_state.designationRows.size(); ++i) {
 					auto& row = a_state.designationRows[i];
-					if (row.piece >= request.pieces.size() || row.designated >= a_outfit.designated.size()) {
+					if (row.piece >= request.pieces.size() || (row.designated && *row.designated >= a_outfit.designated.size())) {
 						continue;  // the lists changed under the popup
 					}
+					const auto original = OriginalPiece(a_state, a_outfit, row);
 					const auto current = CurrentPiece(a_state, row.piece);
 					ImGui::PushID(static_cast<int>(i));
 					Theme::ListHeading(request.pieces[row.piece].name.c_str(), Theme::HeadingIcon::kNone);
-					if (DrawDesignationChoice(a_outfit.designated[row.designated].piece, Text::kOriginalItem, !row.current, columnX)) {
+					if (DrawDesignationChoice(original, Text::kOriginalItem, !row.current, columnX)) {
 						row.current = false;
 						QueueMenuSound(kFocusSound);
 					}
@@ -1229,6 +1246,30 @@ namespace CaptureWindow::Internal
 			ImGui::PopStyleVar();
 			Theme::EndList();
 		}
+
+		// The notes of the `Update X?` popup for an update that skips it (HeldSave::itemsOnly): the
+		// items of the rows on Current go into the storage, the ticks' gifts to the NPC.
+		void DrawItemsOnlyNotes(const State& a_state)
+		{
+			std::vector<std::size_t> stored;
+			for (const auto& row : a_state.designationRows) {
+				if (row.current && row.piece < a_state.request.pieces.size()) {
+					stored.push_back(row.piece);
+				}
+			}
+			DrawStoreNote(a_state, stored, true);
+			DrawGiveNote(a_state, {}, true);  // every tick that hands an item over
+		}
+	}
+
+	StorageRules::ItemChange ItemChangeOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece)
+	{
+		const auto& item = ChosenStorage(a_state, a_piece).item;
+		if (!item || !std::ranges::binary_search(a_outfit.pieces, a_piece)) {
+			return StorageRules::ItemChange::kNone;
+		}
+		const auto designated = DesignatedIndex(a_outfit, a_state.request.pieces[a_piece].armor);
+		return StorageRules::ChangeOf(*item, designated ? &a_outfit.designated[*designated].item : nullptr);
 	}
 
 	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then)
@@ -1266,6 +1307,9 @@ namespace CaptureWindow::Internal
 		ImGui::TextUnformatted(Strings::Get(Text::kDesignationBody));
 		ImGui::PopTextWrapPos();
 		DrawDesignationRows(a_state, OutfitAt(a_state, outfit));
+		if (a_state.heldSave->itemsOnly) {
+			DrawItemsOnlyNotes(a_state);
+		}
 
 		const char* updateLabel = Strings::Get(Text::kUpdate);
 		const char* backLabel = Strings::Get(Text::kBack);

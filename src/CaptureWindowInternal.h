@@ -169,8 +169,8 @@ namespace CaptureWindow::Internal
 	};
 
 	// The marks after a piece's name in a tick row (PieceMarksOf, ItemMarksOf), in order, with the
-	// hover text of each: enchanted, tempered, a favorite, on loan, a copy, on loan to an NPC, a
-	// stand-in's warning (StandInMarksOf).
+	// hover text of each: enchanted, tempered, a favorite, on loan, a copy, on loan to an NPC, the
+	// warning of a stand-in or of an item not saved in the outfit (WarningMarksOf).
 	struct PieceMarks
 	{
 		std::array<Theme::RowMark, 7>     marks{};
@@ -596,6 +596,7 @@ namespace CaptureWindow::Internal
 	struct HeldSave
 	{
 		bool                       updateWorn = false;
+		bool                       itemsOnly = false;  // that Update changes items alone, so no `Update X?` came first (UpdatesItemsOnly)
 		std::optional<std::size_t> applyRow;
 	};
 
@@ -611,13 +612,13 @@ namespace CaptureWindow::Internal
 	};
 
 	// One row of the Designated items popup (DrawDesignationPopup): a piece the update saves whose
-	// item differs from the outfit's designated one; `current` once the user chose the saved item
-	// over it.
+	// item changes what the outfit has for it (ItemChangeOf); `current` while the saved item is
+	// chosen over it.
 	struct DesignationRow
 	{
-		std::size_t piece = 0;       // index into request.pieces
-		std::size_t designated = 0;  // index into the outfit's ExistingOutfit::designated
-		bool        current = false;
+		std::size_t                piece = 0;   // index into request.pieces
+		std::optional<std::size_t> designated;  // index into the outfit's ExistingOutfit::designated; nullopt while it designates none for the piece
+		bool                       current = false;
 	};
 
 	struct State
@@ -1150,10 +1151,15 @@ namespace CaptureWindow::Internal
 	// Contract: drawn each frame by the window after the page, in the page's group.
 	void DrawStoreLog(State& a_state);
 
+	// The change the item piece `a_piece` stands for (ChosenStorage) is to what `a_outfit` has for
+	// it (StorageRules::ChangeOf); kNone while nobody carries one, where a save stores nothing
+	// (PieceStorage), and for a piece the outfit does not hold, whose item an update saves with it.
+	StorageRules::ItemChange ItemChangeOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, std::size_t a_piece);
+
 	// Whether an update of outfit `a_outfit` (index into request.existingOutfits, -1 for none) waits
 	// for the Designated items popup: no answer yet (State::redesignate), and a piece of
-	// `a_pieces` whose item (Piece::storage) is not the outfit's designated one for its armor
-	// (docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then` (State::heldSave).
+	// `a_pieces` whose item changes what the outfit has for it (ItemChangeOf;
+	// docs/wardrobe-storage.md §4.1). Opens it then, holding `a_then` (State::heldSave).
 	// Contract: in the page's ID scope, as DrawDesignationPopup.
 	bool AsksDesignations(State& a_state, int a_outfit, const std::vector<std::size_t>& a_pieces, HeldSave a_then);
 

@@ -1,6 +1,6 @@
 # Livery UI 新設文言一覧（v1.3.1 以降）
 
-`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較（そのあと廃止したアイテムのドロップダウンの 5 件は除いた）。新設 163 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 26 件（最後から 2 番目の節）、削除 40 件（一覧なし）。
+`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較（そのあと廃止したアイテムのドロップダウンの 5 件は除いた）。新設 165 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 26 件（最後から 2 番目の節）、削除 40 件（一覧なし）。
 新設分の日本語訳は `Livery_JAPANESE.txt` にまだ 1 件もない（リリース前に一括で翻訳する方針）ので、日本語列はすべて —。
 形式は docs/memo-strings-review.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
 
@@ -175,7 +175,7 @@
 |---|---|---|---|---|
 | kCollectionColor | New collection ポップアップ・コレクション編集ページの名前欄左の色アイコンのツールチップ | Collection Color | — | ラベル・短く。クリックで色選択ポップアップ。kOutfitIcon「Outfit Icon」・kChestName「Collection Name」と同じ Title Case。作業ツリーのみ（未コミット） |
 
-## Wardrobe の保管（本物のアイテム）（90 件）
+## Wardrobe の保管（本物のアイテム）（92 件）
 
 <sub>The Wardrobe's storage of real items (docs/wardrobe-storage.md): the Wardrobe page's link, Manage Stored Items with its two tabs, and their HUD messages; then a save's note of what it stores ({0}: how many) and the popup before an update whose saved item differs from a piece's designated one; then the Dress page's item rows (§8.3): the Stored Items heading's help, the hover texts of their marks ({0}: the outfits) and why a row is greyed ({0}: who has it); then a save's note of the player's items it gives an NPC ({0}: how many, {1}: the NPC), the line of the last save's stored items ({0}: how many) with its Retrieve popup ({0}: the NPC whose items they were) and the popup that explains the storage once; then Manage Stored Items' table and its Take of worn items; then the Dress page's Recently Saved heading and its Clear (§8.5); last the Dress page's Variations heading and its help (§8.6). An error's {0} is the names of the items that did not move.</sub>
 
@@ -231,10 +231,10 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kDesignationTitle | 衣装更新時のポップアップのタイトル（Save ページ Update Existing Outfit タブの確認の後 / Dress ページ Update ポップアップの後。保存するアイテムが衣装に登録済みの付呪品などと違うとき） | Update Outfit | — | 見出し（Title Case）。Missing items ポップアップの後に出る。ボタン Update（kUpdate）/ Back |
+| kDesignationTitle | 衣装更新時のポップアップのタイトル（Save ページ Update Existing Outfit タブの確認の後 / Dress ページ Update ポップアップの後、アイテムだけの更新では Update を押してすぐ。保存するアイテムが衣装に登録済みの付呪品などと違うとき、登録のない部位が付呪品のとき） | Update Outfit | — | 見出し（Title Case）。Missing items ポップアップの後に出る。ボタン Update（kUpdate）/ Back |
 | kDesignationBody | ↑の本文 | Some items differ from those saved in this outfit.⏎ Choose which to use for this outfit. | — | 2文、各行改行。保存するアイテムが衣装に登録済みの品と付呪または名前で違うとき（鍛錬の差は除く）。Original / Current の意味は選択肢 kOriginalItem / kCurrentItem に任せる |
-| kOriginalItem | ↑の一覧、アイテム名の見出しの下の選択肢1行目のラベル | Original | — | ラベル。短く（ラベル列の幅は Original と Current の長い方、その後にマーク、アイテム名）。衣装に登録済みのアイテム。初期選択。選択中は緑 |
-| kCurrentItem | ↑の選択肢2行目のラベル | Current | — | ラベル。短く。今保存するアイテム。kOriginalItem と対 |
+| kOriginalItem | ↑の一覧、アイテム名の見出しの下の選択肢1行目のラベル | Original | — | ラベル。短く（ラベル列の幅は Original と Current の長い方、その後にマーク、アイテム名）。衣装に登録済みのアイテム、登録がなければ防具名だけ（マークなし）。Current が無付呪のときの初期選択。選択中は緑 |
+| kCurrentItem | ↑の選択肢2行目のラベル | Current | — | ラベル。短く。今保存するアイテム。プレイヤーの付呪品のときの初期選択。kOriginalItem と対 |
 
 ### Dress ページのアイテム行（Stored Items 見出し・マーク・灰色化の理由）
 
@@ -334,6 +334,8 @@
 |---|---|---|---|---|
 | kSavedWith | Dress ページの取り込んだ衣装の見出しの下の行の警告マーク（文字色）のホバー1行目 | This outfit was saved with {0}. | — | {0}=衣装が指定した品の名前。全文。行はチェックで実際に着る品（本物の品の名前とマーク、コピーなら防具名）を見せ、この文が保存時の品を伝える。次の行に使われない理由（kWornBy / kHeldBy、kInYourInventory。見つからないときは行なし）、行に本物の品がないときは最後に kAnotherItemInstead か kCopyInstead。Recently Saved の行には出ない |
 | kSavedItemNotFound | Edit ページの衣装の見出しの下の行（衣装が指定した品の名前を見せる）の警告マーク（文字色）のホバー1行目 | The item saved with this outfit could not be found. | — | 全文。衣装が指定した品が見つからないとき。警告マークでは次の行に kAnotherItemInstead か kCopyInstead |
+| kNotSavedInOutfit | Dress ページの対象の見出しの下の、着ている衣装かレイヤーが指定していないプレイヤーの付呪品にチェックした行の警告マーク（文字色）のホバー1行目 | Not saved in this outfit. | — | 全文。「this outfit」= 着ている衣装（レイヤーの部位ではレイヤー）。レイヤーの部位ではこの行だけ |
+| kUpdateToKeep | ↑の2行目（着ている衣装の部位だけ） | Press Update to keep wearing it. | — | 全文。Update = Dress ページのボタン名（kUpdate）。押さなければ次の着替えで外れる |
 | kAnotherItemInstead | Dress・Edit ページの警告マークのホバーの最終行 | Another item will be worn instead. | — | 全文。Dress ページでは行に本物の品がなく、保管から貸し出される品を着るとき。Edit ページではその行の品を着るときも |
 | kCopyInstead | ↑の警告マークのホバーの最終行 / Dress ページでアイテム行と並んで出る部位自身の行（コピー）のホバー | A copy will be worn instead. | — | 全文。代わりにコピーを着るとき |
 | kStoredItemWorn | Dress・Edit ページでアイテム行と並んで出る部位自身の行のホバー | A stored item will be worn. | — | 全文。チェックすると保管から貸し出される品を着るとき。Dress ページでは着ている衣装かレイヤーの部位だけ、Edit ページではどの部位でも（それ以外は kCopyInstead） |

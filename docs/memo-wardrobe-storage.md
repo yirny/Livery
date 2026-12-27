@@ -30,9 +30,10 @@ built: docs/wardrobe-storage-revision.md.
 
 - Whether the last save's log line shows in the collection editor once it stores
   (docs/wardrobe-storage-revision.md §7, docs/wardrobe-storage.md §6.2).
-- When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
-  from the designated one, the designated item available or not; the Dress page's per-item rows
-  (stage 3D) may make an explicit choice that needs no asking.
+- When the Update Outfit popup can be skipped: it asks for every piece whose saved item changes
+  what the outfit has for it (docs/wardrobe-storage.md §4.1), the designated item available or
+  not; a player-enchanted item ticked on the Dress page may be an explicit choice that needs no
+  asking.
 - Recently Saved: whether its history survives a restart.
 - What is given when the real item would come from the player, or no copy may be given.
 - Group by Outfit in Manage Stored Items (plain sorts first).

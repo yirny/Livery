@@ -124,16 +124,22 @@ TEST_CASE("StorageRules: a plain item is lent to the player alone", "[storage-ru
 	CHECK(StorageRules::MayLend({ .item = kCuirass, .name = "Renamed" }, false));
 }
 
-TEST_CASE("StorageRules: an item follows the outfit when it is the designated one, or with none designated an unmarked one", "[storage-rules]")
+TEST_CASE("StorageRules: an enchanted item the outfit does not designate is the user's change, an unenchanted one perhaps a substitute", "[storage-rules]")
 {
-	const Identity outfit{ .item = kCuirass, .enchantment = kEnchantment };
+	using StorageRules::ItemChange;
+	const Identity designated{ .item = kCuirass, .enchantment = kEnchantment };
+	const Identity tempered{ .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f };
+	const Identity renamed{ .item = kCuirass, .enchantment = kEnchantment, .name = "Dawn" };
 	const Identity other{ .item = kCuirass, .enchantment = kEnchantment + 1 };
-	const Identity named{ .item = kCuirass, .name = "Dawn" };
-	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .enchantment = kEnchantment, .health = 1.3f }, outfit));
-	CHECK_FALSE(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, outfit));
-	CHECK(StorageRules::FollowsOutfit({ .item = kCuirass, .health = 1.3f }, std::nullopt));
-	CHECK_FALSE(StorageRules::FollowsOutfit(named, std::nullopt));
-	CHECK_FALSE(StorageRules::FollowsOutfit(other, std::nullopt));
+	const Identity plain{ .item = kCuirass };
+	const Identity temperedPlain{ .item = kCuirass, .health = 1.3f };
+	CHECK(StorageRules::ChangeOf(tempered, &designated) == ItemChange::kNone);
+	CHECK(StorageRules::ChangeOf(other, &designated) == ItemChange::kPlayerChosen);
+	CHECK(StorageRules::ChangeOf(renamed, &designated) == ItemChange::kPlayerChosen);
+	CHECK(StorageRules::ChangeOf(plain, &designated) == ItemChange::kUnenchanted);
+	CHECK(StorageRules::ChangeOf(plain, nullptr) == ItemChange::kNone);
+	CHECK(StorageRules::ChangeOf(temperedPlain, nullptr) == ItemChange::kNone);
+	CHECK(StorageRules::ChangeOf(other, nullptr) == ItemChange::kPlayerChosen);
 }
 
 TEST_CASE("StorageRules: the first designations take each worn enchanted item, none where two fit one piece", "[storage-rules]")

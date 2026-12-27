@@ -139,12 +139,26 @@ namespace StorageRules
 		return RankFor(a_item, a_rule.designated ? &*a_rule.designated : nullptr);
 	}
 
-	// Whether wearing `a_item` for a piece is what the outfit designates for it (`a_outfit`,
-	// nullopt for none): the designated item, or with none an item with neither a player
-	// enchantment nor a name. The tempering does not count (Designates).
-	inline bool FollowsOutfit(const Identity& a_item, const std::optional<Identity>& a_outfit)
+	// How the item an update saves for a piece stands to what the outfit has for it
+	// (docs/wardrobe-storage.md §4.1).
+	enum class ItemChange
 	{
-		return a_outfit ? Designates(*a_outfit, a_item) : a_item.enchantment == 0 && a_item.name.empty();
+		kNone,          // the designated item, or with none designated one with no player enchantment
+		kUnenchanted,   // one with no player enchantment where the outfit designates another: perhaps only its substitute
+		kPlayerChosen,  // a player-enchanted one the outfit does not designate: the user's act, as no dressing picks it (RankFor)
+	};
+
+	// The change `a_item` is for a piece whose designated item is `a_designated` (nullptr for
+	// none). The tempering does not count (Designates).
+	inline ItemChange ChangeOf(const Identity& a_item, const Identity* a_designated)
+	{
+		if (a_designated && Designates(*a_designated, a_item)) {
+			return ItemChange::kNone;
+		}
+		if (a_item.enchantment != 0) {
+			return ItemChange::kPlayerChosen;
+		}
+		return a_designated ? ItemChange::kUnenchanted : ItemChange::kNone;
 	}
 
 	// A piece of library outfit `outfit` that wears the item `item` designates (Designates); the

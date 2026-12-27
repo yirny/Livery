@@ -190,12 +190,30 @@ before the save.
   is stored or kept on loan as it is now.
 - The Update Outfit popup (`kDesignationPopup`, `DrawDesignationPopup` in `src/StoragePages.cpp`):
   an update (the Save page's Update tab after its Confirm, the Dress page's Update after its
-  popup, each past the Missing items popup) whose saved pieces hold one whose item (`Piece::storage.item`, the row's marks) is not the item the outfit
-  designates for that armor (`ExistingOutfit::designated`, `StorageRules::Designates`: a plain or
-  tempered item, or another player enchantment) asks first (`AsksDesignations`); a piece nobody
-  carries asks nothing, and its designation stays. Per such piece, under its name: `Original`, the
-  designated item, and `Current`, the item saved now, each with its icon and marks, one of them
-  chosen, Original at first, the chosen one in the green of a met condition. `Update` goes on with
+  popup, each past the Missing items popup) asks first (`AsksDesignations`) for each saved piece
+  the outfit holds already whose item (`Piece::storage.item`, the ticked row's) changes what the
+  outfit has for it (`ItemChangeOf`, `StorageRules::ChangeOf`, unit-tested; the tempering does not
+  count):
+
+  | The outfit designates | The item saved now              | The popup              |
+  | --------------------- | ------------------------------- | ---------------------- |
+  | an item               | that item                       | no row                 |
+  | an item               | another player-enchanted one    | a row, Current chosen  |
+  | an item               | one with no player enchantment  | a row, Original chosen |
+  | none                  | a player-enchanted one          | a row, Current chosen  |
+  | none                  | one with no player enchantment  | no row                 |
+
+  No dressing picks a player-enchanted item the outfit does not designate (§8), so the user put
+  it there; an unenchanted one may be only the substitute of a designated item that is away. A
+  piece nobody carries asks nothing, and its designation stays. Per row, under the piece's name:
+  `Original`, the designated item, or the armor's name with no marks where there is none, and
+  `Current`, the item saved now, each with its icon and marks, one of them chosen, the chosen one
+  in the green of a met condition. A Dress page Update whose ticks are the outfit's items already
+  changes these items alone (`UpdatesItemsOnly`): it is offered for a piece on a player-enchanted
+  item the outfit does not designate, not for an unenchanted one alone, and opens this popup with
+  no `Update X?` first, whose lists would be empty; the popup then carries that one's notes, the
+  items that will be stored (of the rows on Current) and those given to an NPC who is no follower
+  (`HeldSave::itemsOnly`). `Update` goes on with
   the save, the armor of the Current rows in `SaveRequest::redesignate` (the Dress page's Update
   hands it to `onUpdateWorn`): their designations go, and Designate then gives the piece the saved
   item when it has a player enchantment, else none, and stores that piece's item as an update
@@ -549,7 +567,8 @@ armor, and the item's kind, its values without its tempering (`StorageRules::Des
 armor, enchantment and name are one for it. Kinds are told apart by the enchantment's form (§3),
 not by the text shown. Designations are the save's (§5), and the outfit's: they hold for everyone
 who wears it, and no actor or row has one of its own. A save of an outfit adds them; an update
-changes one only by the user's choice on the Update Outfit popup (§4.1), and the Edit page's Done
+changes one, or gives one to a piece the outfit holds with none (an item enchanted after the
+save), only by the user's choice on the Update Outfit popup (§4.1), and the Edit page's Done
 by the item chosen there (docs/wardrobe-edit.md §4). For one actor to wear another kind for good,
 they wear a copy of the outfit (Duplicate) that designates it.
 
@@ -640,6 +659,13 @@ Save only keep one row per armor.
   one goes on while their other copies of the armor are locked (`Instance::alone`). A tick is for
   that wearing only: it writes no designation, and the next dressing or a menu's upgrade picks by
   §8 again, the tempering ticked with it.
+- A piece of the outfit or the layer they wear ticked on a player-enchanted item that one does not
+  designate (`UnsavedItemOf`, as §4.1's `ItemChangeOf`), which their next dressing takes off: its
+  row under the actor's headings has the warning mark of a stand-in (§8.4) in the text colour,
+  with the hover text `Not saved in this outfit.` / `Press Update to keep wearing it.`, the first
+  line alone for the layer's, which Update leaves out. None under a loaded outfit's or a
+  collection's heading, Recently Saved or Variations, and none where a save designates nothing (a
+  group, a group's member, an NPC whose 3D is not loaded).
 - The Edit page lists the same item rows with its own ticks and its own item per piece
   (`State::editItem`; docs/wardrobe-edit.md §3.2): its outfit's heading first, each piece on the
   item it designates; a tick never asks before taking an item from an NPC, as it only chooses the
@@ -1062,7 +1088,8 @@ Stage 3C (covered by the batch of 2026-12-16):
 
 38. The player wears an outfit with a designated player-enchanted item (check 26's). Put a plain
     copy of that armor on by hand in the inventory, open the window, tick an item of another armor
-    too (with the outfit's armor unchanged Update is greyed, `No changes to save.`), press Update on
+    too (with the outfit's armor unchanged and only an unenchanted item in a designated one's place
+    Update is greyed, `No changes to save.`), press Update on
     the Dress page and Update on its popup: the `Update Outfit` popup lists the piece with `Original` (the
     enchanted item, its bolt mark) and `Current` (the plain one), Original green. Back: nothing is
     saved, the ticks stay, Update is still offered.
@@ -1263,3 +1290,11 @@ Designated items and collections (not checked yet):
 107. In the collection editor put in an armor the player carries both plain and enchanted by them,
      then Back: the plain one goes into the storage (`Storage: stored armor ...`), the enchanted
      one stays.
+108. The player wears an outfit with a plain cuirass; enchant that cuirass at an enchanting table.
+     On the Dress page its row has the warning mark, `Not saved in this outfit.` / `Press Update to
+     keep wearing it.`, and Update is offered with nothing else changed. Press it: the `Update Outfit`
+     popup opens at once, `Original` the cuirass with no mark, `Current` the enchanted one, chosen.
+     Back: Update is still offered. Update: the log has `... as designated by a save`, the mark is
+     gone, Update is greyed; step into another situation and back: the enchanted cuirass is worn.
+109. A follower wears an outfit that designates an enchanted item the player holds, a plain one in
+     its place: no warning mark on the plain one's row under their headings, Update greyed.
