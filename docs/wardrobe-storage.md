@@ -766,31 +766,41 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
 
 ### 8.5 Recently Saved
 
-The Dress page lists the items of the outfits saved last under `Recently Saved to the Wardrobe`, its last
+The Dress page lists the items of the outfits saved last, and the items the collection editor
+stored last (§8.7), under `Recently Saved to the Wardrobe`, its last
 heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
 one).
 
-- History (`g_recentOutfits` in `Plugin.cpp`, `StorageRules::NoteRecent`): the library ids of the
-  last `StorageRules::kRecentOutfits` (3) different outfits saved, newest first; an outfit saved
-  again moves first. It is the game's, not the save's: kept until the game closes, whatever save
-  is loaded, and written nowhere. It takes an outfit at every save of the Save page (Create, Create
-  and Apply, Update Existing, its items alike or not) and of the Dress page's Update. A Clean Up,
-  a Duplicate, a category change and an Apply add none. An outfit
+- History (`g_recentSaves` in `Plugin.cpp`, `StorageRules::RecentSave`, `NoteRecent`): the last
+  `StorageRules::kRecentSaves` (3) different saves, newest first, each an outfit (its library id)
+  or the items one leave of the collection editor put into the storage (each by its values); an
+  outfit saved again moves first. It is the game's, not the save's: kept until the game closes,
+  whatever save is loaded, and written nowhere. It takes an outfit at every save of the Save page
+  (Create, Create and Apply, Update Existing, its items alike or not) and of the Dress page's
+  Update, and a collection's items at every leave of its editor that stored one
+  (`StoreCollectionItems`: those that went in, however many, as one save; never one the plain
+  limit kept). A Clean Up, a Duplicate, a category change, an Apply and a Store of Manage Stored
+  Items add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
 - Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
-  `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
-  outfit lists is not listed again. No row has a designated item's warning: the heading names
+  `SourceItemOf`), the newest save's first, each save's in the column sort; a row a newer
+  save lists is not listed again. A collection's item is listed on its own row
+  (`RecentItemRow`): the stored item itself, by its values, else that item on loan from the
+  Wardrobe to the window's actor; once it left the Wardrobe (Retrieve, Take) it has no row, and
+  comes back with a Store of it. Where one row per armor is kept, the armor's row. No row has a
+  designated item's warning: the heading names
   no outfit. The same row under another heading ticks with
   it. Its rows show no wardrobe mark (§8.3; the other headings' still do).
   No row, no heading.
-- `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
+- `Clear` at the heading's right end (`Clear the recently saved history.`): no
   confirmation; the history goes in the window and in the game (`Request::onClearRecent`), and a
   tick on a row no other heading lists goes with it, the Live Preview following
-  (`DropUnlistedTicks`). No outfit or item changes. An outfit pushed out of the history by a
-  newer save unticks its rows alike.
+  (`DropUnlistedTicks`). No outfit or item changes. A save pushed out of the history by a
+  newer one unticks its rows alike.
 - The heading has the history's clock (`Theme::HeadingIcon::kHistory`) and no Wear, and never
-  scrolls the list. It folds (§8.4): closed as the window opens, opened by a save while it is open
-  (`ShowOutfitList`: its outfit goes first and the history keeps as many or more), until the user
+  scrolls the list. It folds (§8.4): closed as the window opens, opened by a save or a
+  collection's storing while it is open
+  (`ShowOutfitList`: it goes first and the history keeps as many or more), until the user
   opens or closes it (`State::recentChosen`), which a switch of the target keeps.
 
 ### 8.6 Variations
@@ -879,7 +889,8 @@ the player's items of what it added.
   one of the player's items of that armor that may be stored (§3) goes in: the most tempered with
   no player enchantment, else the most tempered of the others; under the plain limit
   (`Livery: {0} stays in your inventory. ...`); none at Inventory only (§6.1). HUD and error line
-  as Store's; what went in is the last save's log with Retrieve (§6.2). Never the editor's 0.5 s
+  as Store's; what went in is the last save's log with Retrieve (§6.2) and one save of Recently
+  Saved (§8.5). Never the editor's 0.5 s
   save of its edits, the Load page's round trip, or a close the window did not ask for; armor so
   left unstored is stored from Your Inventory.
 

@@ -286,11 +286,30 @@ TEST_CASE("StorageRules: the loans mark as many items as they count, the worn on
 
 TEST_CASE("StorageRules: Recently Saved puts the outfit saved first, once, and keeps the newest three", "[storage-rules]")
 {
-	using Ids = std::vector<std::uint32_t>;
-	CHECK(StorageRules::NoteRecent({}, 7) == Ids{ 7 });
-	CHECK(StorageRules::NoteRecent({ 3, 2, 1 }, 4) == Ids{ 4, 3, 2 });
-	CHECK(StorageRules::NoteRecent({ 3, 2, 1 }, 1) == Ids{ 1, 3, 2 });
-	CHECK(StorageRules::NoteRecent({ 3, 2 }, 3) == Ids{ 3, 2 });
+	using Saves = std::vector<StorageRules::RecentSave>;
+	const auto outfit = [](std::uint32_t a_id) { return StorageRules::RecentSave{ .outfit = a_id }; };
+	CHECK(StorageRules::NoteRecent({}, outfit(7)) == Saves{ outfit(7) });
+	CHECK(StorageRules::NoteRecent({ outfit(3), outfit(2), outfit(1) }, outfit(4)) == Saves{ outfit(4), outfit(3), outfit(2) });
+	CHECK(StorageRules::NoteRecent({ outfit(3), outfit(2), outfit(1) }, outfit(1)) == Saves{ outfit(1), outfit(3), outfit(2) });
+	CHECK(StorageRules::NoteRecent({ outfit(3), outfit(2) }, outfit(3)) == Saves{ outfit(3), outfit(2) });
+}
+
+TEST_CASE("StorageRules: Recently Saved takes a collection's stored items as one save among the outfits", "[storage-rules]")
+{
+	using Saves = std::vector<StorageRules::RecentSave>;
+	const auto                     outfit = [](std::uint32_t a_id) { return StorageRules::RecentSave{ .outfit = a_id }; };
+	const StorageRules::Identity   cuirass{ .item = 0x10, .health = 1.2f };
+	const StorageRules::Identity   boots{ .item = 0x20 };
+	const StorageRules::RecentSave both{ .items = { cuirass, boots } };
+	const StorageRules::RecentSave one{ .items = { boots } };
+
+	// However many items it stored, it is one save, first.
+	CHECK(StorageRules::NoteRecent({ outfit(2), outfit(1) }, both) == Saves{ both, outfit(2), outfit(1) });
+	// It counts toward the three as an outfit does, and an outfit saved after it goes before it.
+	CHECK(StorageRules::NoteRecent({ both, outfit(2), outfit(1) }, outfit(3)) == Saves{ outfit(3), both, outfit(2) });
+	// Another storing is a save of its own; the same items stored again are listed once.
+	CHECK(StorageRules::NoteRecent({ both, outfit(2) }, one) == Saves{ one, both, outfit(2) });
+	CHECK(StorageRules::NoteRecent({ outfit(2), both }, both) == Saves{ both, outfit(2) });
 }
 
 TEST_CASE("StorageRules: a kind leaves the tempering out, and the plain kind has no enchantment or name", "[storage-rules]")

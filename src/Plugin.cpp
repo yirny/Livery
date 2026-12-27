@@ -132,18 +132,26 @@ namespace
 
 	// --- Library writes -------------------------------------------------------
 
-	// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
-	// newest first, for the window (Request::recentOutfits). Kept until the game closes, whatever
-	// save is loaded; never written to a file.
+	// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last and
+	// the items a leave of the collection editor stored, newest first, for the window
+	// (Request::recentSaves). Kept until the game closes, whatever save is loaded; never written
+	// to a file.
 	// Contract: game thread.
-	std::vector<std::uint32_t> g_recentOutfits;
+	std::vector<StorageRules::RecentSave> g_recentSaves;
 	// Whether a save went into the history since the window opened or got its last list
-	// (OutfitList::savedRecent): one of the outfit first there already leaves the history as it was.
+	// (OutfitList::savedRecent): one of the save first there already leaves the history as it was.
 	bool g_recentNoted = false;
 
 	void NoteRecentOutfit(std::uint32_t id)
 	{
-		g_recentOutfits = StorageRules::NoteRecent(std::move(g_recentOutfits), id);
+		g_recentSaves = StorageRules::NoteRecent(std::move(g_recentSaves), { .outfit = id });
+		g_recentNoted = true;
+	}
+
+	// The items one leave of the collection editor put into the storage (StoreCollectionItems).
+	void NoteRecentItems(std::vector<StorageRules::Identity> items)
+	{
+		g_recentSaves = StorageRules::NoteRecent(std::move(g_recentSaves), { .items = std::move(items) });
 		g_recentNoted = true;
 	}
 
@@ -151,8 +159,8 @@ namespace
 	void AttachRecent(CaptureWindow::Request& request)
 	{
 		g_recentNoted = false;
-		request.recentOutfits = g_recentOutfits;
-		request.onClearRecent = [] { g_recentOutfits.clear(); };
+		request.recentSaves = g_recentSaves;
+		request.onClearRecent = [] { g_recentSaves.clear(); };
 	}
 
 	// First "New Outfit NNN" the library does not have yet, or "" when it
@@ -3451,7 +3459,7 @@ namespace
 			// The group's rows and line; `actorID` is not read. Before the line is read: it follows too.
 			auto followed = FollowMemberPreview(armors);
 			return { .existingOutfits = RebuiltOutfits(armors),
-				.recentOutfits = g_recentOutfits,
+				.recentSaves = g_recentSaves,
 				.savedRecent = std::exchange(g_recentNoted, false),
 				.folders = FolderInfos(),
 				.categories = CategoryOptions(),
@@ -3468,7 +3476,7 @@ namespace
 		}
 		const auto                choices = ShownChoices(actorID);
 		CaptureWindow::OutfitList list{ .existingOutfits = RebuiltOutfits(armors),
-			.recentOutfits = g_recentOutfits,
+			.recentSaves = g_recentSaves,
 			.savedRecent = std::exchange(g_recentNoted, false),
 			.folders = FolderInfos(),
 			.categories = CategoryOptions(),
@@ -4050,7 +4058,7 @@ namespace
 				return;
 			}
 			Storage::KeepDesignations(outfit, {});  // its designated items, of this save; other saves' stay unused
-			std::erase(g_recentOutfits, outfit);
+			std::erase_if(g_recentSaves, [outfit](const StorageRules::RecentSave& save) { return save.outfit == outfit; });
 			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
 			// The outfit is gone from the library already, so a failed write here undoes nothing:
 			// the id left on a group's row gives nothing (GroupMembers).
@@ -4960,7 +4968,7 @@ namespace
 	// of the player's items goes into the storage, under Store's rules, as its row shows one: the
 	// most tempered with no player enchantment, else the most tempered other; none with Inventory
 	// only. One the plain limit refuses stays with them, told as a save tells it. What went in is
-	// the window's log (LogStored).
+	// the window's log (LogStored) and goes into Recently Saved's history (NoteRecentItems).
 	// Contract: as StorageListsNow's; `actor` is the window's.
 	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<std::uint32_t>& armor)
 	{
@@ -5005,6 +5013,13 @@ namespace
 		}
 		LogStored(actor, stored);
 		LogKept(std::move(kept));
+		if (!stored.empty()) {
+			std::vector<StorageRules::Identity> items;
+			for (const auto& item : stored) {
+				items.push_back(item.identity);
+			}
+			NoteRecentItems(std::move(items));
+		}
 		return moves;
 	}
 
