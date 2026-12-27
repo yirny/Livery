@@ -149,8 +149,8 @@ library outfits by id.
   brings it back; the merge reads the rows through `OutfitRows::WithoutGone`. A situation key
   the registry does not know is kept and written back.
 - A group's `color` is an outfit-icon palette key (`OutfitIcons::kColors`), written for a user's
-  group always and for a preset only while it differs from its colour as installed (bone white
-  for every preset now), so a later Livery's installed colour reaches a preset the user did not
+  group always and for a preset only while it differs from its colour as installed (Everyone
+  bone white, Commoners jazbay blue, Guards dwarven gold, Bandits snowberry red), so a later Livery's installed colour reaches a preset the user did not
   recolour. Left out, not text, or not a key, it is a preset's as installed, bone white for a
   user's group, and the rest of the file still loads; the next write drops such a value. The
   version stays 1, so a build that ignores unknown fields keeps the groups. Duplicate copies the

@@ -64,11 +64,13 @@ namespace GroupFactions
 		kFaction     // a Faction row of its faction
 	};
 
-	// A preset as installed: its key, which is its name in English until the user renames it, and
-	// its conditions. No preset has an outfit, so none dresses anyone until the user gives it one.
+	// A preset as installed: its key, which is its name in English until the user renames it, its
+	// colour and its conditions. No preset has an outfit, so none dresses anyone until the user
+	// gives it one.
 	struct Preset
 	{
 		std::string_view key;
+		std::string_view color;  // an OutfitIcons palette key
 		Rule             rule;
 		FactionRef       faction{};  // kFaction's
 	};
@@ -76,10 +78,10 @@ namespace GroupFactions
 	// The installed order, top to bottom: the lowest that fits gives a row (§5), so Everyone wins
 	// over none and Commoners over Everyone alone.
 	inline constexpr std::array<Preset, 4> kPresets{ {
-		{ "Everyone", Rule::kEveryone },
-		{ "Commoners", Rule::kCommoners },
-		{ "Guards", Rule::kFaction, { "Skyrim.esm", 0x086EEE, "IsGuardFaction" } },
-		{ "Bandits", Rule::kFaction, { "Skyrim.esm", 0x01BCC0, "BanditFaction" } },
+		{ "Everyone", "bone-white", Rule::kEveryone },
+		{ "Commoners", "jazbay-blue", Rule::kCommoners },
+		{ "Guards", "dwarven-gold", Rule::kFaction, { "Skyrim.esm", 0x086EEE, "IsGuardFaction" } },
+		{ "Bandits", "snowberry-red", Rule::kFaction, { "Skyrim.esm", 0x01BCC0, "BanditFaction" } },
 	} };
 
 	// The faction the picker names Current Follower (§3): an NPC is in it while they are the
