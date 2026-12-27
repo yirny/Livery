@@ -68,9 +68,8 @@ under it, and Enter does nothing (`ChestNameProblem`). Escape closes the window.
 
 ### Chest editor
 
-Reached from the Chests page; no tab column. Title `Edit <cards> #{Chest}`
-(`Theme::HeadingRunText`): the collection's cards in their own colours, the name in the palette's emphasis; the name follows the
-field once it is entered, by Enter or the field losing focus. The name field is the New chest popup's (`Name / Icon`, the cards, `Icon Color`). OK on a colour that changed is saved as any edit is (`ScheduleAutosave`); a half-typed name still holds that save. A name left empty, or one another
+Reached from the Chests page; no tab column and no title. The name field comes first, the New chest popup's without its label (the cards, `Icon Color`); a
+name counts once it is entered, by Enter or the field losing focus. OK on a colour that changed is saved as any edit is (`ScheduleAutosave`); a half-typed name still holds that save. A name left empty, or one another
 chest has (ASCII case ignored), gives way to the name as saved; while one another chest has is
 typed, the field is red with the reason under it, as the New chest popup's. Both lists' rows start at the list's left edge
 (`Theme::Grip::kFlush`), level with the group headings. The name field, then two

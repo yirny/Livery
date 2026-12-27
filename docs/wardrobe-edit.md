@@ -12,7 +12,7 @@ Built: steps 1-4 (§7).
 | Place | Edits | Reaches |
 |---|---|---|
 | Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`) | the target only |
-| Edit page | the outfit itself: name, icon, category, items, designated items, layer flags | everyone who wears it |
+| Edit page | the outfit itself: name, icon, items, designated items, layer flags | everyone who wears it |
 | Dress page | what the target wears | the target only |
 
 - An act never changes meaning through a later act (today a tick is an `EXCL` with Apply and an
@@ -46,7 +46,7 @@ Duplicate        [ Edit... ]        Remove
 - `Wear Now` is the page's button row, a row of the columns of its own, level with `Manage
   Stored Items` under the outfit list (docs/wardrobe-storage.md §6), 24px under the taller
   column.
-- Name, icon, category and the layer flags move to the Edit page (§3); the column shows the name
+- Name, icon and the layer flags move to the Edit page (§3); the column shows the name
   and icon only.
 - `Duplicate` and `Remove` behave as before. `Edit...` replaces `Save` and opens the Edit page
   (tooltip: it edits the outfit itself, for everyone who wears it). The `Edit Items...` link goes.
@@ -121,7 +121,7 @@ Replaces `Apply to {target}` at the page's bottom; a full-width button under the
 
 `[+] Add Category...` in the outfit list's fixed footer, outside the scrolling list. It opens the
 New category popup without moving any outfit; the icon starts at the first key of the icon list
-(`armor_head`). The Category dropdown's `New Category...` stays as it is.
+(`armor_head`).
 
 ## 3. Edit page
 
@@ -129,7 +129,6 @@ New category popup without moving any outfit; the icon starts at the first key o
 
 ```text
 [Outfit icon] [ Outfit name ]
-Category [ dropdown ]
 
 OUTFIT heading: the outfit's items
 [x] Item A
@@ -150,7 +149,7 @@ N items are not loaded.  Clean Up
 
 - `Revert Changes` (§3.3) is a link at the right end of Done's line, where the Wardrobe page
   has Remove.
-- No section labels for now, to keep the height; judged in game.
+- No title and no section labels: the name field comes first.
 - The Add from links and the Load page stay as they were.
 
 ### 3.2 Item list
@@ -181,8 +180,7 @@ N items are not loaded.  Clean Up
 
 - Each edit of the name, icon, items, designated items or layer flags is written to
   `outfits.json` after the 0.5 s autosave delay, never while the name is typed: the whole outfit
-  as the page shows it (`Request::onEditSave`, `Library::Update`), with no HUD line. The category
-  is written at once by its own write, as the Wardrobe's categories are.
+  as the page shows it (`Request::onEditSave`, `Library::Update`), with no HUD line.
 - Never written: a name that is empty or used by another outfit (the outfit's own is written in
   its place, and the field gives way to it at Done); an outfit with no item (the last ticked item
   cannot be unticked); an item no outfit holds (`Piece::npcOnly`), named in red under the list.
