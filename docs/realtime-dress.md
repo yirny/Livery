@@ -157,12 +157,14 @@ The Dress page has no Apply: a tick dresses the actor.
   docs/wardrobe-storage.md §8.3), what the rows put on is worked out as `Wear()` does (`RowsArmor`;
   under a layer over their own clothes those clothes count, and unticking one of them is not
   kept), the adjustment is set from the ticks against that (`SetTicks`), and they are dressed
-  (`Refresh`, given the same picks), the real items ticked first. Both are for what that dressing
-  wears (`DueFor`, the rows as `LiveRows` sees them): what they wear, unless an outfit of it has
-  left the library since (another save's co-save, a file removed), when its row wears what it
-  holds now and the ticks go on over that; the items they keep stay on through it (a dressing of
-  what they wear already, docs/design.md §2). With no tick nothing is written and `Refresh`
-  dresses them in what they wore.
+  (`Refresh`), the real items ticked first. The adjustment is for what they wear (`WornDue`), so
+  when another situation is due by then the dressing erases it and wears that situation's outfit
+  as it is. Only when the base or the layer they wear has left the library since (another save's
+  co-save, a file removed; `WearsGoneOutfit`) is it for what that dressing wears instead
+  (`DueFor`, the rows as `LiveRows` sees them, its picks given to `Refresh`), and the ticks go on
+  over that. The items they keep stay on through a dressing of what they wear already
+  (docs/design.md §2). With no tick nothing is written and `Refresh` dresses them in what they
+  wore.
   The poll after the close finds them in what is due and leaves the adjustment on.
 - **While the window is open** the ticks reach the actor through the preview's inventory-only
   dressing (`src/OutfitPreview.cpp`), which writes nothing; the preview stays on with Live
