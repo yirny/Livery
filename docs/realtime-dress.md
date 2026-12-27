@@ -119,12 +119,16 @@ The Dress page has no Apply: a tick dresses the actor.
   (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
   Pressed, it asks `Update {0}?` (`{0}` the outfit's icon in its colour and its name in the
   emphasis colour), over `Removed`, its loaded items not ticked, and `Added`, the ticks less
-  the layer's it does not hold, each item after its icon; Update / Cancel (Escape). Update
+  the layer's it does not hold, each item after its icon, by the name the player gave it
+  (`Removed`: the item the outfit designates; `Added`: the one ticked); Update / Cancel (Escape). Update
   writes the outfit so (`Library::Update`, the Missing items popup first when it holds items
   not loaded; CLAUDE.md §2.1), then the ticks go on.
   Greyed without the icon while no library outfit is worn (`No outfit to update.`); greyed with
   the icon while nothing but the layer's items is ticked (`Select at least one item.`), an item
-  no outfit may hold is ticked, or the ticks equal the outfit (`No changes to save.`). Tooltip:
+  no outfit may hold is ticked, or the ticks equal the outfit (`No changes to save.`), none of
+  them on a player-enchanted item the outfit does not designate; with one it is offered, and
+  skips `Update {0}?` for the Update Outfit popup (after Missing items; `StartUpdateWorn`,
+  docs/wardrobe-storage.md §4.1). Tooltip:
   `Update {0} with the equipped items.`, `{0}` the outfit's icon and name in the emphasis
   colour; Japanese `{0}を現在の装備で更新する`. On a group target it updates the outfit the
   preview on the actor in view wears, and nobody is dressed (docs/target-switching.md §7).

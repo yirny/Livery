@@ -207,7 +207,7 @@ namespace
 
 	// The settings for the armor library outfit `before.id` held as `before` and holds no more
 	// are dropped (docs/wardrobe-edit.md §5): its designated items (Storage::KeepDesignations),
-	// every actor's rows (Assignments::ForgetArmor: EXCL, RDSG) and every group's
+	// every actor's rows (Assignments::ForgetArmor: EXCL) and every group's
 	// (GroupStore::ForgetPieces, by plugin and FormID, a plugin not loaded's included; a failed
 	// write there is only logged), so that armor added back later starts ticked. With loaded armor
 	// gained or lost, those but the window's actor `windowActor` (its caller's to dress) who wear
@@ -1257,7 +1257,7 @@ namespace
 		std::vector<CaptureWindow::ChestInfo> chests;
 		chests.reserve(stored.size());
 		for (const auto* chest : stored) {
-			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .color = chest->color, .representatives = Storage::Representatives(chest->id) };
+			CaptureWindow::ChestInfo info{ .name = chest->name, .unloaded = UnloadedPieces(chest->pieces), .id = chest->id, .color = chest->color };
 			for (auto* armor : Chests::LoadedPieces(*chest, &info.unloadedPieces)) {
 				if (const auto index = indexOf(armor)) {
 					info.pieces.push_back(*index);
@@ -2627,17 +2627,15 @@ namespace
 	// EditDone::redesignate) go first (Storage::Undesignate), then the player-enchanted items of
 	// `saved` (library outfit `outfit`'s pieces the save stores: every one a Create saves, an
 	// update's changes alone, ChangedPieces) are designated for it where it has none
-	// (Storage::Designate), so the dressing wears them, and the actor's row designations of the
-	// pieces whose designated item that changed go (Assignments::ForgetDesignations;
-	// docs/wardrobe-storage.md §8.3); after it, each item goes into the storage or stays on loan
-	// (KeepSavedItems), but those KeptFromStorage keeps out (`given`: the armor the dressing hands
-	// from the player to the NPC, `givenItems` the item of each, as the dressing reads them). An
-	// item of the player's the plain limit refuses is first taken out of that hand-over to a
-	// follower, so it stays with the player (HoldBackPlain). `items`: the real items the Dress page
-	// or the Edit page ticked (SaveRequest::items, EditDone::items, DressTicks::items), which stand
-	// for their armor: one carried is taken from its owner alone, worn or not as ticked; a stored
-	// one stays where it is (docs/wardrobe-storage.md §4.1). Returns the window's error for those
-	// that did not.
+	// (Storage::Designate), so the dressing wears them; after it, each item goes into the storage
+	// or stays on loan (KeepSavedItems), but those KeptFromStorage keeps out (`given`: the armor
+	// the dressing hands from the player to the NPC, `givenItems` the item of each, as the dressing
+	// reads them). An item of the player's the plain limit refuses is first taken out of that
+	// hand-over to a follower, so it stays with the player (HoldBackPlain). `items`: the real items
+	// the Dress page or the Edit page ticked (SaveRequest::items, EditDone::items,
+	// DressTicks::items), which stand for their armor: one carried is taken from its owner alone,
+	// worn or not as ticked; a stored one stays where it is (docs/wardrobe-storage.md §4.1).
+	// Returns the window's error for those that did not.
 	// Contract: game thread, no preview on (Storage's contract); `outfit` was written; `dress`
 	// reads `given` and `givenItems` as they are when it runs.
 	std::string StoreAtSave(RE::Actor& actor, std::uint32_t outfit, const std::vector<RE::TESObjectARMO*>& saved, const std::vector<RE::TESObjectARMO*>& offered,
@@ -2679,17 +2677,6 @@ namespace
 			}
 		}
 		if (stores) {
-			// The armor whose designated item may change: the saved pieces' and that given up.
-			std::vector<RE::FormID> checked;
-			for (const auto* armor : saved) {
-				checked.push_back(armor->GetFormID());
-			}
-			for (const auto armor : redesignate) {
-				if (std::ranges::find(checked, armor) == checked.end()) {
-					checked.push_back(armor);
-				}
-			}
-			const auto before = DesignatedItems(outfit, checked);
 			if (!redesignate.empty()) {
 				Storage::Undesignate(outfit, redesignate);
 			}
@@ -2702,7 +2689,6 @@ namespace
 				}
 			}
 			Storage::Designate(designations);
-			Assignments::ForgetDesignations(actor.GetFormID(), outfit, DesignationsChanged(checked, before, DesignatedItems(outfit, checked)));
 		}
 		if (dress) {
 			dress();
@@ -2989,7 +2975,7 @@ namespace
 			return found != armors.end() ? std::optional{ static_cast<std::size_t>(found - armors.begin()) } : std::nullopt;
 		};
 		const auto refusal = StorageRefusal(target);
-		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.9).
+		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.8).
 		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Assignments::KeepForPlayer() : Storage::Keep{};
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
@@ -3292,18 +3278,16 @@ namespace
 	}
 
 	// What Livery has on them as the window shows it (ShownChoices): the rows and outfits of the
-	// base and the layer, the armor, and the row designations of those outfits, which pick the item
-	// of an armor (one changed puts another item of the same armor on). A change that leaves it as
-	// it was keeps the Dress page's ticks not gone on yet (docs/realtime-dress.md).
+	// base and the layer, and the armor. A change that leaves it as it was keeps the Dress page's
+	// ticks not gone on yet (docs/realtime-dress.md).
 	struct ShownWear
 	{
-		bool                                   dressed = false;
-		Situations::Situation                  worn = Situations::Situation::kDefault;
-		std::uint32_t                          wornOutfit = 0;
-		std::optional<Situations::Situation>   layerRow;
-		std::uint32_t                          layer = 0;
-		std::vector<RE::FormID>                armor;  // sorted
-		std::vector<StorageRules::Designation> designations;
+		bool                                 dressed = false;
+		Situations::Situation                worn = Situations::Situation::kDefault;
+		std::uint32_t                        wornOutfit = 0;
+		std::optional<Situations::Situation> layerRow;
+		std::uint32_t                        layer = 0;
+		std::vector<RE::FormID>              armor;  // sorted
 
 		bool operator==(const ShownWear&) const = default;
 	};
@@ -3323,11 +3307,6 @@ namespace
 			.layer = choices->layer,
 			.armor = choices->wornArmor };
 		std::ranges::sort(wear.armor);
-		const auto rowOf = [&](Situations::Situation situation) -> const OutfitRows::Row& { return choices->rows[OutfitRows::RowOf(situation)]; };
-		wear.designations = OutfitRows::DesignationsOf(rowOf(choices->worn), choices->wornOutfit);
-		if (choices->layerRow && choices->layer != 0) {
-			std::ranges::copy(OutfitRows::DesignationsOf(rowOf(*choices->layerRow), choices->layer), std::back_inserter(wear.designations));
-		}
 		return wear;
 	}
 
@@ -4108,8 +4087,7 @@ namespace
 				return;
 			}
 			const auto* copy = Library::FindByName(name);
-			// The copy wears the items its source designates (DSGN, this game save's only); no
-			// row designation goes with it, as the copy is on no row.
+			// The copy wears the items its source designates (DSGN, this game save's only).
 			if (copy) {
 				std::vector<StorageRules::Designation> designations;
 				for (const auto& item : Storage::Designations(outfit)) {
@@ -4328,13 +4306,6 @@ namespace
 				const auto before = save.rows.empty() || save.reroll || save.refresh ? std::nullopt : WornBeforeSave(actorID);
 				auto       picks = save.rows.empty() ? std::optional<Assignments::Picks>{ Assignments::Picks{} } :
 				                                       Assignments::SetRows(*target, RowsWith(actorID, save.rows));
-				// The Wardrobe page's item dropdown chose a kind only an NPC has on loan: once the rows
-				// took, it comes back first, so the dressing below lends it (docs/wardrobe-storage.md
-				// §8.7). The window's preview is on its own actor alone, never on that NPC (RecallTicked's
-				// contract).
-				if (picks && !save.recall.empty()) {
-					RecallTicked(LentItemsOf(save.recall));
-				}
 				if (picks && save.reroll) {
 					picks = Assignments::PickAnother(actorID, *save.reroll);  // after SetRows, from the rows as saved
 				}
@@ -4616,7 +4587,6 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			Storage::KeepRepresentatives(edit.chest, picked);  // the kinds of armor it no longer holds go (docs/wardrobe-storage.md §8.8)
 			auto text = edit.name == oldName ? std::format("Livery: updated the chest \"{}\" ({} items)", edit.name, picked.size()) :
 			                                   std::format("Livery: updated the chest \"{}\", renamed from \"{}\" ({} items)", edit.name, oldName, picked.size());
 			if (unloaded) {
@@ -4635,7 +4605,6 @@ namespace
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			Storage::KeepRepresentatives(id, {});  // this save's; another save's stay unused, as the id is never given again
 			Notify(Strings::Format(Strings::Text::kHudRemovedChest, name));
 			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
 		};
@@ -4660,7 +4629,7 @@ namespace
 
 	// What the storage popups' Outfits and Collections columns read (docs/wardrobe-storage.md §6):
 	// each library outfit's and each collection's loaded armor, by id, and the items with a player
-	// enchantment the outfits designate, for everyone or on someone's row.
+	// enchantment the outfits designate.
 	struct WardrobeUses
 	{
 		std::vector<std::pair<std::uint32_t, std::unordered_set<RE::FormID>>> outfits;
@@ -4690,8 +4659,6 @@ namespace
 		for (const auto& chest : Chests::All()) {
 			uses.collections.emplace_back(chest.id, armorOf(chest.pieces));
 		}
-		const auto rows = Assignments::RowDesignations();
-		uses.designations.insert(uses.designations.end(), rows.begin(), rows.end());
 		return uses;
 	}
 
@@ -4989,41 +4956,13 @@ namespace
 		return moves;
 	}
 
-	// The item dropdown's Store (docs/wardrobe-storage.md §8.7): one of the player's items with the
-	// values `item` goes into the storage, under the rules Your Inventory's Store moves one by; one
-	// the plain limit refuses stays with them, told as a save tells it.
-	// Contract: as StorageListsNow's.
-	StorageMoves StorePlayerItem(const StorageRules::Identity& item)
-	{
-		StorageMoves moves;
-		auto*        player = RE::PlayerCharacter::GetSingleton();
-		const auto*  armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
-		const auto   name = !item.name.empty() ? item.name : armor ? DisplayName(*armor) :
-		                                                             std::string{};
-		if (!player) {
-			return moves;
-		}
-		if (Storage::RefusesPlain(item)) {
-			Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
-			LogKept({ name });
-			return moves;
-		}
-		const auto known = WardrobeArmor();
-		if (Storage::Store(*player, item, StorableFor(player->GetFormID(), known))) {
-			++moves.moved;
-		} else {
-			AddFailedMove(moves, name);
-		}
-		return moves;
-	}
-
-	// The collection editor's leave (docs/wardrobe-storage.md §8.8): for each of `items`, one of the
-	// player's items of its armor goes into the storage, under Store's rules: the most tempered of
-	// the collection's kind, else as its row shows one (the most tempered with no player
-	// enchantment, else the most tempered other); none with Inventory only. One the plain limit
-	// refuses stays with them, told as a save tells it. What went in is the window's log (LogStored).
+	// The collection editor's leave (docs/wardrobe-storage.md §8.7): of each of `armor` (FormIDs) one
+	// of the player's items goes into the storage, under Store's rules, as its row shows one: the
+	// most tempered with no player enchantment, else the most tempered other; none with Inventory
+	// only. One the plain limit refuses stays with them, told as a save tells it. What went in is
+	// the window's log (LogStored).
 	// Contract: as StorageListsNow's; `actor` is the window's.
-	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<CaptureWindow::ChestStoreItem>& items)
+	StorageMoves StoreCollectionItems(RE::Actor& actor, const std::vector<std::uint32_t>& armor)
 	{
 		StorageMoves moves;
 		auto*        player = RE::PlayerCharacter::GetSingleton();
@@ -5034,27 +4973,24 @@ namespace
 		const auto               allowed = StorableFor(player->GetFormID(), known);
 		std::vector<LoggedItem>  stored;
 		std::vector<std::string> kept;
-		for (const auto& wanted : items) {
+		for (const auto wanted : armor) {
 			std::vector<Storage::Identity> values;
 			for (const auto& candidate : Storage::Candidates(*player, allowed)) {
-				if (candidate.identity.item == wanted.armor) {
+				if (candidate.identity.item == wanted) {
 					values.push_back(candidate.identity);
 				}
 			}
-			auto pick = wanted.kind ? StorageRules::BestOfKind(values, *wanted.kind) : std::nullopt;
-			if (!pick && !wanted.kind) {
-				pick = StorageRules::PickedFor(values, std::nullopt);
-			}
-			if (!pick && !wanted.kind && !values.empty()) {
+			auto pick = StorageRules::PickedFor(values, std::nullopt);
+			if (!pick && !values.empty()) {
 				pick = static_cast<std::size_t>(std::ranges::max_element(values, {}, &Storage::Identity::health) - values.begin());
 			}
 			if (!pick) {
 				continue;  // none of theirs: stored already, worn, or never carried
 			}
 			const auto& item = values[*pick];
-			const auto* armor = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
-			const auto  name = !item.name.empty() ? item.name : armor ? DisplayName(*armor) :
-			                                                            std::string{};
+			const auto* form = RE::TESForm::LookupByID<RE::TESObjectARMO>(item.item);
+			const auto  name = !item.name.empty() ? item.name : form ? DisplayName(*form) :
+			                                                           std::string{};
 			if (Storage::RefusesPlain(item)) {
 				Notify(Strings::Format(Strings::Text::kHudPlainKept, name));
 				kept.push_back(name);
@@ -5202,27 +5138,12 @@ namespace
 			const StorageMove move{ [&items] { return TakeStoredRows(items); }, Strings::Text::kHudTookStored, Strings::Text::kHudTookStoredOne, Strings::Text::kCouldNotTake };
 			RunStorageRequest(handle, name, armors, &move);
 		};
-		// The item dropdown (docs/wardrobe-storage.md §8.7): the Dress page's choice is written to the
-		// row and dresses nobody; its Store moves one of the player's items as Store does.
-		request.onDesignate = [actorID = actor.GetFormID(), armors](const CaptureWindow::ItemDesignation& choice) {
-			Assignments::Designate(actorID, choice.row, choice.outfit, choice.armor, choice.item);
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
-		};
-		request.onStoreItem = [handle = actor.GetHandle(), name = request.actorName, armors](const StorageRules::Identity& item) {
-			const StorageMove move{ [&item] { return StorePlayerItem(item); }, Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
-			RunStorageRequest(handle, name, armors, &move);
-		};
-		// The collection editor (docs/wardrobe-storage.md §8.8): its dropdown records the kind a
-		// collection shows its armor by, in this save; its leave stores an item of the armor its
-		// visit added or chose.
-		request.onChestRepresent = [actorID = actor.GetFormID(), armors](std::uint32_t chest, std::uint32_t armor, const StorageRules::Identity& kind) {
-			Storage::Represent(chest, armor, kind);
-			CaptureWindow::SetOutfits(CurrentOutfitList(actorID, armors));
-		};
-		request.onChestStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<CaptureWindow::ChestStoreItem>& items) {
-			const StorageMove move{ [&items, handle] {
+		// The collection editor's leave stores an item of the armor its visit added
+		// (docs/wardrobe-storage.md §8.7).
+		request.onChestStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::uint32_t>& armor) {
+			const StorageMove move{ [&armor, handle] {
 									   const auto actor = handle.get();
-									   return actor ? StoreCollectionItems(*actor, items) : StorageMoves{};
+									   return actor ? StoreCollectionItems(*actor, armor) : StorageMoves{};
 								   },
 				Strings::Text::kHudStored, Strings::Text::kHudStoredOne, Strings::Text::kCouldNotStore };
 			RunStorageRequest(handle, name, armors, &move);

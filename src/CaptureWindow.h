@@ -119,7 +119,7 @@ namespace CaptureWindow
 		std::string  onLoan;            // the hover text of the filled wardrobe of an item on loan to the window's actor from the Wardrobe; "" for none
 		std::string  copy;              // the hover text of the outlined wardrobe of a copy Livery added to the window's actor; "" for none
 		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
-		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.9), in an NPC's
+		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.8), in an NPC's
 		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
 		// automatically.`), which a tick still takes; "" for none.
 		std::string  kept;
@@ -242,17 +242,6 @@ namespace CaptureWindow
 		std::vector<UnloadedPiece> unloaded;            // the same items, by plugin (ASCII case ignored)
 		std::uint32_t              id = 0;              // Chests' id, handed back in ChestEdit::chest
 		std::string                color;              // an OutfitIcons::kColors key; bone-white when the file has none
-		// The kinds it shows its armor by in this game save (docs/wardrobe-storage.md §8.8;
-		// Storage::Representatives), the armor each one's `item`, one per armor at most.
-		std::vector<StorageRules::Identity> representatives;
-	};
-
-	// An armor the collection editor's visit stores an item of (Request::onChestStore): its FormID,
-	// and the kind the collection shows it by (ChestInfo::representatives; nullopt for none).
-	struct ChestStoreItem
-	{
-		std::uint32_t                         armor = 0;
-		std::optional<StorageRules::Identity> kind;
 	};
 
 	// A real item of the Wardrobe's storage (docs/wardrobe-storage.md), or one on loan from it, or
@@ -440,11 +429,6 @@ namespace CaptureWindow
 			std::vector<std::uint32_t> excluded;
 		};
 		std::optional<MemberTicks> memberTicks;
-		// The Wardrobe page's item dropdown chose for a row in `rows` a kind only an NPC has on loan
-		// (docs/wardrobe-storage.md §8.7), after the user agreed: these items (TickedItem::lentTo, item)
-		// go back into the storage from them before the actor is dressed for the rows, so that
-		// dressing lends one to the actor.
-		std::vector<TickedItem> recall;
 	};
 
 	// The actor is an NPC group's member (docs/npc-groups.md §6): the library outfits they wear now
@@ -458,18 +442,6 @@ namespace CaptureWindow
 		std::vector<std::uint32_t> excluded;  // armor FormIDs
 
 		bool operator==(const MemberWear&) const = default;
-	};
-
-	// A choice of the item dropdown (docs/wardrobe-storage.md §8.7) as Request::onDesignate hands it
-	// over: on the actor's row `row`, library outfit `outfit`'s piece of armor `armor` wears the
-	// kind `item` names (its armor, player enchantment and name; the tempering is no part of it), or
-	// with nullopt what the outfit designates (`Use Outfit Default`).
-	struct ItemDesignation
-	{
-		std::uint32_t                         outfit = 0;
-		std::uint32_t                         armor = 0;
-		std::optional<StorageRules::Identity> item;
-		Situations::Situation                 row = Situations::Situation::kDefault;
 	};
 
 	// The Dress page's ticks as Request::onDressTicks hands them over: indices into
@@ -938,25 +910,12 @@ namespace CaptureWindow
 		// `storeLog.items` as last handed over, ascending): each row's items, as many as it
 		// counts, go to the player, as onTake moves them. Must end as onTake does.
 		std::function<void(const std::vector<std::size_t>& items)> onRetrieve;
-		// Run on the game thread from the item dropdown (docs/wardrobe-storage.md §8.7): onDesignate
-		// by a choice on the Dress page, which writes the actor's row (Assignments::Designate) and
-		// dresses nobody (the Dress page's ticks go on as ever; the Wardrobe page's choice goes
-		// through onSituationsSave, which dresses them at once); onStoreItem by `Store` under
-		// `AVAILABLE TO STORE`, which stores one of the player's items with the values `item` as
-		// onStore stores a row. onDesignate must end by calling SetOutfits() or SetError(),
-		// onStoreItem as onStore does. Empty: no dropdown.
-		std::function<void(const ItemDesignation& choice)>      onDesignate;
-		std::function<void(const StorageRules::Identity& item)> onStoreItem;
-		// Run on the game thread from the collection editor (docs/wardrobe-storage.md §8.8):
-		// onChestRepresent by its item dropdown's choice, which records kind `kind` as what
-		// collection `chest` shows its armor `armor` by (Storage::Represent) and must end by calling
-		// SetOutfits() or SetError(); onChestStore as the editor is left as the user asked (Back,
-		// Dress with Collection..., the window's close), with the armor its visit added and that
-		// whose kind it chose: one of the player's items of each goes into the storage, and it
-		// ends as onStore does. Never by the editor's own save of its edits, nor a close the
-		// window did not ask for. Empty: no dropdown there, nothing stored.
-		std::function<void(std::uint32_t chest, std::uint32_t armor, const StorageRules::Identity& kind)> onChestRepresent;
-		std::function<void(const std::vector<ChestStoreItem>& items)>                                     onChestStore;
+		// Run on the game thread as the collection editor is left as the user asked (Back, Dress
+		// with Collection..., the window's close; docs/wardrobe-storage.md §8.7), with the armor its
+		// visit added (FormIDs): one of the player's items of each goes into the storage, and it
+		// ends as onStore does. Never by the editor's own save of its edits, nor a close the window
+		// did not ask for. Empty: nothing stored.
+		std::function<void(const std::vector<std::uint32_t>& armor)> onChestStore;
 		// Run on the game thread by Recently Saved's Clear, after the window emptied
 		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
 		// nothing is handed back.

@@ -36,8 +36,7 @@ namespace Storage
 	// The values of one item of `a_armor`: `a_extra` its extra list, nullptr for an item with none.
 	Identity IdentityOf(const RE::TESObjectARMO& a_armor, const RE::ExtraDataList* a_extra);
 
-	// An item's values in a co-save record, as LOAN, OWND and DSGN hold them (and Assignments'
-	// RDSG): the armor's FormID, the enchantment's (0 for none), the tempering only with `a_health`
+	// An item's values in a co-save record, as LOAN, OWND and DSGN hold them: the armor's FormID, the enchantment's (0 for none), the tempering only with `a_health`
 	// (a designation compares none), then the name (16-bit length, then its bytes). ReadItem's
 	// `a_resolved` is false when the plugin of the armor or the enchantment is not loaded now; it
 	// returns false when the record ends early.
@@ -103,7 +102,7 @@ namespace Storage
 	// on loan; a rule only for that item (PieceRule::wardrobeOrder off) lends nothing else.
 	// Nothing while there is no container. An item of an NPC's own lent to someone else is theirs
 	// no more.
-	// The items kept for the player's outfits in use (docs/wardrobe-storage.md §8.9): their needs
+	// The items kept for the player's outfits in use (docs/wardrobe-storage.md §8.8): their needs
 	// (StorageRules::NeedsOf), the items the player has (on loan to them, or theirs) that may
 	// answer one, and those with the storage's as KeepFor read them. Empty: nothing kept.
 	struct Keep
@@ -225,24 +224,6 @@ namespace Storage
 	// Returns how many went.
 	std::size_t Undesignate(std::uint32_t a_outfit, std::span<const RE::FormID> a_armors);
 
-	// --- Collections' representatives (docs/wardrobe-storage.md §8.8) ---
-
-	// The kinds collection `a_chest` shows its armor by (the armor is each one's `item`), one per
-	// armor at most; empty for none.
-	std::vector<Identity> Representatives(std::uint32_t a_chest);
-
-	// From now on collection `a_chest` shows its armor `a_armor` by the kind `a_kind` names (its
-	// tempering left out); nullopt by none. Returns whether it changed.
-	bool Represent(std::uint32_t a_chest, RE::FormID a_armor, const std::optional<Identity>& a_kind);
-
-	// Collection `a_chest` changed: its representatives of armor not in `a_pieces` (its loaded
-	// items now) go; with none (the collection removed), all of them.
-	void KeepRepresentatives(std::uint32_t a_chest, std::span<RE::TESObjectARMO* const> a_pieces);
-
-	// At a co-save load: the representatives keep only the armor `a_holds(collection, armor)`
-	// says their collection still holds. Returns how many went.
-	std::size_t KeepHeldRepresentatives(const std::function<bool(std::uint32_t, RE::FormID)>& a_holds);
-
 	// Whether this save had its first designations (AddFirstDesignations); a save written before
 	// the order came had not.
 	bool DesignatedOnce();
@@ -298,11 +279,11 @@ namespace Storage
 	// items saved, each for its outfit. Returns how many it added.
 	std::size_t Designate(std::span<const StorageRules::Designation> a_saved);
 
-	// The co-save records STOR, LOAN, OWND, DSGN and CREP, written and read with Assignments'
+	// The co-save records STOR, LOAN, OWND and DSGN, written and read with Assignments'
 	// records (Assignments.cpp's callbacks). Save writes STOR only while there is a container,
 	// LOAN only while an item is on loan, OWND only while anyone has an item of their own
-	// recorded, DSGN once the first designations ran or a save designated an item, CREP while a
-	// collection has a representative. Load returns whether the record was this module's.
+	// recorded, DSGN once the first designations ran or a save designated an item. Load returns
+	// whether the record was this module's.
 	void Save(SKSE::SerializationInterface& a_intfc);
 	bool Load(SKSE::SerializationInterface& a_intfc, std::uint32_t a_type, std::uint32_t a_version);
 	void Revert();

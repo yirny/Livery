@@ -197,31 +197,17 @@ namespace Assignments
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
 	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {}, const std::vector<StorageRules::Identity>& a_items = {});
 
-	// A save changed what library outfit `a_outfit` designates for the pieces of `a_armor`
-	// (docs/wardrobe-storage.md §8.3): the actor's row designations for them go, on every row, so
-	// they wear what it designates now. Other actors keep theirs. Nobody is dressed here; returns
-	// how many went.
-	// Contract: game thread.
-	std::size_t ForgetDesignations(RE::FormID a_actor, std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
-
-	// The item dropdown (docs/wardrobe-storage.md §8.7): on the actor's row `a_row`, which holds
-	// library outfit `a_outfit`, its piece of armor `a_armor` wears the kind `a_item` names from now
-	// on (OutfitRows::SetDesignation; nullopt: what the outfit designates). Nobody is dressed here;
-	// returns whether the row changed (false for an actor with no assignment or a row without it).
-	// Contract: game thread.
-	bool Designate(RE::FormID a_actor, Situations::Situation a_row, std::uint32_t a_outfit, RE::FormID a_armor, const std::optional<StorageRules::Identity>& a_item);
-
 	// Library outfit `a_outfit` no longer holds armor `a_armor` (the Edit page's session ended,
-	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, the items it leaves off
-	// and the row designations for that armor go (OutfitRows::ForgetArmor). Nobody is dressed
-	// here; returns how many rows changed.
+	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, it goes from the items
+	// the outfit leaves off (OutfitRows::ForgetArmor). Nobody is dressed here; returns how many
+	// rows changed.
 	// Contract: game thread.
 	std::size_t ForgetArmor(std::uint32_t a_outfit, std::span<const RE::FormID> a_armor);
 
-	// The pieces of the player's outfits in use (docs/wardrobe-storage.md §8.9): the Default's,
+	// The pieces of the player's outfits in use (docs/wardrobe-storage.md §8.8): the Default's,
 	// with situations on those of the situations not removed, each random row's outfits with a
 	// chance, else each row's base and layer; less the items a row leaves off (`EXCL`); each with
-	// the item the row or the outfit designates for it. Empty while they have no rows (never
+	// the item the outfit designates for it. Empty while they have no rows (never
 	// assigned, or released); rows kept after their items left them still count.
 	// Contract: game thread.
 	std::vector<StorageRules::Wanted> PlayerOutfitPieces();
@@ -231,12 +217,6 @@ namespace Assignments
 	// of theirs, and nothing is kept while the player never borrows (Inventory only).
 	// Contract: game thread; no preview on the player.
 	Storage::Keep KeepForPlayer();
-
-	// Every row designation in this save (docs/wardrobe-storage.md §8.3), anyone's, on the rows
-	// this session has (not those it keeps for situations it lacks): what Manage Stored Items
-	// counts as an outfit using an item with a player enchantment.
-	// Contract: game thread.
-	std::vector<StorageRules::Designation> RowDesignations();
 
 	// New picks for random row `a_row` while they wear for it (its outfits gone from the library
 	// left out), for Refresh: when their base is from it a new pick among the bases, by the
@@ -424,9 +404,8 @@ namespace Assignments
 	// nullopt when Livery does not dress them. Contract: game thread.
 	std::optional<Choices> ChoicesOf(RE::FormID a_actor);
 
-	// How a dressing in what they wear now would pick each item of its library outfits, the row's
-	// designation before the outfit's (docs/wardrobe-storage.md §8.3): the item the Dress page's
-	// row of such a piece stands for. Empty for one Livery does not dress in a library outfit.
+	// How a dressing in what they wear now would pick each item of its library outfits
+	// (docs/wardrobe-storage.md §8): the item the Dress page's row of such a piece stands for. Empty for one Livery does not dress in a library outfit.
 	// Contract: game thread.
 	Dressing::Rules RulesNow(RE::FormID a_actor);
 

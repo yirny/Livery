@@ -139,27 +139,26 @@ namespace StorageRules
 		return RankFor(a_item, a_rule.designated ? &*a_rule.designated : nullptr);
 	}
 
-	// The item a piece is picked by (PieceRule::designated): the one the actor's row designates
-	// (`a_row`, OutfitRows::DesignationOf) before the outfit's (`a_outfit`). A row's item with
-	// neither a player enchantment nor a name designates none: the most tempered item without a
-	// player enchantment is worn.
-	inline std::optional<Identity> DesignatedFor(const std::optional<Identity>& a_row, const std::optional<Identity>& a_outfit)
+	// How the item an update saves for a piece stands to what the outfit has for it
+	// (docs/wardrobe-storage.md §4.1).
+	enum class ItemChange
 	{
-		if (!a_row) {
-			return a_outfit;
-		}
-		if (a_row->enchantment == 0 && a_row->name.empty()) {
-			return std::nullopt;
-		}
-		return a_row;
-	}
+		kNone,          // the designated item, or with none designated one with no player enchantment
+		kUnenchanted,   // one with no player enchantment where the outfit designates another: perhaps only its substitute
+		kPlayerChosen,  // a player-enchanted one the outfit does not designate: the user's act, as no dressing picks it (RankFor)
+	};
 
-	// Whether wearing `a_item` for a piece is what the outfit designates for it (`a_outfit`,
-	// nullopt for none): the designated item, or with none an item with neither a player
-	// enchantment nor a name. The tempering does not count (Designates).
-	inline bool FollowsOutfit(const Identity& a_item, const std::optional<Identity>& a_outfit)
+	// The change `a_item` is for a piece whose designated item is `a_designated` (nullptr for
+	// none). The tempering does not count (Designates).
+	inline ItemChange ChangeOf(const Identity& a_item, const Identity* a_designated)
 	{
-		return a_outfit ? Designates(*a_outfit, a_item) : a_item.enchantment == 0 && a_item.name.empty();
+		if (a_designated && Designates(*a_designated, a_item)) {
+			return ItemChange::kNone;
+		}
+		if (a_item.enchantment != 0) {
+			return ItemChange::kPlayerChosen;
+		}
+		return a_designated ? ItemChange::kUnenchanted : ItemChange::kNone;
 	}
 
 	// A piece of library outfit `outfit` that wears the item `item` designates (Designates); the
@@ -195,7 +194,7 @@ namespace StorageRules
 		return added;
 	}
 
-	// --- The item dropdown (§8.7) ---
+	// --- Kinds of item ---
 
 	// The kind item `a_item` is of: its armor, player enchantment and the name the player gave it,
 	// its tempering left out (health 1). Two items are of one kind when one Designates the other.
@@ -205,41 +204,15 @@ namespace StorageRules
 		return a_item;
 	}
 
-	// Whether `a_kind` has neither a player enchantment nor a name: the dropdown's `No Player
-	// Enchantment`, which a plain item and a tempered one are both of.
+	// Whether `a_kind` has neither a player enchantment nor a name, as a plain item and a tempered
+	// one both have.
 	inline bool IsPlainKind(const Identity& a_kind)
 	{
 		return a_kind.enchantment == 0 && a_kind.name.empty();
 	}
 
-	// The kinds of `a_items` (KindOf) each once, in the order first met, but the plain kind
-	// (IsPlainKind), which the dropdown offers on its own entry.
-	inline std::vector<Identity> KindsOf(std::span<const Identity> a_items)
-	{
-		std::vector<Identity> kinds;
-		for (const auto& item : a_items) {
-			if (!IsPlainKind(item) && std::ranges::none_of(kinds, [&item](const Identity& a_kind) { return Designates(a_kind, item); })) {
-				kinds.push_back(KindOf(item));
-			}
-		}
-		return kinds;
-	}
-
-	// The index of the most tempered of `a_items` of kind `a_kind` (Designates), the first met of
-	// equals; nullopt for none.
-	inline std::optional<std::size_t> BestOfKind(std::span<const Identity> a_items, const Identity& a_kind)
-	{
-		std::optional<std::size_t> best;
-		for (std::size_t i = 0; i < a_items.size(); ++i) {
-			if (Designates(a_kind, a_items[i]) && (!best || Outranks(Rank{ .health = a_items[i].health }, Rank{ .health = a_items[*best].health }))) {
-				best = i;
-			}
-		}
-		return best;
-	}
-
 	// The index of the one of `a_items` a dressing puts on for a piece whose designated item is
-	// `a_designated` (as DesignatedFor gives it; nullopt for none): by RankFor, the first met of
+	// `a_designated` (nullopt for none): by RankFor, the first met of
 	// equals; nullopt where none may be worn (a copy goes on, or nothing).
 	inline std::optional<std::size_t> PickedFor(std::span<const Identity> a_items, const std::optional<Identity>& a_designated)
 	{
@@ -255,10 +228,10 @@ namespace StorageRules
 		return best;
 	}
 
-	// --- Items kept for the player's outfits (§8.9) ---
+	// --- Items kept for the player's outfits (§8.8) ---
 
-	// A piece of one of the player's outfits in use: its armor, and the item the outfit or their
-	// row designates for it (as DesignatedFor gives it; nullopt for none).
+	// A piece of one of the player's outfits in use: its armor, and the item the outfit designates
+	// for it (nullopt for none).
 	struct Wanted
 	{
 		std::uint32_t           armor = 0;

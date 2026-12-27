@@ -470,23 +470,23 @@ namespace CaptureWindow::Internal
 		kNone,
 	};
 
-	// How many of the items `a_pieces` puts on, less `a_excluded` (none for nullptr) as dressing
+	// How many of the items `a_outfit` puts on, less `a_excluded` (none for nullptr) as dressing
 	// leaves them off, the player has (FadesNotCarried).
-	Carried CarriedOf(const State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<std::uint32_t>* a_excluded)
+	Carried CarriedOf(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit, const std::vector<std::uint32_t>* a_excluded)
 	{
 		if (!a_state.request.carriedOnly) {
 			return Carried::kNotShown;
 		}
 		std::vector<std::size_t>        kept;
-		const std::vector<std::size_t>* worn = &a_pieces;
+		const std::vector<std::size_t>* worn = &a_outfit.pieces;
 		if (a_excluded && !a_excluded->empty()) {
-			kept = WornOf(a_state, a_pieces, *a_excluded);
+			kept = WornOf(a_state, a_outfit.pieces, *a_excluded);
 			worn = &kept;
 		}
 		if (worn->empty()) {
 			return Carried::kNotShown;
 		}
-		const auto missing = std::ranges::count_if(*worn, [&a_state](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece); });
+		const auto missing = std::ranges::count_if(*worn, [&](std::size_t a_piece) { return FadesNotCarried(a_state, a_piece, a_outfit.id); });
 		if (missing == 0) {
 			return Carried::kAll;
 		}
@@ -537,7 +537,7 @@ namespace CaptureWindow::Internal
 			situations = &editedSituations;
 		}
 		const bool               shownCarried = a_state.page == Page::kSituations || a_state.page == Page::kManage;
-		const auto               carried = shownCarried ? CarriedOf(a_state, outfit.pieces, a_excluded) : Carried::kNotShown;
+		const auto               carried = shownCarried ? CarriedOf(a_state, outfit, a_excluded) : Carried::kNotShown;
 		const bool               noneLoaded = !nothing && outfit.pieces.empty();  // puts nothing on (kNoLoadedPiece on hover, below)
 		const bool               faded = carried == Carried::kNone || noneLoaded;
 		const char*              carriedTooltip = CarriedTooltip(carried);
@@ -800,19 +800,22 @@ namespace CaptureWindow::Internal
 		return choice;
 	}
 
-	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces)
+	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces, std::uint32_t a_outfit)
 	{
+		// Faded as the Dress page would list them loaded (NothingWearable): a row there on a real
+		// item, one the outfit does not designate too, can be ticked.
+		const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = a_outfit };
 		PushListRowSpacing();  // as the outfit list beside it
 		const float rowHeight = Theme::SelectRowHeight() + ImGui::GetStyle().ItemSpacing.y;
 		if (Theme::BeginList("outfitPieces", ListHeight(a_pieces.size(), rowHeight))) {
 			for (const auto index : a_pieces) {
 				const auto&          piece = a_state.request.pieces[index];
 				const Theme::RowIcon icon{ piece.icon, piece.iconColor };  // the Dress page's
-				const bool           faded = FadesNotCarried(a_state, index);
+				const bool           faded = FadesNotCarried(a_state, index) && (a_outfit == 0 || SourceItemOf(a_state, source, index) < 0);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
-				Theme::TextRow(piece.name.c_str(), &icon);
+				Theme::TextRow(DesignatedName(a_state, a_outfit, index).c_str(), &icon);
 				const bool hovered = ImGui::IsItemHovered();
 				// Read only: the keyboard still reaches the row, so the list scrolls.
 				ImGui::PushID(static_cast<int>(index));
@@ -832,19 +835,56 @@ namespace CaptureWindow::Internal
 		Theme::EndList();
 	}
 
+	// What a row of an outfit's details stands for (DrawPieceChoices).
+	struct ChoiceRow
+	{
+		const CaptureWindow::PieceItem* item = nullptr;  // nullptr for a copy, or the armor alone
+		const std::string*              name = nullptr;  // as the row shows it (ItemName)
+	};
+
+	// The rows of `a_pieces`, index for index, for library outfit `a_outfit` (0 for none): the item
+	// the target wears for each while they wear the outfit, else the one that wearing it puts on
+	// (docs/wardrobe-edit.md §2.2).
+	// Contract: they point into request.pieces, so they last for the frame only.
+	std::vector<ChoiceRow> ChoiceRowsOf(const State& a_state, const std::vector<std::size_t>& a_pieces, std::uint32_t a_outfit)
+	{
+		const auto&            request = a_state.request;
+		const bool             named = a_outfit != 0 && ListsRealItems(a_state);
+		const bool             wears = named && (a_outfit == request.wornOutfit || a_outfit == request.wornLayer);
+		std::vector<ChoiceRow> rows;
+		rows.reserve(a_pieces.size());
+		for (const auto index : a_pieces) {
+			const auto& piece = request.pieces[index];
+			auto        found = wears ? std::ranges::find_if(piece.items, &CaptureWindow::PieceItem::worn) : piece.items.end();
+			if (found == piece.items.end() && named) {
+				if (const int row = WornItemOf(a_state, index, a_outfit); row >= 0) {
+					found = piece.items.begin() + row;
+				}
+			}
+			const auto* item = found != piece.items.end() ? &*found : nullptr;
+			rows.push_back({ .item = item, .name = &ItemName(piece, item) });
+		}
+		return rows;
+	}
+
 	// `a_pieces` in the order of State::outfitPieceOrder: by the sorted column (Type in SkyUI's
-	// order), the name breaking ties, all of it reversed while descending.
-	// Contract: sorts a copy; `a_pieces` keeps its order, which the library write reads.
-	void SortOutfitPieces(State& a_state, const std::vector<std::size_t>& a_pieces)
+	// order), the name its row shows (`a_rows`) breaking ties, all of it reversed while descending.
+	// Contract: sorts indices; `a_pieces` keeps its order, which the library write reads.
+	void SortOutfitPieces(State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<ChoiceRow>& a_rows)
 	{
 		auto&       order = a_state.outfitPieceOrder;
 		const auto& pieces = a_state.request.pieces;
 		order.source = a_pieces;
-		order.shown = a_pieces;
+		order.names.clear();
+		order.shown.clear();
+		for (std::size_t i = 0; i < a_rows.size(); ++i) {
+			order.names.push_back(*a_rows[i].name);
+			order.shown.push_back(i);
+		}
 		std::ranges::sort(order.shown, [&](std::size_t a_left, std::size_t a_right) {
-			int compared = CompareColumn(pieces[a_left], pieces[a_right], order.column);
+			int compared = CompareColumn(pieces[a_pieces[a_left]], pieces[a_pieces[a_right]], order.column);
 			if (compared == 0) {
-				compared = _stricmp(pieces[a_left].name.c_str(), pieces[a_right].name.c_str());
+				compared = _stricmp(order.names[a_left].c_str(), order.names[a_right].c_str());
 			}
 			if (compared == 0) {
 				return a_left < a_right;
@@ -855,8 +895,8 @@ namespace CaptureWindow::Internal
 
 	// The Name and Type labels over an outfit's pieces; a click on one sorts by its column, a
 	// second one reverses the order. Returns the columns' x, with Type as wide as these pieces'
-	// widest. Sorts only when the list or the order changed, never otherwise per frame.
-	std::array<float, 2> DrawOutfitPieceLabels(State& a_state, const std::vector<std::size_t>& a_pieces)
+	// widest. Sorts only when the list, a name in it or the order changed, never otherwise per frame.
+	std::array<float, 2> DrawOutfitPieceLabels(State& a_state, const std::vector<std::size_t>& a_pieces, const std::vector<ChoiceRow>& a_rows)
 	{
 		auto&       order = a_state.outfitPieceOrder;
 		const auto& pieces = a_state.request.pieces;
@@ -872,24 +912,23 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kFocusSound);
 			order.descending = clicked == order.column && !order.descending;
 			order.column = clicked;
-			SortOutfitPieces(a_state, a_pieces);
+			SortOutfitPieces(a_state, a_pieces, a_rows);
 			Settings::SetItemSort({ order.column, order.descending });
-		} else if (order.source != a_pieces) {
-			SortOutfitPieces(a_state, a_pieces);
+		} else if (order.source != a_pieces || !std::ranges::equal(order.names, a_rows, {}, {}, [](const ChoiceRow& a_row) -> const std::string& { return *a_row.name; })) {
+			SortOutfitPieces(a_state, a_pieces, a_rows);
 		}
 		return columnX;
 	}
 
-	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom, std::uint32_t a_dropdownOutfit,
-		std::uint32_t a_outfit, const OutfitRows::Row* a_row)
+	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom, std::uint32_t a_outfit)
 	{
-		const auto  columnX = DrawOutfitPieceLabels(a_state, a_pieces);
+		const auto  rows = ChoiceRowsOf(a_state, a_pieces, a_outfit);
+		const auto  columnX = DrawOutfitPieceLabels(a_state, a_pieces, rows);
 		const auto& request = a_state.request;
 		const auto& pieces = request.pieces;
-		// A piece's row stands for the copy the target has (Piece's marks); for an outfit they do not
-		// wear, for the item wearing it puts on, so a better copy it never wears is not shown
-		// (docs/wardrobe-edit.md §2.2). With none, a copy: the armor's own enchantment alone.
-		const bool        foretells = a_outfit != 0 && a_outfit != request.wornOutfit && a_outfit != request.wornLayer && ListsRealItems(a_state);
+		// A row has its item's marks (ChoiceRow); with none, a copy's: the armor's own enchantment
+		// alone. Where no real items are listed, the marks of the copy the target has (Piece's).
+		const bool        named = a_outfit != 0 && ListsRealItems(a_state);
 		const std::string none;
 		const auto        isOff = [&](std::size_t a_index) { return std::ranges::binary_search(a_excluded, pieces[a_index].armor); };
 		const auto        ticked = std::ranges::count_if(a_pieces, [&](std::size_t a_index) { return !isOff(a_index); });
@@ -899,14 +938,13 @@ namespace CaptureWindow::Internal
 		const float room = a_bottom - ImGui::GetCursorScreenPos().y;
 		const float listHeight = (std::max)(rowHeight, (std::min)(ListHeight(a_pieces.size(), rowHeight), room));
 		if (Theme::BeginList("outfitPieces", listHeight)) {
-			for (const auto i : a_state.outfitPieceOrder.shown) {
+			for (const auto shown : a_state.outfitPieceOrder.shown) {
+				const auto                       i = a_pieces[shown];
+				const auto*                      item = rows[shown].item;
 				bool                             on = !isOff(i);
-				const int                        wornItem = foretells ? WornItemOf(a_state, i, a_outfit, a_row) : -1;
-				const auto*                      item = wornItem >= 0 ? &pieces[i].items[static_cast<std::size_t>(wornItem)] : nullptr;
-				const auto&                      name = item && !item->item.name.empty() ? item->item.name : pieces[i].name;
-				const std::array<const char*, 2> cells{ name.c_str(), pieces[i].type.c_str() };
+				const std::array<const char*, 2> cells{ rows[shown].name->c_str(), pieces[i].type.c_str() };
 				ImGui::PushID(static_cast<int>(i));
-				const bool faded = FadesNotCarried(a_state, i);
+				const bool faded = FadesNotCarried(a_state, i, a_outfit);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);
 				}
@@ -915,19 +953,11 @@ namespace CaptureWindow::Internal
 				if (refused) {
 					ImGui::PushStyleColor(ImGuiCol_Text, Theme::ErrorColor());
 				}
-				// TickRow flips `on`; the last ticked piece stays ticked. The item dropdown's arrow ends the
-				// row of an outfit they wear (docs/wardrobe-storage.md §8.7).
-				const auto marks = item      ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) :
-				                   foretells ? EnchantMarks(pieces[i].playerEnchanted ? none : pieces[i].enchantment, none, false) :
-				                               PieceMarksOf(pieces[i]);
-				const auto dropdown = a_dropdownOutfit != 0 ? ItemDropdownFor(a_state, i, a_dropdownOutfit, true) : std::nullopt;
-				bool       arrowClicked = false;
-				const bool toggled = dropdown ? Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown(),
-													{ .open = IsItemDropdownOpen(a_state, *dropdown), .clicked = &arrowClicked }) :
-				                                Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
-				if (arrowClicked) {
-					ClickItemDropdown(a_state, *dropdown);
-				}
+				// TickRow flips `on`; the last ticked piece stays ticked.
+				const auto marks = item  ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) :
+				                   named ? EnchantMarks(pieces[i].playerEnchanted ? none : pieces[i].enchantment, none, false) :
+				                           PieceMarksOf(pieces[i]);
+				const bool toggled = Theme::TickRow(cells, columnX, &on, { pieces[i].icon, pieces[i].iconColor }, marks.Shown());
 				if (refused) {
 					ImGui::PopStyleColor();
 				}
@@ -984,7 +1014,7 @@ namespace CaptureWindow::Internal
 	void DrawOutfitPieces(const State& a_state, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		DrawCountLine(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str(), a_outfit.unloaded);
-		DrawPieceNames(a_state, a_outfit.pieces);
+		DrawPieceNames(a_state, a_outfit.pieces, a_outfit.id);
 	}
 
 	// Right column of the Load page: the selected outfit's name and pieces, read
@@ -2104,17 +2134,12 @@ namespace CaptureWindow::Internal
 		const float lines = ImGui::GetTextLineHeightWithSpacing();
 		Theme::PopSmallFont();
 		const float under = lines + ButtonRowGap() + Theme::ButtonHeight() + ImGui::GetStyle().ItemSpacing.y;
-		// Its rows name what Wear Now puts on, by the designations of the row it gives the outfit.
-		const auto  shown = ManagedOutfitId(a_state);
-		const auto  wearRow = TickRow(a_state, shown);
-		const auto& assigned = a_state.request.assigned;
-		if (DrawPieceChoices(a_state, form.pieces, form.excluded, ListBottom() - under, shown, shown, wearRow < assigned.size() ? &assigned[wearRow].row : nullptr)) {
+		if (DrawPieceChoices(a_state, form.pieces, form.excluded, ListBottom() - under, ManagedOutfitId(a_state))) {
 			QueuePreview(a_state, ManagedPreview(a_state));
 			if (SavesManageTicks(a_state)) {
 				ScheduleAutosave(a_state);
 			}
 		}
-		DrawItemDropdown(a_state);
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
 		return DrawManageFormButtons(a_state);
 	}
@@ -2547,7 +2572,7 @@ namespace CaptureWindow::Internal
 		for (const int index : ApplyIndices(a_state)) {
 			auto& outfit = missing.emplace_back();
 			for (const auto i : WornAt(a_state, index)) {
-				if (FadesNotCarried(a_state, i)) {
+				if (FadesNotCarried(a_state, i, OutfitAt(a_state, index).id)) {
 					outfit.push_back(i);
 				}
 			}
@@ -2776,11 +2801,6 @@ namespace CaptureWindow::Internal
 	// the outfit.
 	void DrawManagePopups(State& a_state)
 	{
-		// The item dropdown's word before it takes an item from an NPC (docs/wardrobe-storage.md §8.7).
-		if (std::exchange(a_state.openLentAsk, false)) {
-			ImGui::OpenPopup(kTakeLentPopup);
-		}
-		DrawTakeLentPopup(a_state);
 		if (const auto icon = DrawIconPopup(a_state, a_state.folderForm.folder != 0, false)) {
 			a_state.folderForm.icon = icon->key;
 			ScheduleAutosave(a_state);

@@ -5,7 +5,7 @@ tempered piece need not be carried while nobody wears it. The player sees one co
 Wardrobe; the code keeps the record of outfits (`Library`) and the real items (`Storage`,
 `src/Storage.cpp`) apart. Armor only (clothing and jewelry included), never weapons.
 
-Built so far: stages 1 to 6, and stages R1 to R6 of the revision (§9). The storage is always on; the setting `Player
+Built so far: stages 1 to 6, and the stages of the revision (§9). The storage is always on; the setting `Player
 equipment` (§6.1) decides whether the player borrows from it and whether a save stores the
 player's items. The feature ships with 1.4.0 and is developed on `feat/wardrobe-storage`.
 
@@ -185,18 +185,35 @@ before the save.
   (above), the designations the user gave up on the Update Outfit popup (below) go
   (`Storage::Undesignate`), and the player-enchanted items of the pieces it stores become the
   outfit's designated items for its pieces with none (`Storage::Designate`, by `StorageRules::FirstDesignations`; a
-  piece designated already keeps its item); the saving target's row designations of the pieces
-  whose designated item that changed go (§8.3); then the dressing the save makes (Create with Wear Now, an
-  Update of the outfit they wear, the Dress page's Update), which so wears them; then each item is
-  stored or kept on loan as it is now.
+  piece designated already keeps its item); then the dressing the save makes (Create with Wear Now,
+  an Update of the outfit they wear, the Dress page's Update), which so wears them; then each item
+  is stored or kept on loan as it is now.
 - The Update Outfit popup (`kDesignationPopup`, `DrawDesignationPopup` in `src/StoragePages.cpp`):
   an update (the Save page's Update tab after its Confirm, the Dress page's Update after its
-  popup, each past the Missing items popup) whose saved pieces hold one whose item (`Piece::storage.item`, the row's marks) is not the item the outfit
-  designates for that armor (`ExistingOutfit::designated`, `StorageRules::Designates`: a plain or
-  tempered item, or another player enchantment) asks first (`AsksDesignations`); a piece nobody
-  carries asks nothing, and its designation stays. Per such piece, under its name: `Original`, the
-  designated item, and `Current`, the item saved now, each with its icon and marks, one of them
-  chosen, Original at first, the chosen one in the green of a met condition. `Update` goes on with
+  popup, each past the Missing items popup) asks first (`AsksDesignations`) for each saved piece
+  the outfit holds already whose item (`Piece::storage.item`, the ticked row's) changes what the
+  outfit has for it (`ItemChangeOf`, `StorageRules::ChangeOf`, unit-tested; the tempering does not
+  count):
+
+  | The outfit designates | The item saved now              | The popup              |
+  | --------------------- | ------------------------------- | ---------------------- |
+  | an item               | that item                       | no row                 |
+  | an item               | another player-enchanted one    | a row, Current chosen  |
+  | an item               | one with no player enchantment  | a row, Original chosen |
+  | none                  | a player-enchanted one          | a row, Current chosen  |
+  | none                  | one with no player enchantment  | no row                 |
+
+  No dressing picks a player-enchanted item the outfit does not designate (§8), so the user put
+  it there; an unenchanted one may be only the substitute of a designated item that is away. A
+  piece nobody carries asks nothing, and its designation stays. Per row, under the piece's name:
+  `Original`, the designated item, or the armor's name with no marks where there is none, and
+  `Current`, the item saved now, each with its icon and marks, one of them chosen, the chosen one
+  in the green of a met condition. A Dress page Update whose ticks are the outfit's items already
+  changes these items alone (`UpdatesItemsOnly`): it is offered for a piece on a player-enchanted
+  item the outfit does not designate, not for an unenchanted one alone, and opens this popup with
+  no `Update X?` first, whose lists would be empty; the popup then carries that one's notes, the
+  items that will be stored (of the rows on Current) and those given to an NPC who is no follower
+  (`HeldSave::itemsOnly`). `Update` goes on with
   the save, the armor of the Current rows in `SaveRequest::redesignate` (the Dress page's Update
   hands it to `onUpdateWorn`): their designations go, and Designate then gives the piece the saved
   item when it has a player enchantment, else none, and stores that piece's item as an update
@@ -245,25 +262,10 @@ the count, then per designation the outfit's id, the armor's FormID, the enchant
 name. A loan, an item of someone's own or a designation whose plugin is not loaded is dropped as it is read
 (the item stays where it is). Once every record is read, a designation of armor its outfit no
 longer holds as the library has it goes (`Storage::KeepHeldDesignations`, docs/wardrobe-edit.md
-§5), as do `EXCL` and `RDSG` entries alike; an outfit the library does not have keeps its own. A
+§5), as do `EXCL` entries; an outfit the library does not have keeps its own. A
 record of another version is skipped with a log line; a Livery
 without `OWND` drops it at its next save, and nobody then gets an item of their own back from the
 storage.
-
-Record `CREP`, version 1, written while a collection has a representative (§8.8): the count,
-then per entry the collection's id (chests.json's) and the kind's values without the tempering,
-as `DSGN` holds them. An entry of a plugin not loaded is dropped as it is read, and one of armor
-its collection no longer holds once every record is read. A Livery that does not know `CREP`
-drops it: the collections show their items as they come.
-
-Record `RDSG`, version 1, written by Assignments' co-save callbacks while a row has a row
-designation (§8.3): the count, then per entry the actor's FormID, the row's situation by its key
-(as `ASGN` writes it), the outfit's id and the item's values without the tempering, as `DSGN`
-holds them (`Storage::WriteItem`). An entry whose actor, armor or enchantment is of a plugin not
-loaded, whose row this session neither has nor keeps, or whose outfit is not on the row is
-dropped as it is read, and one of armor the outfit no longer holds once every record is read
-(`OutfitRows::KeepHeldArmor`). A Livery that does not know `RDSG` drops it: every outfit wears what
-it designates.
 
 A Livery that does not know `STOR` drops the record at its next save: the container stays in the
 `.ess` with its items, and a later version takes it again as its window opens (§2), without the
@@ -331,10 +333,9 @@ list, as wide as its column and level with Wear Now, N the stored items.
   `+N`; their names on hover) and Collections (their names; offered only with
   `Request::offersChests`).
 - An outfit uses an item (`MakeStorageItem` in `Plugin.cpp`) when it holds its armor; one with a
-  player enchantment only when the outfit also designates it, for everyone (§8.2) or on someone's
-  row (§8.3, `Assignments::RowDesignations`). Marks after the name, in the text colour: a person
-  on an item on loan (`Worn by {0}.` / `Held by {0}.`; the player's `Worn by you.` / `In your
-  inventory.`), a broken link on one no outfit uses (`Not used in any outfit.`). One the window's
+  player enchantment only when the outfit also designates it (§8.2). Marks after the name, in the
+  text colour: a person on an item on loan (`Worn by {0}.` / `Held by {0}.`; the player's `Worn by
+  you.` / `In your inventory.`), a broken link on one no outfit uses (`Not used in any outfit.`). One the window's
   actor wears that the Dress page's ticks not gone on yet leave off (its armor unticked, or
   another item of it ticked) reads as held (`UntickedOnDressPage`); Take still takes it as worn.
 - Sort (`StorageBrowser::Click`): a click on a label sorts by its column, a second one on the
@@ -422,8 +423,8 @@ part:
   log, the line's fill lights and fades over `kLightSeconds`, as a condition opened from the
   Applies text does.
 - The kept line, in the log line's place while the log has no row (the HUD is hidden under the
-  window): the player's items the plain limit kept (§3) from the last save, Store (Manage Stored
-  Items, the item dropdown) or collection editor's leave that kept one (`g_keptLog`, `LogKept`;
+  window): the player's items the plain limit kept (§3) from the last save, Store of Manage
+  Stored Items or collection editor's leave that kept one (`g_keptLog`, `LogKept`;
   a save that stores an item clears it, so does the close), `{0} items kept in your inventory.` (the items, `StoreLog::keptCount`; `{0} item kept in your inventory.` for one); on hover their names, those alike once with their count, then `The Wardrobe already has unmodified versions of these items.` (for one, `The Wardrobe already has an unmodified version of this item.`). It lights as the log
   line does; no link.
 - Retrieve's popup (`kRetrievePopup`): `Retrieve Items`, `Select the items to move to your
@@ -486,19 +487,16 @@ base and the layer, in this order (`StorageRules::RankFor`, `Dressing::Rules` fr
 1. The item it was told to put on, its tempering too (`PieceRule::exact`): the one the Dress page
    ticked (§8.3), in the dressing its ticks or the save make only, whatever its enchantment; for
    an NPC never a plain one from the storage (§8.1).
-2. The item the actor's row designates for the piece (§8.3), else the outfit's designated item
-   (§8.2; `StorageRules::DesignatedFor`); the most tempered of those that fit. A row's item with
-   neither a player enchantment nor a name designates none.
+2. The item the outfit designates for the piece (§8.2); the most tempered of those that fit.
 3. The most tempered item with no player enchantment.
 4. A plain item they carry; else, for an NPC, a plain copy Livery adds; for the player, one from
    the storage (§8.1) but with InventoryOnly, else a plain copy with ItemsAndCopies (§6.1), else
    nothing.
 
-An item with a player enchantment neither the row nor the outfit designates is never worn for it,
+An item with a player enchantment the outfit does not designate is never worn for it,
 unless the dressing was told to put it on (1): a worn one comes off first, unless another mod
-locked it. An item the Dress page ticked
-of armor of no library outfit goes on first too, by a rule only for it
-(`PieceRule::wardrobeOrder` off), the armor's other items keeping the order of docs/design.md §2. A copy Livery adds goes on while the actor's other
+locked it. An item the Dress page ticked of armor of no library outfit goes on first too, by a
+rule only for it (`PieceRule::wardrobeOrder` off), the armor's other items keeping the order of docs/design.md §2. A copy Livery adds goes on while the actor's other
 items of that armor are locked (`LockOtherCopies` in `Dressing.cpp`), so the engine, given no extra
 list, cannot put one of those on in its place; one that goes on anyway comes off again (the piece
 counts as refused; the copy added stays, logged). A copy the engine refuses is taken back, unless
@@ -522,7 +520,7 @@ pick by the same order, from what the actor carries.
   come back with their own clothes and at their release. Following again starts no dressing.
 - Before the dressing (`Storage::Lend`), for each piece it puts on: the best stored item for the
   piece moves to them when it outranks the best item they carry (`StorageRules::ShouldLend`), for
-  an NPC never the last item the player's outfits need (§8.9); a
+  an NPC never the last item the player's outfits need (§8.8); a
   stored item neither designated nor tempered only to the player (an NPC wears a copy). A plain
   item is never lent to an NPC, not even the one the Dress page ticked (`StorageRules::MayLend`):
   the stored item stays, and they wear one of their own of that armor, else a copy. The move is
@@ -557,24 +555,33 @@ pick by the same order, from what the actor carries.
   so `Manage Stored Items (N)` follows a loan or a return. With ActualItems, a stored item with no
   player enchantment (`StorageItem::lendable`) counts as one the player carries
   (`FadesNotCarried`): its row is not faded, and the outfit lists' carried mark
-  and the Wardrobe page's Wear Now count it. A stored player-enchanted item does not, even one an outfit designates.
+  and the Wardrobe page's Wear Now count it. For a library outfit an item counts only when a
+  dressing of the outfit would pick it (`OutfitFinds`), stored or carried: one with no player
+  enchantment, or the one the outfit designates, so an enchanted item worn for another outfit
+  does not fill it. One worn for the outfit itself counts whatever its enchantment. The Load page
+  and the Save page's Current Items fade a row as the Dress page would list it loaded
+  (`SourceItemOf`), where a tick takes any item.
 
 A loan is known by the item's values (§3): of two items alike, either answers it.
 
 ### 8.2 Designated items
 
 A designation (`StorageRules::Designation`): a library outfit's piece, by the outfit's id and the
-armor, and the item's values without its tempering (`StorageRules::Designates`), so an item
-tempered since stays designated, and two items with the same armor, enchantment and name are one
-for it. Designations are the save's (§5). A save of an outfit adds them, and an update changes one
-only by the user's choice on the Update Outfit popup (§4.1); no window shows them otherwise yet.
+armor, and the item's kind, its values without its tempering (`StorageRules::Designates`,
+`StorageRules::KindOf`), so an item tempered since stays designated, and two items with the same
+armor, enchantment and name are one for it. Kinds are told apart by the enchantment's form (§3),
+not by the text shown. Designations are the save's (§5), and the outfit's: they hold for everyone
+who wears it, and no actor or row has one of its own. A save of an outfit adds them; an update
+changes one, or gives one to a piece the outfit holds with none (an item enchanted after the
+save), only by the user's choice on the Update Outfit popup (§4.1), and the Edit page's Done
+by the item chosen there (docs/wardrobe-edit.md §4). For one actor to wear another kind for good,
+they wear a copy of the outfit (Duplicate) that designates it.
 
 - When an update takes the armor out of the outfit, the piece loses its designation; when the
   outfit is removed, all of its designations go (`Storage::KeepDesignations`). Those another save
   holds for a removed outfit stay unused: an outfit's id is never given again.
 - The Wardrobe page's Duplicate gives the copy its source's designations (`Storage::Designate`),
-  in this save only: another save has none for it. No row designation goes with them, as the
-  copy is on no row.
+  in this save only: another save has none for it.
 - The first designations (`Assignments::DesignateWornOnce`): once per save, as it loads, or before
   the first dressing by this order when that comes first. Each player-enchanted item Livery has on an
   actor in memory as a piece of the library outfit it wears that holds the armor (the layer
@@ -582,6 +589,10 @@ only by the user's choice on the Update Outfit popup (§4.1); no window shows th
   different items would fit one piece (`StorageRules::FirstDesignations`). Log `Storage: the
   first designations of this save: N of M worn player-enchanted item(s)`. An actor not in memory
   then is not read: their enchanted pieces give way to others at their next dressing.
+- A designation names the enchantment by its FormID. The game may give the FormID of an
+  enchantment it created to another one once no item carries it, so a designation whose items are
+  all gone may come to name a new enchantment of the player's on the same armor; it is then worn
+  as designated. Accepted: it needs the old kind gone for good and a new one made on that armor.
 
 ### 8.3 The Dress page's items
 
@@ -607,7 +618,7 @@ Save only keep one row per armor.
   else (`ItemPlace::kStorage`; those on loan as the next item says), listed only under `Stored
   Items` once it is loaded (§8.4); the armor of every one is read from the opening
   (`AddStoredPieces`), in an outfit or not. The stored items are greyed for one who never borrows
-  (§8.1, `StorageRefusal`): the player with Inventory only (`Not available while "Player equipment" is set to "Inventory only".`), a group's member (`Group members cannot use stored items.`), an NPC who is no follower (`Only followers can use stored items.`). For any NPC a plain one is never lent (`PlainRefusal`) but stays tickable (`PieceItem::copyOnly`, hover `Followers wear copies of unmodified items instead.` for one who borrows, else `A copy will be worn instead.`): as the ticks go on, `Storage::Lend` refuses it and the dressing puts on a copy of its armor (their own item of it, if they carry one), the item staying stored; on the Edit page it adds the armor and designates nothing. It is never kept for the player's outfits (§8.9), the item dropdown never counts it as wearable (§8.7), a tick on it follows only to such a row and no other tick lands on it (`ItemRowFor`), and Variations ranks it as a greyed one. The way
+  (§8.1, `StorageRefusal`): the player with Inventory only (`Not available while "Player equipment" is set to "Inventory only".`), a group's member (`Group members cannot use stored items.`), an NPC who is no follower (`Only followers can use stored items.`). For any NPC a plain one is never lent (`PlainRefusal`) but stays tickable (`PieceItem::copyOnly`, hover `Followers wear copies of unmodified items instead.` for one who borrows, else `A copy will be worn instead.`): as the ticks go on, `Storage::Lend` refuses it and the dressing puts on a copy of its armor (their own item of it, if they carry one), the item staying stored; on the Edit page it adds the armor and designates nothing. It is never kept for the player's outfits (§8.8), the Wardrobe page never names it as the item an outfit wears (`WornItemOf`), a tick on it follows only to such a row and no other tick lands on it (`ItemRowFor`), and Variations ranks it as a greyed one. The way
   to give a non-follower a stored item is Take, then Player's Inventory in their window.
 - Items on loan to someone else (`PieceItem::lentTo`): one on loan to an NPC whose 3D is loaded,
   for a window's actor who borrows (`BorrowsStored`, as `Request::borrowsStored`), has a person
@@ -653,15 +664,13 @@ Save only keep one row per armor.
   one goes on while their other copies of the armor are locked (`Instance::alone`). A tick is for
   that wearing only: it writes no designation, and the next dressing or a menu's upgrade picks by
   §8 again, the tempering ticked with it.
-- Row designations (`OutfitRows::Row::designations`, `StorageRules::Designation`; co-save `RDSG`,
-  §5): set by the item dropdown alone (§8.7); entries the Dress page's ticks made before the
-  revision stay and show there. A dressing picks by the row's before the outfit's (§8). They go with the outfit off the row
-  (`OutfitRows::Take`, a `Place` that replaces it, `Assignments::ForgetOutfit`), with it on a
-  Situations page drag, and are hidden with a gone outfit (`WithoutGone`, `KeepGone`). The
-  Wardrobe page's Wear Now and the Situations page's save keep them. A save or the Edit page's
-  Done that changes a piece's designated item (§4.1, docs/wardrobe-edit.md §4) drops the target's
-  row designations of that piece on every row (`Assignments::ForgetDesignations`); other actors
-  keep theirs. The item dropdown shows the row's (§8.7).
+- A piece of the outfit or the layer they wear ticked on a player-enchanted item that one does not
+  designate (`UnsavedItemOf`, as §4.1's `ItemChangeOf`), which their next dressing takes off: its
+  row under the actor's headings has the warning mark of a stand-in (§8.4) in the text colour,
+  with the hover text `Not saved in this outfit.` / `Press Update to keep wearing it.`, the first
+  line alone for the layer's, which Update leaves out. None under a loaded outfit's or a
+  collection's heading, Recently Saved or Variations, and none where a save designates nothing (a
+  group, a group's member, an NPC whose 3D is not loaded).
 - The Edit page lists the same item rows with its own ticks and its own item per piece
   (`State::editItem`; docs/wardrobe-edit.md §3.2): its outfit's heading first, each piece on the
   item it designates; a tick never asks before taking an item from an NPC, as it only chooses the
@@ -691,7 +700,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   `DesignatedLentRow`), unticked until the user ticks it, else the piece's own row's item
   (`DefaultItemOf`), else for an outfit, where that is no item, the stored item a dressing of the
   outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
-  tempered one not kept for the player's outfits, §8.9), so that the tick names it: the ticks'
+  tempered one not kept for the player's outfits, §8.8), so that the tick names it: the ticks'
   dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
   Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
@@ -728,6 +737,9 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   greys greyed with their reason; the preview keeps the ticks. Greyed with `Move closer to
   #{Name} to access stored items.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
+- A selected outfit's rows there, and the Save page's Current Items, show the name the player gave
+  the item the outfit designates, else the armor's (`DesignatedName`; the armor's alone where
+  §8.3 keeps one row per armor).
 - Every target but Save only has Add from Wardrobe... and Add from Collection...
   (`Request::offersWardrobe`), the player who gets no copies (§6.1) too, Stored Items on the Load
   page. For them a row no real item fills (the piece's own row, faded: `FadesNotCarried`) is
@@ -769,7 +781,7 @@ one).
   `SourceItemOf`), the newest outfit's first, each outfit's in the column sort; a row a newer
   outfit lists is not listed again. No row has a designated item's warning: the heading names
   no outfit. The same row under another heading ticks with
-  it. Its rows show no wardrobe mark (§8.3; the other headings' still do) and no item dropdown.
+  it. Its rows show no wardrobe mark (§8.3; the other headings' still do).
   No row, no heading.
 - `Clear` at the heading's right end (`Clear the recently saved outfit history.`): no
   confirmation; the history goes in the window and in the game (`Request::onClearRecent`), and a
@@ -847,118 +859,31 @@ but Save only; never on the Edit page.
 - Log: each base and why each row is related, those past the first 20 too, while the test mode
   is on (`LogVariations`).
 
-### 8.7 The item dropdown
+### 8.7 Collections
 
-Which kind of item the target wears for one piece of an outfit they wear, as their own choice
-(the row designation, `OutfitRows::Row::designations`, co-save `RDSG`; `src/ItemDropdown.cpp`).
-A kind: the armor, the player enchantment (none included) and the name the player gave it, the
-tempering left out (`StorageRules::KindOf`, unit-tested). Kinds are told apart by the
-enchantment's form (§3), not by the text shown.
+A collection (docs/chest-ui.md) holds armor, never a kind of item; a visit of its editor stores
+the player's items of what it added.
 
-- Where: an arrow at the right end of a piece's name column (`Theme::RowArrow`; the list opens
-  under the row from its left end to the arrow's, wider to the right for a longer entry), on the Dress page under
-  the heading of the outfit the target wears or of its layer (one per piece, on its ticked row,
-  else on its first; `ItemDropdownRows`), and on the Wardrobe page's details column while the
-  outfit shown is one they wear (`DrawPieceChoices`). The row it writes: the one that outfit is
-  worn for (`Request::wornFor`, `wornLayerFor`), while it holds the outfit. None for a group, a
-  group's member, an NPC whose 3D is not loaded, Save only, or an outfit they do not wear
-  (`ItemDropdownFor`). The arrow shows only where the list opens: two entries or more to choose
-  beside Use Outfit Default, a kind to store, or a designation of the row's to end.
-- Entries (`EntriesOf`), read from the piece's item rows (§8.3) each frame it is open, so they
-  follow a Store, a Take or a dressing. Each but Use Outfit Default starts with the piece's icon
-  (`Theme::DropdownRowLook`):
-  - `Use Outfit Default ({0})`: ends the row's designation, the piece then follows what the
-    outfit designates (§8.2) as it changes. Always offered; ticked while the row designates
-    nothing. `{0}` is the piece's icon with the marks of the item the outfit designates (its
-    enchantment; a designation has no tempering), the icon alone while it designates none; the
-    hover shows that item's icon and name (the armor's with none) and, on the next line, its
-    enchantment.
-  - The plain kind, named as the armor: the kind with neither a player enchantment nor a name, a
-    designation that holds when the outfit designates an enchanted item
-    (`StorageRules::DesignatedFor`: the most tempered item with no player enchantment is worn),
-    hover `Wears an item you have not enchanted.`. Greyed for the player who gets no copies
-    (`Player equipment` not at Items and copies) while no such item is theirs to wear (`None
-    available without a player enchantment.`); an NPC gets a copy.
-  - One per other kind (`StorageRules::KindsOf`, the order first met), named as its items (the
-    player's name, else the armor's), with the marks of the best of it the target may wear now
-    (`StorageRules::BestOfKind`): theirs, a stored one they may borrow (§8.1) or, on the Dress
-    page of an NPC, the player's under Player's Inventory, which the ticks hand over; of equal
-    tempering the one they wear, then theirs, then a stored one, then the player's. With none,
-    one on loan to an NPC it may be taken from (§8.3), its person mark and the entry's hover
-    naming who has it (`Worn by {0}.`, `Held by {0}.`); else greyed with its items' reason
-    (`Only followers can use stored items.`, `Worn by {0}.` with `Not available until
-    they are nearby.`). The row's own kind and the outfit's are listed while no item stands for
-    them, greyed with `The item saved with this outfit could not be found.`.
-  - The row's designation ticked. Choosing a kind is a designation of it even when the outfit
-    designates the same: it no longer follows the outfit's.
-- `Available to Store` (on the Wardrobe page, for an NPC who borrows, §8.1): the player's items of
-  a kind with a player enchantment or a name that no entry offers (a favorite and an item on loan
-  to the player left out), greyed, after the piece's icon, with their marks and the inventory mark after them (`In your
-  inventory.`), the link `Store` (`Theme::LineLink`, no icon) at the right end. Store stores that item at once (`Request::onStoreItem`,
-  `StorePlayerItem` in `Plugin.cpp`), under the plain limit and Store's rules (§3, §4), the
-  window greyed while it runs; with several items of the kind (another tempering) it asks first
-  (`Choose an item to store.`, one row each after the piece's icon, `Store` / `Cancel`). The list stays open and is read again;
-  the designation is unchanged until the user picks an entry. A Store made stays when the
-  page's ticks are given up. The Dress page lists none: there the player's items are entries
-  (handed over), and in the player's own window their items are.
-- A choice on the Dress page (`Request::onDesignate`, `Assignments::Designate`): the row is
-  written at once and nobody is dressed; the piece is ticked on the item the choice wears
-  (`TickItemRow`): the entry's item, else for Use Outfit Default and the plain kind what a
-  dressing would pick (`StorageRules::PickedFor`), else the piece's own row, listed beside its
-  items while ticked (`SortPieces`; hover `A copy will be worn instead.`). It goes on with the
-  ticks (the close, a switch, a save that dresses them). A kind only on loan to an NPC asks first
-  (`kTakeLentPopup`, as a tick on that item, §8.3); Take ticks that item and writes the row, Back
-  changes nothing.
-- A choice on the Wardrobe page: the row with the designation, and the page's ticks of that row
-  with it, is saved as the page's ticks are (`onSituationsSave`), which dresses the target at
-  once. A kind only on loan to an NPC asks first (`kTakeLentPopup`); Take brings the item back into the storage from them before the dressing
-  (`SituationSave::recall`, `RecallTicked`), which lends it.
-- A save or the Edit page's Done that changes what the outfit designates for a piece drops the
-  saving target's row designations of it (§4.1); other actors keep theirs.
-- A designation names the enchantment by its FormID. The game may give the FormID of an
-  enchantment it created to another one once no item carries it, so a designation whose items are
-  all gone may come to name a new enchantment of the player's on the same armor; it is then worn
-  as designated. Accepted: it needs the old kind gone for good and a new one made on that armor.
-
-### 8.8 Collections
-
-A collection (docs/chest-ui.md) shows each of its armor by a kind, and a visit of its editor
-stores the player's items of what it added.
-
-- The representative (`Storage::Represent`, co-save `CREP`, §5): per collection and armor, the
-  kind last chosen in the collection editor's item dropdown, in this game save (chests.json is
-  every save's). Never an item or a tempering. It goes with its armor at the editor's save
-  (`Storage::KeepRepresentatives`), with the collection at its Remove, and at each co-save load
-  for armor its collection no longer holds (`KeepHeldRepresentatives`; a collection chests.json
-  does not have keeps its own). It never reaches a dressing Livery makes by itself.
-- The item a collection's row shows (`CollectionItemOf`), in the editor's In Chest list and under
-  its heading on the Dress page: the most tempered of its kind the target may have at once (as a
-  tick takes it: not greyed, not on loan to an NPC), else the most tempered with no player
-  enchantment, else the most tempered other real item, a stand-in never written back; the
-  piece's own row with none. On the Dress page a piece ticked shows its ticked item there.
-- The editor's In Chest rows show that item's name (the player's, else the armor's) and its
-  enchantment and tempering marks, and, where two kinds or more can be chosen or a kind is
-  recorded, a chevron pointing down (`Theme::RowChevron::kDown`) that opens the item dropdown
-  (§8.7) with the plain kind and one entry per kind, no Use Outfit Default and no Store. A
-  choice records the kind at once (`Request::onChestRepresent`) and marks the piece chosen in
-  this visit. A click elsewhere on the row takes the item out, as before.
-- On the Dress page a collection's row has the same dropdown, the kind of the item it shows
-  ticked; a choice there ticks the best of the kind for that wearing (an item on loan to an NPC
-  they wear after the word a tick on it asks, the piece's own row for a copy) and leaves the
-  representative. `Add from Collection...` lists and ticks nothing; a tick wears what the row
-  shows.
+- The item a collection's row shows (`CollectionItemOf`), in the editor's In Collection list and
+  under its heading on the Dress page: of the items the target may have at once (as a tick takes
+  one: not greyed, not on loan to an NPC), the most tempered with no player enchantment, else the
+  most tempered of the others; with neither, the piece's own row's (`DefaultItemOf`). On the
+  Dress page a piece ticked shows its ticked item there. `Add from Collection...` lists and ticks
+  nothing; a tick wears what the row shows.
+- The editor's In Collection rows show that item's name (the player's, else the armor's) and its
+  enchantment and tempering marks. A click takes the item out.
 - Storing (`RequestChestStore`, `Request::onChestStore`, `StoreCollectionItems` in `Plugin.cpp`):
   a leave of the editor the user asked for (Back or Escape, Dress with Collection..., the
   window's close; `Leave`), after its edits were saved, sends the armor the chest holds as
-  written that the visit added (not in it as the editor opened from the Chests page) or whose
-  kind it chose. For each, one of the player's items of that armor that may be stored (§3) goes
-  in: the most tempered of the representative's kind, else (none recorded) as the row would show
-  one; under the plain limit (`Livery: {0} stays in your inventory. ...`); none at Inventory
-  only (§6.1). HUD and error line as Store's; what went in is the last save's log with Retrieve
-  (§6.2). Never the editor's 0.5 s save of its edits, the Load page's round trip, or a close the
-  window did not ask for; armor so left unstored is stored from Your Inventory.
+  written that the visit added (not in it as the editor opened from the Chests page). For each,
+  one of the player's items of that armor that may be stored (§3) goes in: the most tempered with
+  no player enchantment, else the most tempered of the others; under the plain limit
+  (`Livery: {0} stays in your inventory. ...`); none at Inventory only (§6.1). HUD and error line
+  as Store's; what went in is the last save's log with Retrieve (§6.2). Never the editor's 0.5 s
+  save of its edits, the Load page's round trip, or a close the window did not ask for; armor so
+  left unstored is stored from Your Inventory.
 
-### 8.9 Items kept for the player's outfits
+### 8.8 Items kept for the player's outfits
 
 A follower's dressing leaves in the storage the last item the player's outfits in use need, so
 followers do not take it automatically. No setting.
@@ -974,9 +899,9 @@ followers do not take it automatically. No setting.
 - The player's outfits in use (`Assignments::PlayerOutfitPieces`): the Default's row, and with
   situations on the rows of the situations not removed; a random row's outfits with a chance
   above 0, else a row's base and layer; less the items a row leaves off (`EXCL`). Each piece with
-  the item the row or the outfit designates (`StorageRules::DesignatedFor`). None while the
-  player has no rows (never assigned, or released); rows kept after their items left them still
-  count. An outfit only in the library, or a collection, keeps nothing.
+  the item the outfit designates (§8.2). None while the player has no rows (never assigned, or
+  released); rows kept after their items left them still count. An outfit only in the library, or
+  a collection, keeps nothing.
 - Their needs (`StorageRules::NeedsOf`, unit-tested): per armor, the designated kind while the
   player may have an item of it, else, or with none designated, any item with no player
   enchantment, as their dressing would wear one in its place. One per armor and kind, however
@@ -990,11 +915,10 @@ followers do not take it automatically. No setting.
   one that remains, so a tempered one may be lent while it is there: the best tempering is not
   kept for the player.
 - In an NPC's window a stored item so kept (`PieceItem::kept`) reads on hover `Reserved for your
-  outfits.` / `Followers won't automatically equip this item.`; a tick still takes it. In the
-  Wardrobe page's item dropdown, whose choice dresses them at once, it counts as unavailable, and a
-  kind of only such items is greyed with that text. The Dress page's Stored Items help ends, for an
-  NPC who borrows, in `Followers won't automatically equip the last item you need for an
-  outfit.`.
+  outfits.` / `Followers won't automatically equip this item.`; a tick still takes it. The
+  Wardrobe page, which names the item Wear Now puts on, never names it (`WornItemOf`). The Dress
+  page's Stored Items help ends, for an NPC who borrows, in `Followers won't automatically equip
+  the last item you need for an outfit.`.
 
 ## 9. Stages
 
@@ -1021,8 +945,7 @@ followers do not take it automatically. No setting.
      the player changed is theirs (§3); a copy added goes on alone (§8).
    - Before 3D (built): no limit of one plain item per armor; items alike are listed once with
      their count (§3, §6).
-   - 3D (built): the Dress page's real items, and the rows' designations their ticks make
-     (§8.3).
+   - 3D (built): the Dress page's real items (§8.3).
    - After 3D (built): the last save's stored items with Retrieve and the popup that explains
      the storage once (§6.2); the Dress page's word before the player's items go to an NPC who
      is not their follower (docs/realtime-dress.md).
@@ -1054,7 +977,7 @@ followers do not take it automatically. No setting.
 
 Each stage is specified here as it is built.
 
-The revision decided after stage 6 (stages R1 to R6): docs/wardrobe-storage-revision.md. Until a
+The revision decided after stage 6: docs/wardrobe-storage-revision.md. Until a
 stage of it is built, this file tells what the code does.
 
 - R1 (built): the plain limit (§3), loans to followers alone and no plain item lent to an NPC
@@ -1063,11 +986,10 @@ stage of it is built, this file tells what the code does.
 - R3 (built): Manage Stored Items' tabs, Stored Items and Your Inventory, in place of Store Items;
   Your Inventory lists the player's items alone, a plain one the plain limit refuses greyed with
   the reason (§6).
-- R2 (built): the item dropdown with its Store (§8.7).
-- R4 (built): collections' representatives and storing (§8.8).
+- R4 (built): collections' storing (§8.7).
 - R5 (built): Add from Wardrobe... and Add from Collection... for the player with no copies, rows
   no real item fills greyed, Add Stored Items gone (§6.1, §8.4).
-- R6 (built): items kept for the player's outfits (§8.9).
+- R6 (built): items kept for the player's outfits (§8.8).
 - The marks of the revision (built): the filled and the outlined wardrobe.
 
 ## 10. Texts awaiting translation
@@ -1174,7 +1096,8 @@ Stage 3C (covered by the batch of 2026-12-16):
 
 38. The player wears an outfit with a designated player-enchanted item (check 26's). Put a plain
     copy of that armor on by hand in the inventory, open the window, tick an item of another armor
-    too (with the outfit's armor unchanged Update is greyed, `No changes to save.`), press Update on
+    too (with the outfit's armor unchanged and only an unenchanted item in a designated one's place
+    Update is greyed, `No changes to save.`), press Update on
     the Dress page and Update on its popup: the `Update Outfit` popup lists the piece with `Original` (the
     enchanted item, its bolt mark) and `Current` (the plain one), Original green. Back: nothing is
     saved, the ticks stay, Update is still offered.
@@ -1293,14 +1216,6 @@ The Dress page's items (covered by the batch of 2026-12-16):
     ticked under the outfit's heading, the Superior one under Inventory, each with its hammer.
     Tick the Superior one, then the Fine one again, and close: Fine stays on. Step into another
     situation and back: Superior goes on.
-71. A follower (Full management) wears an outfit that designates a Silver Ring of Health; the
-    player carries a Silver Ring of Stamina they enchanted. On the follower's Dress page, tick
-    the Stamina ring under Player's Inventory and close: it moves to them and goes on, the log
-    has `wears armor ... with enchantment ... for outfit N on Default`. Step into another
-    situation and back: Stamina again. A second follower in the same outfit wears Health.
-72. On that follower, tick the Health ring (theirs, under Inventory) and close: the log has
-    `wears what outfit N designates for armor ... on Default again`, and the next dressing
-    wears Health.
 73. A tempered helmet stored: the player's Dress page lists it under Stored Items once added
     (§8.4), with the heading's (?). Tick it and close: `Storage: lent armor ...`, it is worn;
     Manage Stored Items (N) keeps its count (N counts the items on loan too).
@@ -1308,13 +1223,6 @@ The Dress page's items (covered by the batch of 2026-12-16):
     {follower}.` on hover; once the follower carries it unworn, `Held by {follower}.`.
 75. With Player equipment at Inventory only: the player's Stored Items rows are greyed with
     `Not available while "Player equipment" is set to "Inventory only".`.
-76. Save and load after 71: no `RDSG` line in the log, and the follower still wears Stamina after
-    a change of situation.
-77. As 71, with a third follower ticked to a Magicka ring the same way: tick Stamina on the first
-    one, with an item of another armor ticked too (Update is greyed while the outfit's armor is
-    unchanged), press the Dress page's Update and choose Current on the Update Outfit popup. The log
-    has `A save of outfit N changed what it designates`; the outfit designates Stamina, the
-    second follower wears Stamina at their next dressing, the third keeps Magicka.
 78. A favorite of the player's in their own window: a row of its own with a star, beside the
     other items of that armor.
 79. Create with Wear Now on a follower with their Fine item ticked while they also carry a Superior
@@ -1380,3 +1288,33 @@ Stage 4A, Manage Stored Items as tables (covered by the batch of 2026-12-16):
      double-clicked next.
 103. The Dress page: a player-enchanted item's bolt is purple and its hover starts with `Enchanted
      by you.`; an item with the armor's own enchantment keeps the blue bolt.
+
+Designated items and collections (not checked yet):
+
+106. A follower (Full management) wears an outfit that designates a Silver Ring of Health, on loan
+     to them; the player carries a Silver Ring of Stamina they enchanted. On the follower's Dress
+     page, tick the Stamina ring under Player's Inventory and close: it moves to them and goes on.
+     Step into another situation and back: Health again.
+107. In the collection editor put in an armor the player carries both plain and enchanted by them,
+     then Back: the plain one goes into the storage (`Storage: stored armor ...`), the enchanted
+     one stays.
+108. The player wears an outfit with a plain cuirass; enchant that cuirass at an enchanting table.
+     On the Dress page its row has the warning mark, `Not saved in this outfit.` / `Press Update to
+     keep wearing it.`, and Update is offered with nothing else changed. Press it: the `Update Outfit`
+     popup opens at once, `Original` the cuirass with no mark, `Current` the enchanted one, chosen.
+     Back: Update is still offered. Update: the log has `... as designated by a save`, the mark is
+     gone, Update is greyed; step into another situation and back: the enchanted cuirass is worn.
+109. A follower wears an outfit that designates an enchanted item the player holds, a plain one in
+     its place: no warning mark on the plain one's row under their headings, Update greyed.
+110. The player wears an outfit that designates an item they enchanted and named: the Wardrobe
+     page's details and the Situations page's outfit details show that name and sort by it; the
+     Load page and the Save page's Current Items show it. Untick it on the Wardrobe page: the row
+     keeps the name and the marks. Untick it on the Dress page and press Update: `Removed` lists
+     the name.
+111. `Player equipment` at Actual items only, 110's outfit worn: untick the enchanted item on the
+     Wardrobe page. After the save (`returned armor ...`) its row is not faded, the outfit's dot
+     stays green, and a tick puts it on again (`lent armor ...`). Wear another outfit, then this one
+     with Wear Now: no popup of items not carried, and the enchanted item is worn. Another outfit
+     that holds the armor and designates nothing: with the player's only item of it the enchanted
+     one, its row is faded and its dot not green, the enchanted item worn or not, and its Wear Now
+     first lists the armor as not carried.
