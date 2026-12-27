@@ -180,15 +180,16 @@ namespace CaptureWindow::Internal
 		std::span<const Theme::RowMark> Shown() const { return std::span(marks).first(count); }
 	};
 
-	// How an outfit's details list its pieces (the Wardrobe page's, the Situations page's). Only
-	// the display order: the outfit's own list keeps its order, which goes into the library and
-	// decides what counts as an unsaved edit.
+	// How an outfit's details list its pieces (the Wardrobe page's, the Situations page's), sorted
+	// by the names the rows show. Only the display order: the outfit's own list keeps its order,
+	// which goes into the library and decides what counts as an unsaved edit.
 	struct OutfitPieceOrder
 	{
 		int                      column = kNameColumn;  // kNameColumn or kTypeColumn
 		bool                     descending = false;
 		std::vector<std::size_t> source;  // the list last sorted
-		std::vector<std::size_t> shown;   // `source` as the rows show it
+		std::vector<std::string> names;   // the names its rows showed then, index for index
+		std::vector<std::size_t> shown;   // indices into `source`, in the order the rows show them
 	};
 
 	struct OutfitPayload
@@ -844,6 +845,12 @@ namespace CaptureWindow::Internal
 	// The real item the Dress page ticked for piece `a_piece` (State::pieceItem); nullptr for its
 	// own row.
 	const CaptureWindow::PieceItem* ChosenItem(const State& a_state, std::size_t a_piece);
+	// The name a row on item `a_item` of `a_piece` shows, with no count: the one the player gave it,
+	// else the armor's, as for none (nullptr).
+	const std::string& ItemName(const CaptureWindow::Piece& a_piece, const CaptureWindow::PieceItem* a_item);
+	// The name of the item library outfit `a_outfit` designates for piece `a_piece`; the armor's
+	// for none, or where the window lists no real items (ListsRealItems).
+	const std::string& DesignatedName(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece);
 	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's.
 	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece);
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
@@ -1350,16 +1357,18 @@ namespace CaptureWindow::Internal
 	MissingChoice DrawMissingItemsPopup(State& a_state, int a_outfit, bool a_keep = true);
 
 	// Pieces' names (indices into request.pieces) in read-only rows laid out as the outfit
-	// list's.
-	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces);
+	// list's; with `a_outfit`, the library outfit they are of, the names of the items it
+	// designates (DesignatedName).
+	void DrawPieceNames(const State& a_state, const std::vector<std::size_t>& a_pieces, std::uint32_t a_outfit = 0);
 
 	// An outfit's pieces (indices into request.pieces) under Name and Type labels that sort them
 	// (OutfitPieceOrder), as the Dress page's tick rows, with their icons: a ticked one is worn
 	// with the outfit, an unticked one left off, its armor in `a_excluded` (FormIDs, ascending).
 	// A click ticks or unticks one, but the last ticked one stays ticked. The list ends by screen
 	// Y `a_bottom` and scrolls when it needs more; one row shows at least. With `a_outfit`, the
-	// library outfit the rows are of, a row of an outfit the target does not wear names the item
-	// that wearing it puts on, with its marks (WornItemOf). Returns true when `a_excluded` changed.
+	// library outfit the rows are of, a row names the item the target wears for it while they wear
+	// the outfit, else the one that wearing it puts on (WornItemOf), with its marks. Returns true
+	// when `a_excluded` changed.
 	bool DrawPieceChoices(State& a_state, const std::vector<std::size_t>& a_pieces, std::vector<std::uint32_t>& a_excluded, float a_bottom = FLT_MAX,
 		std::uint32_t a_outfit = 0);
 

@@ -119,7 +119,8 @@ The Dress page has no Apply: a tick dresses the actor.
   (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
   Pressed, it asks `Update {0}?` (`{0}` the outfit's icon in its colour and its name in the
   emphasis colour), over `Removed`, its loaded items not ticked, and `Added`, the ticks less
-  the layer's it does not hold, each item after its icon; Update / Cancel (Escape). Update
+  the layer's it does not hold, each item after its icon, by the name the player gave it
+  (`Removed`: the item the outfit designates; `Added`: the one ticked); Update / Cancel (Escape). Update
   writes the outfit so (`Library::Update`, the Missing items popup first when it holds items
   not loaded; CLAUDE.md §2.1), then the ticks go on.
   Greyed without the icon while no library outfit is worn (`No outfit to update.`); greyed with

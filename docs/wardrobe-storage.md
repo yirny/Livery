@@ -732,6 +732,9 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   greys greyed with their reason; the preview keeps the ticks. Greyed with `Move closer to
   #{Name} to access stored items.` for an NPC
   whose 3D is not loaded (no item rows), else with `No items are stored.` while it has no row.
+- A selected outfit's rows there, and the Save page's Current Items, show the name the player gave
+  the item the outfit designates, else the armor's (`DesignatedName`; the armor's alone where
+  §8.3 keeps one row per armor).
 - Every target but Save only has Add from Wardrobe... and Add from Collection...
   (`Request::offersWardrobe`), the player who gets no copies (§6.1) too, Stored Items on the Load
   page. For them a row no real item fills (the piece's own row, faded: `FadesNotCarried`) is
@@ -1298,3 +1301,8 @@ Designated items and collections (not checked yet):
      gone, Update is greyed; step into another situation and back: the enchanted cuirass is worn.
 109. A follower wears an outfit that designates an enchanted item the player holds, a plain one in
      its place: no warning mark on the plain one's row under their headings, Update greyed.
+110. The player wears an outfit that designates an item they enchanted and named: the Wardrobe
+     page's details and the Situations page's outfit details show that name and sort by it; the
+     Load page and the Save page's Current Items show it. Untick it on the Wardrobe page: the row
+     keeps the name and the marks. Untick it on the Dress page and press Update: `Removed` lists
+     the name.

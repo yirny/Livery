@@ -648,6 +648,11 @@ namespace CaptureWindow::Internal
 		return item >= 0 && static_cast<std::size_t>(item) < items.size() ? &items[static_cast<std::size_t>(item)] : nullptr;
 	}
 
+	const std::string& ItemName(const CaptureWindow::Piece& a_piece, const CaptureWindow::PieceItem* a_item)
+	{
+		return a_item && !a_item->item.name.empty() ? a_item->item.name : a_piece.name;
+	}
+
 	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece)
 	{
 		const auto* item = ChosenItem(a_state, a_piece);
@@ -905,6 +910,12 @@ namespace CaptureWindow::Internal
 		const auto& designated = OutfitAt(a_state, outfit).designated;
 		const auto  named = std::ranges::find(designated, a_state.request.pieces[a_piece].armor, [](const CaptureWindow::DesignatedItem& a_item) { return a_item.item.item; });
 		return named != designated.end() ? &*named : nullptr;
+	}
+
+	const std::string& DesignatedName(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece)
+	{
+		const auto* designated = a_outfit != 0 && ListsRealItems(a_state) ? DesignatedFor(a_state, a_outfit, a_piece) : nullptr;
+		return designated ? designated->piece.name : a_state.request.pieces[a_piece].name;
 	}
 
 	// Whether a tick on item row `a_item` goes with no word: not greyed, and not on loan to an NPC
@@ -4131,8 +4142,9 @@ namespace CaptureWindow::Internal
 	}
 
 	// The alert's change list: `a_pieces` under the heading `a_heading`, each after its icon as
-	// the Dress page shows it; nothing for none.
-	void DrawChangedPieces(const State& a_state, Text a_heading, const std::vector<std::size_t>& a_pieces)
+	// the Dress page shows it, named as `a_outfit` designates its item (DesignatedName), else with
+	// 0 as the item ticked for it; nothing for none.
+	void DrawChangedPieces(const State& a_state, Text a_heading, const std::vector<std::size_t>& a_pieces, std::uint32_t a_outfit = 0)
 	{
 		if (a_pieces.empty()) {
 			return;
@@ -4140,7 +4152,8 @@ namespace CaptureWindow::Internal
 		Theme::LabelText(Strings::Get(a_heading), false);
 		for (const auto index : a_pieces) {
 			const auto& piece = a_state.request.pieces[index];
-			Theme::IconText(piece.name.c_str(), { piece.icon, piece.iconColor });
+			const auto& name = a_outfit != 0 ? DesignatedName(a_state, a_outfit, index) : ItemName(piece, ChosenItem(a_state, index));
+			Theme::IconText(name.c_str(), { piece.icon, piece.iconColor });
 		}
 	}
 
@@ -4198,7 +4211,7 @@ namespace CaptureWindow::Internal
 		std::ranges::set_difference(outfit.pieces, ticks, std::back_inserter(removed));
 		std::ranges::set_difference(ticks, outfit.pieces, std::back_inserter(added));
 		DrawOutfitLine(Text::kUpdateWornQuestion, outfit);
-		DrawChangedPieces(a_state, Text::kChangesRemoved, removed);
+		DrawChangedPieces(a_state, Text::kChangesRemoved, removed, outfit.id);
 		DrawChangedPieces(a_state, Text::kChangesAdded, added);
 		DrawStoreNote(a_state, StoringPieces(a_state, worn, ticks), true);
 		DrawGiveNote(a_state, ticks, true);
@@ -4907,7 +4920,7 @@ namespace CaptureWindow::Internal
 		Theme::LabelText(a_label);
 		Theme::AfterFieldGap();
 		DrawCountLine(PieceCountText(a_outfit.pieces.size(), a_outfit.unloadedPieces).c_str(), a_outfit.unloaded);
-		DrawPieceNames(a_state, a_outfit.pieces);
+		DrawPieceNames(a_state, a_outfit.pieces, a_outfit.id);
 		ImGui::PopID();
 	}
 

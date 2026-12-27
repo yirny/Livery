@@ -74,9 +74,10 @@ at once, both rows shown selected (`ManageForm::paired` holds the one the column
 
 - The list chooses which of the outfit's items the target wears; the outfit never changes from
   here. The last ticked item cannot be unticked (as today).
-- A row names the item it stands for, with its marks: for an outfit the target wears, the copy
-  they have of it; for one they do not, the item Wear Now puts on (`WornItemOf`, by what the
-  outfit designates), its name the one the player gave it, else the armor's; with none, the
+- A row names the item it stands for, with its marks (`ChoiceRowsOf`): for an outfit the target
+  wears, the one they wear for it; for an item it leaves off, or an outfit they do not wear, the
+  one wearing it puts on (`WornItemOf`, by what the outfit designates). Its name is the one the
+  player gave it, else the armor's (`ItemName`), and the list sorts by it; with no item, the
   armor's name and only its own enchantment (a copy goes on). The Situations page's outfit
   details name the item likewise. None of this where the window lists no real items (a group, an
   NPC whose 3D is not loaded, Save only).
