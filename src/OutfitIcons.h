@@ -122,7 +122,7 @@ namespace OutfitIcons
 
 	// The picker's colours in order, in four rows of ten: the colours, then each lighter
 	// ("- Light"), darker ("- Dark") and greyer ("- Muted"). The leftmost of those rows are
-	// Nordic silver, Ash grey and Ink black. Each row is white (grey below), then red, pink,
+	// Nordic silver, Ash grey and Ebony black. Each row is white (grey below), then red, pink,
 	// purple, blue, cyan, teal, green, yellow and gold.
 	constexpr auto kColors = std::to_array<Color>({
 		{ "bone-white", Strings::Text::kColorBoneWhite, 0xEAEAEA },
@@ -145,7 +145,7 @@ namespace OutfitIcons
 		{ "spriggan-green-light", Strings::Text::kColorSprigganGreenLight, 0xB5DA7B },
 		{ "luna-yellow-light", Strings::Text::kColorLunaYellowLight, 0xDDDD90 },
 		{ "dwarven-gold-light", Strings::Text::kColorDwarvenGoldLight, 0xDABE65 },
-		{ "bone-white-muted", Strings::Text::kColorAshGrey, 0x706D7A },
+		{ "bone-white-muted", Strings::Text::kColorAshGrey, 0x827E8F },
 		{ "snowberry-red-dark", Strings::Text::kColorSnowberryRedDark, 0x83454C },
 		{ "sheogorath-pink-dark", Strings::Text::kColorSheogorathPinkDark, 0x94497D },
 		{ "deathbell-purple-dark", Strings::Text::kColorDeathbellPurpleDark, 0x504F88 },
@@ -155,7 +155,7 @@ namespace OutfitIcons
 		{ "spriggan-green-dark", Strings::Text::kColorSprigganGreenDark, 0x6F9E52 },
 		{ "luna-yellow-dark", Strings::Text::kColorLunaYellowDark, 0xB5B561 },
 		{ "dwarven-gold-dark", Strings::Text::kColorDwarvenGoldDark, 0xA8863A },
-		{ "ink-black", Strings::Text::kColorInkBlack, 0x3A3B49 },
+		{ "ink-black", Strings::Text::kColorEbonyBlack, 0x555768 },
 		{ "snowberry-red-muted", Strings::Text::kColorSnowberryRedMuted, 0xB2858B },
 		{ "sheogorath-pink-muted", Strings::Text::kColorSheogorathPinkMuted, 0xC39EB9 },
 		{ "deathbell-purple-muted", Strings::Text::kColorDeathbellPurpleMuted, 0x9392BB },

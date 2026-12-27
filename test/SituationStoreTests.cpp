@@ -1148,9 +1148,9 @@ TEST_CASE("Situation faces follow the colour's turn", "[situations]")
 	CHECK(bone[2].rgb == 0xEAEAEA);
 
 	const auto ink = SituationIcon::Faces("ink-black");
-	CHECK(ink[0].rgb == 0x343542);
-	CHECK(ink[1].rgb == 0x373845);
-	CHECK(ink[2].rgb == 0x3A3B49);
+	CHECK(ink[0].rgb == 0x4D4E5E);
+	CHECK(ink[1].rgb == 0x515363);
+	CHECK(ink[2].rgb == 0x555768);
 
 	CHECK(SituationIcon::Faces("not-a-color")[0].rgb == SituationIcon::Faces("bone-white")[0].rgb);
 	CHECK(SituationIcon::Faces("not-a-color")[2].rgb == 0xEAEAEA);

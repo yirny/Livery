@@ -1038,7 +1038,7 @@
 | kColorSprigganGreenDark | Choose icon の色見本のツールチップ | Spriggan green - Dark | スプリガングリーン（暗） | 表示名のみ。キーは "spriggan-green-dark" |
 | kColorLunaYellowDark | Choose icon の色見本のツールチップ | Luna yellow - Dark | ルナイエロー（暗） | 表示名のみ。キーは "luna-yellow-dark" |
 | kColorDwarvenGoldDark | Choose icon の色見本のツールチップ | Dwarven gold - Dark | ドワーフゴールド（暗） | 表示名のみ。キーは "dwarven-gold-dark" |
-| kColorInkBlack | Choose icon の色見本のツールチップ（Muted 行の左） | Ink black | インクブラック | 表示名のみ。キーは "ink-black" |
+| kColorEbonyBlack | Choose icon の色見本のツールチップ（Muted 行の左） | Ebony black | （未訳） | 表示名のみ。キーは "ink-black"（名前と一致しない） |
 | kColorSnowberryRedMuted | Choose icon の色見本のツールチップ | Snowberry red - Muted | スノーベリーレッド（くすみ） | 表示名のみ。キーは "snowberry-red-muted" |
 | kColorSheogorathPinkMuted | Choose icon の色見本のツールチップ | Sheogorath pink - Muted | シェオゴラスピンク（くすみ） | 表示名のみ。キーは "sheogorath-pink-muted" |
 | kColorDeathbellPurpleMuted | Choose icon の色見本のツールチップ | Deathbell purple - Muted | デスベルパープル（くすみ） | 表示名のみ。キーは "deathbell-purple-muted" |
