@@ -104,8 +104,8 @@ discoverability at the moment of need, cognitive load. The numbered ones below r
    questions apart: what the page lets one choose, how the chosen item moves, what the outfit keeps
    for later.
 7. **Never erase the user's long-term intent because something cannot be done right now** (a
-   designated item that is away keeps its designation; saving an outfit's default does not
-   overwrite another actor's own choice).
+   designated item that is away keeps its designation; saving an outfit does not reset what
+   another actor leaves off).
 8. **A UI session is not the user's unit of work; a change in the game world comes at a moment the
    user can predict, with a way to undo before it.** While they compare or try on, keep the
    candidates and the controls stable (no recomputed lists, no surprise scrolling or
@@ -168,10 +168,9 @@ discoverability at the moment of need, cognitive load. The numbered ones below r
 - A release of Livery's management brings back the state from before it: their own clothes on,
   their own items theirs.
 
-Provisional, not a principle: there is no dedicated way to store an NPC's own real item; items the
-target carries are ordinary dropdown candidates with no Store, and a tradable NPC's item can be
-taken in the trade menu and stored from Your Inventory. Reopen when play feels unnatural or users
-report it.
+Provisional, not a principle: there is no dedicated way to store an NPC's own real item; a
+tradable NPC's item can be taken in the trade menu and stored from Your Inventory. Reopen when
+play feels unnatural or users report it.
 
 ## Player-facing text
 
