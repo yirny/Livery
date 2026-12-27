@@ -248,8 +248,8 @@ window gets no camera input, as at Open. Game thread.
   for Town.`, naming the actor in view). On a group these keep Apply in their labels (`Apply to
   #{Group}`, `Apply Now`, `Create and Apply`), since they dress nobody. The Wardrobe
   page's Apply leaves the items unticked in its list off on that row, its ticks are saved on
-  that row while it holds the outfit, and the outfit items popup
-  opened from a row on the Situations page ticks its items for that row, as on an actor.
+  that row while it holds the outfit, and an outfit's details
+  opened from a row on the Situations page tick its items for that row, as on an actor.
   Nothing moves from the player's inventory; members get copies as they are dressed. The write
   to `group-rows.json` comes first, and a refused or failed one changes no member; a Create and
   Apply the group cannot take (groups.json or group-rows.json unreadable,

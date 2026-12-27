@@ -533,13 +533,6 @@ namespace CaptureWindow::Internal
 		HoldCentre(a_state);
 	}
 
-	// `a_centre`, moved so that something `a_extent` long centred on it ends within 0 and
-	// `a_limit`; one longer than that starts at 0.
-	float CentreInside(float a_centre, float a_extent, float a_limit)
-	{
-		return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
-	}
-
 	// While pinned, centres the window on placeCentre, or on its start place:
 	// vertically centred, beside the character in the middle of the view, with
 	// its right edge kPreviewGapRatio left of the screen's middle, Live Preview
@@ -562,7 +555,10 @@ namespace CaptureWindow::Internal
 		const float  aside = a_state.placedMiddle ? 0.0f : screen.y * kPreviewGapRatio + a_width * 0.5f;
 		const ImVec2 start(screen.x * 0.5f - aside, screen.y * 0.5f);
 		const ImVec2 centre = a_state.placeCentre.value_or(start);
-		const ImVec2 fitted(CentreInside(centre.x, a_width, screen.x), CentreInside(centre.y, a_state.windowSize.y, screen.y));
+		const auto   inside = [](float a_centre, float a_extent, float a_limit) {
+			return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
+		};
+		const ImVec2 fitted(inside(centre.x, a_width, screen.x), inside(centre.y, a_state.windowSize.y, screen.y));
 		ImGui::SetNextWindowPos(fitted, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 		return true;
 	}
@@ -2064,22 +2060,15 @@ namespace CaptureWindow::Internal
 	// DecorateWindow) and moved as it is, by a drag on its background; never with ImGui's own
 	// scroll bar (one that scrolls keeps within the screen itself). With `a_centred` true it is
 	// centred again at every frame, so a change of height keeps it in the middle, until a drag
-	// moves it, which sets `a_centred` false. With `a_over`, a point on the screen, it is centred
-	// there instead, moved to keep within the screen; that goes by its last frame's size, so give
-	// `a_centred` too. When it returns true, fill it and call ImGui::EndPopup.
+	// moves it, which sets `a_centred` false. When it returns true, fill it and call
+	// ImGui::EndPopup.
 	// Contract: called every frame on the page that opens it: a modal that is open but not
 	// submitted stays invisible and still blocks the window.
-	bool BeginModal(const char* a_id, bool* a_centred, std::optional<ImVec2> a_over)
+	bool BeginModal(const char* a_id, bool* a_centred)
 	{
-		const auto& screen = ImGui::GetIO().DisplaySize;
+		const auto& io = ImGui::GetIO();
 		const auto  centring = a_centred && *a_centred ? ImGuiCond_Always : ImGuiCond_Appearing;
-		ImVec2      centre(screen.x * 0.5f, screen.y * 0.5f);
-		if (a_over) {
-			const auto*  window = ImGui::FindWindowByName(a_id);  // none before its first frame
-			const ImVec2 size = window ? window->Size : ImVec2(0.0f, 0.0f);
-			centre = ImVec2(CentreInside(a_over->x, size.x, screen.x), CentreInside(a_over->y, size.y, screen.y));
-		}
-		ImGui::SetNextWindowPos(centre, centring, ImVec2(0.5f, 0.5f));
+		ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), centring, ImVec2(0.5f, 0.5f));
 		constexpr auto flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar;
 		Theme::PushModalStyle();
 		const bool open = ImGui::BeginPopupModal(a_id, nullptr, flags);

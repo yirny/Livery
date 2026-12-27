@@ -1,6 +1,6 @@
 # Livery UI 新設文言一覧（v1.3.1 以降）
 
-`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較。新設 165 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 26 件（最後から 2 番目の節）、削除 39 件（一覧なし）。
+`src/Strings.h` の v1.3.1（v1.3.0 と同じ表）と main（f823491。2026-12-18 の英文改修とアイテムのドロップダウンの改修を反映）の比較。新設 167 件（うち既存の件数の単数形 9 件は最後の節）、英文が変わった既存の文言 26 件（最後から 2 番目の節）、削除 40 件（一覧なし）。
 「【保留】」の印は今回の英文改修で見直していない文言（アイテムのドロップダウンの改修と並行していたため）。
 新設分の日本語訳は `Livery_JAPANESE.txt` にまだ 1 件もない（リリース前に一括で翻訳する方針）ので、日本語列はすべて —。
 形式は docs/memo-strings-review.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
@@ -371,11 +371,12 @@
 | kFollowersWontEquip | ↑の2行目 | Followers won't automatically equip this item. | — | 全文。kKeptForPlayerRule と同じ語順（won't automatically equip） |
 | kKeptForPlayerRule | Dress ページの Stored Items 見出しの (?) のホバーの3行目（保管品を借りる NPC が対象のとき） | Followers won't automatically equip the last item you need for an outfit. | — | 全文。前の2行は kStoredItemsHelp。プレイヤーの使用中の衣装に要る最後の1品はフォロワーの着替えで貸し出さない規則 |
 
-## Situations ページ（1 件）
+## Situations ページ（2 件）
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kOutfitForActor | Situation List の衣装行をクリックして開くポップアップの副題（見出しは衣装名） | {0} outfit for {1} | — | {0} = シチュエーション名（アイコン付き、Default も）、{1} = 対象の名前（グループならグループ名）。断片。どちらも強調色 |
+| kOutfitForActor | Situation List の衣装行をクリックすると右列に出る衣装詳細の、衣装名の下の行 | {0} outfit for {1} | — | {0} = シチュエーション名（アイコン付き、Default も）、{1} = 対象の名前（グループならグループ名）。断片。どちらも強調色 |
+| kBackToOutfitList | ↑の衣装詳細の一番下のボタン | Back to Outfit List | — | ボタン名。衣装詳細を閉じて Outfit List に戻る（Escape も同じ）。Outfit List は kOutfitList と同じ語 |
 
 ## 設定ページ（SKSE Menu Framework）（4 件）
 

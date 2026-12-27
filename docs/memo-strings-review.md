@@ -446,7 +446,7 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kOpenInWardrobe | 衣装アイテムのポップアップのリンク（ワードローブアイコン付き） | Open in Wardrobe | ワードローブで開く | 件数行の下に左揃えで独立した行 |
+| kOpenInWardrobe | 右列の衣装詳細のリンク（ワードローブアイコン付き） | Open in Wardrobe | ワードローブで開く | 件数行の下に左揃えで独立した行 |
 
 ### Restore Presets
 

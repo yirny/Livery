@@ -78,7 +78,7 @@ at once, both rows shown selected (`ManageForm::paired` holds the one the column
   they have of it; for one they do not, the item Wear Now puts on (`WornItemOf`, the item
   dropdown's Use Outfit Default by the designations of the row Wear Now uses), its name the one
   the player gave it, else the armor's; with none, the armor's name and only its own enchantment
-  (a copy goes on). The Situations page's outfit items popup reads the row it was opened from.
+  (a copy goes on). The Situations page's outfit details read the row they were opened from.
   None of this where the window lists no real items (a group, an NPC whose 3D is not loaded,
   Save only).
 - The row a tick writes is the row Wear Now uses (§2.3). While the outfit is on that row, each tick

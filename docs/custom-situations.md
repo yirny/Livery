@@ -332,8 +332,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   bar; the windows under the top one, the main window and a modal it opened over, drawn at
   half opacity over ImGui's dark backdrop, `FadeBehindModal`), centred on the screen at every
   frame, so it stays centred as conditions come and go, until the user drags it
-  (`BeginModal`'s `a_centred`, again on the next opening; the outfit items popup is centred on the
-  window instead, docs/situation-management-ui.md §5). With `Request::customSituations`,
+  (`BeginModal`'s `a_centred`, again on the next opening). With `Request::customSituations`,
   for every situation but the Default, it has two columns with the pages' gap and rule
   (`BeginColumns` with a first column's width): the situation's settings on the left, as wide
   as a column of the page, and on the right, as wide as the widest row any kind can have

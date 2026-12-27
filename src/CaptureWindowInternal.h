@@ -369,16 +369,14 @@ namespace CaptureWindow::Internal
 		bool                                  editing = false;             // the Edit situation popup is open, as the page's frame began
 		bool                                  duplicateAfterSave = false;  // the selected one is duplicated once the running save took
 		std::uint32_t                         viewedOutfit = 0;            // the library outfit selected in either list, on the preview; 0 for none
-		int                                   viewedRow = -1;              // the entry under whose heading it was clicked, whose row the outfit items popup's ticks edit; -1 for the outfit list's
-		bool                                  openItems = false;           // a row under a heading was clicked: the page opens the outfit items popup
-		bool                                  itemsCentred = true;         // that popup is still centred on the window (BeginModal), not yet dragged
+		int                                   viewedRow = -1;              // the entry under whose heading it was clicked, whose row its details' ticks edit; -1 for one selected on the outfit list
 		bool                                  scrollToSelected = false;    // the Situation List scrolls to the selected heading on its next draw
 		int                                   nameEditing = -1;            // the entry whose name field is active: index into entries; -1 for none
 		ImGuiID                               nameField = 0;               // that field's ImGui ID
 		int                                   dragHover = -1;              // the folded heading a drag hovers: index into entries; -1 for none
 		int                                   warningHovered = -1;         // the heading whose never-worn mark is hovered, this frame so far: index into entries; -1 for none
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
-		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List keeps it
+		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List and an outfit's details keep it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
 		std::string                           colorPick;                   // the Edit situation popup's colour popup: the choice
 		std::string                           colorHover;                  // the swatch under the mouse last frame; "" for none
@@ -934,7 +932,7 @@ namespace CaptureWindow::Internal
 	// them: the first that is Piece::npcOnly, which PieceFile::ToPieces refuses, named in the
 	// refusal's words. Empty when none is. Such a row is drawn in Theme::ErrorColor.
 	std::string NpcOnlyProblem(const State& a_state, const std::vector<std::size_t>& a_pieces);
-	bool        BeginModal(const char* a_id, bool* a_centred = nullptr, std::optional<ImVec2> a_over = std::nullopt);
+	bool        BeginModal(const char* a_id, bool* a_centred = nullptr);
 	void        SetGroupHeadings(State& a_state);
 
 	// Choose icon (OutfitPages.cpp), opened as kIconPopup with State::iconPicker set: returns
