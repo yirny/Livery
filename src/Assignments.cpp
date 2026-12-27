@@ -878,6 +878,14 @@ namespace
 		return { .row = a_assignment.worn, .outfit = a_assignment.wornOutfit, .layerRow = a_assignment.layerRow, .layer = a_assignment.layer };
 	}
 
+	// Whether the base or the layer they wear has left the library since it went on (another
+	// save's co-save, a file removed): no dressing wears it again (LiveRows).
+	bool WearsGoneOutfit(const Assignment& a_assignment)
+	{
+		const auto gone = [](std::uint32_t a_outfit) { return a_outfit != 0 && !InLibrary(a_outfit); };
+		return gone(a_assignment.wornOutfit) || gone(a_assignment.layer);
+	}
+
 	// Whether a dressing may borrow items from the storage for them: the player unless they dress
 	// from their inventory only (Settings::PlayerEquipment), or a follower now (the teammate flag)
 	// assigned by hand on whom the hotkey gives Full management; never a group's member, whose
@@ -3605,15 +3613,22 @@ namespace Assignments
 				ExcludeUnticked(*assignment, *assignment->layerRow, assignment->layer, ticked);
 			}
 		}
-		// Made for what the dressing below wears, the rows as dressing sees them (LiveRows): what
-		// they wear, unless an outfit of it has left the library since (another save's co-save, a
-		// file removed) and its row wears what it holds now; one made for the gone outfit would be
-		// erased there (WithAdjustment). Its picks go to that dressing, so a random row draws once.
-		const auto             due = DueFor(*assignment, LiveRows(*assignment), Situations::Evaluate(a_actor, assignment->rows), {});
+		// Made for what they wear, which the ticks were read against: when another situation is due
+		// by now (the poll waits while the window is open) the dressing below erases it
+		// (WithAdjustment) and wears that one's outfit as it is. Only for one who wears an outfit
+		// gone from the library is it made for what that dressing wears in its place, which would
+		// erase one made for the gone outfit; its picks then go to that dressing, so the row they
+		// wear, when random, is not drawn twice.
+		const bool gone = WearsGoneOutfit(*assignment);
+		const auto due = gone ? DueFor(*assignment, LiveRows(*assignment), Situations::Evaluate(a_actor, assignment->rows), {}) : WornDue(*assignment);
+		Picks      picks;
+		if (gone) {
+			picks = { .base = due.outfit, .layer = due.layerRow ? std::optional{ due.layer } : std::nullopt };
+		}
 		OutfitRows::Adjustment adjustment{ .row = due.row, .outfit = due.outfit, .layerRow = due.layerRow, .layer = due.layer };
 		OutfitRows::SetTicks(adjustment, RowsArmor(*assignment, a_actor, due), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		assignment->adjustment = std::move(adjustment);
-		Refresh(a_actor, a_leaveOut, { .base = due.outfit, .layer = due.layerRow ? std::optional{ due.layer } : std::nullopt }, a_items);
+		Refresh(a_actor, a_leaveOut, picks, a_items);
 		// Contract: the player keeps no adjustment (SetAdjustmentAway refuses them too): theirs dressed them once, and
 		// their next dressing wears what the rows put on.
 		if (auto* again = player ? FindAssignment(id) : nullptr) {
