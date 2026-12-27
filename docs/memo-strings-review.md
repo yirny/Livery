@@ -396,7 +396,6 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kSituationsLabel | Situations ページの衣装詳細の小見出し（SITUATIONS 欄） | SITUATIONS ({0}) | シチュエーション（{0}） | {0}=対象の名前。全部大文字のラベル。その下にその衣装が載るシチュエーション名の一覧 |
 | kSituationalOutfits | Situations ページの見出し（対象ドロップダウン付き） | Situational Outfits for {0} | {0}のシチュエーションごとの衣装 | {0}=対象の名前（グループなら人型アイコン付き）。Dress ページの "Dress {0}" と対 |
 | kNewSituation | Situations ページ下部のボタン（星アイコン付き） | New Situation... | 新しいシチュエーション... | カスタムシチュエーション有効時のみ。名前入力が続くので末尾 ... |
 
@@ -405,7 +404,7 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kSituationList | 左ペインの見出し（(?) 付き） | Situation List | シチュエーション一覧 |  |
-| kSituationListHelp | ↑のツールチップ | Each situation lists the outfits {0} can wear in it.⏎ The lowest applicable situation takes priority. Otherwise, the default outfit is worn. | 各シチュエーションには、そこで{0}が着られる衣装が並びます。⏎ 当てはまるシチュエーションのうち、一番下のものが優先されます。どれも当てはまらなければ、デフォルトの衣装を着ます。 | {0}=対象の名前。後ろに kSituationListHelpDrag が改行で続くことがある |
+| kSituationListHelp | ↑のツールチップ | Each situation lists the outfits {0} can wear in it.⏎ The lowest applicable situation takes priority. Otherwise, the default outfit is worn.⏎ Click an outfit to choose which of its items are worn in that situation. | 各シチュエーションには、そこで{0}が着られる衣装が並びます。⏎ 当てはまるシチュエーションのうち、一番下のものが優先されます。どれも当てはまらなければ、デフォルトの衣装を着ます。 | {0}=対象の名前。後ろに kSituationListHelpDrag が改行で続くことがある |
 | kSituationListHelpDrag | ↑に続く行（カスタムシチュエーション有効時のみ） | Drag a situation by its grip to reorder it. | グリップをドラッグしてシチュエーションを並べ替えられます。 | 独立した一文。kSituationListHelp の直後に改行で連結 |
 | kDefaultConditions | Default の見出しのツールチップ | Worn where no situation applies,⏎ and in combat. | どのシチュエーションにも当てはまらないときと、⏎ 戦闘中に着ます。 | Default の条件文。2行。kDefaultWornWhere+kDefaultWornInCombat と同じ内容を1テキストで |
 | kItemsNotInWardrobe | Default の見出し下、衣装行の位置の灰色行 | Items not in the Wardrobe | ワードローブにないアイテム | Default が保存済み衣装を着ていないときの所持アイテム群。ドラッグ可 |
@@ -432,7 +431,7 @@
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
 | kOutfitList | 右ペインの見出し（(?) 付き） | Outfit List | 衣装一覧 |  |
-| kOutfitListHelp | ↑のツールチップ | Drag an outfit onto a situation to add it, or between outfits to set its position.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to preview it, or its arrow to see its items. | 衣装をシチュエーションにドラッグすると追加され、衣装の間にドラッグすると位置が決まります。⏎ 別のシチュエーションにドラッグすると移動し、ここに戻すと外れます。⏎ 衣装をクリックするとプレビューされ、矢印をクリックするとアイテムを確認できます。 | 3行 |
+| kOutfitListHelp | ↑のツールチップ | Drag an outfit onto a situation to add it.⏎ Drag it to another situation to move it, or back here to remove it.⏎ Click an outfit to preview it. | 衣装をシチュエーションにドラッグすると追加され、衣装の間にドラッグすると位置が決まります。⏎ 別のシチュエーションにドラッグすると移動し、ここに戻すと外れます。⏎ 衣装をクリックするとプレビューされ、矢印をクリックするとアイテムを確認できます。 | 3行 |
 
 ### Edit situation ポップアップ：Default の説明
 
@@ -447,7 +446,7 @@
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kOpenInWardrobe | 衣装詳細のボタン（ワードローブアイコン付き） | Open in Wardrobe | ワードローブで開く | Back と並ぶ |
+| kOpenInWardrobe | 衣装アイテムのポップアップのリンク（ワードローブアイコン付き） | Open in Wardrobe | ワードローブで開く | 件数行の下に左揃えで独立した行 |
 
 ### Restore Presets
 

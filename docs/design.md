@@ -68,7 +68,7 @@ An outfit is a list of armor base forms. Dressing an actor in it:
 
 A library outfit given to a row is dressed less the items it leaves off on that row
 (`OutfitRows::Exclusion`, per actor, row and outfit): those unticked in its piece list on
-the Wardrobe page when Apply gave it the row, on the Situations page in its details opened
+the Wardrobe page when Apply gave it the row, on the Situations page in its items popup opened
 from the row, or on the Dress page as its ticks went on (`OutfitRows::ExcludedByTicks`,
 below). The outfit's other items, those added to it later included, are worn; when
 the items left off are all it has, it is dressed whole. The library outfit itself never
@@ -1214,7 +1214,7 @@ target, behind the `Enable NPC groups` setting, off by default). Open:
   icon packs' PNGs are not in the repository.
 - Outfit icons use the same PNGs (§4: an outfit's `icon` and `color`). The outfit rows, their
   drag copies, the icon fields (the Wardrobe page's, the Create tab's, the Update tab's, shown
-  only) and the outfit names over the Load page's and the Situations page's outfit details draw the outfit's icon
+  only) and the outfit names over the Load page's outfit details and the Situations page's outfit items popup draw the outfit's icon
   tinted with its colour; a key whose PNG is not loaded draws the default key's PNG in that
   colour. The picker offers the keys of `OutfitIcons::kKeys` whose PNG is loaded, in that
   order: SkyUI's slots (helmet, circlet, body, hands, feet, necklace, ring, shield; each

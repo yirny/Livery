@@ -148,7 +148,7 @@ makes that sort the one every page's list starts in when the window opens, writt
 - A second click on the selected outfit deselects it (the Load page, the Update tab, the
   Wardrobe page, the Situations page's outfit list); the preview then shows the ticks again.
 - A details pane's count line (the Load page, Update's Current Items, the Situations page's
-  outfit details) counts the pieces of plugins that are not loaded and says
+  outfit items popup) counts the pieces of plugins that are not loaded and says
   how many; they have no row and stay in the outfit until the user removes them (Missing
   items, below). Hovering the line lists them under their plugin's name as a heading, each by
   the name `outfits.json` keeps, or its FormID within the plugin when it has none
@@ -309,7 +309,7 @@ page (docs/wardrobe-edit.md §1).
   - its pieces under `Name` and `Type` column labels (`Theme::HeaderRow`), which sort them as
     the Dress page's do: a click sorts by the column, a second reverses it, from the item sort
     at each open (docs/ui-redesign.md; Name ascending when that is Slot). This order is display
-    only and shared with the Situations page's outfit details (`OutfitPieceOrder`), apart from
+    only and shared with the Situations page's outfit items popup (`OutfitPieceOrder`), apart from
     the Dress page's. The pieces are the Dress page's tick rows (`Theme::TickRow`, with their
     icons); the last ticked piece cannot be unticked.
   - the count line `x of y selected`, y the listed pieces.
@@ -329,7 +329,7 @@ page (docs/wardrobe-edit.md §1).
     selected, a category's Edit is clicked, Duplicate or Edit... is pressed, or the page is
     left (`SaveManageTicks`): the row as the window has it, the outfit leaving the unticked
     items off, goes through `Request::onSituationsSave` as one `RowEdit`, as the Situations
-    page saves an outfit's details. The actor is dressed again for their situations at once; an
+    page saves its outfit items popup. The actor is dressed again for their situations at once; an
     NPC whose 3D is not loaded has their rows written only (`MarkPending`); a group's rows go to
     group-rows.json. No other row and no library outfit changes. The page keeps its look while
     it saves (`quietSave`).

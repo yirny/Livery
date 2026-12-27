@@ -182,7 +182,7 @@ library outfits by id.
   write, shortly after the last edit, as another group is selected, as the page is left, or
   before a popup opens), the Remove popup, Restore
   Presets' popup, the Situations page's save of the rows the user dragged outfits onto, or of
-  the ticks of an outfit's details opened from a row, while a group is its target, Create and
+  the ticks of the outfit items popup opened from a row, while a group is its target, Create and
   Apply and the Wardrobe page's Apply (with the items unticked in its list left off) and ticks
   (on the row that Apply uses, while it holds the outfit)
   while a group is its target (the group's Default, or the situation its preview wears another
@@ -440,8 +440,8 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   anew (docs/target-switching.md §7), Refresh previews the actor in view anew for the situations
   that apply to them now, there is no note on the Default's own items, and the texts that name the
   NPC name the group (the Apply popup's question for the Default says `this group`). The items
-  an outfit leaves off on the group's rows change as an actor's do: by the ticks of an outfit's
-  details opened from a row, by the Wardrobe page's ticks and its Apply with them, and by the Dress
+  an outfit leaves off on the group's rows change as an actor's do: by the ticks of the outfit
+  items popup opened from a row, by the Wardrobe page's ticks and its Apply with them, and by the Dress
   page's ticks (docs/target-switching.md §7). Create and Apply
   and the Wardrobe page's Apply give the group's Default, or the situation its preview wears
   another outfit for (§4); the Dress page's ticks dress nobody, its Update updates the outfit
@@ -600,7 +600,7 @@ Each step is a branch from `main`, built, checked and merged before the next.
 9. Built, in-game check open: the Groups tab in two columns (§9): the editor in the right
    column in place of a popup, its edits saved as they are made, `Dress` and `Set Situations`.
 10. Built, in-game check open: the items an outfit leaves off on a group's rows (§4
-    `excluded`): set by the Situations page's outfit details, the
+    `excluded`): set by the Situations page's outfit items popup, the
     Wardrobe page's Apply and the Dress page's ticks on a group target, carried to the members
     by the merge (§6) and shown by the group's preview.
 11. Built, in-game check open: the rows in `group-rows.json` apart from `groups.json` (§4),

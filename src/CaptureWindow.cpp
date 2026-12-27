@@ -533,6 +533,13 @@ namespace CaptureWindow::Internal
 		HoldCentre(a_state);
 	}
 
+	// `a_centre`, moved so that something `a_extent` long centred on it ends within 0 and
+	// `a_limit`; one longer than that starts at 0.
+	float CentreInside(float a_centre, float a_extent, float a_limit)
+	{
+		return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
+	}
+
 	// While pinned, centres the window on placeCentre, or on its start place:
 	// vertically centred, beside the character in the middle of the view, with
 	// its right edge kPreviewGapRatio left of the screen's middle, Live Preview
@@ -555,10 +562,7 @@ namespace CaptureWindow::Internal
 		const float  aside = a_state.placedMiddle ? 0.0f : screen.y * kPreviewGapRatio + a_width * 0.5f;
 		const ImVec2 start(screen.x * 0.5f - aside, screen.y * 0.5f);
 		const ImVec2 centre = a_state.placeCentre.value_or(start);
-		const auto   inside = [](float a_centre, float a_extent, float a_limit) {
-			return (std::max)(a_extent * 0.5f, (std::min)(a_centre, a_limit - a_extent * 0.5f));
-		};
-		const ImVec2 fitted(inside(centre.x, a_width, screen.x), inside(centre.y, a_state.windowSize.y, screen.y));
+		const ImVec2 fitted(CentreInside(centre.x, a_width, screen.x), CentreInside(centre.y, a_state.windowSize.y, screen.y));
 		ImGui::SetNextWindowPos(fitted, ImGuiCond_Always, ImVec2(0.5f, 0.5f));
 		return true;
 	}
@@ -1685,8 +1689,8 @@ namespace CaptureWindow::Internal
 		return std::nullopt;
 	}
 
-	// Every heading of the Situations page is open when its tab opens, and an outfit's details
-	// there close as it goes. The preview shows the opened page's own pieces (PagePreview), or
+	// Every heading of the Situations page is open when its tab opens, and the outfit selected
+	// there is deselected as it goes. The preview shows the opened page's own pieces (PagePreview), or
 	// the ticks again when only the page left had its own.
 	void Leave(State& a_state, const PendingLeave& a_leave)
 	{
@@ -1735,8 +1739,6 @@ namespace CaptureWindow::Internal
 		}
 		a_state.situationForm.viewedOutfit = 0;
 		a_state.situationForm.viewedRow = -1;
-		a_state.situationForm.detailsOpen = false;
-		a_state.situationForm.detailsShown = false;  // so Draw keeps GoToPage's centre, not the left edge
 		const int target = a_leave.page == Page::kManage ? IndexOfOutfit(a_state, a_leave.manageOutfit) : -1;
 		if (target >= 0) {
 			// Contract: the Wardrobe page has no unsaved edits now: its ticks are saved as they
@@ -2062,15 +2064,22 @@ namespace CaptureWindow::Internal
 	// DecorateWindow) and moved as it is, by a drag on its background; never with ImGui's own
 	// scroll bar (one that scrolls keeps within the screen itself). With `a_centred` true it is
 	// centred again at every frame, so a change of height keeps it in the middle, until a drag
-	// moves it, which sets `a_centred` false. When it returns true, fill it and call
-	// ImGui::EndPopup.
+	// moves it, which sets `a_centred` false. With `a_over`, a point on the screen, it is centred
+	// there instead, moved to keep within the screen; that goes by its last frame's size, so give
+	// `a_centred` too. When it returns true, fill it and call ImGui::EndPopup.
 	// Contract: called every frame on the page that opens it: a modal that is open but not
 	// submitted stays invisible and still blocks the window.
-	bool BeginModal(const char* a_id, bool* a_centred)
+	bool BeginModal(const char* a_id, bool* a_centred, std::optional<ImVec2> a_over)
 	{
-		const auto& io = ImGui::GetIO();
+		const auto& screen = ImGui::GetIO().DisplaySize;
 		const auto  centring = a_centred && *a_centred ? ImGuiCond_Always : ImGuiCond_Appearing;
-		ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f), centring, ImVec2(0.5f, 0.5f));
+		ImVec2      centre(screen.x * 0.5f, screen.y * 0.5f);
+		if (a_over) {
+			const auto*  window = ImGui::FindWindowByName(a_id);  // none before its first frame
+			const ImVec2 size = window ? window->Size : ImVec2(0.0f, 0.0f);
+			centre = ImVec2(CentreInside(a_over->x, size.x, screen.x), CentreInside(a_over->y, size.y, screen.y));
+		}
+		ImGui::SetNextWindowPos(centre, centring, ImVec2(0.5f, 0.5f));
 		constexpr auto flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar;
 		Theme::PushModalStyle();
 		const bool open = ImGui::BeginPopupModal(a_id, nullptr, flags);
@@ -5307,7 +5316,6 @@ namespace CaptureWindow
 		void SetTargetTexts(State& state)
 		{
 			const auto& name = state.request.actorName;
-			state.situationsLabel = Strings::Format(Text::kSituationsLabel, name);
 			state.situationsTitle = Strings::Format(Text::kSituationalOutfits, name);
 			state.dressTitle = Strings::Format(Text::kDressFor, name);
 			// Wear Now dresses the target now; on a group it gives a row and dresses nobody.
@@ -5952,13 +5960,7 @@ namespace CaptureWindow
 		if (state.page == Page::kGroups) {
 			width += io.DisplaySize.y * kGroupsExtraWidthRatio;
 		}
-		// The Situations page's outfit details: a third column as wide as the other two.
-		const bool  details = state.page == Page::kSituations && state.situationForm.detailsOpen && IndexOfOutfit(state, state.situationForm.viewedOutfit) >= 0;
 		const float paddingX = Theme::PagePaddingX();  // the window's across, every skin's (pushed as it begins)
-		if (details) {
-			const float gap = kColumnGap * Theme::Scale();
-			width += (width - paddingX * 2.0f - gap) * 0.5f + gap;
-		}
 		if (state.page == Page::kCapture) {
 			width = (std::max)(width, CaptureButtonsWidth() + paddingX * 2.0f);  // a large font's buttons still fit
 		} else if (state.page == Page::kSave) {
@@ -5967,14 +5969,6 @@ namespace CaptureWindow
 		const bool tabs = HasTabs(state.page);
 		if (tabs) {
 			width += Theme::TabColumnWidth();  // the page keeps its own width beside the column
-		}
-		// That column opens and closes on the right: the window keeps its left edge, and its
-		// centre at the last height (PlaceWindow keeps it on the screen), so the row clicked stays
-		// under the mouse. The page reads `detailsShown` for its columns, as wide as this width.
-		if (details != state.situationForm.detailsShown) {
-			state.situationForm.detailsShown = details;
-			state.placeCentre = ImVec2(state.windowPos.x + width * 0.5f, state.windowPos.y + state.windowSize.y * 0.5f);
-			state.recentreFrames = kRecentreFrames;
 		}
 		// A far NPC with no preview on the actor in view (docs/target-switching.md §6) has nobody
 		// beside the window: it goes to the screen's middle, and back beside the character as
