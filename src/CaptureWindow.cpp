@@ -1779,7 +1779,14 @@ namespace CaptureWindow::Internal
 	// The actor's summary line that names the outfit and the situation (`a_summary.outfit` set).
 	TextRuns SummaryRuns(const CaptureWindow::ActorSummary& a_summary)
 	{
-		const Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(), .rowIconKey = a_summary.iconKey, .badge = a_summary.iconBadge, .rgb = a_summary.iconBadge ? kLayerNameRgb : 0, .iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr, .isName = true };  // Nothing, with no icon, is a name too
+		// The outfit's icon in its own colour; Nothing, with no icon, is a name too.
+		// Contract: the run's key is a view into `a_summary`, which outlives the line.
+		Theme::SubtitleRun outfit{ .text = a_summary.outfit.c_str(),
+			.badge = a_summary.iconBadge,
+			.rgb = a_summary.iconBadge ? kLayerNameRgb : 0,
+			.iconTooltip = a_summary.iconBadge ? Strings::Get(Text::kLayerIconTip) : nullptr,
+			.isName = true };
+		outfit.layers[0] = { a_summary.iconKey, OutfitIcons::ColorOf(a_summary.iconColor).rgb };
 		return RunsOf(a_summary.text, { outfit, SituationRun(a_summary.situation.c_str(), a_summary.situationIsDefault, a_summary.situationColor), TextRun(a_summary.gaps.c_str()) });
 	}
 
@@ -4060,8 +4067,7 @@ namespace CaptureWindow::Internal
 
 	// A line of text `a_text` with outfit `a_outfit` in it, its icon in the outfit's own colour
 	// (as the Update button draws it) and its name in the palette's emphasis, as a line's names
-	// are (Theme::RunText draws a run's icon in the emphasis too, so the icon goes through
-	// Theme::IconText here).
+	// are (OutfitRun).
 	void DrawOutfitLine(Strings::Text a_text, const CaptureWindow::ExistingOutfit& a_outfit)
 	{
 		const auto emphasis = Settings::Palette().emphasis;                                                                        // 0xRRGGBBAA

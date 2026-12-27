@@ -138,18 +138,18 @@ Inventory / Player's Inventory / Stored Items / added outfits and collections ..
 [ ] Item D
 ...
 x of y selected                 [+] Add from Wardrobe...
-Revert Changes                        [+] Add from Collection...
+                                      [+] Add from Collection...
 N items are not loaded.  Clean Up
 
 [ ] Layered outfit (?)
     [ ] Keep items beneath (?)   (only while Layered outfit is on)
 [ ] Live Preview (?)
 
-               [ Done ]
+               [ Done ]                Revert Changes
 ```
 
-- `Revert Changes` (§3.3) is a link at the left end of the line under the count line, where the
-  Dress page has Unequip All.
+- `Revert Changes` (§3.3) is a link at the right end of Done's line, where the Wardrobe page
+  has Remove.
 - No section labels for now, to keep the height; judged in game.
 - The Add from links and the Load page stay as they were.
 

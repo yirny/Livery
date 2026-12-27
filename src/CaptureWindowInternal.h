@@ -378,8 +378,10 @@ namespace CaptureWindow::Internal
 		double                                dragHoverSince = 0.0;        // since when, ImGui::GetTime() seconds
 		float                                 outfitPaneHeight = 0.0f;     // the right pane's height with the outfit list, last drawn; the Situation List and an outfit's details keep it
 		std::array<char, kNameCapacity>       newName{};                   // the New situation popup's field
-		std::string                           colorPick;                   // the Edit situation popup's colour popup: the choice
+		std::string                           newColor;                    // that popup's colour, a palette key, bone white as it opens
+		std::string                           colorPick;                   // the colour popup's choice, over the Edit situation popup or the New situation popup
 		std::string                           colorHover;                  // the swatch under the mouse last frame; "" for none
+		bool                                  colorForNew = false;         // the colour popup's OK writes `newColor`, not the selected situation's
 		// A base dropped on the Default while it has items not in the Wardrobe, held until the
 		// popup that asks is answered, and where on the row it goes (DropOnSituation's index).
 		std::optional<OutfitPayload> heldDrop;
@@ -1722,7 +1724,8 @@ namespace CaptureWindow::Internal
 	// --- names in popup lines -------------------------------------------------
 	//
 	// A popup's line (RunLine) names an outfit, a situation or a chest without quotes, after its
-	// icon, both in the palette's emphasis; tooltips, HUD messages and errors keep the quotes.
+	// icon: the name in the palette's emphasis, an outfit's icon in the outfit's own colour;
+	// tooltips, HUD messages and errors keep the quotes.
 	// Contract: a part's text and key are views into the arguments, which must outlive the line.
 
 	inline Theme::SubtitleRun TextRun(const char* a_text)
@@ -1730,16 +1733,18 @@ namespace CaptureWindow::Internal
 		return { .text = a_text };
 	}
 
-	// With `a_layer`, as RowIconOf: its icon under a layer's badge with its tooltip, its name in
-	// kLayerNameRgb.
+	// An outfit's name after its icon in the outfit's own colour (`a_icon.color`), as its row
+	// shows it. With `a_layer`, as RowIconOf: its icon under a layer's badge with its tooltip, its
+	// name in kLayerNameRgb.
 	inline Theme::SubtitleRun OutfitRun(const std::string& a_name, const OutfitIcons::Icon& a_icon, bool a_layer)
 	{
-		return { .text = a_name.c_str(),
-			.rowIconKey = a_icon.key,
+		Theme::SubtitleRun run{ .text = a_name.c_str(),
 			.badge = a_layer,
 			.rgb = a_layer ? kLayerNameRgb : 0,
 			.iconTooltip = a_layer ? Strings::Get(Strings::Text::kLayerIconTip) : nullptr,
 			.isName = true };  // Nothing, with no icon, is a name too
+		run.layers[0] = { a_icon.key, OutfitIcons::ColorOf(a_icon.color).rgb };
+		return run;
 	}
 
 	inline Theme::SubtitleRun OutfitRun(const CaptureWindow::ExistingOutfit& a_outfit)

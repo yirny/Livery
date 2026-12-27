@@ -298,7 +298,7 @@ namespace SituationStore
 		return std::nullopt;
 	}
 
-	std::optional<std::string> Create(const std::string& a_name, Situations::Situation& a_created)
+	std::optional<std::string> Create(const std::string& a_name, std::string_view a_color, Situations::Situation& a_created)
 	{
 		if (auto problem = CheckRoom()) {
 			return problem;
@@ -307,8 +307,10 @@ namespace SituationStore
 		if (auto problem = CheckReserved(g_table.size(), name)) {
 			return problem;
 		}
-		auto table = g_table;
-		auto key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), {});
+		auto        table = g_table;
+		const bool  known = OutfitIcons::ColorOrder(a_color) < OutfitIcons::kColors.size();
+		std::string color{ known ? a_color : OutfitIcons::kDefaultColor };
+		auto        key = SituationTable::AddUserEntry(table, SituationTable::DrawFirstKey(), std::move(name), {}, std::nullopt, std::move(color));
 		return CommitAdded(std::move(table), std::move(key), a_created);
 	}
 

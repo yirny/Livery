@@ -191,12 +191,11 @@ outfit for Town any more`.
   (docs/custom-situations.md §1). (The order: docs/custom-situations.md §8.)
 - The Default's heading first, pinned, under it the rule of
   docs/custom-situations.md §7, then one heading per situation not removed in
-  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: that situation's coloured star (none for the Default, whose name starts in its place; `SituationIcon`, three masks in its colour), a square 4px short of the name's line height, in Modern 14px in from the row's left edge (in Vanilla and Nordic at the list's indent; outfit-management-ui.md), then 6px on the name in the outfit list's row style,
-  which leaves the select mark its room; with
-  random on, `(n)`, the length of `outfits`, in the small heading style in the name's colour (green while worn, faded with it), `ItemInnerSpacing.x`
-  after the name; with random on and anything showing under it, a chevron, pointing
+  `Situations::Order()`, each with a grip that drags it with `Enable custom situations` (§7 there). Each: with random on and anything showing under it, a chevron at its left end, pointing
   down while open and right while folded, in the palette's `Subheading` colour, lit while
-  hovered (white in Vanilla and Nordic, the accent in Modern); then, 12px on, a rule in the
+  hovered (white in Vanilla and Nordic, the accent in Modern), in Modern 14px in from the row's left edge (in Vanilla and Nordic at the list's indent; outfit-management-ui.md); past the chevron's room (its box and 8px, kept on a heading without one, so the names line up), that situation's coloured star (none for the Default, whose name starts in its place; `SituationIcon`, three masks in its colour), a square 4px short of the name's line height, then 6px on the name in the outfit list's row style; with
+  random on, `(n)`, the length of `outfits`, in the small heading style in the name's colour (green while worn, faded with it), `ItemInnerSpacing.x`
+  after the name; then, 12px on, a rule in the
   `Subheading` colour; 12px on,
   with random on, a die (a hexagon split into three faces with one, three and two pips, a
   square 4px short of the name's line height, grey), its square ending 8px short of `Edit`;
@@ -220,9 +219,10 @@ outfit for Town any more`.
   the `Positive` colour, one with nothing selected greyed after a warning mark, asked for the hovered situation as the
   popup asks for its own; the Default's words without its star). The never-worn mark's tooltip
   (docs/custom-situations.md §7) ends with the same `Applies` text after a blank line.
-- Click areas: from the chevron (with its padding) to the die (to Edit with no die), rule
-  included, folds; left of it is the name's area (with no chevron, everything left of the die
-  or Edit), hovered as a row is but doing nothing when clicked; the die with 4px on each side;
+- Click areas: the chevron, from the heading's left edge to half the gap after it, folds;
+  right of it is the name's area, the rule included, to the die (to Edit with no die; with no
+  chevron, everything left of the die or Edit), hovered as a row is but doing nothing when
+  clicked; the die with 4px on each side;
   Edit with its padding to the right end. Edit opens the situation's Edit situation popup
   (§5), the page's edits saved first; its heading is drawn selected (the selected row's fill,
   with Modern's rule on its edge; no arrow in Vanilla and Nordic) while the popup is open. A drag from anywhere on a heading still
@@ -241,7 +241,7 @@ outfit for Town any more`.
   the outfit of its own kind (§1).
 - Under a heading, its outfits as rows of the outfit list (name, the form marks but no
   star, since each is chosen for a situation), each with a drag grip: two columns of three
-  dots, in LabelText's grey at low alpha, here past the select mark's room (`Theme::Grip::kName`; in Modern level with the headings' icons), in the
+  dots, in LabelText's grey at low alpha, here past the select mark's room (`Theme::Grip::kName`; in Modern level with the headings' chevrons), in the
   outfit list where its fold headings' text starts, after the chevron (`kEdge`); the name
   starts 12px past the dots. Random on: every outfit on the list. Random off: `chosen`
   only. A row that wears nothing shows nothing under its heading, and so does a Default
@@ -342,7 +342,7 @@ headings; with `Enable custom situations`, every situation but the Default has a
 the Default, the left column alone. The popup's edits (the name, Random Outfit, Unequip
 weapons, the selection weights, the conditions) are saved once it closes (§6). The left column:
 
-- `Name`, an underlined field (as the Save page's), its label with no icon. Ending the edit with it empty, with a
+- `Name / Icon` (the Default's: `Name`, with no star): the situation's coloured star in a field of its own (`Theme::IconField`, tooltip `Icon Color`), then on the same line the name, an underlined field (as the Save page's). Ending the edit with it empty, with a
   name another situation has (ASCII case ignored), or with another preset's name as installed
   it did not have as the edit began (`SituationTable::IsReservedName`), puts the previous name
   back; with that empty too, `Unnamed Situation`. While such a name is typed, the field is red
@@ -350,10 +350,10 @@ weapons, the selection weights, the conditions) are saved once it closes (§6). 
   for a preset situation.`) and Done is greyed with it (`SituationNameProblem`). Enter or the field losing focus ends the edit, and the name
   is saved as any edit is; no save starts while it is being typed. Under the Default's, after
   `SectionGap`, `This is #{Name}'s default outfit.` (`Theme::RunText`).
-- `Icon Color`, every situation's but the Default's: its coloured star (`Theme::IconField`).
-  A click opens the outfit colours. OK keeps the choice and saves it as any edit is; Cancel and
-  Escape close the popup alone. A new situation starts bone white. The installed colours are
-  Town snowberry red, Castle dwarven gold, Home spriggan green, Sleep deathbell purple, Cold
+- A click on the star's field opens the outfit colours. OK keeps the choice and saves it as
+  any edit is; Cancel and Escape close the popup alone. The New situation popup has the same
+  field before its name, bone white until changed (docs/custom-situations.md §7). The
+  installed colours are Town jazbay blue, Castle dwarven gold, Home spriggan green, Sleep deathbell purple, Cold
   coldharbour cyan. Restore Presets puts a changed one back (`Town: icon color reset`).
 - `Applies`: every situation's but the Default's is the Applies text with its links and the
   label's help of docs/custom-situations.md §7; the Default's, read only and greyed, with no
@@ -491,7 +491,7 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   front); `src/Assignments.cpp`: `SetRows`, `HoldersOf`, `Refresh`'s pick, `PickAnother`.
 - `Theme`: the tab icon (the star of `OutfitMarks`), the Situation List heading
   (`SituationHeading` with its `SituationHeadingLook`, the die of random on, a button with
-  `diceButton` and a tooltip with `diceTip`, right-hand chevron and Edit with their
+  `diceButton` and a tooltip with `diceTip`, the chevron at its left end and Edit with their
   own click areas, `HeadingClick::kEdit`, `kDice`), the
   drag grip (`Theme::Grip` for `OutfitRow`), an outfit's details' Open in Wardrobe
   (`LeftLineLink`), the Edit situation popup's Remove Situation link (`LineLink`), each condition's Remove

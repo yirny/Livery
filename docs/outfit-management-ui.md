@@ -421,8 +421,8 @@ The outfit itself, for everyone who wears it (docs/wardrobe-edit.md §3, §4): a
   - The count line with `Add from Wardrobe...` (and `Add from Chest...`), which open the Load
     page: an outfit's `Load` adds its items to the ticks and lists them under its heading, a
     chest's lists its items unticked, Stored Items lists the stored items.
-  - `Revert Changes` at the left end of the line under it (`Theme::LeftLineLink`, where the
-    Dress page has Unequip All), tooltip `Undo every change made since you opened this page.`,
+  - `Revert Changes` at the right end of Done's line (`Theme::LineLink`, where the Wardrobe
+    page has Remove), tooltip `Undo every change made since you opened this page.`,
     greyed while there is nothing to undo. Its popup: `Revert changes?`, `#{Outfit} goes back to
     how it was when you opened this page.`, `Revert` / `Cancel` (Escape). Revert writes the
     outfit back as the session began (`Request::onEditRevert`, `Library::Restore`): its name,
