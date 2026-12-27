@@ -1146,7 +1146,7 @@ namespace
 		const auto others = overOwn ? Dressing::Others::kKeep : (nothing ? Dressing::Others::kTakeOffAll : Dressing::Others::kTakeOff);
 		const auto rules = RulesFor(a_due, a_items);
 		const bool borrows = !rules.empty() && MayBorrow(a_assignment, a_actor);
-		// An NPC's leaves the player the last item their outfits need (docs/wardrobe-storage.md §8.9).
+		// An NPC's leaves the player the last item their outfits need (docs/wardrobe-storage.md §8.8).
 		const auto  keep = borrows && !isPlayer ? Assignments::KeepForPlayer() : Storage::Keep{};
 		const auto* keepFor = isPlayer ? nullptr : &keep;
 

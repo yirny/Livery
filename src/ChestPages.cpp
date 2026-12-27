@@ -19,7 +19,7 @@
 //                  onChestRemove) at the row's right end. An edit is saved shortly after the
 //                  last one, or as the page is left (onChestUpdate). Nothing here dresses
 //                  anyone. A leave the user asked for stores an item of the armor the visit
-//                  added (onChestStore, docs/wardrobe-storage.md §8.8).
+//                  added (onChestStore, docs/wardrobe-storage.md §8.7).
 #include "PCH.h"
 
 #include "CaptureWindowInternal.h"
@@ -306,7 +306,7 @@ namespace CaptureWindow::Internal
 
 		if (clicked >= 0) {
 			FillChestForm(a_state, clicked);
-			// The editor's visit begins (docs/wardrobe-storage.md §8.8).
+			// The editor's visit begins (docs/wardrobe-storage.md §8.7).
 			auto& form = a_state.chest;
 			form.visitChest = ChestAt(a_state, clicked).id;
 			form.visitPieces = form.pieces;
@@ -474,7 +474,7 @@ namespace CaptureWindow::Internal
 	}
 
 	// An item of the chest: the item the collection shows it by (CollectionItemOf,
-	// docs/wardrobe-storage.md §8.8), its name and its enchantment and tempering marks, else the
+	// docs/wardrobe-storage.md §8.7), its name and its enchantment and tempering marks, else the
 	// armor's name. Returns true when the row is clicked.
 	bool DrawInsideRow(const State& a_state, std::size_t a_piece)
 	{

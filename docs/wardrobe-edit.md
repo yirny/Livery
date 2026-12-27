@@ -11,7 +11,7 @@ Built: steps 1-4 (§7).
 
 | Place | Edits | Reaches |
 |---|---|---|
-| Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`) and, for an outfit they wear, the kind of item each piece wears (`RDSG`, the item dropdown: docs/wardrobe-storage.md §8.7) | the target only |
+| Wardrobe page, details column | the target's settings for the outfit: the items it leaves off (`EXCL`) | the target only |
 | Edit page | the outfit itself: name, icon, category, items, designated items, layer flags | everyone who wears it |
 | Dress page | what the target wears | the target only |
 
@@ -75,12 +75,11 @@ at once, both rows shown selected (`ManageForm::paired` holds the one the column
 - The list chooses which of the outfit's items the target wears; the outfit never changes from
   here. The last ticked item cannot be unticked (as today).
 - A row names the item it stands for, with its marks: for an outfit the target wears, the copy
-  they have of it; for one they do not, the item Wear Now puts on (`WornItemOf`, the item
-  dropdown's Use Outfit Default by the designations of the row Wear Now uses), its name the one
-  the player gave it, else the armor's; with none, the armor's name and only its own enchantment
-  (a copy goes on). The Situations page's outfit details read the row they were opened from.
-  None of this where the window lists no real items (a group, an NPC whose 3D is not loaded,
-  Save only).
+  they have of it; for one they do not, the item Wear Now puts on (`WornItemOf`, by what the
+  outfit designates), its name the one the player gave it, else the armor's; with none, the
+  armor's name and only its own enchantment (a copy goes on). The Situations page's outfit
+  details name the item likewise. None of this where the window lists no real items (a group, an
+  NPC whose 3D is not loaded, Save only).
 - The row a tick writes is the row Wear Now uses (§2.3). While the outfit is on that row, each tick
   saves the row's `EXCL` at once (the 0.5 s autosave, `kAutosaveDelay`), and a target who wears the
   outfit now is redressed by it. No other row is ever touched: an outfit that leaves the helmet
@@ -230,11 +229,10 @@ item ticked and unticked again inside the session changes nothing.
    (`EditDone::redesignate`) loses the item the outfit designated for it, without the Update
    Outfit popup (the choice is explicit here), and the item chosen is designated when it has a
    player enchantment; a plain item or the piece's own row leaves it with none. An added piece's
-   player-enchanted item is designated as Update Existing designates one. The target's own row
-   designations of every piece whose designated item changed are dropped
-   (`Assignments::ForgetDesignations`). Same rule as item 2 for who gets this.
+   player-enchanted item is designated as Update Existing designates one. Same rule as item 2 for
+   who gets this.
 4. Recently Saved notes the outfit once when its armor or designations changed.
-5. `DSGN`, `EXCL` and `RDSG` entries for armor that left the outfit are dropped
+5. `DSGN` and `EXCL` entries for armor that left the outfit are dropped
    (`Storage::KeepDesignations`, `Assignments::ForgetArmor` on every actor's rows,
    `GroupStore::ForgetPieces` on the groups' rows; §5).
 6. Dressing: a target who wore the outfit wears it as changed (the pending ticks first, then
@@ -251,14 +249,14 @@ item ticked and unticked again inside the session changes nothing.
 A close the window did not ask for (combat, a load, the game hiding the menu): the outfit stays as
 written; nothing is stored or designated, a target who wears the outfit (or holds it on a row,
 its layer flags changed) is queued for a redress (`MarkPending`), the others who wear it are
-queued as at Done (point 6), and the `DSGN`, `EXCL`, `RDSG` and group rows' entries for armor
+queued as at Done (point 6), and the `DSGN`, `EXCL` and group rows' entries for armor
 that left the outfit are dropped as at Done (point 5).
 
 ## 5. The target's settings when an outfit changes
 
 - Settings for items the outfit still holds stay: an item added does not reset another item's
   `EXCL`.
-- An `EXCL` or `RDSG` entry for armor no longer in the outfit is dropped, so the armor added back
+- An `EXCL` entry for armor no longer in the outfit is dropped, so the armor added back
   later starts ticked: at the end of an Edit session (§4, Done or a close) and at each other write
   of the outfit's items (the Save page's Update Existing, the Dress page's Update;
   `ForgetArmorLeft` in `Plugin.cpp`) for the rows in this game save and the group rows, and at

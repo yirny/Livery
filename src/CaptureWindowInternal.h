@@ -451,7 +451,7 @@ namespace CaptureWindow::Internal
 		std::vector<std::size_t>        pieces;     // its items as edited: indices into request.pieces, ascending
 		std::vector<std::size_t>        takenOut;   // items taken out that nobody carries, listed left under their own heading until the page is left; ascending
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
-		// The editor's visit (docs/wardrobe-storage.md §8.8), from its opening on the Chests page to
+		// The editor's visit (docs/wardrobe-storage.md §8.7), from its opening on the Chests page to
 		// the page's leave: the chest's id (0 for none) and its items as the visit began; a leave the
 		// user asked for stores an item of the armor added (RequestChestStore).
 		std::uint32_t            visitChest = 0;
@@ -1837,7 +1837,7 @@ namespace CaptureWindow::Internal
 	// The item row of piece `a_piece` a dressing in library outfit `a_outfit` puts on, as the
 	// Wardrobe page's Wear Now hands items over; -1 for none, where a copy goes on or nothing.
 	int WornItemOf(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit);
-	// The item row a collection shows piece `a_piece` by (§8.8), of those the target may have at
+	// The item row a collection shows piece `a_piece` by (§8.7), of those the target may have at
 	// once: the most tempered with no player enchantment, else the most tempered of the others;
 	// DefaultItemOf's with neither.
 	int CollectionItemOf(const State& a_state, std::size_t a_piece);

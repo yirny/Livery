@@ -119,7 +119,7 @@ namespace CaptureWindow
 		std::string  onLoan;            // the hover text of the filled wardrobe of an item on loan to the window's actor from the Wardrobe; "" for none
 		std::string  copy;              // the hover text of the outlined wardrobe of a copy Livery added to the window's actor; "" for none
 		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
-		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.9), in an NPC's
+		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.8), in an NPC's
 		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
 		// automatically.`), which a tick still takes; "" for none.
 		std::string  kept;
@@ -911,7 +911,7 @@ namespace CaptureWindow
 		// counts, go to the player, as onTake moves them. Must end as onTake does.
 		std::function<void(const std::vector<std::size_t>& items)> onRetrieve;
 		// Run on the game thread as the collection editor is left as the user asked (Back, Dress
-		// with Collection..., the window's close; docs/wardrobe-storage.md §8.8), with the armor its
+		// with Collection..., the window's close; docs/wardrobe-storage.md §8.7), with the armor its
 		// visit added (FormIDs): one of the player's items of each goes into the storage, and it
 		// ends as onStore does. Never by the editor's own save of its edits, nor a close the window
 		// did not ask for. Empty: nothing stored.

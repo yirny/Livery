@@ -1077,7 +1077,7 @@ namespace Storage
 			auto stored = InstancesOf(*container);  // read again after each move
 			offered = BestFor(stored, piece);
 			// The player's outfits keep the last item they need of a kind (docs/wardrobe-storage.md
-			// §8.9): the best of the others, but the item the dressing was told to put on.
+			// §8.8): the best of the others, but the item the dressing was told to put on.
 			if (offered && a_keep && !a_keep->needs.empty() && !offered->rank.exact) {
 				const auto available = AvailableToPlayer(*a_keep, stored);
 				const auto kept = [&](const Instance& a_instance) { return StorageRules::KeptForPlayer(IdentityOf(a_instance), a_keep->needs, available); };

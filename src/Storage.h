@@ -102,7 +102,7 @@ namespace Storage
 	// on loan; a rule only for that item (PieceRule::wardrobeOrder off) lends nothing else.
 	// Nothing while there is no container. An item of an NPC's own lent to someone else is theirs
 	// no more.
-	// The items kept for the player's outfits in use (docs/wardrobe-storage.md §8.9): their needs
+	// The items kept for the player's outfits in use (docs/wardrobe-storage.md §8.8): their needs
 	// (StorageRules::NeedsOf), the items the player has (on loan to them, or theirs) that may
 	// answer one, and those with the storage's as KeepFor read them. Empty: nothing kept.
 	struct Keep

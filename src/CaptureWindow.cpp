@@ -945,7 +945,7 @@ namespace CaptureWindow::Internal
 	// Whether a dressing that names no item for a piece of the outfit it puts on borrows stored
 	// item `a_item` for the window's actor (Storage::Lend, docs/wardrobe-storage.md §8.1): one a
 	// tick takes at once, with no player enchantment, for an NPC a tempered one their dressing does
-	// not keep for the player's outfits (PieceItem::kept, §8.9).
+	// not keep for the player's outfits (PieceItem::kept, §8.8).
 	bool BorrowedUnnamed(const CaptureWindow::Request& a_request, const CaptureWindow::PieceItem& a_item)
 	{
 		return a_request.borrowsStored && a_item.place == CaptureWindow::ItemPlace::kStorage && TickableAtOnce(a_item) && a_item.item.enchantment == 0 &&
@@ -970,7 +970,7 @@ namespace CaptureWindow::Internal
 	// Whether item row `a_item` goes on the target with no word first: not greyed, not on loan to an
 	// NPC, not a stored one that dresses in a copy; with `a_wearNow` as the Wardrobe page's Wear Now
 	// dresses them, which never hands over the player's items nor lends one kept for the player's
-	// outfits (docs/wardrobe-storage.md §8.9).
+	// outfits (docs/wardrobe-storage.md §8.8).
 	bool WearableAtOnce(const CaptureWindow::PieceItem& a_item, bool a_wearNow)
 	{
 		return TickableAtOnce(a_item) && a_item.copyOnly.empty() && !(a_wearNow && (a_item.place == CaptureWindow::ItemPlace::kPlayer || !a_item.kept.empty()));
@@ -1042,7 +1042,7 @@ namespace CaptureWindow::Internal
 	// DesignatedLentRow), else the one the piece's row stands for (DefaultItemOf), a dressing's
 	// pick, which StandInFor marks, else where the Dress page lists real items the stored one a
 	// dressing of the outfit borrows (BorrowedRow); for a collection the item it shows
-	// (CollectionItemOf, docs/wardrobe-storage.md §8.8), while the piece is not ticked on another
+	// (CollectionItemOf, docs/wardrobe-storage.md §8.7), while the piece is not ticked on another
 	// item of it, which a tick chose for that wearing.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
 	{
@@ -1769,7 +1769,7 @@ namespace CaptureWindow::Internal
 			return;
 		}
 		// The collection editor left as the user asked: its visit's items are stored
-		// (docs/wardrobe-storage.md §8.8). A close or a switch waits for the store's reply: one that
+		// (docs/wardrobe-storage.md §8.7). A close or a switch waits for the store's reply: one that
 		// moved an item drops the Dress page's ticks not gone on yet and has them handed over again
 		// (FollowActorPieces), which FinishLeave does before it leaves again.
 		if (a_state.page == Page::kChestEdit) {
@@ -3226,7 +3226,7 @@ namespace CaptureWindow::Internal
 		switch (a_source.kind) {
 		case ShownSource::Kind::kStorage:
 			if (DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kWardrobe, a_fold, true, nullptr, "##storedHelp").help) {
-				// For an NPC who borrows, the rule of the items kept for the player's outfits (§8.9).
+				// For an NPC who borrows, the rule of the items kept for the player's outfits (§8.8).
 				const bool  follower = !a_state.request.actorIsPlayer && a_state.request.borrowsStored;
 				const char* help = Strings::Get(a_edit ? Text::kStoredItemsEditHelp : Text::kStoredItemsHelp);
 				DrawHelpTooltip(follower ? std::format("{}\n{}", help, Strings::Get(Text::kKeptForPlayerRule)) : std::string{ help });

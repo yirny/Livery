@@ -214,7 +214,7 @@ namespace StorageRules
 		return best;
 	}
 
-	// --- Items kept for the player's outfits (§8.9) ---
+	// --- Items kept for the player's outfits (§8.8) ---
 
 	// A piece of one of the player's outfits in use: its armor, and the item the outfit designates
 	// for it (nullopt for none).

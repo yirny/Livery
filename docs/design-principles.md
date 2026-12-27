@@ -92,8 +92,8 @@ discoverability at the moment of need, cognitive load. The numbered ones below r
    can accept, not strict realism.
 6. **Automate a choice with a clear better / worse; leave to the user a choice whose answer
    depends on use.** Tempering has a clear better: the best available item at every dressing,
-   never designated one by one. A player enchantment depends on use: only the kind the user
-   designated, never another enchanted one in its place. A lasting designation records the kind of
+   never designated one by one. A player enchantment depends on use: only the kind the outfit
+   designates, never another enchanted one in its place. A lasting designation records the kind of
    item (armor, player enchantment, the player's name for it; tempering ignored), not one
    individual, and gives no claim on stock. Supply among actors: for each armor and kind the
    player's outfits in use need (the Default, enabled situations, random candidates with a weight,
@@ -114,21 +114,20 @@ discoverability at the moment of need, cognitive load. The numbered ones below r
    commit (closing the window, switching the target, saving or updating an outfit, leaving the
    collection editor by Back, Dress with Collection... or the close); an incidental transition (a
    tab move, an autosave, a forced close, which is not the user's act) never does. A tick is for
-   that wearing only and records no lasting designation; a lasting per-actor choice is made by the
-   control that says so (the item dropdown). Judge the need for a confirmation by the state change
-   it guards, not by the screen being left.
+   that wearing only and records no lasting designation; a lasting choice is the outfit's, made on
+   the Edit page or by an update. Judge the need for a confirmation by the state change it guards,
+   not by the screen being left.
 9. **Show what the user already knows exists; not every internal state.** A list of items starts
    from the user's perception: whatever the normal inventory tells apart (enchantment, name,
    tempering) is told apart, and rows merge only when they have the same source, stack as one in
-   the normal inventory and give no meaningful difference in outcome. A control that chooses a kind
-   lists kinds (the item dropdown has one entry per player enchantment and name, none per
-   tempering, which is never chosen there). A setting never makes a known item disappear; show the
-   constraint and the way out instead (greyed with its reason, not hidden). Filters the user chose
-   by name (`Exclude favorites`) are not hiding. Beyond that, balance predictability against the
-   amount of information: disclose details at the moment they are needed (tooltip, dropdown entry,
-   neutral marker), but always leave a way to find out why. More rows is accepted; add a layer
-   (folding, a submenu) only where the length of a list hinders the task more than the hidden level
-   costs (the Dress page's headings fold, and Recently Saved starts closed).
+   the normal inventory and give no meaningful difference in outcome. A setting never makes a known
+   item disappear; show the constraint and the way out instead (greyed with its reason, not
+   hidden). Filters the user chose by name (`Exclude favorites`) are not hiding. Beyond that,
+   balance predictability against the amount of information: disclose details at the moment they
+   are needed (tooltip, dropdown entry, neutral marker), but always leave a way to find out why.
+   More rows is accepted; add a layer (folding, a submenu) only where the length of a list hinders
+   the task more than the hidden level costs (the Dress page's headings fold, and Recently Saved
+   starts closed).
    - **A warning colour means there is something to act on.** A warning icon or a mark takes a
      warning colour only for an anomaly the user should deal with (a situation that is never
      worn: reorder or edit it). A state worth knowing but needing no action gets the same mark

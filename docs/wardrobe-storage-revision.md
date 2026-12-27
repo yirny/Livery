@@ -1,9 +1,9 @@
 # Wardrobe storage: the revision
 
-Built (R1 to R6, §12), not checked in game yet. docs/wardrobe-storage.md tells what the code does
+Built (§11), not checked in game yet. docs/wardrobe-storage.md tells what the code does
 (with docs/wardrobe-edit.md and CLAUDE.md §2.1 where they state the rule); each section here points
-to where its rule went. Left here: the texts still drafts (§11), the checks in game (§13) and the
-provisional point (§14). Points not decided: docs/memo-wardrobe-storage.md, Revision.
+to where its rule went. Left here: the texts still drafts (§10), the checks in game (§12) and the
+provisional point (§13). Points not decided: docs/memo-wardrobe-storage.md, Revision.
 
 What stays as built unless a section says otherwise: the container, the moves and their checks,
 the co-save records, release, the favorites and quest item rules, the NPC access tiers, the last
@@ -28,46 +28,39 @@ The Wardrobe stays one for every actor of the save.
 
 ## 2. What becomes managed
 
-Built with R1, R2 and R4: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an
-update), §8.1 (who borrows), §8.7 (the dropdown's Store), §8.8 (a collection editor's leave).
+Built with R1 and R4: docs/wardrobe-storage.md §3 (the plain limit), §4.1 (a save, an update),
+§8.1 (who borrows), §8.7 (a collection editor's leave).
 Wearing, ticking or carrying an item never starts management.
 
 ## 3. Who is lent managed items
 
-Built with R1 and R2: docs/wardrobe-storage.md §8.1, §8.3 and §8.7.
+Built with R1: docs/wardrobe-storage.md §8.1 and §8.3.
 
 ## 4. What a save stores and designates
 
-Built with R1: docs/wardrobe-storage.md §4.1. The Update Outfit popup asks as built: the dropdown
-sets the actor's own choice, the popup the outfit's.
+Built with R1: docs/wardrobe-storage.md §4.1. The Update Outfit popup asks as built.
 
 ## 5. Ticks and designations
 
-Built with R1 and R2: docs/wardrobe-storage.md §8 (a dressing's pick), §8.3 (ticks) and §8.7
-(the per-actor designation).
+Built with R1: docs/wardrobe-storage.md §8 (a dressing's pick) and §8.3 (ticks).
 
-## 6. The item dropdown
+## 6. Manage Stored Items
 
-Built with R2: docs/wardrobe-storage.md §8.7.
+Built with R3: docs/wardrobe-storage.md §6 (the tabs, Your Inventory) and §6.1 (Inventory only).
 
-## 7. Manage Stored Items
+## 7. Collections
 
-Built with R3 and R2: docs/wardrobe-storage.md §6 (the tabs, Your Inventory), §6.1 (Inventory
-only) and §8.7 (the dropdown's entries read again after a move).
+Built with R4: docs/wardrobe-storage.md §8.7.
 
-## 8. Collections
-
-Built with R4: docs/wardrobe-storage.md §8.8.
-
-## 9. Adding from the Wardrobe without copies
+## 8. Adding from the Wardrobe without copies
 
 Built with R5: docs/wardrobe-storage.md §6.1 and §8.4.
 
-## 10. Items kept for the player's outfits
+## 9. Items kept for the player's outfits
 
-Built with R6: docs/wardrobe-storage.md §8.9.
+Built with R6: docs/wardrobe-storage.md §8.8.
 
-## 11. Marks and texts
+## 10. Marks and texts
 
 The marks: built, docs/wardrobe-storage.md §8.3.
 
@@ -78,8 +71,6 @@ built: the second.
 | ----------------------------------------------- | -------------------------------------------------------------------- |
 | The tabs                                        | `Stored Items`, `Your Inventory`                                     |
 | Their buttons                                   | `Take`, `Store`, `Done`                                              |
-| The dropdown's heading                          | `AVAILABLE TO STORE`                                                 |
-| The dropdown's entries                          | `Use Outfit Default ({0})`; the plain kind named as the armor, hover `Wears an item you have not enchanted.` |
 | A kept item's row, for a follower               | `Reserved for your outfits.` / `Followers won't equip this item automatically.` |
 | The rule in one line                            | `Followers won't automatically equip the last item you need for an outfit.` |
 | The marks                                       | `From the Wardrobe.`, `Provided for this outfit.`                    |
@@ -91,41 +82,37 @@ built: the second.
 
 Each sentence of a tooltip is on its own line.
 
-## 12. Stages
+## 11. Stages
 
-Built in this order: R1, R3, then the in-game checks of R1 and R3 in one session, then R2, R4,
-R5, R6 (the checks of §13 are done). The user approved the run as a whole; it stops only for a choice of high impact that goes
+Built in this order: R1, R3, then the in-game checks of R1 and R3 in one session, then R4, R5,
+R6 (the checks of §12 are done). The user approved the run as a whole; it stops only for a choice of high impact that goes
 against the design principles, a check whose result could undo much work, or my own judgment.
 
 - R1 (built), the boundaries: the plain limit on every storing path, no managed plain item lent
   to an NPC and loans to followers alone, explicit ones too, a save on an NPC who is no follower,
   an update judging its changes alone, ticks that designate nothing (§2 to §5).
-- R2 (built), the item dropdown with its Store (§5, §6).
-- R3 (built): Manage Stored Items' tabs (§7).
-- R4 (built), collections' storing and representative, with its co-save record (§8).
-- R5 (built), adding from the Wardrobe and a collection without copies (§9).
-- R6 (built), items kept for the player's outfits (§10).
+- R3 (built): Manage Stored Items' tabs (§6).
+- R4 (built), collections' storing (§7).
+- R5 (built), adding from the Wardrobe and a collection without copies (§8).
+- R6 (built), items kept for the player's outfits (§9).
 
-## 13. Checks in game
+## 12. Checks in game
 
 Both done (2026-12-17, build `v1.3.1-110-g1a7a6f8`); the facts are in docs/wardrobe-storage.md
 §3 and §8.1.
 
 - Enchantment form: items the player enchants alike share one form, across a save and load and
-  with items made later; unlike strength or effects get another. §6 tells kinds apart by that
-  form as designed, and `StorageRules::Identity` stays.
+  with items made later; unlike strength or effects get another. Kinds are told apart by that
+  form as designed (docs/wardrobe-storage.md §8.2), and `StorageRules::Identity` stays.
 - Teammate flag: Simple Follower Framework sets it as a follower is recruited, keeps it while one
   is told to wait, and clears it only at a dismissal, so a waiting follower is a follower (§1).
-- For R2, not a stop: the game counts the uses of an enchantment it created
-  (`BGSCreatedObjectManager`); once no item carries one, its FormID may be given to another
-  enchantment later, so a kind kept by FormID alone (`DSGN`, `RDSG`, the representative of §8)
-  could come to name another one.
+- Not a stop: the game counts the uses of an enchantment it created (`BGSCreatedObjectManager`);
+  once no item carries one, its FormID may be given to another enchantment later, so a kind kept
+  by FormID alone (`DSGN`) could come to name another one.
 
-## 14. Provisional
+## 13. Provisional
 
 Not a rule; never argue from it. No control stores an NPC's own item on purpose: Your Inventory
-lists the player's alone, the dropdown offers what the target carries as an entry with no Store,
-and a difference in tempering makes no entry. Such an item works as theirs, and one of an NPC the
-player can trade with can be taken in the trade menu and stored from Your Inventory. To open
-again when play shows it to be unnatural, when coming from an older version proves a burden, or
+lists the player's alone. Such an item works as theirs, and one of an NPC the player can trade
+with can be taken in the trade menu and stored from Your Inventory. To open again when play shows it to be unnatural, when coming from an older version proves a burden, or
 when users report it.

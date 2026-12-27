@@ -5,7 +5,7 @@ built: docs/wardrobe-storage-revision.md.
 
 ## Revision (docs/wardrobe-storage-revision.md)
 
-- Provisional: no control stores an NPC's own item on purpose (§14 there, with what opens it
+- Provisional: no control stores an NPC's own item on purpose (§13 there, with what opens it
   again).
 
 ## Storage itself
@@ -28,11 +28,8 @@ built: docs/wardrobe-storage-revision.md.
 
 ## Later stages
 
-- The item dropdown on the Situations page's outfit details (docs/wardrobe-storage-revision.md §6
-  names the Dress page and the Wardrobe page's right column), and a tooltip for a piece with a
-  designation of the actor's own.
 - Whether the last save's log line shows in the collection editor once it stores
-  (docs/wardrobe-storage-revision.md §8, docs/wardrobe-storage.md §6.2).
+  (docs/wardrobe-storage-revision.md §7, docs/wardrobe-storage.md §6.2).
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item differs
   from the designated one, the designated item available or not; the Dress page's per-item rows
   (stage 3D) may make an explicit choice that needs no asking.
@@ -137,12 +134,8 @@ built: docs/wardrobe-storage-revision.md.
 - Items with the same values in two places (the actor's and the storage's): the one they carry
   goes on, none is lent.
 - The Update Outfit popup with Original kept: an actor whose Dress page ticks chose the Current
-  item keeps it as their row's (§8.3); one wearing it by hand gets the Original back. Whether the
-  popup should say so: judged in game.
-- A row designation is known by values: of two items alike, either answers it, and one tempered
-  since still does.
-- A row designation of armor that left the outfit stays on the row, unused, and is worn again if
-  the armor comes back, as `EXCL` keeps its items.
+  item wears it for that wearing alone (§8.3); one wearing it by hand gets the Original back.
+  Whether the popup should say so: judged in game.
 
 ## Window ideas, with stage 3 where they fit
 
@@ -257,7 +250,6 @@ built: docs/wardrobe-storage-revision.md.
 - A ticked row takes one item, as Store stores one; several items alike need a Take each (the
   user's choice, to judge in play).
 - A move unticks every row of both lists (they are read again), after a double-click too.
-- The Outfits column counts anyone's row designation and does not say whose.
 
 ## Wear Now (docs/wardrobe-edit.md step 1)
 

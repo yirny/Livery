@@ -2975,7 +2975,7 @@ namespace
 			return found != armors.end() ? std::optional{ static_cast<std::size_t>(found - armors.begin()) } : std::nullopt;
 		};
 		const auto refusal = StorageRefusal(target);
-		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.9).
+		// What an NPC's dressing leaves for the player's outfits (docs/wardrobe-storage.md §8.8).
 		const auto keep = !target.IsPlayerRef() && refusal.empty() ? Assignments::KeepForPlayer() : Storage::Keep{};
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
@@ -4956,7 +4956,7 @@ namespace
 		return moves;
 	}
 
-	// The collection editor's leave (docs/wardrobe-storage.md §8.8): of each of `armor` (FormIDs) one
+	// The collection editor's leave (docs/wardrobe-storage.md §8.7): of each of `armor` (FormIDs) one
 	// of the player's items goes into the storage, under Store's rules, as its row shows one: the
 	// most tempered with no player enchantment, else the most tempered other; none with Inventory
 	// only. One the plain limit refuses stays with them, told as a save tells it. What went in is
@@ -5139,7 +5139,7 @@ namespace
 			RunStorageRequest(handle, name, armors, &move);
 		};
 		// The collection editor's leave stores an item of the armor its visit added
-		// (docs/wardrobe-storage.md §8.8).
+		// (docs/wardrobe-storage.md §8.7).
 		request.onChestStore = [handle = actor.GetHandle(), name = request.actorName, armors](const std::vector<std::uint32_t>& armor) {
 			const StorageMove move{ [&armor, handle] {
 									   const auto actor = handle.get();
