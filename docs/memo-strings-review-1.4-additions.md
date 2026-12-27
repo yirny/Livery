@@ -1,7 +1,8 @@
 # Livery UI 追加・変更文言一覧（2026-12-18 の英文改修以降）
 
-`src/Strings.h` の f823491（docs/memo-strings-review-1.4.md の基準。2026-12-18 の英文改修を反映）と main（1efd10b、2026-12-27）の比較。新設 22 件（うち未訳 10 件）、英文が変わった文言 7 件（うち 6 件は日本語訳が旧英文のまま）、削除 10 件。未マージの feat/remove-item-dropdown（0d4c3d3）の分は最後の節。
+`src/Strings.h` の f823491（docs/memo-strings-review-1.4.md の基準。2026-12-18 の英文改修を反映）と main（1efd10b、2026-12-27）の比較。新設 22 件（うち未訳 10 件）、英文が変わった文言 7 件（うち 6 件は日本語訳が旧英文のまま）、削除 10 件。そのあとマージした feat/remove-item-dropdown の分は最後の節。
 日本語は `Livery_JAPANESE.txt` の現在の訳。訳のないものは「未訳」。
+以下は添削・和訳前の比較。添削・和訳の結果は `src/Strings.h` と `Livery_JAPANESE.txt` に反映済み（kOutfitsUnchanged と kGroupOutfitsUnchanged は、単複共通の文になった kOutfitUnchanged・kGroupOutfitUnchanged にまとめて削除）。最後の節は採用した文言で、これも反映済み。
 形式は docs/memo-strings-review-1.4.md と同じ。場面: その文言を表示する部品。「↑の」は直前の行を指す。⏎ は改行（`\n`）。
 
 ## 新設（22 件）
@@ -84,13 +85,11 @@ Create New Outfit または Update Existing Outfit タブで Wear Now（グル�
 - 貸し出し中のアイテムを取る確認（kTakeItemFrom の 1 行にまとまった）: kTakeWornQuestion、kTakeWornCopy、kTakeWornNoCopy、kTakeLentQuestion、kTakeLentWhen、kWearAnotherItem、kWearACopy、kChoosingTakesIt
 - Situations ページ: kSituationsLabel
 
-## 未マージ: feat/remove-item-dropdown
-
-main に取り込むと加わる文言（2 件）。
+## feat/remove-item-dropdown で加わった文言（2 件）
 
 | ID | 場面 | English | 日本語 | 備考 |
 |---|---|---|---|---|
-| kNotSavedInOutfit | Dress ページで、着ている衣装に保存されていない、プレイヤーが付呪したアイテムにチェックした行の警告マークのホバー 1 行目 | Not saved in this outfit. | 未訳 | 全文。重ね着用衣装のアイテムではこの行だけ |
-| kUpdateToKeep | ↑の 2 行目 | Press Update to keep wearing it. | 未訳 | 全文。Update は Dress ページのボタン名（kUpdate、訳: 更新）。押さないと次の着替えで外れる |
+| kNotSavedInOutfit | Dress ページで、着ている衣装に保存されていない、プレイヤーが付呪したアイテムにチェックした行の警告マークのホバー 1 行目 | Not saved in this outfit. | この衣装には登録されていません。 | 全文。重ね着用衣装のアイテムではこの行だけ |
+| kUpdateToKeep | ↑の 2 行目 | Press Update to save it in this outfit. | この衣装に登録するには「更新」を押してください。 | 全文。Update は Dress ページのボタン名（kUpdate、訳: 更新）。押さないと次の着替えで外れる |
 
-アイテムのドロップダウンの廃止に伴い削除される文言（5 件）: kUseOutfitDefault、kWearsUnenchanted、kAvailableToStore、kNoUnenchantedAvailable、kStoreWhichItem。kTakeItemFrom の場面からもドロップダウンが外れる。
+アイテムのドロップダウンの廃止に伴い削除した文言（5 件）: kUseOutfitDefault、kWearsUnenchanted、kAvailableToStore、kNoUnenchantedAvailable、kStoreWhichItem。kTakeItemFrom の場面からもドロップダウンが外れる。

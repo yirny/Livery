@@ -335,7 +335,7 @@
 | kSavedWith | Dress ページの取り込んだ衣装の見出しの下の行の警告マーク（文字色）のホバー1行目 | This outfit was saved with {0}. | — | {0}=衣装が指定した品の名前。全文。行はチェックで実際に着る品（本物の品の名前とマーク、コピーなら防具名）を見せ、この文が保存時の品を伝える。次の行に使われない理由（kWornBy / kHeldBy、kInYourInventory。見つからないときは行なし）、行に本物の品がないときは最後に kAnotherItemInstead か kCopyInstead。Recently Saved の行には出ない |
 | kSavedItemNotFound | Edit ページの衣装の見出しの下の行（衣装が指定した品の名前を見せる）の警告マーク（文字色）のホバー1行目 | The item saved with this outfit could not be found. | — | 全文。衣装が指定した品が見つからないとき。警告マークでは次の行に kAnotherItemInstead か kCopyInstead |
 | kNotSavedInOutfit | Dress ページの対象の見出しの下の、着ている衣装かレイヤーが指定していないプレイヤーの付呪品にチェックした行の警告マーク（文字色）のホバー1行目 | Not saved in this outfit. | — | 全文。「this outfit」= 着ている衣装（レイヤーの部位ではレイヤー）。レイヤーの部位ではこの行だけ |
-| kUpdateToKeep | ↑の2行目（着ている衣装の部位だけ） | Press Update to keep wearing it. | — | 全文。Update = Dress ページのボタン名（kUpdate）。押さなければ次の着替えで外れる |
+| kUpdateToKeep | ↑の2行目（着ている衣装の部位だけ） | Press Update to save it in this outfit. | — | 全文。Update = Dress ページのボタン名（kUpdate）。押さなければ次の着替えで外れる |
 | kAnotherItemInstead | Dress・Edit ページの警告マークのホバーの最終行 | Another item will be worn instead. | — | 全文。Dress ページでは行に本物の品がなく、保管から貸し出される品を着るとき。Edit ページではその行の品を着るときも |
 | kCopyInstead | ↑の警告マークのホバーの最終行 / Dress ページでアイテム行と並んで出る部位自身の行（コピー）のホバー | A copy will be worn instead. | — | 全文。代わりにコピーを着るとき |
 | kStoredItemWorn | Dress・Edit ページでアイテム行と並んで出る部位自身の行のホバー | A stored item will be worn. | — | 全文。チェックすると保管から貸し出される品を着るとき。Dress ページでは着ている衣装かレイヤーの部位だけ、Edit ページではどの部位でも（それ以外は kCopyInstead） |

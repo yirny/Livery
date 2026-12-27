@@ -184,9 +184,9 @@ outfit for Town any more`.
 ## 4. Situation List (left pane)
 
 - Label `Situation List (?)` above the list (`Theme::LabelText` + `LabelHelpMark`):
-  `Each situation lists the outfits #{Name} can wear in it.` / `The lowest applicable situation
-  takes priority. Otherwise, the default outfit is worn.` / `Click an outfit to choose which of
-  its items are worn in that situation.` / `Drag a situation by its grip to
+  `Each situation lists the outfits #{Name} can wear in it.` / `The last matching situation in
+  the list takes priority. If none match, the default outfit is worn.` / `Click an outfit in this
+  list to choose which of its items are worn in that situation.` / `Drag a situation by its grip to
   reorder it.`, a line each, the last only with `Enable custom situations`
   (docs/custom-situations.md §1). (The order: docs/custom-situations.md §8.)
 - The Default's heading first, pinned, under it the rule of
@@ -308,8 +308,8 @@ any popup leave them open. Deselecting puts the preview back on the Dress page's
 outfit list comes back with its search, sort and scroll as they were.
 
 The outfit list: the label `Outfit List (?)`, level with `Situation List (?)`, its help `Drag
-an outfit onto a situation to add it.` / `Drag it to another situation to move it, or back here
-to remove it.` / `Click an outfit to preview it.`, a line each; under it the shared outfit list (docs/outfit-management-ui.md §1) with
+an outfit onto a situation to add it.` / `To move an outfit, drag it from one situation to
+another. To remove it from a situation, drag it back here.` / `Click an outfit to preview it.`, a line each; under it the shared outfit list (docs/outfit-management-ui.md §1) with
 its own search and sort, each row with the drag grip, and nothing under the list. Its star and
 Default marks (and the star's `For Town, Cold`) follow the page's edits, saved or not, at
 once; in the Situation List too, the Default mark does. `Nothing` comes first, whatever the
@@ -431,9 +431,9 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   would wear now.`, `A random outfit keeps its pick.` (the actor in view,
   `Request::inventoryOwner`). Greyed while the preview is refused, its reason as the tooltip.
 - Restore Presets: greyed, with `Every preset situation is as installed.`, while they are.
-  Its help: `Brings the preset situations back as installed: a removed one returns, empty,
-  and a renamed or edited one gets its name, conditions and icon color back.`, `"Unequip
-  weapons" is turned off.`, `Situation order and outfit assignments stay the same.` It always asks: `Restore the preset situations?`,
+  Its help: `Restores the original names, conditions and icon colors of preset situations.
+  Removed presets are restored with no outfits assigned.`, `"Unequip weapons" is turned off.`,
+  `Existing outfit assignments and situation order stay the same.` It always asks: `Restore the preset situations?`,
   then the changes (`Town: restored`, `Home: name reset`, `Cold: conditions reset`,
   `Sleep: name and conditions reset`, Allow during combat counting as a condition; an Unequip
   weapons that is on has a line of its own after them, `Cold: Unequip weapons off`); `Restore` / `Cancel`. The page's edits are

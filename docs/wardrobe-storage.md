@@ -667,7 +667,7 @@ Save only keep one row per armor.
 - A piece of the outfit or the layer they wear ticked on a player-enchanted item that one does not
   designate (`UnsavedItemOf`, as §4.1's `ItemChangeOf`), which their next dressing takes off: its
   row under the actor's headings has the warning mark of a stand-in (§8.4) in the text colour,
-  with the hover text `Not saved in this outfit.` / `Press Update to keep wearing it.`, the first
+  with the hover text `Not saved in this outfit.` / `Press Update to save it in this outfit.`, the first
   line alone for the layer's, which Update leaves out. None under a loaded outfit's or a
   collection's heading, Recently Saved or Variations, and none where a save designates nothing (a
   group, a group's member, an NPC whose 3D is not loaded).
@@ -702,7 +702,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
   tempered one not kept for the player's outfits, §8.8), so that the tick names it: the ticks'
   dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
-  Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
+  Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Stored items are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
   on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
@@ -766,7 +766,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
 
 ### 8.5 Recently Saved
 
-The Dress page lists the items of the outfits saved last under `Recently Saved to Wardrobe`, its last
+The Dress page lists the items of the outfits saved last under `Recently Saved to the Wardrobe`, its last
 heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
 one).
 
@@ -1300,7 +1300,7 @@ Designated items and collections (not checked yet):
      one stays.
 108. The player wears an outfit with a plain cuirass; enchant that cuirass at an enchanting table.
      On the Dress page its row has the warning mark, `Not saved in this outfit.` / `Press Update to
-     keep wearing it.`, and Update is offered with nothing else changed. Press it: the `Update Outfit`
+     save it in this outfit.`, and Update is offered with nothing else changed. Press it: the `Update Outfit`
      popup opens at once, `Original` the cuirass with no mark, `Current` the enchanted one, chosen.
      Back: Update is still offered. Update: the log has `... as designated by a save`, the mark is
      gone, Update is greyed; step into another situation and back: the enchanted cuirass is worn.

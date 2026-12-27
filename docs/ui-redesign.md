@@ -178,9 +178,9 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   The popup (`DrawSaveApplyPopup`) has, under the lines, the tab's `Wear Now` tick (on a group
   `Apply Now`; `State::createApplyNow` itself, so it stays as left after Cancel), then `Create
   and Wear` (on a group `Create and Apply`) / `Cancel` in both forms. Unticked, the question
-  and `This replaces` give way to `Lydia's Town outfit will remain unchanged.` (`Lydia's Town
-  outfits ...` with random on; on a group `The Town outfit for Bandits will remain
-  unchanged.`; `DrawKeptRowLines`), under the wearer's line while a situation is offered, and
+  and `This replaces` give way to `This won't change which outfits are assigned to Lydia
+  for Town.` (one text for every row, as it may hold a list, no outfit or items not saved; on a
+  group `... assigned to Bandits for Town.`; `DrawKeptRowLines`), under the wearer's line while a situation is offered, and
   the button is `Create`, which saves as Create with the tick off does, giving no row.
   Cancel saves nothing. The Dress page's ticks go on first (docs/realtime-dress.md), their
   Player's Inventory pieces moving with them; with none pending the saved Player's Inventory
