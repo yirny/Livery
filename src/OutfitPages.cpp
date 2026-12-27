@@ -2431,13 +2431,12 @@ namespace CaptureWindow::Internal
 		if (offered) {
 			DrawWearingLine(a_state, a_subject, row);
 		}
-		const bool  random = request.assigned[row].row.random;
 		const auto& name = request.actorName;
 		if (request.groupTarget) {
 			// No possessive of a group's name, as kApplyAsGroup.
-			RunLine(random ? Text::kGroupOutfitsUnchanged : Text::kGroupOutfitUnchanged, { RowRun(a_state, row), TextRun(name.c_str()) });
+			RunLine(Text::kGroupOutfitUnchanged, { RowRun(a_state, row), TextRun(name.c_str()) });
 		} else {
-			RunLine(random ? Text::kOutfitsUnchanged : Text::kOutfitUnchanged, { TextRun(name.c_str()), RowRun(a_state, row) });
+			RunLine(Text::kOutfitUnchanged, { TextRun(name.c_str()), RowRun(a_state, row) });
 		}
 	}
 

@@ -693,7 +693,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
   tempered one not kept for the player's outfits, §8.9), so that the tick names it: the ticks'
   dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
-  Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Add stored items to this outfit.` / `They are taken out of the Wardrobe when worn.`) lists every
+  Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Stored items are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's
   on that item (`State::pieceItem`), so all of them tick together, and the count line counts it
@@ -754,7 +754,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
 
 ### 8.5 Recently Saved
 
-The Dress page lists the items of the outfits saved last under `Recently Saved to Wardrobe`, its last
+The Dress page lists the items of the outfits saved last under `Recently Saved to the Wardrobe`, its last
 heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
 one).
 
