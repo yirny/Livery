@@ -76,7 +76,7 @@ Shortening is not a goal in itself: weigh what a phrase tells the player against
 
 - A named feature, where the line introduces it or refers to it as a feature, takes Title Case: NPC Groups, Layered Outfits, Custom Situations, Collections, Selection Chances.
 - The things a feature handles stay lower case: outfits, groups, situations, collections (`Added Duplicate buttons for outfits and groups.`).
-- Page names and labels are written as in the window: Dress, Situations, `Enable NPC groups`, `Unequip weapons`, `Unequip All`, `Wear`, `Refresh`, `Corpse loot`.
+- Page names and labels are written as in the window: Dress, Situations, `Enable NPC groups`, `Unequip weapons`, `Unequip All`, `Equip All`, `Refresh`, `Corpse loot`.
 
 ## 7. Reviewing a draft
 

@@ -786,7 +786,7 @@ namespace CaptureWindow::Internal
 	struct PieceList
 	{
 		bool* ticked;  // one per request.pieces (bool* for Theme::TickRow)
-		// The Edit page's: its edited outfit's heading first, and no Reset, Wear, Recently Saved or
+		// The Edit page's: its edited outfit's heading first, and no Equip All, Recently Saved or
 		// word before a tick takes an item from an NPC (the page only chooses the outfit's items).
 		bool edit = false;
 		// Lines the page draws under the list beyond the count line, the links' line and Live
@@ -851,7 +851,13 @@ namespace CaptureWindow::Internal
 	// The name of the item library outfit `a_outfit` designates for piece `a_piece`; the armor's
 	// for none, or where the window lists no real items (ListsRealItems).
 	const std::string& DesignatedName(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece);
-	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's.
+	// Whether item row `a_item` is one somebody else has that the window's actor cannot have, which
+	// the Dress page ticks for a copy of its armor all the same (PieceItem::copyOnly beside
+	// `unavailable`; docs/wardrobe-storage.md §8.3): its tick names no item, so a dressing and a
+	// save read the piece as on its own row. The Edit page greys it.
+	bool CopyOfHeld(const CaptureWindow::PieceItem& a_item);
+	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's
+	// (for a row ticked for a copy too, CopyOfHeld).
 	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece);
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
@@ -940,7 +946,7 @@ namespace CaptureWindow::Internal
 	Theme::HeadingIcon                   GroupIcon(CaptureWindow::PieceGroup a_group);  // the icon of a group's heading
 	bool                                 FadesNotCarried(const State& a_state, std::size_t a_piece, std::uint32_t a_outfit = 0);
 	PieceMarks                           PieceMarksOf(const CaptureWindow::Piece& a_piece);
-	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks = true);
+	PieceMarks                           ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks = true, bool a_holderMark = true);
 	const std::string*                   HoveredMarkText(const PieceMarks& a_marks);  // of the mark the mouse is over (Theme::RowMarkHovered); nullptr for none
 	bool                                 DrawCategoryRow(const char* a_label, bool& a_ticked, bool a_showMark = true);
 	void                                 DrawHelpTooltip(const std::string& a_text);

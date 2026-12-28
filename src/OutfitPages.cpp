@@ -1117,7 +1117,7 @@ namespace CaptureWindow::Internal
 			for (const auto& row : rows) {
 				const auto&                      piece = a_state.request.pieces[row.piece];
 				const auto&                      item = piece.items[static_cast<std::size_t>(row.item)];
-				const bool                       unavailable = !item.unavailable.empty();
+				const bool                       unavailable = !item.unavailable.empty() && !CopyOfHeld(item);  // as the Dress page greys it
 				const std::array<const char*, 1> cells{ item.name.c_str() };
 				bool                             ticked = false;
 				ImGui::PushID(static_cast<int>(row.piece));

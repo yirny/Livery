@@ -1051,6 +1051,21 @@ namespace
 		return actor.IsPlayerRef() && !Settings::PlayerAddsMissingPieces();
 	}
 
+	// Whether the player, who gets no copies (DressesFromCarried), still gets `armor`, a piece of the
+	// outfit `livery` or the layer `layer` they wear that they do not carry: a dressing borrows a
+	// stored item for it (Storage::HoldsFor; never with Inventory only). Such a piece is listed
+	// under its heading as one they carry is (docs/wardrobe-storage.md §6.1), and the ticks count
+	// it as unticked alike (Assignments::WearTicks).
+	// Contract: game thread.
+	bool BorrowsOutfitPiece(const RE::TESObjectARMO* armor, const Library::Outfit* livery, const Library::Outfit* layer)
+	{
+		if (Settings::PlayerEquipmentMode() == Settings::PlayerEquipment::kInventoryOnly) {
+			return false;
+		}
+		const auto holds = [armor](const Library::Outfit* outfit) { return OutfitHolds(outfit, armor) && Storage::HoldsFor(outfit->id, armor->GetFormID()); };
+		return holds(layer) || holds(livery);
+	}
+
 	// Index of the armor in `armors`; armor not there yet is appended to both
 	// lists as a piece nobody carries, unticked.
 	std::size_t PieceIndex(RE::TESObjectARMO* armor, std::vector<RE::TESObjectARMO*>& armors, std::vector<CaptureWindow::Piece>& pieces)
@@ -2974,7 +2989,9 @@ namespace
 	// them as the ticks go on (RecallTicked); any other is greyed, with `refusal` alone while the
 	// window's actor never borrows, as a stored one, else with `Not available until they are
 	// nearby.` for an NPC whose 3D is not loaded, else with the reason the window's actor may not
-	// have it.
+	// have it. In the window of an NPC who borrows such a row is greyed on the Edit page alone: the
+	// Dress page ticks it for a copy (PieceItem::copyOnly, `A copy will be worn instead.` after who
+	// has it) and shows the person mark (PieceItem::holder).
 	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors)
 	{
 		using Place = CaptureWindow::ItemPlace;
@@ -3048,8 +3065,15 @@ namespace
 				row.holder = std::move(why);
 				row.lentToName = label;
 				row.lentWorn = entry.worn;
+			} else if (!refusal.empty()) {
+				row.unavailable = refusal;
 			} else {
-				row.unavailable = !refusal.empty() ? refusal : std::move(why);
+				// An NPC who borrows wears a copy for it: the item stays with who has it.
+				if (!target.IsPlayerRef()) {
+					row.copyOnly = std::format("{}\n{}", Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label), Strings::Get(Strings::Text::kCopyInstead));
+					row.holder = row.copyOnly;
+				}
+				row.unavailable = std::move(why);
 			}
 			items[entry.index].push_back(std::move(row));
 		}
@@ -3135,9 +3159,10 @@ namespace
 	// The pieces the open window lists (CaptureWindow::ActorPieces) for `choices`, what Livery has
 	// on them, and `inventory`, their armor: each piece of `armors` in the group Open would give it
 	// (`offered`: the player's armor the window lists; the worn outfit's and layer's unworn pieces
-	// under their headings, UnwornOutfitGroup, but those the player does not carry while
-	// `carriedOnly`), the worn ones ticked, each marked as Open marks it (PieceMarksNow). Armor
-	// they carry that `armors` does not have stays unlisted, since the window's indices are fixed.
+	// under their headings, UnwornOutfitGroup, but those the player neither carries nor borrows
+	// while `carriedOnly`, BorrowsOutfitPiece), the worn ones ticked, each marked as Open marks it
+	// (PieceMarksNow). Armor they carry that `armors` does not have stays unlisted, since the
+	// window's indices are fixed.
 	// Contract: game thread; `armors` matches the window's Request::pieces index for index.
 	CaptureWindow::ActorPieces ActorPiecesOf(const std::optional<Assignments::Choices>& choices, const std::vector<InventoryArmor>& inventory,
 		const std::vector<RE::TESObjectARMO*>& armors, const std::vector<RE::TESObjectARMO*>& offered, bool carriedOnly)
@@ -3173,7 +3198,7 @@ namespace
 					continue;
 				}
 			}
-			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer); group && (carried || !carriedOnly)) {
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer); group && (carried || !carriedOnly || BorrowsOutfitPiece(armors[i], livery, layer))) {
 				pieces.groups[i] = *group;
 			}
 		}
@@ -5565,7 +5590,9 @@ namespace
 		for (std::size_t i = 0; i < request.pieces.size() && !saveOnly; ++i) {
 			auto&      piece = request.pieces[i];
 			const bool carried = piece.group != CaptureWindow::PieceGroup::kNotCarried;
-			if (const auto group = UnwornOutfitGroup(armors[i], livery, WornLibraryLayer(listed)); group && !piece.selected && (carried || !carriedOnly)) {
+			const auto* layer = WornLibraryLayer(listed);
+			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer);
+				group && !piece.selected && (carried || !carriedOnly || BorrowsOutfitPiece(armors[i], livery, layer))) {
 				piece.group = *group;
 			}
 		}

@@ -67,6 +67,11 @@ namespace Storage
 	// no container.
 	std::vector<Item> Stored();
 
+	// Whether a dressing in library outfit `a_outfit` may borrow a stored item of armor `a_armor`
+	// for a piece that names no item (Lend): one with no player enchantment, or the item the
+	// outfit designates for it (StorageRules::RankFor). False while there is no container.
+	bool HoldsFor(std::uint32_t a_outfit, RE::FormID a_armor);
+
 	// The items of `a_owner` that may be stored: items of a plugin's armor that `a_allowed` accepts,
 	// not worn, not a favorite, not a quest item, not an outfit item of theirs, not locked by
 	// Livery and not on loan to them (an unworn one goes back by Settle). Those with the same

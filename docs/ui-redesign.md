@@ -21,8 +21,8 @@ dressing itself.
   1. `Outfit ("#{Outfit}")`: pieces of the library outfit worn now (the default's or the worn
      situation's), worn or not, carried or not, the items the row leaves off included; then
      `Layered Outfit ("<layer>")`, the same for the layer they wear (docs/realtime-dress.md).
-     While the player dresses from their inventory only, one they do not carry is not listed.
-     The first heading ends in `Wear` while it would change the ticks (§5). An item Livery put
+     While the player gets no copies, one they neither carry nor borrow from the storage is not listed (docs/realtime-dress.md).
+     The first heading ends in `Equip All` while it would change the ticks (§5). An item Livery put
      on that is in neither outfit (the adjustment's) is listed under `Inventory`.
   2. `Outfit (Not in Wardrobe)`: worn pieces Livery put on that are not a saved
      outfit (outfit id 0, or the outfit has left the library).
@@ -268,7 +268,7 @@ The Dress page has no Apply; docs/realtime-dress.md has the rules.
   items not loaded), then the ticks go on. Greyed without the icon while no library
   outfit is worn, greyed with it while nothing but the layer's items is ticked, an NPC-only
   item is ticked, or the ticks equal the outfit. Tooltip `Update {0} with the equipped items.`
-- `Wear` at the right end of the first heading (§1): the ticks become the outfit and the
+- `Equip All` at the right end of the first heading (§1): the ticks become the outfit and the
   layer as saved, so as they go on the items left off on the row and the adjustment go.
   Hidden when it would change nothing.
 
