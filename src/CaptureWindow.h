@@ -174,6 +174,9 @@ namespace CaptureWindow
 	// for the preview camera.
 	using ViewInput = FreeCamera::ViewInput;
 
+	// One save the Dress page's Recently Saved lists (docs/wardrobe-storage.md §8.5).
+	using RecentSave = StorageRules::RecentSave;
+
 	// A piece of an outfit or a chest whose form is not found (its plugin is not loaded), as the
 	// file keeps it, for the count line's tooltip.
 	struct UnloadedPiece
@@ -640,10 +643,11 @@ namespace CaptureWindow
 		std::vector<CategoryOption>  categories;
 		std::vector<ExistingOutfit>  existingOutfits;  // listed on the outfit pages and the Update tab, in display order
 		std::vector<FolderInfo>      folders;          // the Wardrobe's categories, in the lists' order; none shows the lists with no headings
-		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
-		// library ids, newest first, StorageRules::kRecentOutfits at most; kept by the game until
-		// it closes, and replaced by SetOutfits.
-		std::vector<std::uint32_t>   recentOutfits;
+		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last
+		// (library ids) and the items a leave of the collection editor stored, newest first,
+		// StorageRules::kRecentSaves at most; kept by the game until it closes, and replaced by
+		// SetOutfits.
+		std::vector<RecentSave>      recentSaves;
 		std::vector<SituationInfo>   situations;       // one per row of `assigned`: the Default, then the situations not removed
 		std::vector<RowAssignment>   assigned;         // one per row, in `situations`' order
 		std::vector<std::string>     restoreChanges;   // what Restore Presets would change, one line each; empty while every preset is as installed
@@ -917,7 +921,7 @@ namespace CaptureWindow
 		// did not ask for. Empty: nothing stored.
 		std::function<void(const std::vector<std::uint32_t>& armor)> onChestStore;
 		// Run on the game thread by Recently Saved's Clear, after the window emptied
-		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
+		// `recentSaves`: the game forgets the history too. No outfit or item changes, and
 		// nothing is handed back.
 		std::function<void()> onClearRecent;
 
@@ -1017,8 +1021,8 @@ namespace CaptureWindow
 	struct OutfitList
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
-		std::vector<std::uint32_t>  recentOutfits;    // as Request::recentOutfits
-		bool                        savedRecent = false;  // a save went into them since the last list, its outfit their first already or not
+		std::vector<RecentSave>     recentSaves;          // as Request::recentSaves
+		bool                        savedRecent = false;  // a save went into them since the last list, their first already or not
 		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;

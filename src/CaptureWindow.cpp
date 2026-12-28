@@ -864,6 +864,46 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
+	// The row of `a_piece` Recently Saved lists for `a_item`, an item a leave of the collection
+	// editor put into the storage (StorageRules::RecentSave::items, docs/wardrobe-storage.md §8.5):
+	// the stored item itself, one a tick takes at once before one greyed or on loan to an NPC, else
+	// that item on loan from the Wardrobe to the window's actor; nullopt once it left the Wardrobe.
+	// Where the Dress page lists no real items (ListsRealItems), which cannot tell, the piece's own
+	// row (-1).
+	std::optional<int> RecentItemRow(const State& a_state, const CaptureWindow::Piece& a_piece, const StorageRules::Identity& a_item)
+	{
+		using Item = CaptureWindow::PieceItem;
+		using Place = CaptureWindow::ItemPlace;
+		if (!ListsRealItems(a_state)) {
+			return -1;
+		}
+		const auto& items = a_piece.items;
+		const auto  rowOf = [&](bool (*a_fits)(const Item&)) -> std::optional<int> {
+			const auto found = std::ranges::find_if(items, [&](const Item& a_row) { return a_fits(a_row) && StorageRules::SameItem(a_row.item, a_item); });
+			return found != items.end() ? std::optional{ static_cast<int>(found - items.begin()) } : std::nullopt;
+		};
+		if (const auto stored = rowOf([](const Item& a_row) { return a_row.place == Place::kStorage && a_row.unavailable.empty() && a_row.lentTo == 0; })) {
+			return stored;
+		}
+		if (const auto held = rowOf([](const Item& a_row) { return a_row.place == Place::kStorage; })) {
+			return held;
+		}
+		return rowOf([](const Item& a_row) { return a_row.place == Place::kTarget && !a_row.onLoan.empty(); });
+	}
+
+	// Whether Recently Saved's `a_save` lists a row of piece `a_piece`: an outfit its pieces, a
+	// collection's items those still in the Wardrobe (RecentItemRow); never an outfit gone from the
+	// library.
+	bool RecentHolds(const State& a_state, const StorageRules::RecentSave& a_save, std::size_t a_piece)
+	{
+		if (a_save.outfit != 0) {
+			const int outfit = IndexOfOutfit(a_state, a_save.outfit);
+			return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_piece);
+		}
+		const auto& piece = a_state.request.pieces[a_piece];
+		return std::ranges::any_of(a_save.items, [&](const StorageRules::Identity& a_item) { return a_item.item == piece.armor && RecentItemRow(a_state, piece, a_item); });
+	}
+
 	// Pieces someone carries, and the list's other ones: those of an outfit or a chest it loaded
 	// (ListSources), and on the Dress page Recently Saved's and Variations'.
 	bool IsListed(const State& a_state, const PieceList& a_list, std::size_t a_piece)
@@ -872,10 +912,7 @@ namespace CaptureWindow::Internal
 			return true;
 		}
 		return std::ranges::any_of(ListSources(a_state, a_list), [a_piece](const ShownSource& a_source) { return std::ranges::binary_search(a_source.pieces, a_piece); }) ||
-		       (!a_list.edit && std::ranges::any_of(a_state.request.recentOutfits, [&](std::uint32_t a_id) {
-				   const int outfit = IndexOfOutfit(a_state, a_id);
-				   return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_piece);
-			   })) ||
+		       (!a_list.edit && std::ranges::any_of(a_state.request.recentSaves, [&](const StorageRules::RecentSave& a_save) { return RecentHolds(a_state, a_save, a_piece); })) ||
 		       (!a_list.edit && std::ranges::any_of(a_state.variations.rows, [a_piece](const PieceRow& a_row) { return a_row.piece == a_piece; }));
 	}
 
@@ -1154,31 +1191,44 @@ namespace CaptureWindow::Internal
 		return std::ranges::binary_search(a_source.pieces, a_row.piece) && a_row.item == ListedItemOf(a_state, a_list, a_source, a_row.piece);
 	}
 
-	// Whether Recently Saved's outfit `a_id` (Request::recentOutfits) lists row `a_row`, as a loaded
-	// outfit would (SourceLists); never one gone from the library.
-	bool RecentLists(const State& a_state, std::uint32_t a_id, const PieceRow& a_row)
+	// Whether Recently Saved's collection items `a_items` (StorageRules::RecentSave::items) list
+	// row `a_row`: the row of one of them (RecentItemRow).
+	bool RecentItemsList(const State& a_state, const std::vector<StorageRules::Identity>& a_items, const PieceRow& a_row)
 	{
-		const int         outfit = IndexOfOutfit(a_state, a_id);
-		const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = a_id };
+		const auto& piece = a_state.request.pieces[a_row.piece];
+		return std::ranges::any_of(a_items, [&](const StorageRules::Identity& a_item) { return a_item.item == piece.armor && RecentItemRow(a_state, piece, a_item) == a_row.item; });
+	}
+
+	// Whether Recently Saved's `a_save` (Request::recentSaves) lists row `a_row`: an outfit as a
+	// loaded outfit would (SourceLists), never one gone from the library; a collection's items
+	// each on its own row (RecentItemsList).
+	bool RecentLists(const State& a_state, const StorageRules::RecentSave& a_save, const PieceRow& a_row)
+	{
+		if (a_save.outfit == 0) {
+			return RecentItemsList(a_state, a_save.items, a_row);
+		}
+		const int         outfit = IndexOfOutfit(a_state, a_save.outfit);
+		const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = a_save.outfit };
 		return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_row.piece) && a_row.item == SourceItemOf(a_state, source, a_row.piece);
 	}
 
-	// Recently Saved's rows (docs/wardrobe-storage.md §8.5): its outfits' newest first, each
-	// outfit's in the list's order (State::rowOrder); a row a newer one lists is not listed again.
-	// None is marked as standing in for a designated item (PieceRow::standIn): the heading names no
-	// outfit a warning could speak of.
+	// Recently Saved's rows (docs/wardrobe-storage.md §8.5): its saves' newest first, each one's in
+	// the list's order (State::rowOrder); a row a newer one lists is not listed again. None is
+	// marked as standing in for a designated item (PieceRow::standIn): the heading names no outfit
+	// a warning could speak of.
 	std::vector<PieceRow> RecentRows(const State& a_state)
 	{
 		std::vector<PieceRow> rows;
-		for (const auto id : a_state.request.recentOutfits) {
-			const int outfit = IndexOfOutfit(a_state, id);
-			if (outfit < 0) {
+		for (const auto& save : a_state.request.recentSaves) {
+			const int outfit = save.outfit != 0 ? IndexOfOutfit(a_state, save.outfit) : -1;
+			if (save.outfit != 0 && outfit < 0) {
 				continue;
 			}
-			const auto&       pieces = OutfitAt(a_state, outfit).pieces;
-			const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = id };
+			const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = save.outfit };
 			for (const auto& listed : a_state.rowOrder) {
-				if (!std::ranges::binary_search(pieces, listed.piece) || listed.item != SourceItemOf(a_state, source, listed.piece)) {
+				const bool lists = outfit < 0 ? RecentItemsList(a_state, save.items, listed) :
+				                                std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, listed.piece) && listed.item == SourceItemOf(a_state, source, listed.piece);
+				if (!lists) {
 					continue;
 				}
 				if (std::ranges::none_of(rows, [&listed](const PieceRow& a_other) { return a_other.piece == listed.piece && a_other.item == listed.item; })) {
@@ -1198,7 +1248,7 @@ namespace CaptureWindow::Internal
 		const auto list = InventoryPieces(a_state);
 		return (group != Group::kStorage && group != Group::kNotCarried) ||
 		       std::ranges::any_of(a_state.inventorySources, [&](const ShownSource& a_source) { return SourceLists(a_state, list, a_source, a_row); }) ||
-		       std::ranges::any_of(a_state.request.recentOutfits, [&](std::uint32_t a_id) { return RecentLists(a_state, a_id, a_row); });
+		       std::ranges::any_of(a_state.request.recentSaves, [&](const StorageRules::RecentSave& a_save) { return RecentLists(a_state, a_save, a_row); });
 	}
 
 	// Whether the Dress page lists row `a_row`, under one heading or more (ListSections): Variations
@@ -3333,7 +3383,7 @@ namespace CaptureWindow::Internal
 	// (DropUnlistedTicks); the preview follows. No outfit or item changes.
 	void ClearRecent(State& a_state)
 	{
-		a_state.request.recentOutfits.clear();
+		a_state.request.recentSaves.clear();
 		SKSE::GetTaskInterface()->AddTask([onClear = a_state.request.onClearRecent] { onClear(); });
 		if (DropUnlistedTicks(a_state)) {
 			QueuePreview(a_state, TickedPieces(a_state));
@@ -5741,11 +5791,11 @@ namespace CaptureWindow
 		const auto situationsBefore = std::exchange(request.situations, std::move(a_list.situations));
 		request.restoreChanges = std::move(a_list.restoreChanges);
 		request.existingOutfits = std::move(a_list.existingOutfits);
-		const auto recentBefore = std::exchange(request.recentOutfits, std::move(a_list.recentOutfits));
-		// A save puts its outfit first and leaves as many or more, which no removal or Clear does: it
+		const auto recentBefore = std::exchange(request.recentSaves, std::move(a_list.recentSaves));
+		// A save puts its outfit or items first and leaves as many or more, which no removal or Clear does: it
 		// opens Recently Saved unless the user opened or closed it since Open (docs/wardrobe-storage.md §8.5).
-		// One of the outfit first there already changes nothing in the list, so the list says so (savedRecent).
-		const auto& recent = request.recentOutfits;
+		// One of the save first there already changes nothing in the list, so the list says so (savedRecent).
+		const auto& recent = request.recentSaves;
 		const bool  newFirst = recent.size() >= recentBefore.size() && (recentBefore.empty() || recent.front() != recentBefore.front());
 		if (!state.recentChosen && !recent.empty() && (a_list.savedRecent || newFirst)) {
 			state.recentOpen = true;
