@@ -441,7 +441,7 @@ part:
   the log counts them no more. `Back` and Escape close it.
 - The popup that explains the storage once (`kStorageIntroPopup`): after the first save that put an item into the storage or kept a worn one on loan (`g_keptOnLoanNew`), or the first leave of the collection editor that stored one, while `[Window] StorageExplained` is not 1
   (`Settings::StorageExplained`, written at once by `SetStorageExplained`; not in the INI
-  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual items`, then `Items you add to outfits or collections are automatically stored in the Wardrobe.` / `Use Retrieve at the bottom of the window to take back recently stored items, or Manage Stored Items on the Wardrobe page to access them all.`, with Player equipment at Inventory only `While "Player equipment" is set to "Inventory only", your own items stay in your inventory.`, then `OK` (Enter, Escape). It does not say when a save stores what: the save's note lines do (§4.1).
+  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual items`, then `Items you add to outfits or collections are automatically stored in the Wardrobe.` / `Use Manage Stored Items on the Wardrobe page to take them back.` (never Retrieve, whose line is not there when only a worn item was kept on loan), with Player equipment at Inventory only `While "Player equipment" is set to "Inventory only", your own items stay in your inventory.`, then `OK` (Enter, Escape). It does not say when a save stores what: the save's note lines do (§4.1).
 
 ## 7. Release
 
@@ -785,9 +785,11 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
 ### 8.5 Recently Saved
 
 The Dress page lists the items of the outfits saved last, and the items the collection editor
-stored last (§8.7), under `Recently Saved to the Wardrobe`, its last
-heading, after what the Load page added, for every target (one row per armor where §8.3 keeps
-one).
+stored last (§8.7), that are in the Wardrobe's storage now (`PieceItem::stored`), under
+`Recently Saved to the Wardrobe`, its last heading, after what the Load page added. An item on
+loan has no row, the window's actor's included, so a save that leaves every item on its wearer
+lists nothing until a dressing returns one. Where the Dress page lists no real items (a group, an
+NPC whose 3D is not loaded, a Save only window; `ListsRealItems`) it has no row and no heading.
 
 - History (`g_recentSaves` in `Plugin.cpp`, `StorageRules::RecentSave`, `NoteRecent`): the last
   `StorageRules::kRecentSaves` (3) different saves, newest first, each an outfit (its library id)
@@ -800,13 +802,13 @@ one).
   limit kept). A Clean Up, a Duplicate, a category change, an Apply and a Store of Manage Stored
   Items add none. An outfit
   removed leaves it (`onManageRemove`); one gone from the library is not listed anyway.
-- Rows (`RecentRows`): each outfit's as a loaded outfit's heading lists them (§8.4,
-  `SourceItemOf`), the newest save's first, each save's in the column sort; a row a newer
-  save lists is not listed again. A collection's item is listed on its own row
-  (`RecentItemRow`): the stored item itself, by its values, else that item on loan from the
-  Wardrobe to the window's actor; once it left the Wardrobe (Retrieve, Take) it has no row, and
-  comes back with a Store of it. Where one row per armor is kept, the armor's row. No row has a
-  designated item's warning: the heading names
+- Rows (`RecentRows`): the newest save's first, each save's in the column sort; a row a newer
+  save lists is not listed again. An outfit's piece is listed on a stored item's row
+  (`RecentOutfitRow`): the item the outfit designates for it; with none designated the stored
+  item of its armor with no player enchantment, the most tempered. A collection's item is listed
+  on its own row (`RecentItemRow`): the stored item itself, by its values. Once an item left the
+  storage (a loan, Retrieve, Take) it has no row, and comes back with its return or a Store of
+  it. No row has a designated item's warning: the heading names
   no outfit. The same row under another heading ticks with
   it. Its rows show no wardrobe mark (§8.3; the other headings' still do).
   No row, no heading.

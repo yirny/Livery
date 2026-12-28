@@ -661,7 +661,7 @@ namespace CaptureWindow::Internal
 		bool       iconClicked = false;
 		DrawNameField(a_state, form.name, nullptr, &iconClicked, Strings::Get(Text::kChestName), false,
 			form.chest >= 0 ? ChestNameProblem(a_state, form.name, ChestAt(a_state, form.chest).id) : std::string{},
-			Strings::Get(Text::kCollectionColor), false, &icon, nullptr, nullptr, false);
+			Strings::Get(Text::kCollectionColor), false, &icon);
 		// The name counts once it is entered: Enter or the field losing focus. Polled, as a
 		// link's click can leave the page in the frame the field lets go.
 		const bool nameActive = ImGui::IsItemActive();

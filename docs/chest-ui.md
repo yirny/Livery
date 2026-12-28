@@ -56,7 +56,7 @@ The fifth tab (a chest: a box with a domed lid), between Situations and Appearan
 Under `Select a chest to open` the page lists the chests by name over a count line, each after
 its own cards (`ChestIcon`: front in its colour, the two behind turned +30° and +60° of hue,
 red toward yellow; a grey stays one grey), at the list's left edge (`Theme::Grip::kFlush`: Modern keeps
-its padding); a click opens the editor on that chest. `Create New Collection...` (the outline chest icon before its label) opens the `New chest` popup: `Name / Icon`, the cards
+its padding); a click opens the editor on that chest. `Create New Collection...` (the outline chest icon before its label) opens the `New chest` popup: the cards
 before the name (`Icon Color` on the icon, `Collection Name` on the name). The icon opens
 the colour popup (the outfit palette, the cards above the swatches in the colour under the
 mouse, else the choice). It opens on `bone-white`. OK keeps the choice; Cancel or Escape closes

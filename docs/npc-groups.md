@@ -363,7 +363,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   outfit; the Dress page's popup and write, on the selected group), then Dress and Set
   Situations centred, `Duplicate` at that line's left end and Remove at its right end (Remove:
   a popup naming how many NPCs it dresses now and, for a preset, what Restore Presets brings
-  back). Under both columns `New Group...` (the line icon; the popup is Name / Icon, the figures
+  back). Under both columns `New Group...` (the line icon; the popup is the name field with no label, the figures
   opening the colour popup, bone white as it opens; the new group
   is selected, `OutfitList::createdGroup`) centred, Restore Presets (?) at the row's right end. Duplicate has no popup: once the page's edits are saved, the copy (`Request::onGroupDuplicate`,
   `GroupStore::Duplicate`) is a user's group right after the source, a preset included, with its

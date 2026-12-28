@@ -155,7 +155,7 @@ situation is the Situations page's job (docs/situation-management-ui.md).
   NNN`, then the Wardrobe page's `Layered outfit (?)` and `Keep items beneath (?)` ticks, off
   as the tab starts and after a Create (`State::createLayer`, `createKeepBeneath`; Create and
   Apply then gives the new outfit as a layer), then the page's tick rows (`DrawSaveTicks`): each piece with the Dress page's icon, in its
-  order, faded when nobody carries it, under `N of M selected`, then the `Apply Now`
+  order, faded when nobody carries it, under `N of M selected`, then after a blank line (one line of text, `ApplyNowGap`, on both tabs) the `Apply Now`
   tick (`State::createApplyNow`), its `(?)` reading `Wear the new outfit immediately.` (on a
   group `Apply the new outfit to the group immediately.`): on as the window opens, kept while it is open (a target
   switch included), not in the INI; none in a Save only window. Buttons `Create`,

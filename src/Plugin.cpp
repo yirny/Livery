@@ -3005,6 +3005,7 @@ namespace
 		for (const auto& stored : Storage::Stored()) {
 			if (const auto index = stored.armor ? indexOf(stored.armor) : std::nullopt) {
 				auto row = MakePieceItem(*stored.armor, stored.identity, stored.count, Place::kStorage);
+				row.stored = true;
 				// A tick on it dresses an NPC in a copy (Lend refuses it, Dressing adds one), whether
 				// they borrow or not; nothing leaves the storage, so nothing is kept for the player.
 				if (!PlainRefusal(target, stored.identity).empty()) {

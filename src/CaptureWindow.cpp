@@ -870,41 +870,63 @@ namespace CaptureWindow::Internal
 		SKSE::GetTaskInterface()->AddTask([onTicks, ticks = std::move(ticks)] { onTicks(ticks); });
 	}
 
+	const CaptureWindow::DesignatedItem* DesignatedFor(const State& a_state, std::uint32_t a_id, std::size_t a_piece);
+
+	// Recently Saved lists only what is in the Wardrobe's storage now (PieceItem::stored), never an
+	// item on loan from it, the window's actor's included (docs/wardrobe-storage.md §8.5), so it
+	// has no row where the Dress page lists no real items (ListsRealItems), which cannot tell.
+
 	// The row of `a_piece` Recently Saved lists for `a_item`, an item a leave of the collection
-	// editor put into the storage (StorageRules::RecentSave::items, docs/wardrobe-storage.md §8.5):
-	// the stored item itself, one a tick takes at once before one greyed or on loan to an NPC, else
-	// that item on loan from the Wardrobe to the window's actor; nullopt once it left the Wardrobe.
-	// Where the Dress page lists no real items (ListsRealItems), which cannot tell, the piece's own
-	// row (-1).
+	// editor put into the storage (StorageRules::RecentSave::items): the stored item itself; nullopt
+	// while it is not in the storage.
 	std::optional<int> RecentItemRow(const State& a_state, const CaptureWindow::Piece& a_piece, const StorageRules::Identity& a_item)
 	{
-		using Item = CaptureWindow::PieceItem;
-		using Place = CaptureWindow::ItemPlace;
 		if (!ListsRealItems(a_state)) {
-			return -1;
+			return std::nullopt;
 		}
 		const auto& items = a_piece.items;
-		const auto  rowOf = [&](bool (*a_fits)(const Item&)) -> std::optional<int> {
-			const auto found = std::ranges::find_if(items, [&](const Item& a_row) { return a_fits(a_row) && StorageRules::SameItem(a_row.item, a_item); });
-			return found != items.end() ? std::optional{ static_cast<int>(found - items.begin()) } : std::nullopt;
-		};
-		if (const auto stored = rowOf([](const Item& a_row) { return a_row.place == Place::kStorage && a_row.unavailable.empty() && a_row.lentTo == 0; })) {
-			return stored;
-		}
-		if (const auto held = rowOf([](const Item& a_row) { return a_row.place == Place::kStorage; })) {
-			return held;
-		}
-		return rowOf([](const Item& a_row) { return a_row.place == Place::kTarget && !a_row.onLoan.empty(); });
+		const auto  found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_row) { return a_row.stored && StorageRules::SameItem(a_row.item, a_item); });
+		return found != items.end() ? std::optional{ static_cast<int>(found - items.begin()) } : std::nullopt;
 	}
 
-	// Whether Recently Saved's `a_save` lists a row of piece `a_piece`: an outfit its pieces, a
-	// collection's items those still in the Wardrobe (RecentItemRow); never an outfit gone from the
-	// library.
+	// The row of piece `a_piece` Recently Saved lists for library outfit `a_outfit`, which holds
+	// it: the stored item the outfit designates for it; with none designated the stored item of
+	// its armor with no player enchantment, the most tempered, the first met of equals. nullopt
+	// while none is in the storage.
+	std::optional<int> RecentOutfitRow(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece)
+	{
+		if (!ListsRealItems(a_state)) {
+			return std::nullopt;
+		}
+		const auto&        items = a_state.request.pieces[a_piece].items;
+		const auto*        designated = DesignatedFor(a_state, a_outfit, a_piece);
+		std::optional<int> best;
+		for (std::size_t i = 0; i < items.size(); ++i) {
+			const auto& item = items[i].item;
+			if (!items[i].stored || (designated ? !StorageRules::Designates(designated->item, item) : item.enchantment != 0)) {
+				continue;
+			}
+			if (!best || StorageRules::Outranks({ .health = item.health }, { .health = items[static_cast<std::size_t>(*best)].item.health })) {
+				best = static_cast<int>(i);
+			}
+		}
+		return best;
+	}
+
+	// Whether library outfit `a_outfit` holds piece `a_piece`; never one gone from the library.
+	bool OutfitHolds(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece)
+	{
+		const int outfit = IndexOfOutfit(a_state, a_outfit);
+		return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_piece);
+	}
+
+	// Whether Recently Saved's `a_save` lists a row of piece `a_piece`: an outfit's pieces and a
+	// collection's items, those in the Wardrobe's storage (RecentOutfitRow, RecentItemRow); never an
+	// outfit gone from the library.
 	bool RecentHolds(const State& a_state, const StorageRules::RecentSave& a_save, std::size_t a_piece)
 	{
 		if (a_save.outfit != 0) {
-			const int outfit = IndexOfOutfit(a_state, a_save.outfit);
-			return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_piece);
+			return OutfitHolds(a_state, a_save.outfit, a_piece) && RecentOutfitRow(a_state, a_save.outfit, a_piece);
 		}
 		const auto& piece = a_state.request.pieces[a_piece];
 		return std::ranges::any_of(a_save.items, [&](const StorageRules::Identity& a_item) { return a_item.item == piece.armor && RecentItemRow(a_state, piece, a_item); });
@@ -1224,17 +1246,15 @@ namespace CaptureWindow::Internal
 		return std::ranges::any_of(a_items, [&](const StorageRules::Identity& a_item) { return a_item.item == piece.armor && RecentItemRow(a_state, piece, a_item) == a_row.item; });
 	}
 
-	// Whether Recently Saved's `a_save` (Request::recentSaves) lists row `a_row`: an outfit as a
-	// loaded outfit would (SourceLists), never one gone from the library; a collection's items
-	// each on its own row (RecentItemsList).
+	// Whether Recently Saved's `a_save` (Request::recentSaves) lists row `a_row`: an outfit's
+	// pieces each on the stored item's row (RecentOutfitRow), never one gone from the library; a
+	// collection's items each on its own row (RecentItemsList).
 	bool RecentLists(const State& a_state, const StorageRules::RecentSave& a_save, const PieceRow& a_row)
 	{
 		if (a_save.outfit == 0) {
 			return RecentItemsList(a_state, a_save.items, a_row);
 		}
-		const int         outfit = IndexOfOutfit(a_state, a_save.outfit);
-		const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = a_save.outfit };
-		return outfit >= 0 && std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, a_row.piece) && a_row.item == SourceItemOf(a_state, source, a_row.piece);
+		return OutfitHolds(a_state, a_save.outfit, a_row.piece) && RecentOutfitRow(a_state, a_save.outfit, a_row.piece) == a_row.item;
 	}
 
 	// Recently Saved's rows (docs/wardrobe-storage.md §8.5): its saves' newest first, each one's in
@@ -1244,16 +1264,12 @@ namespace CaptureWindow::Internal
 	std::vector<PieceRow> RecentRows(const State& a_state)
 	{
 		std::vector<PieceRow> rows;
+		if (!ListsRealItems(a_state)) {
+			return rows;  // no row is a stored item's
+		}
 		for (const auto& save : a_state.request.recentSaves) {
-			const int outfit = save.outfit != 0 ? IndexOfOutfit(a_state, save.outfit) : -1;
-			if (save.outfit != 0 && outfit < 0) {
-				continue;
-			}
-			const ShownSource source{ .kind = ShownSource::Kind::kOutfit, .id = save.outfit };
 			for (const auto& listed : a_state.rowOrder) {
-				const bool lists = outfit < 0 ? RecentItemsList(a_state, save.items, listed) :
-				                                std::ranges::binary_search(OutfitAt(a_state, outfit).pieces, listed.piece) && listed.item == SourceItemOf(a_state, source, listed.piece);
-				if (!lists) {
+				if (!RecentLists(a_state, save, listed)) {
 					continue;
 				}
 				if (std::ranges::none_of(rows, [&listed](const PieceRow& a_other) { return a_other.piece == listed.piece && a_other.item == listed.item; })) {
@@ -4653,18 +4669,25 @@ namespace CaptureWindow::Internal
 		return pieces;
 	}
 
+	// The blank line between the Save page's ticks and the Apply Now tick under them, one line of
+	// text tall; none in a Save only window, which has no such tick (DrawApplyNowTick).
+	float ApplyNowGap(const State& a_state)
+	{
+		return a_state.request.saveOnly ? 0.0f : ImGui::GetTextLineHeight();
+	}
+
 	// Under its count line, the pieces the Save page lists, in the Dress page's order, a tick row
 	// each with the Dress page's icon; one no real item fills is faded as there, and a ticked
 	// Piece::npcOnly one, which greys Create and Update (NpcOnlyProblem), is in the error colour.
 	// A tick changes only what Create and Update save (SavePieces): never the preview or the
-	// Dress page's ticks.
+	// Dress page's ticks. The list leaves room for the blank line under it (ApplyNowGap).
 	void DrawSaveTicks(State& a_state)
 	{
 		const auto& shown = a_state.saveShown;
 		Theme::CountText(Strings::Format(Text::kItemsSelected, SavePieces(a_state).size(), shown.size()).c_str());
 		PushListRowSpacing();  // as the outfit list beside it
 		const float rowHeight = ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.y;
-		if (Theme::BeginList("savePieces", ListHeight(shown.size(), rowHeight))) {
+		if (Theme::BeginList("savePieces", ListHeight(shown.size(), rowHeight, ApplyNowGap(a_state)))) {
 			const float columnX[] = { Theme::RowIconRoom() };
 			for (const auto index : a_state.pieceOrder) {
 				if (!std::ranges::binary_search(shown, index)) {
@@ -4813,19 +4836,14 @@ namespace CaptureWindow::Internal
 	// the name typed cannot be taken (a name another has, checked by the caller as it is typed),
 	// turns it red with the message under it; a failed save turns it red with the message on
 	// hover instead, until the name is edited. With `a_icon` or `a_customIcon`, its icon field comes first on the
-	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab, a collection's colour) it says `a_iconTip` on
+	// line: with `a_iconClicked` (the Wardrobe page, the Create tab, a collection's colour) it says `a_iconTip` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
-	// keeps the outfit's icon) it only shows the icon. Without either, or with `a_label` off (the
-	// Edit page, the chest and the group editors), it has no label.
+	// keeps the outfit's icon) it only shows the icon. The field has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon, bool* a_edited, bool* a_active, bool a_label)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon, bool* a_edited, bool* a_active)
 	{
 		const bool hasIcon = a_customIcon != nullptr || a_icon != nullptr;
-		if (hasIcon && a_label) {
-			Theme::LabelText(Strings::Get(Text::kNameIconLabel));
-		} else {
-			Theme::SectionGap();  // a field with no label
-		}
+		Theme::SectionGap();  // a field with no label
 		if (hasIcon) {
 			Theme::RowIcon icon;
 			if (a_customIcon) {
@@ -4954,14 +4972,16 @@ namespace CaptureWindow::Internal
 		return a_state.updateTab && a_state.chosenOutfit >= 0 && !a_state.request.saveOnly && a_state.updateApplyNow && !UpdatesWornOutfit(a_state);
 	}
 
-	// The Apply Now tick under the tab's items, with its "(?)", none in a Save only window
-	// (CreateApplies, UpdateApplies). On the Update tab it is greyed while no outfit is chosen,
-	// and ticked and greyed for one they wear (UpdatesWornOutfit), which its "(?)" explains.
+	// The Apply Now tick under the tab's items, a blank line over it (ApplyNowGap), with its "(?)",
+	// none in a Save only window (CreateApplies, UpdateApplies). On the Update tab it is greyed
+	// while no outfit is chosen, and ticked and greyed for one they wear (UpdatesWornOutfit),
+	// which its "(?)" explains.
 	void DrawApplyNowTick(State& a_state)
 	{
 		if (a_state.request.saveOnly) {
 			return;
 		}
+		ImGui::SetCursorPosY(ImGui::GetCursorPosY() + ApplyNowGap(a_state));
 		const bool update = a_state.updateTab;
 		const bool worn = UpdatesWornOutfit(a_state);
 		bool&      tick = update ? a_state.updateApplyNow : a_state.createApplyNow;
@@ -4986,8 +5006,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// The Create tab's fields: the icon (CreateIcon) and name, as the Wardrobe page's, the Layer
-	// ticks under the Options label, then under the Items label the Save page's ticks under their
-	// count line (DrawSaveTicks) and the Apply Now tick.
+	// ticks, then the Save page's ticks under their count line (DrawSaveTicks) and the Apply Now
+	// tick.
 	CreateTabInput DrawCreateTab(State& a_state)
 	{
 		CreateTabInput input;
@@ -4996,13 +5016,9 @@ namespace CaptureWindow::Internal
 		input.enter = DrawNameField(a_state, a_state.createName, &icon, &input.iconClicked, Strings::Get(Text::kOutfitName), a_state.createLayer,
 			OutfitNameProblem(a_state, a_state.createName, -1));
 		Theme::AfterFieldGap();
-		Theme::LabelText(Strings::Get(Text::kOptionsLabel));
-		Theme::TickUnderLabelGap();
 		float layerLabelX = 0.0f;
 		DrawLayerTick(a_state.createLayer, layerLabelX);
 		DrawKeepBeneathTick(a_state.createKeepBeneath, a_state.createLayer, layerLabelX);
-		Theme::AfterFieldGap();
-		Theme::LabelText(Strings::Get(Text::kItemsLabel));
 		Theme::AfterFieldGap();
 		DrawSaveTicks(a_state);
 		DrawApplyNowTick(a_state);
