@@ -118,20 +118,23 @@ namespace CaptureWindow
 		std::string  temper;            // as Piece::temper
 		std::string  onLoan;            // the hover text of the filled wardrobe of an item on loan to the window's actor from the Wardrobe; "" for none
 		std::string  copy;              // the hover text of the outlined wardrobe of a copy Livery added to the window's actor; "" for none
-		std::string  unavailable;       // why it cannot be ticked, its row greyed (`Worn by {0}.`); "" when it can
+		std::string  unavailable;       // why it cannot be had, its row greyed (`Worn by {0}.`), on the Dress page only while `copyOnly` is ""; "" when it can
 		// A stored item kept for the player's outfits (docs/wardrobe-storage.md §8.8), in an NPC's
 		// window: its hover text (`Reserved for your outfits.` / `Followers won't equip this item
 		// automatically.`), which a tick still takes; "" for none.
 		std::string  kept;
 		// A stored plain item in an NPC's window, never lent to them (StorageRules::MayLend): its hover
 		// text (`Followers wear copies of unmodified items instead.`, `A copy will be worn instead.`).
-		// A tick still takes it, and the dressing puts on a copy of its armor; it stays stored. ""
-		// for none.
+		// A tick still takes it, and the dressing puts on a copy of its armor; it stays stored. Also,
+		// with `unavailable`, an item on loan to someone the window's NPC cannot take it from (the
+		// player, an NPC whose 3D is not loaded): who has it, then `A copy will be worn instead.`;
+		// the Dress page ticks it for a copy and it stays with them. "" for none.
 		std::string  copyOnly;
 		PieceStorage storage;           // what a save does with it, as Piece::storage
 		// On loan to an NPC it may be taken from as the ticks go on (docs/wardrobe-storage.md §8.3):
 		// their FormID, 0 for none; the hover text of its person mark (`Worn by {0}.`, `Held by
-		// {0}.`), their name, and whether they wear it (a tick asks first).
+		// {0}.`; `copyOnly`'s for one a tick leaves with who has it, `lentTo` 0), their name, and
+		// whether they wear it (a tick asks first).
 		std::uint32_t lentTo = 0;
 		std::string   holder;
 		std::string   lentToName;

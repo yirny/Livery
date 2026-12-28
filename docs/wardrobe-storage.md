@@ -630,7 +630,16 @@ Save only keep one row per armor.
   an NPC; any other (on loan to the player, to an NPC whose 3D is not loaded, adding `Not
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
   greyed with that text, but for one who never borrows with the reason above alone, as a stored
-  one. Its mark and text are the same ticked or not. A tick on one they wear asks first
+  one. In the window of an NPC with no such reason, the Dress page does not grey that other row
+  (`PieceItem::copyOnly` beside `unavailable`, `CopyOfHeld`): it has the person mark, and the
+  row's hover and the mark's read who has it, then `A copy will be worn instead.` (`Worn by
+  {0}.` / `A copy will be worn instead.`). A tick on it names no item (`TickedItemsOf` leaves
+  it out): the dressing puts on a copy of its armor (their own item of it, if they carry one),
+  the item stays with who has it, and a save reads the piece as on its own row, so it
+  designates and stores nothing for that item and the Save page names the armor; the tick
+  follows only to such a row (`ItemRowFor`), Variations ranks it as a greyed one, the Load
+  page's Stored Items details show it as the Dress page does, and the Edit page greys it with
+  the text above. Its mark and text are the same ticked or not. A tick on one they wear asks first
   (`kTakeLentPopup`: the one line `Take {0} from {1}?`, the item after its icon, then the NPC;
   Take / Back); one they carry is ticked at once. Nothing moves at the tick, so the NPC still
   wears it, and its mark still reads `Worn by {0}.`, until then: as the ticks go on (the close, a switch, Create with Wear Now, an
@@ -705,7 +714,10 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   (`DefaultItemOf`), else for an outfit, where that is no item, the stored item a dressing of the
   outfit would borrow (`BorrowedRow`: no player enchantment, the most tempered; for an NPC a
   tempered one not kept for the player's outfits, §8.8), so that the tick names it: the ticks'
-  dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8). Stored
+  dressing borrows nothing for the own row of a piece of an outfit they do not wear (§8); else,
+  for a piece the outfit designates no item for, the row a tick puts a copy on for (`CopyRow`:
+  a stored plain one's before one someone else has, §8.3), so the piece reads as Stored Items
+  lists it; a piece with a designated item keeps its own row for the warning below. Stored
   Items (the wardrobe, its (?) `Selected items are taken from the Wardrobe when you close Livery, switch targets, or apply an outfit.` / `After each outfit change, unequipped items return to the Wardrobe.`, on the Edit page `Stored items are taken out of the Wardrobe when worn.`) lists every
   `ItemPlace::kStorage` row (`StoredRows`). Each list
   keeps the column sort. The same row may stand under several headings: its tick is the piece's

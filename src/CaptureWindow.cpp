@@ -653,10 +653,15 @@ namespace CaptureWindow::Internal
 		return a_item && !a_item->item.name.empty() ? a_item->item.name : a_piece.name;
 	}
 
+	bool CopyOfHeld(const CaptureWindow::PieceItem& a_item)
+	{
+		return !a_item.unavailable.empty() && !a_item.copyOnly.empty();
+	}
+
 	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece)
 	{
 		const auto* item = ChosenItem(a_state, a_piece);
-		return item ? item->storage : a_state.request.pieces[a_piece].storage;
+		return item && !CopyOfHeld(*item) ? item->storage : a_state.request.pieces[a_piece].storage;
 	}
 
 	// Whether piece `a_piece` ticked moves from the player to the NPC: its item row ticked is the
@@ -668,12 +673,13 @@ namespace CaptureWindow::Internal
 	}
 
 	// The real items ticked for `a_pieces` (indices into request.pieces), in their order: what
-	// DressTicks::items and SaveRequest::items hand over.
+	// DressTicks::items and SaveRequest::items hand over. None for a row ticked for a copy of an
+	// item someone else has (CopyOfHeld): its piece goes on and is saved as on its own row.
 	std::vector<CaptureWindow::TickedItem> TickedItemsOf(const State& a_state, const std::vector<std::size_t>& a_pieces)
 	{
 		std::vector<CaptureWindow::TickedItem> items;
 		for (const auto piece : a_pieces) {
-			if (const auto* item = ChosenItem(a_state, piece)) {
+			if (const auto* item = ChosenItem(a_state, piece); item && !CopyOfHeld(*item)) {
 				items.push_back({ .piece = piece, .item = item->item, .place = item->place, .lentTo = item->lentTo, .worn = item->worn });
 			}
 		}
@@ -1015,6 +1021,18 @@ namespace CaptureWindow::Internal
 		return best;
 	}
 
+	// The row of `a_piece` a tick puts a copy of its armor on for (PieceItem::copyOnly): a stored
+	// item's before one somebody else has (CopyOfHeld), the first met; -1 for none.
+	int CopyRow(const CaptureWindow::Piece& a_piece)
+	{
+		const auto& items = a_piece.items;
+		auto        found = std::ranges::find_if(items, [](const CaptureWindow::PieceItem& a_item) { return !a_item.copyOnly.empty() && !CopyOfHeld(a_item); });
+		if (found == items.end()) {
+			found = std::ranges::find_if(items, CopyOfHeld);
+		}
+		return found != items.end() ? static_cast<int>(found - items.begin()) : -1;
+	}
+
 	// Whether item row `a_item` goes on the target with no word first: not greyed, not on loan to an
 	// NPC, not a stored one that dresses in a copy; with `a_wearNow` as the Wardrobe page's Wear Now
 	// dresses them, which never hands over the player's items nor lends one kept for the player's
@@ -1089,7 +1107,8 @@ namespace CaptureWindow::Internal
 	// loan to an NPC it may be taken from, the one the piece is ticked on first (TakenLentRow,
 	// DesignatedLentRow), else the one the piece's row stands for (DefaultItemOf), a dressing's
 	// pick, which StandInFor marks, else where the Dress page lists real items the stored one a
-	// dressing of the outfit borrows (BorrowedRow); for a collection the item it shows
+	// dressing of the outfit borrows (BorrowedRow), else for a piece the outfit designates no item
+	// for the row a tick puts a copy on for (CopyRow); for a collection the item it shows
 	// (CollectionItemOf, docs/wardrobe-storage.md §8.7), while the piece is not ticked on another
 	// item of it, which a tick chose for that wearing.
 	int SourceItemOf(const State& a_state, const ShownSource& a_source, std::size_t a_piece)
@@ -1113,7 +1132,13 @@ namespace CaptureWindow::Internal
 		// Contract: the ticks' dressing borrows from the storage only for a piece of the outfit or
 		// the layer they wear, or for the item a tick names (Storage::Lend), so a piece no item of
 		// theirs fills is listed on the stored item itself: its own row would borrow nothing here.
-		return row >= 0 || !ListsRealItems(a_state) ? row : BorrowedRow(a_state.request, piece);
+		if (row >= 0 || !ListsRealItems(a_state)) {
+			return row;
+		}
+		row = BorrowedRow(a_state.request, piece);
+		// A piece that goes on as a copy is listed on the item the copy is of, as Stored Items lists
+		// it; one whose item the outfit designates keeps its own row, which StandInFor marks.
+		return row >= 0 || designated ? row : CopyRow(piece);
 	}
 
 	// Whether the Dress page lists the target's real items (docs/wardrobe-storage.md §8.3): not
@@ -2290,7 +2315,8 @@ namespace CaptureWindow::Internal
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
-	// it may be taken from (PieceItem::holder), ticked or not. The two wardrobes only with
+	// it may be taken from or to someone a tick leaves it with (PieceItem::holder), ticked or not.
+	// The two wardrobes only with
 	// `a_wardrobeMarks` (Recently Saved has none, §8.5).
 	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks)
 	{
@@ -2589,7 +2615,7 @@ namespace CaptureWindow::Internal
 		for (const auto lentTo : { a_change.lentTo, std::uint32_t{ 0 } }) {
 			for (const bool samePlace : { true, false }) {
 				const auto found = std::ranges::find_if(items, [&](const CaptureWindow::PieceItem& a_item) {
-					return a_item.unavailable.empty() && a_item.lentTo == lentTo && a_item.copyOnly.empty() != a_change.copyOnly &&
+					return (a_item.unavailable.empty() || CopyOfHeld(a_item)) && a_item.lentTo == lentTo && a_item.copyOnly.empty() != a_change.copyOnly &&
 					       (!samePlace || a_item.place == a_change.place) && StorageRules::SameItem(a_item.item, *a_change.item);
 				});
 				if (found != items.end()) {
@@ -3504,7 +3530,7 @@ namespace CaptureWindow::Internal
 		const auto*                      item = a_row.item >= 0 ? &piece.items[static_cast<std::size_t>(a_row.item)] : nullptr;
 		const auto*                      standIn = a_row.standIn != 0 ? DesignatedFor(a_state, a_row.standIn, i) : nullptr;
 		const bool                       locked = a_state.request.saveOnly;
-		const bool                       unavailable = item && !item->unavailable.empty();
+		const bool                       unavailable = item && !item->unavailable.empty() && (a_list.edit || !CopyOfHeld(*item));  // the Dress page ticks that one for a copy
 		const bool                       namesSaved = standIn && a_list.edit;
 		const auto&                      name = namesSaved ? standIn->piece.name : item ? item->name :
 		                                                                                  piece.name;
@@ -4629,7 +4655,8 @@ namespace CaptureWindow::Internal
 					continue;
 				}
 				const auto& piece = a_state.request.pieces[index];
-				const auto* item = ChosenItem(a_state, index);  // the real item the Dress page ticked (docs/wardrobe-storage.md §8.3)
+				const auto* chosen = ChosenItem(a_state, index);  // the real item the Dress page ticked (docs/wardrobe-storage.md §8.3)
+				const auto* item = chosen && !CopyOfHeld(*chosen) ? chosen : nullptr;  // a copy's row saves the armor alone
 				const bool  faded = !item && FadesNotCarried(a_state, index);
 				if (faded) {
 					ImGui::PushStyleVar(ImGuiStyleVar_Alpha, ImGui::GetStyle().Alpha * kNotCarriedAlpha);

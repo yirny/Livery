@@ -2989,7 +2989,9 @@ namespace
 	// them as the ticks go on (RecallTicked); any other is greyed, with `refusal` alone while the
 	// window's actor never borrows, as a stored one, else with `Not available until they are
 	// nearby.` for an NPC whose 3D is not loaded, else with the reason the window's actor may not
-	// have it.
+	// have it. In the window of an NPC who borrows such a row is greyed on the Edit page alone: the
+	// Dress page ticks it for a copy (PieceItem::copyOnly, `A copy will be worn instead.` after who
+	// has it) and shows the person mark (PieceItem::holder).
 	void AddStoredItems(std::vector<std::vector<CaptureWindow::PieceItem>>& items, RE::Actor& target, const std::vector<RE::TESObjectARMO*>& armors)
 	{
 		using Place = CaptureWindow::ItemPlace;
@@ -3063,8 +3065,15 @@ namespace
 				row.holder = std::move(why);
 				row.lentToName = label;
 				row.lentWorn = entry.worn;
+			} else if (!refusal.empty()) {
+				row.unavailable = refusal;
 			} else {
-				row.unavailable = !refusal.empty() ? refusal : std::move(why);
+				// An NPC who borrows wears a copy for it: the item stays with who has it.
+				if (!target.IsPlayerRef()) {
+					row.copyOnly = std::format("{}\n{}", Strings::Format(entry.worn ? Strings::Text::kWornBy : Strings::Text::kHeldBy, label), Strings::Get(Strings::Text::kCopyInstead));
+					row.holder = row.copyOnly;
+				}
+				row.unavailable = std::move(why);
 			}
 			items[entry.index].push_back(std::move(row));
 		}

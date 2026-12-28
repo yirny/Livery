@@ -851,7 +851,13 @@ namespace CaptureWindow::Internal
 	// The name of the item library outfit `a_outfit` designates for piece `a_piece`; the armor's
 	// for none, or where the window lists no real items (ListsRealItems).
 	const std::string& DesignatedName(const State& a_state, std::uint32_t a_outfit, std::size_t a_piece);
-	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's.
+	// Whether item row `a_item` is one somebody else has that the window's actor cannot have, which
+	// the Dress page ticks for a copy of its armor all the same (PieceItem::copyOnly beside
+	// `unavailable`; docs/wardrobe-storage.md §8.3): its tick names no item, so a dressing and a
+	// save read the piece as on its own row. The Edit page greys it.
+	bool CopyOfHeld(const CaptureWindow::PieceItem& a_item);
+	// What a save does with what piece `a_piece` stands for: the ticked item's, else the piece's
+	// (for a row ticked for a copy too, CopyOfHeld).
 	const CaptureWindow::PieceStorage& ChosenStorage(const State& a_state, std::size_t a_piece);
 	// Returns whether a tick toggled. With `a_eachPiece` off, a tick goes to no
 	// onPieceToggled: the caller shows the whole preview anew.
