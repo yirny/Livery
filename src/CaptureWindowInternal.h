@@ -862,8 +862,9 @@ namespace CaptureWindow::Internal
 	// Chests tab's chest; `a_label` in place of "Add from" (nullptr keeps it).
 	bool DrawCountLink(const State& a_state, const char* a_name, const char* a_reason, const char* a_tip, Theme::HeadingIcon a_icon,
 		Theme::LinkLine a_line = Theme::LinkLine::kSame, const char* a_label = nullptr);
-	// With `a_shown`, turning it on shows what that returns in place of the list's ticks.
-	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr);
+	// With `a_shown`, turning it on shows what that returns in place of the list's ticks. With
+	// `a_underTick` the item above it is a checkbox too: Vanilla and Nordic draw it a little closer.
+	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&) = nullptr, bool a_underTick = false);
 	// On a far target, the line under Live Preview's: `Preview on #{Name}` (Request::inViewName),
 	// as DrawPreviewToggle takes `a_shown`. Nothing on another target.
 	// Contract: on a line of its own, after what the page puts on Live Preview's line.
