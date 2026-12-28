@@ -6227,8 +6227,10 @@ namespace CaptureWindow
 		// The tab column, then the page in a group beside it, so the page's own widths and
 		// centring start after the column; the rule runs the window's height between them.
 		const ImVec2 contentTop = ImGui::GetCursorScreenPos();
+		float        tabsBottom = contentTop.y;  // the last tab's, where the column is longer than the page
 		if (tabs) {
 			const bool focusOnTab = DrawTabColumn(state);
+			tabsBottom = ImGui::GetItemRectMax().y;
 			ImGui::SetCursorScreenPos(ImVec2(contentTop.x + Theme::TabColumnWidth(), contentTop.y));
 			ImGui::BeginGroup();
 			PushNavPart(!focusOnTab);
@@ -6271,7 +6273,7 @@ namespace CaptureWindow
 			ImGui::PopItemFlag();  // the page's PushNavPart
 			ImGui::EndGroup();
 			const float padding = ImGui::GetStyle().WindowPadding.y;
-			Theme::TabRule(contentTop.x, contentTop.y - padding, ImGui::GetItemRectMax().y + padding);
+			Theme::TabRule(contentTop.x, contentTop.y - padding, (std::max)(ImGui::GetItemRectMax().y, tabsBottom) + padding);
 		}
 		RetryNavMoveWide(state);
 		ImGui::End();
