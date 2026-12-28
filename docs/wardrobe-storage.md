@@ -441,7 +441,7 @@ part:
   the log counts them no more. `Back` and Escape close it.
 - The popup that explains the storage once (`kStorageIntroPopup`): after the first save that put an item into the storage or kept a worn one on loan (`g_keptOnLoanNew`), or the first leave of the collection editor that stored one, while `[Window] StorageExplained` is not 1
   (`Settings::StorageExplained`, written at once by `SetStorageExplained`; not in the INI
-  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual items`, then `Items you add to outfits or collections are automatically stored in the Wardrobe.` / `Use Manage Stored Items on the Wardrobe page to take them back.` (never Retrieve, whose line is not there when only a worn item was kept on loan), with Player equipment at Inventory only `While "Player equipment" is set to "Inventory only", your own items stay in your inventory.`, then `OK` (Enter, Escape). It does not say when a save stores what: the save's note lines do (§4.1).
+  template, kept by Restore defaults), over the Dress page: `Your Wardrobe now stores actual items`, then `Items you add to outfits or collections are automatically stored in the Wardrobe.` / `Livery takes them out and puts them back as needed when changing outfits.`, a blank line, `Use Manage Stored Items on the Wardrobe page to take them back.` (never Retrieve, whose line is not there when only a worn item was kept on loan), with Player equipment at Inventory only `While "Player equipment" is set to "Inventory only", your own items stay in your inventory.`, then `OK` (Enter, Escape). It does not say when a save stores what: the save's note lines do (§4.1).
 
 ## 7. Release
 
