@@ -187,7 +187,7 @@ makes that sort the one every page's list starts in when the window opens, writt
   Collection...`: `Add items from a collection.`). For the player who gets no copies the rows no
   real item fills are greyed (docs/wardrobe-storage.md §8.4). The Load page lists Stored Items and the outfits and the selected one's
   details; `Add` lists its items under `"#{Outfit}"`, ticking none, and returns, greyed with
-  `kNoLoadedPiece` for an outfit with no loaded piece; `Wear` on that heading ticks exactly its
+  `kNoLoadedPiece` for an outfit with no loaded piece; `Equip All` on that heading ticks exactly its
   pieces (docs/wardrobe-storage.md §8.4); `Back` returns with the ticks unchanged (its chest
   mode: docs/chest-ui.md). The buttons are `Update` (the worn outfit's icon after its label; not on a group) and `Save to Wardrobe...` (wardrobe); Escape closes the window, as on every page.
 - Tooltips on hover while enabled; a greyed button shows its reason instead:

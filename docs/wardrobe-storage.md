@@ -656,7 +656,7 @@ Save only keep one row per armor.
   for any; else `A copy will be worn instead.`
 - Ticks: one row per piece at a time (`State::pieceItem`); ticking another item of a ticked piece
   changes only which one goes on, and the Live Preview, which shows the armor, is left as it is.
-  Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), Wear on a
+  Reset and the ticks given back after a save tick the primary item (`DefaultItemOf`), `Equip All` on a
   loaded outfit the item its row stands for (§8.4). The
   Save page names the item ticked, and a save designates, stores or hands over that item
   (`SaveRequest::items`).
@@ -718,7 +718,7 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   real item's name and marks, or the armor's name for a copy, then a warning mark
   (`Theme::HeadingIcon::kWarning` in the text colour: nothing the user has to act on), so no
   other item goes on silently. The mark's hover text (`StandInWarning`): `This outfit was saved with {0}.`
-  with the designated item's name; then why it is not used, its greyed row's reason (`Worn by
+  with the name the player gave the designated item, or `This outfit was saved with an enchanted item.` for one they did not name (its name is the armor's, which the row shows); then why it is not used, its greyed row's reason (`Worn by
   {0}.` or `Held by {0}.` with the refusals of §8.3), else `In your inventory.` for an item
   the player carries that the list leaves out (`DesignatedItem::withPlayer`, read with the
   outfits), else no line for one not found; then, for a row with no real item, what goes on
@@ -728,11 +728,11 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   row faded as not carried. A save of that row designates or stores the item it wears, as for
   any row; an update of that outfit asks as §4.1 says. None where the Dress page lists no real
   items (a group, an NPC whose 3D is not loaded, Save only: `ListsRealItems`), which cannot tell.
-- Wear on a loaded outfit's heading (`WearRows`; the worn outfit's Reset text and tooltip): the
+- `Equip All` on a loaded outfit's heading (`WearRows`; the link of the worn outfit's Reset, `kReset`): the
   ticks become exactly its pieces, each on its row's item, and the Live Preview follows as for
   Reset. A row whose item is on loan to an NPC is left out unless the piece is ticked on it
-  already (`WearSkips`: only a tick on that row takes an item from someone), with the tooltip's
-  `Only available items will be equipped.` (below). Not offered while those are the ticks, nor
+  already (`WearSkips`: only a tick on that row takes an item from someone), with the tooltip
+  `Only available items will be equipped.`, the link's only one (below). Not offered while those are the ticks, nor
   for Save only; a collection and Stored Items have none.
 - The Load page from the Dress page, for an actor (not a group): `Stored Items` first in the left
   column, an outfit row with the wardrobe and no grip, then the `Outfit List` label over the search
@@ -749,14 +749,14 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   page. For them a row no real item fills (the piece's own row, faded: `FadesNotCarried`) is
   greyed on the Dress page, its hover `kNotCarriedHint`, never filled by a copy; one ticked stays
   clickable, so its tick can go. The Load page's `Add` is greyed with `None of its items are available.` while none of the selected outfit's or collection's rows would be filled
-  (`NothingWearable`). `Wear` on a loaded outfit's heading ticks the filled rows alone
-  (`WearRows`), and while it leaves one out its tooltip ends in `Only available items will be equipped.`; with none filled it is not offered. The Edit page,
+  (`NothingWearable`). `Equip All` on a loaded outfit's heading ticks the filled rows alone
+  (`WearRows`), and while it leaves one out its tooltip is `Only available items will be equipped.`; with none filled it is not offered. The Edit page,
   which chooses an outfit's items, greys none.
 - The Load page from the Dress page is titled `Add from {0}`: `Wardrobe` with the wardrobe, or
   `Collection` with the chest, over the actor's summary line (`DrawAddFromHeading`); from the Edit
   page and the collection editor it keeps the actor's name.
 - Folding (`Theme::FoldListHeading`, `IsFolded`): every heading of the Dress page folds, a click
-  anywhere left of its link (Reset, Wear, Clear) or of the list's right end; its chevron comes
+  anywhere left of its link (Equip All, Clear) or of the list's right end; its chevron comes
   first, at the heading's left end, left of the icon and the text; the "(?)" shows its
   help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
   and the list's height leaves them out; their ticks stay and go on as ever, with no mark on
@@ -813,7 +813,7 @@ opens) leaves the list out and looks for nothing (`ListsVariations`).
 
 - Bases (`VariationList::bases`, `RebuildVariations`): each row ticked as it was made, in the
   list's order. Made again when the ticks change other than by a click on its own rows (a row
-  under another heading, Reset, Wear, Unequip All, a dressing, a storage move, Clear), as the
+  under another heading, Equip All, Unequip All, a dressing, a storage move, Clear), as the
   request begins and as the items are read again (`FollowActorPieces`). A click on its rows, and
   Take on the word such a click asks first (`LentAsk::variation`), keeps it:
   a base unticked stays listed, so the user can go back to it.
@@ -973,7 +973,7 @@ followers do not take it automatically. No setting.
      Player's Inventory following them (§6).
 5. The Dress page's lists and Recently Saved, in five parts, each with its own approval:
    - 5A (built): what the Load page adds listed under headings of its own until the target
-     changes, Wear on a loaded outfit's, Stored Items on the Load page in place of its heading
+     changes, Equip All on a loaded outfit's, Stored Items on the Load page in place of its heading
      always shown (§8.4).
    - 5B (built): Recently Saved, the outfits last saved, with Clear (§8.5).
    - 5C (built): headings that fold, a mark on a folded one holding a ticked item, and the Load

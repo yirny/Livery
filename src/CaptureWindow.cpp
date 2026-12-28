@@ -21,7 +21,7 @@
 //                  (onListTargets, onSwitchTarget); the actor's pieces under a heading per
 //                  group (their Livery outfit, other worn, carried, the player's), then each
 //                  outfit, chest and Stored Items loaded under its own until the target changes
-//                  (Wear on a loaded outfit's ticks it), then Recently Saved and Variations (the
+//                  (Equip All on a loaded outfit's ticks it), then Recently Saved and Variations (the
 //                  items related to the ticks, VariationRules), in Name / Type / Slot (Settings)
 //                  columns sorted by a click on a
 //                  column label (the piece list the Edit page shows too, PieceList), each tick
@@ -2356,11 +2356,13 @@ namespace CaptureWindow::Internal
 
 	// The hover text of stand-in row `a_row`'s warning (docs/wardrobe-storage.md §8.4): on the
 	// Dress page, whose row shows what its tick puts on, first the item `a_designated` the outfit
-	// was saved with (kSavedWith); then why that item has no row there, its greyed row's reason
-	// (one on loan to an NPC it may be taken from has its own row, StandInFor), else `In your
-	// inventory.` for one the player carries that the list leaves out, else on the Edit page
-	// (`a_edit`) that it could not be found, which kSavedWith alone says; then what goes on in
-	// its place that the row does not show (WornInstead).
+	// was saved with (kSavedWith, by the name the player gave it; one they did not name has the
+	// armor's, which the row shows already: kSavedWithEnchanted); then why that item has no row
+	// there, its greyed row's reason (one on loan to an NPC it may be taken from has its own row,
+	// StandInFor), else `In your inventory.` for one the player carries that the list leaves out,
+	// else on the Edit page (`a_edit`) that it could not be found, which the first line alone
+	// says on the Dress page; then what goes on in its place that the row does not show
+	// (WornInstead).
 	std::string StandInWarning(const State& a_state, const PieceRow& a_row, const CaptureWindow::DesignatedItem& a_designated, bool a_edit)
 	{
 		const auto& piece = a_state.request.pieces[a_row.piece];
@@ -2370,7 +2372,10 @@ namespace CaptureWindow::Internal
 		                     a_designated.withPlayer ? Strings::Get(Text::kInYourInventory) :
 		                     a_edit                  ? Strings::Get(Text::kSavedItemNotFound) :
 		                                               "";
-		std::string text = a_edit ? std::move(reason) : Strings::Format(Text::kSavedWith, a_designated.piece.name);
+		const bool  named = !a_designated.item.name.empty();
+		std::string text = a_edit ? std::move(reason) :
+		                   named  ? Strings::Format(Text::kSavedWith, a_designated.piece.name) :
+		                            std::string{ Strings::Get(Text::kSavedWithEnchanted) };
 		if (!a_edit && !reason.empty()) {
 			text += '\n';
 			text += reason;
@@ -3199,7 +3204,7 @@ namespace CaptureWindow::Internal
 		return worn == Ticked(a_state, a_list) && ownItems ? std::nullopt : std::optional{ std::move(worn) };
 	}
 
-	// Whether Wear on a loaded outfit's heading leaves row `a_row` out (docs/wardrobe-storage.md
+	// Whether Equip All on a loaded outfit's heading leaves row `a_row` out (docs/wardrobe-storage.md
 	// §8.4): one no real item fills, or one whose item is on loan to an NPC, whom only a tick on
 	// that row takes it from (kTakeLentPopup), unless the piece is ticked on it already.
 	bool WearSkips(const State& a_state, const PieceRow& a_row)
@@ -3305,25 +3310,19 @@ namespace CaptureWindow::Internal
 		return hover;
 	}
 
-	// A heading's Wear link (Reset on the worn outfit's), which names outfit `a_outfit` on hover.
-	// Returns true when it is clicked.
-	bool DrawWearHeading(const State& a_state, const std::string& a_heading, Theme::HeadingIcon a_icon, int a_outfit, HeadingFold* a_fold, bool a_leavesOut)
+	// A heading's Equip All link (WearRows on a loaded outfit's, Reset on the worn outfit's), with a
+	// tooltip only while it leaves a row out (`a_leavesOut`, WearSkips). Returns true when it is
+	// clicked.
+	bool DrawWearHeading(const std::string& a_heading, Theme::HeadingIcon a_icon, HeadingFold* a_fold, bool a_leavesOut)
 	{
 		const auto hover = DrawPieceHeading(a_heading.c_str(), a_icon, a_fold, false, Strings::Get(Text::kReset));
-		const bool wear = hover.linkClicked;
-		if (hover.link) {
-			Theme::BeginTooltip();
-			RunLine(Text::kResetTip, { OutfitRun(OutfitAt(a_state, a_outfit)) });
-			ImGui::TextUnformatted(Strings::Get(Text::kResetTipAdded));
-			if (a_leavesOut) {  // rows Wear leaves out (WearSkips)
-				ImGui::TextUnformatted(Strings::Get(Text::kOnlyAvailableEquipped));
-			}
-			Theme::EndTooltip();
+		if (hover.link && a_leavesOut) {
+			Theme::Tooltip(Strings::Get(Text::kOnlyAvailableEquipped));
 		}
-		return wear;
+		return hover.linkClicked;
 	}
 
-	// Whether Wear on loaded outfit `a_source`'s heading leaves a row out (WearRows, WearSkips).
+	// Whether Equip All on loaded outfit `a_source`'s heading leaves a row out (WearRows, WearSkips).
 	bool WearLeavesOut(const State& a_state, const ShownSource& a_source)
 	{
 		return std::ranges::any_of(a_source.pieces, [&](std::size_t a_piece) {
@@ -3357,7 +3356,7 @@ namespace CaptureWindow::Internal
 			DrawPieceHeading(a_source.heading.c_str(), Theme::HeadingIcon::kBareForm, a_fold);
 			return false;
 		}
-		return DrawWearHeading(a_state, a_source.heading, Theme::HeadingIcon::kBareForm, IndexOfOutfit(a_state, a_source.id), a_fold, WearLeavesOut(a_state, a_source));
+		return DrawWearHeading(a_source.heading, Theme::HeadingIcon::kBareForm, a_fold, WearLeavesOut(a_state, a_source));
 	}
 
 	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), with the history's clock and ending
@@ -3394,7 +3393,7 @@ namespace CaptureWindow::Internal
 		const auto& heading = a_state.headings[GroupIndex(a_group)];
 		const auto  icon = GroupIcon(a_group);
 		if (a_group == CaptureWindow::PieceGroup::kLiveryOutfit && a_reset) {
-			return DrawWearHeading(a_state, heading, icon, IndexOfOutfit(a_state, a_state.request.wornOutfit), a_fold, false);  // Reset: what they wear
+			return DrawWearHeading(heading, icon, a_fold, false);  // Reset: what they wear
 		}
 		if (a_group != CaptureWindow::PieceGroup::kPlayer) {
 			DrawPieceHeading(heading.c_str(), icon, a_fold);
@@ -3600,7 +3599,7 @@ namespace CaptureWindow::Internal
 	// rows' ticks staying as they are (IsFolded). A click on a label sorts by its column, a second
 	// one reverses the order (both pages share the order). Each tick goes to onPieceToggled (the
 	// live preview) in its own SKSE task, queued in click order; so does each change of Reset on the
-	// worn outfit's heading (ResetTicks) and of Wear on a loaded outfit's (WearRows), the Dress
+	// worn outfit's heading (ResetTicks) and of Equip All on a loaded outfit's (WearRows), the Dress
 	// page's, which count as toggles.
 	// Contract: a piece that is not listed is never ticked: on the Dress page a piece nobody carries
 	// is ticked only on a row a Load, Recently Saved or Variations listed, which stays listed until

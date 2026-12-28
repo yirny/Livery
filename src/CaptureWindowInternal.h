@@ -786,7 +786,7 @@ namespace CaptureWindow::Internal
 	struct PieceList
 	{
 		bool* ticked;  // one per request.pieces (bool* for Theme::TickRow)
-		// The Edit page's: its edited outfit's heading first, and no Reset, Wear, Recently Saved or
+		// The Edit page's: its edited outfit's heading first, and no Equip All, Recently Saved or
 		// word before a tick takes an item from an NPC (the page only chooses the outfit's items).
 		bool edit = false;
 		// Lines the page draws under the list beyond the count line, the links' line and Live

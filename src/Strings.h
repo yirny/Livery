@@ -116,9 +116,7 @@
 	X(kAddToChestFromChestTip, "Add items from another collection.")                                                                                     \
 	X(kUnequipAll, "Unequip All")                                                                                                                        \
 	X(kUnequipAllTip, "Unequip all items.")                                                                                                              \
-	X(kReset, "Wear")                                                                                                                                    \
-	X(kResetTip, "Equips {0} as saved in the Wardrobe.")                                                                                                 \
-	X(kResetTipAdded, "Items you added here are unequipped.")                                                                                            \
+	X(kReset, "Equip All")                                                                                                                               \
 	X(kRestoreOutfit, "Restore Outfit")                                                                                                                  \
 	X(kRestoreOutfitHelp, "Takes Livery's outfit off {0} and forgets their situational outfits.\nItems moved from your inventory stay with them.")       \
 	X(kRestoreOutfitHelpYou, "Stops Livery from dressing you and forgets your situational outfits.\nYou keep what you wear, except items Livery added.") \
@@ -406,6 +404,7 @@
 	X(kClearRecentTip, "Clear the recently saved history.")                                                                                                                                                                                                 \
 	X(kSavedItemNotFound, "The item saved with this outfit could not be found.")                                                                                                                                                                            \
 	X(kSavedWith, "This outfit was saved with {0}.")                                                                                                                                                                                                        \
+	X(kSavedWithEnchanted, "This outfit was saved with an enchanted item.")                                                                                                                                                                                 \
 	X(kNotSavedInOutfit, "Not saved in this outfit.")                                                                                                                                                                                                       \
 	X(kUpdateToKeep, "Press Update to save it in this outfit.")                                                                                                                                                                                             \
 	X(kAnotherItemInstead, "Another item will be worn instead.")                                                                                                                                                                                            \

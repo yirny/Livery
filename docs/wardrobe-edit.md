@@ -171,7 +171,7 @@ N items are not loaded.  Clean Up
   heading leaves out the rows the outfit's own heading lists, and is left out with none left
   (`ListSections`).
 - Ticking an item on loan to an NPC asks nothing (`kTakeLentPopup` is the Dress page's): the page
-  only chooses which item the outfit names. No heading has Reset or Wear, and there is no Recently
+  only chooses which item the outfit names. No heading has Equip All, and there is no Recently
   Saved. The headings fold as the Dress page's; the target's share their folds with it.
 - The order is set when the page opens and kept while it is open: a tick never moves a row. An item
   ticked during the session joins the outfit's heading the next time the page opens.
@@ -292,7 +292,7 @@ Wearing an outfit now says Wear; other acts keep their verbs. Internal names sta
 | `Apply Now` (Save page's Create and Update tabs) | `Wear Now` |
 | `Create and Apply` | `Create and Wear` |
 | `Apply {0} as {1}'s {2}?` (and its Create / Edits forms) | `Set {0} as {1}'s {2} outfit?` |
-| `Wear` (the Dress page's heading link) | unchanged |
+| `Wear` (the Dress page's heading link) | `Equip All` |
 
 On a group these acts dress nobody, so they keep Apply: `Apply to {group}`, `Apply Now`,
 `Create and Apply`, `Apply` / `Save and Apply`; the question naming the row reads `Set {0} as the {1} outfit for {2}?` ({2} the group).
