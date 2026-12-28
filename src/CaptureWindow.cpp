@@ -2360,12 +2360,26 @@ namespace CaptureWindow::Internal
 
 	// The marks of a stand-in row (PieceRow::standIn, docs/wardrobe-storage.md §8.4) or of one
 	// whose item is not saved in the outfit (UnsavedItemOf): `a_marks`, those of what the row
-	// shows, then a warning in the text colour (nothing the user has to act on), whose hover text
-	// `a_warning` the row fills only while it is hovered (StandInWarning, UnsavedWarning).
-	PieceMarks WarningMarksOf(PieceMarks a_marks, const std::string& a_warning)
+	// shows, then a warning in the text colour (nothing the user has to act on), or with
+	// `a_caution` in the caution colour (UnsavedItem::kOutfitPlain: Update is theirs to press),
+	// whose hover text `a_warning` the row fills only while it is hovered (StandInWarning,
+	// UnsavedWarning).
+	PieceMarks WarningMarksOf(PieceMarks a_marks, const std::string& a_warning, bool a_caution = false)
 	{
-		a_marks.marks[a_marks.count] = { Theme::HeadingIcon::kWarning, TextRgb() };
+		const auto rgb = a_caution ? RgbOf(ImGui::ColorConvertU32ToFloat4(Theme::CautionColor())) : TextRgb();
+		a_marks.marks[a_marks.count] = { Theme::HeadingIcon::kWarning, rgb };
 		a_marks.texts[a_marks.count] = &a_warning;
+		++a_marks.count;
+		return a_marks;
+	}
+
+	// `a_marks`, then the filled wardrobe of an item on loan from the Wardrobe (ItemMarksOf), its
+	// hover text `a_text`: the Dress page's ticked row whose tick has a stored item lent, which
+	// reads as on loan already (the item moves as the ticks go on).
+	PieceMarks LoanMarksOf(PieceMarks a_marks, const std::string& a_text)
+	{
+		a_marks.marks[a_marks.count] = { Theme::HeadingIcon::kWardrobeFilled, TextRgb() };
+		a_marks.texts[a_marks.count] = &a_text;
 		++a_marks.count;
 		return a_marks;
 	}
@@ -2434,7 +2448,8 @@ namespace CaptureWindow::Internal
 	enum class UnsavedItem
 	{
 		kNone,
-		kOutfit,
+		kOutfit,       // which designates another item for the piece: their next dressing wears that one again
+		kOutfitPlain,  // which designates none for it: the item is lost to the outfit unless Update saves it
 		kLayer,
 	};
 
@@ -2450,7 +2465,12 @@ namespace CaptureWindow::Internal
 		if (outfit < 0 || ItemChangeOf(a_state, OutfitAt(a_state, outfit), a_row.piece) != StorageRules::ItemChange::kPlayerChosen) {
 			return UnsavedItem::kNone;
 		}
-		return ofLayer ? UnsavedItem::kLayer : UnsavedItem::kOutfit;
+		if (ofLayer) {
+			return UnsavedItem::kLayer;
+		}
+		const auto& designated = OutfitAt(a_state, outfit).designated;
+		const bool  designates = std::ranges::find(designated, a_state.request.pieces[a_row.piece].armor, [](const CaptureWindow::DesignatedItem& a_item) { return a_item.item.item; }) != designated.end();
+		return designates ? UnsavedItem::kOutfit : UnsavedItem::kOutfitPlain;
 	}
 
 	// The hover text of such a row's warning: how to keep the item only for the outfit, as the
@@ -2458,7 +2478,7 @@ namespace CaptureWindow::Internal
 	std::string UnsavedWarning(UnsavedItem a_unsaved)
 	{
 		std::string text = Strings::Get(Text::kNotSavedInOutfit);
-		if (a_unsaved == UnsavedItem::kOutfit) {
+		if (a_unsaved != UnsavedItem::kLayer) {
 			text += '\n';
 			text += Strings::Get(Text::kUpdateToKeep);
 		}
@@ -3534,7 +3554,8 @@ namespace CaptureWindow::Internal
 	// an NPC who wears it on loan asks first and changes nothing here (LentAskFor, kTakeLentPopup),
 	// the word told whether the row is Variations'; its ticked row of an item a tick takes from an
 	// NPC shows no person mark, and its unticked row of the loan the window's actor wears tells on
-	// hover that it returns to the Wardrobe; Recently Saved's shows no wardrobe mark
+	// hover that it returns to the Wardrobe; its ticked row whose tick has a stored item lent shows
+	// a loan's filled wardrobe at once; Recently Saved's shows no wardrobe mark
 	// (`a_section`, the heading the row is under). Returns whether the tick toggled; `a_toggledOn`
 	// gets a change of the piece's tick for onPieceToggled.
 	bool DrawPieceRow(State& a_state, const PieceList& a_list, const ListSection& a_section, const PieceRow& a_row, std::span<const float> a_columnX,
@@ -3579,7 +3600,13 @@ namespace CaptureWindow::Internal
 		const auto        shownMarks = namesSaved ? PieceMarksOf(standIn->piece) : item ? ItemMarksOf(*item, !a_section.recent, !taken) :
 		                                                                       copy ? PieceMarks{} :
 		                                                                              PieceMarksOf(piece);
-		const auto        marks = standIn || unsaved != UnsavedItem::kNone ? WarningMarksOf(shownMarks, warning) : shownMarks;
+		// A tick that has a stored item lent: the stored item's own row, one taken from an NPC's
+		// included, or the piece's own row a dressing borrows for (OwnRowBorrows).
+		const bool        lends = !a_list.edit && !a_section.recent && ticked &&
+		                          (item ? item->place == CaptureWindow::ItemPlace::kStorage && item->unavailable.empty() && item->copyOnly.empty() : OwnRowBorrows(a_state, i, false));
+		const std::string fromWardrobe = lends ? Strings::Get(Text::kFromWardrobe) : "";
+		const auto        lentMarks = lends ? LoanMarksOf(shownMarks, fromWardrobe) : shownMarks;
+		const auto        marks = standIn || unsaved != UnsavedItem::kNone ? WarningMarksOf(lentMarks, warning, unsaved == UnsavedItem::kOutfitPlain) : lentMarks;
 		const auto        cellsShown = std::span(cells).first(a_columnX.size());
 		const bool        toggled = Theme::TickRow(cellsShown, a_columnX, &ticked, { piece.icon, piece.iconColor }, marks.Shown());
 		if (faded) {
