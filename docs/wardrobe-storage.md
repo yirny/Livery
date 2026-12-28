@@ -616,7 +616,11 @@ Save only keep one row per armor.
   items alike); none on their own item, even of armor the Wardrobe knows, and neither wardrobe
   under Recently Saved (§8.5). On the Dress page the unticked row of an item on loan that the
   window's actor wears reads `Will return to the Wardrobe.` on hover (the mark's hover stays):
-  the dressing of the ticks returns it (§8.1), and the row stays where it is.
+  the dressing of the ticks returns it (§8.1), and the row stays where it is. Its ticked row
+  whose tick has a stored item lent shows the filled wardrobe at once, with the same hover
+  (`LoanMarksOf`; the item moves as the ticks go on): a stored item's own row that can be ticked
+  for the item, one taken from an NPC included (below), and a piece's own row a dressing borrows
+  for (`OwnRowBorrows`, §8.4); never a row ticked for a copy, and none under Recently Saved.
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
@@ -632,7 +636,8 @@ Save only keep one row per armor.
   an NPC; any other (on loan to the player, to an NPC whose 3D is not loaded, adding `Not
   available until they are nearby.`, or for one who may not have it, adding the reason above) is
   greyed with that text, but for one who never borrows with the reason above alone, as a stored
-  one. In the window of an NPC with no such reason, the Dress page does not grey that other row
+  one. In the window of an NPC with no such reason, and for a plain one in the window of an NPC
+  who never borrows (as a plain stored one), the Dress page does not grey that other row
   (`PieceItem::copyOnly` beside `unavailable`, `CopyOfHeld`): it has the person mark, and the
   row's hover and the mark's read who has it, then `A copy will be worn instead.` (`Worn by
   {0}.` / `A copy will be worn instead.`). A tick on it names no item (`TickedItemsOf` leaves
@@ -684,9 +689,13 @@ Save only keep one row per armor.
   §8 again, the tempering ticked with it.
 - A piece of the outfit or the layer they wear ticked on a player-enchanted item that one does not
   designate (`UnsavedItemOf`, as §4.1's `ItemChangeOf`), which their next dressing takes off: its
-  row under the actor's headings has the warning mark of a stand-in (§8.4) in the text colour,
+  row under the actor's headings has the warning mark of a stand-in (§8.4),
   with the hover text `Not saved in this outfit.` / `Press Update to save it in this outfit.`, the first
-  line alone for the layer's, which Update leaves out. None under a loaded outfit's or a
+  line alone for the layer's, which Update leaves out. The mark is in the caution colour
+  (`Theme::CautionColor`) while the outfit designates no item for the piece
+  (`UnsavedItem::kOutfitPlain`): the item is lost to the outfit unless Update saves it. It is in
+  the text colour while the outfit designates another item, which the next dressing wears again,
+  and for the layer's. None under a loaded outfit's or a
   collection's heading, Recently Saved or Variations, and none where a save designates nothing (a
   group, a group's member, an NPC whose 3D is not loaded).
 - The Edit page lists the same item rows with its own ticks and its own item per piece
