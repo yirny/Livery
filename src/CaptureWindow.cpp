@@ -2315,10 +2315,11 @@ namespace CaptureWindow::Internal
 	// An item row's marks (docs/wardrobe-storage.md §8.3): a piece's, then in the text colour a
 	// star on a favorite, as SkyUI marks one (no hover text), a filled wardrobe on an item on loan
 	// from the Wardrobe, an outlined one on a copy Livery added, a person on one on loan to an NPC
-	// it may be taken from or to someone a tick leaves it with (PieceItem::holder), ticked or not.
-	// The two wardrobes only with
-	// `a_wardrobeMarks` (Recently Saved has none, §8.5).
-	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks)
+	// it may be taken from or to someone a tick leaves it with (PieceItem::holder); none with
+	// `a_holderMark` off (the Dress page's ticked row of one a tick takes, which reads as the
+	// window's actor's already). The two wardrobes only with `a_wardrobeMarks` (Recently Saved has
+	// none, §8.5).
+	PieceMarks ItemMarksOf(const CaptureWindow::PieceItem& a_item, bool a_wardrobeMarks, bool a_holderMark)
 	{
 		auto       marks = EnchantMarks(a_item.enchantment, a_item.temper, a_item.item.enchantment != 0);
 		const auto add = [&marks](Theme::HeadingIcon a_icon, const std::string* a_text) {
@@ -2335,7 +2336,7 @@ namespace CaptureWindow::Internal
 		if (a_wardrobeMarks && !a_item.copy.empty()) {
 			add(Theme::HeadingIcon::kWardrobe, &a_item.copy);
 		}
-		if (!a_item.holder.empty()) {
+		if (a_holderMark && !a_item.holder.empty()) {
 			add(Theme::HeadingIcon::kPerson, &a_item.holder);
 		}
 		return marks;
@@ -3515,7 +3516,9 @@ namespace CaptureWindow::Internal
 	// changes which one goes on, or on the Edit page which one the outfit names, so the preview,
 	// which shows the armor, is left as it is. On the Dress page a tick that would take an item from
 	// an NPC who wears it on loan asks first and changes nothing here (LentAskFor, kTakeLentPopup),
-	// the word told whether the row is Variations'; Recently Saved's shows no wardrobe mark
+	// the word told whether the row is Variations'; its ticked row of an item a tick takes from an
+	// NPC shows no person mark, and its unticked row of the loan the window's actor wears tells on
+	// hover that it returns to the Wardrobe; Recently Saved's shows no wardrobe mark
 	// (`a_section`, the heading the row is under). Returns whether the tick toggled; `a_toggledOn`
 	// gets a change of the piece's tick for onPieceToggled.
 	bool DrawPieceRow(State& a_state, const PieceList& a_list, const ListSection& a_section, const PieceRow& a_row, std::span<const float> a_columnX,
@@ -3553,7 +3556,11 @@ namespace CaptureWindow::Internal
 		bool              ticked = a_list.ticked[i] && choices[i] == a_row.item;
 		const bool        actors = !a_list.edit && a_section.source < 0 && !a_section.recent && !a_section.variations;
 		const auto        unsaved = actors && ticked ? UnsavedItemOf(a_state, a_row) : UnsavedItem::kNone;
-		const auto        shownMarks = namesSaved ? PieceMarksOf(standIn->piece) : item ? ItemMarksOf(*item, !a_section.recent) :
+		// Taken with the tick, as the user sees it (the item moves as the ticks go on).
+		const bool        taken = item && !a_list.edit && ticked && item->lentTo != 0;
+		// Unticked on the loan they wear: the dressing of the ticks returns it (Storage::Settle).
+		const bool        returns = item && !a_list.edit && !ticked && item->worn && !item->onLoan.empty();
+		const auto        shownMarks = namesSaved ? PieceMarksOf(standIn->piece) : item ? ItemMarksOf(*item, !a_section.recent, !taken) :
 		                                                                       copy ? PieceMarks{} :
 		                                                                              PieceMarksOf(piece);
 		const auto        marks = standIn || unsaved != UnsavedItem::kNone ? WarningMarksOf(shownMarks, warning) : shownMarks;
@@ -3573,6 +3580,8 @@ namespace CaptureWindow::Internal
 			// An own row a dressing borrows a stored item for (OwnRowBorrows) wears that, not a copy.
 			const bool borrows = OwnRowBorrows(a_state, i, a_list.edit);
 			Theme::Tooltip(AfterClippedText(Strings::Get(borrows ? Text::kStoredItemWorn : Text::kCopyInstead)).c_str());
+		} else if (returns && ImGui::IsItemHovered()) {
+			Theme::Tooltip(AfterClippedText(Strings::Get(Text::kReturnsToWardrobe)).c_str());
 		} else if (item && !item->copyOnly.empty() && ImGui::IsItemHovered()) {
 			Theme::Tooltip(AfterClippedText(item->copyOnly).c_str());  // a tick puts a copy on; the item stays stored
 		} else if (item && !item->kept.empty() && ImGui::IsItemHovered()) {

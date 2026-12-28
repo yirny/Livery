@@ -614,7 +614,9 @@ Save only keep one row per armor.
   never on every item alike (`MarkLoans`; `From the Wardrobe.`); an outlined wardrobe on a copy
   Livery added to them (`Provided for this outfit.`; `HeldItemsOf` lists it apart from their own
   items alike); none on their own item, even of armor the Wardrobe knows, and neither wardrobe
-  under Recently Saved (§8.5).
+  under Recently Saved (§8.5). On the Dress page the unticked row of an item on loan that the
+  window's actor wears reads `Will return to the Wardrobe.` on hover (the mark's hover stays):
+  the dressing of the ticks returns it (§8.1), and the row stays where it is.
 - Places: the window's actor's items (as `CollectArmor` lists their armor; armor created in game
   is left to its piece's own row); in an NPC's window the player's (as Player's Inventory offers
   them: no quest item, no copy Livery added, a favorite only with `ProtectFavorites` off, a worn
@@ -639,10 +641,13 @@ Save only keep one row per armor.
   designates and stores nothing for that item and the Save page names the armor; the tick
   follows only to such a row (`ItemRowFor`), Variations ranks it as a greyed one, the Load
   page's Stored Items details show it as the Dress page does, and the Edit page greys it with
-  the text above. Its mark and text are the same ticked or not. A tick on one they wear asks first
+  the text above. Its mark and text are the same ticked or not. A tick on one that can be ticked
+  for the item itself (`lentTo`), while the NPC wears it, asks first
   (`kTakeLentPopup`: the one line `Take {0} from {1}?`, the item after its icon, then the NPC;
-  Take / Back); one they carry is ticked at once. Nothing moves at the tick, so the NPC still
-  wears it, and its mark still reads `Worn by {0}.`, until then: as the ticks go on (the close, a switch, Create with Wear Now, an
+  Take / Back); one they carry is ticked at once. While its row is ticked the Dress page shows no
+  person mark on it (`ItemMarksOf` with `a_holderMark` off): it reads as any ticked stored item,
+  and the mark is back once unticked. Nothing moves at the tick, so the NPC still
+  wears it until then: as the ticks go on (the close, a switch, Create with Wear Now, an
   update that dresses them; `RecallTicked` right before the dressing) the item comes back into
   the storage from them (`Storage::Recall`, log `Storage: recalled from its borrower armor ...`;
   as Take of §6 does: their worn piece through `Assignments::StoreWornPiece`, a copy put on, any
