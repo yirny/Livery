@@ -876,14 +876,16 @@ opens) leaves the list out and looks for nothing (`ListsVariations`).
 A collection (docs/chest-ui.md) holds armor, never a kind of item; a visit of its editor stores
 the player's items of what it added.
 
-- The item a collection's row shows (`CollectionItemOf`), in the editor's In Collection list and
-  under its heading on the Dress page: of the items the target may have at once (as a tick takes
+- The item a collection's row shows (`CollectionItemOf`), in the editor's two lists and under
+  its heading on the Dress page: of the items the target may have at once (as a tick takes
   one: not greyed, not on loan to an NPC), the most tempered with no player enchantment, else the
   most tempered of the others; with neither, the piece's own row's (`DefaultItemOf`). On the
   Dress page a piece ticked shows its ticked item there. `Add from Collection...` lists and ticks
   nothing; a tick wears what the row shows.
-- The editor's In Collection rows show that item's name (the player's, else the armor's) and its
-  enchantment and tempering marks. A click takes the item out.
+- The editor's rows, left and In Collection (`DrawItemRow` in `ChestPages.cpp`), show that
+  item's name (the player's, else the armor's) and its enchantment and tempering marks, so the
+  row clicked on the left is the row In Collection gets, the item a leave stores. A click on an
+  In Collection row takes the item out.
 - Storing (`RequestChestStore`, `Request::onChestStore`, `StoreCollectionItems` in `Plugin.cpp`):
   a leave of the editor the user asked for (Back or Escape, Dress with Collection..., the
   window's close; `Leave`), after its edits were saved, sends the armor the chest holds as

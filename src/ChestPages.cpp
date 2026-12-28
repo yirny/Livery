@@ -420,14 +420,26 @@ namespace CaptureWindow::Internal
 		return height;
 	}
 
-	// An item's row: its icon and name. Returns true when clicked.
+	// An item's row in either column: the item the collection shows it by (CollectionItemOf,
+	// docs/wardrobe-storage.md §8.7), its name and its enchantment and tempering marks, else the
+	// armor's name. The left row shows what the right one will, the item a leave stores. Returns
+	// true when the row is clicked.
 	bool DrawItemRow(const State& a_state, std::size_t a_piece)
 	{
-		const auto&          piece = a_state.request.pieces[a_piece];
-		const Theme::RowIcon icon{ piece.icon, piece.iconColor };
+		const auto&              piece = a_state.request.pieces[a_piece];
+		const int                shown = ListsRealItems(a_state) ? CollectionItemOf(a_state, a_piece) : -1;
+		const auto*              item = shown >= 0 ? &piece.items[static_cast<std::size_t>(shown)] : nullptr;
+		const auto               name = item && !item->item.name.empty() ? item->item.name : piece.name;
+		const auto               marks = item ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) : PieceMarks{};
+		const Theme::OutfitMarks rowMarks{ .nameMarks = marks.Shown() };
+		const Theme::RowIcon     icon{ piece.icon, piece.iconColor };
 		ImGui::PushID(static_cast<int>(a_piece));
-		const bool clicked = Theme::OutfitRow(piece.name.c_str(), false, {}, Theme::Grip::kFlush, &icon);
-		ShowClippedTip();
+		const bool clicked = Theme::OutfitRow(name.c_str(), false, rowMarks, Theme::Grip::kFlush, &icon);
+		if (const auto* hint = HoveredMarkText(marks)) {
+			Theme::Tooltip(hint->c_str());
+		} else {
+			ShowClippedTip();
+		}
 		ImGui::PopID();
 		return clicked;
 	}
@@ -473,29 +485,6 @@ namespace CaptureWindow::Internal
 		return clicked;
 	}
 
-	// An item of the chest: the item the collection shows it by (CollectionItemOf,
-	// docs/wardrobe-storage.md §8.7), its name and its enchantment and tempering marks, else the
-	// armor's name. Returns true when the row is clicked.
-	bool DrawInsideRow(const State& a_state, std::size_t a_piece)
-	{
-		const auto&              piece = a_state.request.pieces[a_piece];
-		const int                shown = ListsRealItems(a_state) ? CollectionItemOf(a_state, a_piece) : -1;
-		const auto*              item = shown >= 0 ? &piece.items[static_cast<std::size_t>(shown)] : nullptr;
-		const auto               name = item && !item->item.name.empty() ? item->item.name : piece.name;
-		const auto               marks = item ? EnchantMarks(item->enchantment, item->temper, item->item.enchantment != 0) : PieceMarks{};
-		const Theme::OutfitMarks rowMarks{ .nameMarks = marks.Shown() };
-		const Theme::RowIcon     icon{ piece.icon, piece.iconColor };
-		ImGui::PushID(static_cast<int>(a_piece));
-		const bool clicked = Theme::OutfitRow(name.c_str(), false, rowMarks, Theme::Grip::kFlush, &icon);
-		if (const auto* hint = HoveredMarkText(marks)) {
-			Theme::Tooltip(hint->c_str());
-		} else {
-			ShowClippedTip();
-		}
-		ImGui::PopID();
-		return clicked;
-	}
-
 	// Right column: the chest's items in the Dress page's order. Returns the item clicked.
 	std::optional<std::size_t> DrawItemsInside(const State& a_state, float a_height)
 	{
@@ -510,7 +499,7 @@ namespace CaptureWindow::Internal
 				if (!std::ranges::binary_search(inside, i)) {
 					continue;
 				}
-				if (DrawInsideRow(a_state, i)) {
+				if (DrawItemRow(a_state, i)) {
 					clicked = i;
 				}
 			}
