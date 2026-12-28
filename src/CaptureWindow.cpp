@@ -2077,10 +2077,11 @@ namespace CaptureWindow::Internal
 	}
 
 	// The page's heading: the Dress page's own title over the summary line and the Situations
-	// page's, each the target dropdown (DrawTargetTitle); Manage Wardrobe's and the Edit page's
+	// page's, each the target dropdown (DrawTargetTitle); Manage Wardrobe's
 	// with no summary line; the Load page's what it adds from (DrawAddFromHeading), or from the
 	// Edit page and the chest editor the actor's name, over the summary line; Appearance's
-	// over where the other settings are. The Save page's tabs are its heading (DrawSaveTabs).
+	// over where the other settings are. The Save page's tabs are its heading (DrawSaveTabs); the
+	// Edit page and the chest editor have none, their name field being first.
 	void DrawTitle(State& a_state)
 	{
 		switch (a_state.page) {
@@ -2091,11 +2092,6 @@ namespace CaptureWindow::Internal
 		case Page::kManage:
 			Theme::HeadingText(Theme::HeadingIcon::kWardrobe, Strings::Get(Text::kPageWardrobe));
 			break;
-		case Page::kEdit:
-			if (a_state.manage.outfit >= 0) {  // the outfit as written
-				Theme::HeadingRunText(RunsOf(Text::kEditHeading, { OutfitRun(OutfitAt(a_state, a_state.manage.outfit)) }).Parts());
-			}
-			break;
 		case Page::kGroups:
 			Theme::HeadingText(Theme::HeadingIcon::kPeople, Strings::Get(Text::kPageGroups), Strings::Get(Text::kGroupsSubtitle));
 			break;
@@ -2105,9 +2101,6 @@ namespace CaptureWindow::Internal
 				Theme::HeadingText(Theme::HeadingIcon::kChest, Strings::Get(Text::kPageChests), RunsOf(Text::kChestsSubtitle, { dress }).Parts());
 				break;
 			}
-		case Page::kChestEdit:
-			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { ChestRun(a_state.chest.titleName, a_state.chest.color) }).Parts());
-			break;
 		case Page::kLoad:
 			if (a_state.loadTarget == LoadTarget::kInventory) {
 				DrawAddFromHeading(a_state);
@@ -2118,6 +2111,8 @@ namespace CaptureWindow::Internal
 		case Page::kAppearance:
 			Theme::HeadingText(Theme::HeadingIcon::kPalette, Strings::Get(Text::kPageAppearance), Strings::Get(Text::kAppearanceSubtitle));
 			break;
+		case Page::kEdit:
+		case Page::kChestEdit:
 		case Page::kSave:
 			break;
 		}
@@ -3266,12 +3261,11 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// A piece list heading's fold (Theme::FoldListHeading): whether it is open, whether a row under
-	// it is ticked while it is closed, and whether its fold was clicked.
+	// A piece list heading's fold (Theme::FoldListHeading): whether it is open, and whether its
+	// fold was clicked.
 	struct HeadingFold
 	{
 		bool open = true;
-		bool marked = false;
 		bool clicked = false;
 	};
 
@@ -3293,7 +3287,6 @@ namespace CaptureWindow::Internal
 		if (a_fold) {
 			const auto click = Theme::FoldListHeading(a_text, { .icon = a_icon,
 																  .open = a_fold->open,
-																  .marked = a_fold->marked,
 																  .help = a_help,
 																  .helpHovered = &hover.help,
 																  .link = a_link,
@@ -3644,12 +3637,8 @@ namespace CaptureWindow::Internal
 				ImGui::PushID(section.recent ? -1 : section.variations ? -2 :
 												source                 ? static_cast<int>(kPieceGroupCount + *source) :
 																		 static_cast<int>(GroupIndex(section.group)));
-				// A closed heading holding a ticked row is marked, as its ticks still go on.
-				const auto& choices = ItemChoices(a_state, a_list);
 				const bool  folded = IsFolded(a_state, a_list, section);
-				HeadingFold fold{ .open = !folded, .marked = folded && std::ranges::any_of(section.rows, [&](const PieceRow& a_row) {
-									 return a_list.ticked[a_row.piece] && choices[a_row.piece] == a_row.item;
-								 }) };
+				HeadingFold fold{ .open = !folded };
 				if (section.recent) {
 					clearRecent = DrawRecentHeading(a_state, &fold) || clearRecent;
 				} else if (section.variations) {
@@ -4783,12 +4772,13 @@ namespace CaptureWindow::Internal
 	// hover instead, until the name is edited. With `a_icon` or `a_customIcon`, its icon field comes first on the
 	// line, under the Name / Icon label: with `a_iconClicked` (the Wardrobe page, the Create tab, a collection's colour) it says `a_iconTip` on
 	// hover and `*a_iconClicked` says whether it was clicked; without (the Update tab, which
-	// keeps the outfit's icon) it only shows the icon. Without either, it has no label.
+	// keeps the outfit's icon) it only shows the icon. Without either, or with `a_label` off (the
+	// Edit page, the chest and the group editors), it has no label.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon, bool* a_iconClicked, const char* a_hint, bool a_layer,
-		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon, bool* a_edited, bool* a_active)
+		std::string_view a_problem, const char* a_iconTip, bool a_plainIcon, const Theme::RowIcon* a_customIcon, bool* a_edited, bool* a_active, bool a_label)
 	{
 		const bool hasIcon = a_customIcon != nullptr || a_icon != nullptr;
-		if (hasIcon) {
+		if (hasIcon && a_label) {
 			Theme::LabelText(Strings::Get(Text::kNameIconLabel));
 		} else {
 			Theme::SectionGap();  // a field with no label

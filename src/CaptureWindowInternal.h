@@ -296,12 +296,11 @@ namespace CaptureWindow::Internal
 	// as they are made (ScheduleAutosave), and the New category popup's field.
 	struct FolderForm
 	{
-		std::uint32_t                   folder = 0;              // the category the editor edits: Request::folders' id; 0 for none
-		std::array<char, kNameCapacity> name{};                  // its name as edited
-		std::string                     icon;                    // its icon as edited (FolderInfo::icon)
-		std::array<char, kNameCapacity> newName{};               // the New category popup's name field
-		std::string                     newIcon;                 // and its icon: as it opens, the selected outfit's, or from Add Category... the icon list's first
-		bool                            newMovesOutfit = false;  // the popup puts the selected outfit in the new category (the Category field's New Category...)
+		std::uint32_t                   folder = 0;  // the category the editor edits: Request::folders' id; 0 for none
+		std::array<char, kNameCapacity> name{};      // its name as edited
+		std::string                     icon;        // its icon as edited (FolderInfo::icon)
+		std::array<char, kNameCapacity> newName{};   // the New category popup's name field
+		std::string                     newIcon;     // and its icon: as it opens, the icon list's first
 	};
 
 	// The Edit page's session (docs/wardrobe-edit.md §3): the Wardrobe page's selected outfit
@@ -448,7 +447,7 @@ namespace CaptureWindow::Internal
 	{
 		int                             chest = -1;  // index into request.chests; -1 for none
 		std::array<char, kNameCapacity> name{};
-		std::string                     titleName;  // the page's title: the name as last entered, not while it is typed nor when left empty
+		std::string                     lastName;   // the name as last entered, not while it is typed nor when left empty: another one entered is an edit
 		std::vector<std::size_t>        pieces;     // its items as edited: indices into request.pieces, ascending
 		std::vector<std::size_t>        takenOut;   // items taken out that nobody carries, listed left under their own heading until the page is left; ascending
 		std::array<char, kNameCapacity> newName{};  // the New chest popup's field
@@ -875,11 +874,12 @@ namespace CaptureWindow::Internal
 	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
 	// `a_customIcon` is drawn in place of `a_icon` (a collection's cards).
 	// `a_edited` and `a_active` (null for neither) are the name field's, read before the reason under
-	// it is drawn, so they stay the field's when that line is the item last drawn.
+	// it is drawn, so they stay the field's when that line is the item last drawn. With `a_label`
+	// off, no Name / Icon label over the field.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
 		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
 		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false, const Theme::RowIcon* a_customIcon = nullptr,
-		bool* a_edited = nullptr, bool* a_active = nullptr);
+		bool* a_edited = nullptr, bool* a_active = nullptr, bool a_label = true);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.
@@ -1745,10 +1745,10 @@ namespace CaptureWindow::Internal
 		return run;
 	}
 
-	// Row `a_row`'s name as situations.json has it, the Default's (0) after its form.
+	// Row `a_row`'s name as situations.json has it after its own star, the Default's (0) after its form.
 	inline Theme::SubtitleRun RowRun(const State& a_state, std::size_t a_row)
 	{
-		return SituationRun(RowName(a_state, a_row), a_row == 0);
+		return SituationRun(RowName(a_state, a_row), a_row == 0, a_state.request.situations[a_row].color);
 	}
 
 	// A collection's cards: the front in `a_color`, the two behind it turned by kHueStep each

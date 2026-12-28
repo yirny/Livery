@@ -676,7 +676,7 @@ namespace CaptureWindow::Internal
 
 		// --- Column -----------------------------------------------------------
 
-		// `Name / Icon` over the figures and the name's field, red with the reason under it while the
+		// The figures and the name's field, with no label, red with the reason under it while the
 		// name typed cannot be kept. A click on the figures sets `a_result`'s `color`. Sets its
 		// `changed` as the name is typed, and `holdsSave` while the field is being typed or cannot
 		// be kept.
@@ -690,7 +690,8 @@ namespace CaptureWindow::Internal
 			// The editor is drawn before the page's popups and the picker: the focus they ask for
 			// (focusNameField) is theirs, not this field's.
 			const bool focus = std::exchange(a_state.focusNameField, false);
-			DrawNameField(a_state, name, nullptr, &a_result.color, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active);
+			DrawNameField(a_state, name, nullptr, &a_result.color, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active,
+				false);
 			a_state.focusNameField = focus;
 			a_result.changed = edited || a_result.changed;
 			a_result.holdsSave = active || !NameKeeps(a_state, a_group);

@@ -333,16 +333,14 @@ pieces' list scrolls only to keep the window within 90% of the screen's height, 
 does (`ListBottom`). Open in Wardrobe goes to the Wardrobe page with the outfit selected and on
 the preview, once the page's edits are saved (§6); a refused save leaves the details open.
 
-The Edit situation popup, a modal dressed and placed as docs/custom-situations.md §7 says:
-the heading `Edit` and the situation's name after its coloured star (the Default's form for the
-Default; `Theme::HeadingRunText`), the name as last entered, not while it is typed; no
-subtitle. Its left column holds the situation's settings, its fields evenly spaced with no
+The Edit situation popup, a modal dressed and placed as docs/custom-situations.md §7 says, with
+no title. Its left column holds the situation's settings, its fields evenly spaced with no
 headings; with `Enable custom situations`, every situation but the Default has a right column,
 `Conditions (?)`, with the help of `Applies`, over the condition editor of docs/custom-situations.md §7. Off, and for
 the Default, the left column alone. The popup's edits (the name, Random Outfit, Unequip
 weapons, the selection weights, the conditions) are saved once it closes (§6). The left column:
 
-- `Name / Icon` (the Default's: `Name`, with no star): the situation's coloured star in a field of its own (`Theme::IconField`, tooltip `Icon Color`), then on the same line the name, an underlined field (as the Save page's). Ending the edit with it empty, with a
+- The name, with no label: the situation's coloured star (none for the Default) in a field of its own (`Theme::IconField`, tooltip `Icon Color`), then on the same line the name, an underlined field (as the Save page's). Ending the edit with it empty, with a
   name another situation has (ASCII case ignored), or with another preset's name as installed
   it did not have as the edit began (`SituationTable::IsReservedName`), puts the previous name
   back; with that empty too, `Unnamed Situation`. While such a name is typed, the field is red
@@ -361,7 +359,7 @@ weapons, the selection weights, the conditions) are saved once it closes (§6). 
   combat.`, the star the Situations tab's in the text's grey (`Theme::RunText`'s
   `plainNames`), the lines as close as a wrapped text's. The text sits a field's
   frame padding below the label, where a field's text would (`DrawFieldText`).
-- `Random Outfit (for #{Name}) (?)`, a checkbox: `On: Each time this situation begins, #{Name}
+- A label's height with no label under the Applies text, then `Random Outfit (for #{Name}) (?)`, a checkbox: `On: Each time this situation begins, #{Name}
   wears a random outfit from the list until it ends.` Unticking it keeps the last pick on
   (§1).
 - `Unequip weapons (?)`, a checkbox, every situation's but the Default's, with custom
@@ -414,7 +412,8 @@ Escape is Done unless it closed a dropdown or a popup over the popup.
   end `Restore Presets (?)`, a link drawn as the Edit situation popup's Remove Situation is, its
   `(?)` inside its click area, its text centred on the buttons' height
   (`Theme::LineHelpLink`). At the row's left end `Refresh`, a link after its icon, two arrows
-  round a circle (`Theme::LeftLineLink` with `HeadingIcon::kReload`).
+  round a circle in a filled rounded square as Restore Presets' (`Theme::LeftLineLink` with
+  `LinkIcon::kReload`).
 - Refresh: the poll waits while the window is open, so what they wear can fall behind the
   Situation List's colours. A click saves the page's edits at once, with `SituationSave::refresh`,
   then dresses the actor anew for the situations that apply now (`Assignments::Refresh`), even in

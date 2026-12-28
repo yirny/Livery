@@ -34,7 +34,7 @@ namespace RE
 // and their rows to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
 // to onEditBegin, onEditSave, onEditRevert and onEditDone, its New category popup,
 // category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
-// the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
+// a drop in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -834,19 +834,16 @@ namespace CaptureWindow
 		std::function<void(const std::vector<ManageApply>& applies)> onManageApply;
 
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
-		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
-		// field chose, onFolderCreate with the New category popup's name and icon and the selected
-		// outfit, which goes into it (0 from Add Category..., which moves none), onFolderUpdate with
+		// onFolderCreate with the New category popup's name and icon, onFolderUpdate with
 		// the category editor's edits, shortly after the
 		// last one or as the editor is left, onFolderRemove with the category its Remove popup
 		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
 		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
 		// Each must end by calling SetOutfits(), with OutfitList::folderChange set, or SetError().
 		// Empty greys the field, the link or the button.
-		std::function<void(std::uint32_t outfit, std::uint32_t folder)>                             onOutfitFolder;
-		std::function<void(const std::string& name, const std::string& icon, std::uint32_t outfit)> onFolderCreate;
-		std::function<void(const FolderEdit& edit)>                                                 onFolderUpdate;
-		std::function<void(std::uint32_t folder)>                                                   onFolderRemove;
+		std::function<void(const std::string& name, const std::string& icon)> onFolderCreate;
+		std::function<void(const FolderEdit& edit)>                           onFolderUpdate;
+		std::function<void(std::uint32_t folder)>                             onFolderRemove;
 
 		// Run on the game thread from a drop in an outfit list (docs/outfit-categories.md §5):
 		// onOutfitPlace with the outfit dropped, which goes right before outfit `anchor`, or right
@@ -1070,7 +1067,7 @@ namespace CaptureWindow
 		// page. After onEditRevert: the Edit page's edits start again from the outfit as written.
 		bool editDone = false;
 		bool editReverted = false;
-		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
+		// After a category write (onFolderCreate, onFolderUpdate, onFolderRemove),
 		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits, and
 		// the Situations page its edits, which no category write changes either.
 		bool folderChange = false;

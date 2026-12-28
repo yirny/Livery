@@ -753,13 +753,10 @@ collection or Stored Items under its own headings, `State::editSources`; docs/wa
   page and the collection editor it keeps the actor's name.
 - Folding (`Theme::FoldListHeading`, `IsFolded`): every heading of the Dress page folds, a click
   anywhere left of its link (Reset, Wear, Clear) or of the list's right end; its chevron comes
-  first, at the heading's left end, left of the mark, the icon and the text; the "(?)" shows its
+  first, at the heading's left end, left of the icon and the text; the "(?)" shows its
   help on hover or while the heading has the keyboard focus. A closed heading's rows are not drawn
-  and the list's height leaves them out; their ticks stay and go on as ever, so a closed heading
-  holding a ticked row is marked in the heading's colour (Vanilla and Nordic: the equipped mark
-  in a column as a ticked row's, right after the chevron's room, the heading's text starting past that column; Modern: a dot where the
-  heading's icon starts, the icon and text moved past it); unmarked, its icon and text start
-  right after the chevron's room, so they move right as a heading holding a ticked row closes. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
+  and the list's height leaves them out; their ticks stay and go on as ever, with no mark on
+  the heading. The actor's groups' headings (`State::foldedGroups`) stay open or closed until the
   game closes, for every target, written nowhere; a loaded heading (`ShownSource::folded`) goes
   with its source, and a Load of it lists it open. The Edit page's headings fold alike, the
   actor's groups' sharing their folds with the Dress page's.

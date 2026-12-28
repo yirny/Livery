@@ -1944,8 +1944,8 @@ namespace CaptureWindow::Internal
 			}
 		}
 
-		// The Edit situation popup's settings, its left column: Name / Icon, the star's field before
-		// the name on one line (the Default, with no star, has Name and says what it is under it), why it is never
+		// The Edit situation popup's settings, its left column: the star's field before the name on
+		// one line with no label (the Default has no star and says what it is under its name), why it is never
 		// worn, the situations it always overrides, `Applies` over the conditions, the Default's
 		// read only, another's Applies text (DrawAppliesLinks) with the label's help, greyed and
 		// read only unless the page offers the editor (Request::customSituations); then Random
@@ -1959,7 +1959,7 @@ namespace CaptureWindow::Internal
 			auto&       entry = form.entries[a_entry];
 			const auto& name = a_state.request.actorName;
 			const bool  isDefault = a_entry == 0;
-			Theme::LabelText(Strings::Get(isDefault ? Text::kNameLabel : Text::kNameIconLabel));
+			Theme::SectionGap();  // the name's field has no label
 			if (!isDefault) {
 				const auto icon = SituationStar(entry.color);
 				if (Theme::IconField("##situationColor", icon)) {
@@ -2009,7 +2009,7 @@ namespace CaptureWindow::Internal
 				ImGui::PopStyleColor();
 			}
 
-			Theme::LabelText(Strings::Get(Text::kOptionsLabel));
+			Theme::LabelText("");  // no label: the ticks stand a label's height under the Applies text
 			Theme::TickUnderLabelGap();
 			bool              random = entry.row.random;
 			const std::string randomLabel = Strings::Format(Text::kRandomOutfitFor, name);
@@ -2097,7 +2097,7 @@ namespace CaptureWindow::Internal
 			// preview leaves nothing for it to do.
 			const bool noOne = request.groupTarget ? !request.previewNote.empty() : request.unloaded;
 			BeginItemDisabled(a_state, noOne || !request.onSituationsSave);
-			const bool refresh = Theme::LeftLineLink(Theme::HeadingIcon::kReload, Strings::Get(Text::kRefresh));
+			const bool refresh = Theme::LeftLineLink(Theme::LinkIcon::kReload, Strings::Get(Text::kRefresh));
 			bool       refreshHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 			EndItemDisabled();
 			if (noOne && FocusStandIn("##refresh")) {
@@ -2872,8 +2872,6 @@ namespace CaptureWindow::Internal
 			if (selected > 0) {
 				CheckConditions(a_state, entry.rules);
 			}
-			const auto title = Trimmed(form.nameEditing == form.selected ? entry.nameBefore.c_str() : entry.name.data());
-			Theme::HeadingRunText(RunsOf(Text::kEditHeading, { SituationRun(title.c_str(), selected == 0, entry.color) }).Parts());
 			ImGui::PushID(form.selected);
 			bool  addForm = false;
 			bool  colorClicked = false;

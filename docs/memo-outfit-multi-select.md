@@ -9,7 +9,7 @@ detail, not built.
   Ctrl + click adds or takes out one row.
 - Unsaved edits of the selected outfit ask (the unsaved-changes alert) as a second outfit is
   selected.
-- The right column, with more than one selected: `N outfits selected`, the Category field,
+- The right column, with more than one selected: `N outfits selected`, a Category field (the Edit page has none now),
   Duplicate and Remove. The field shows `(Mixed)` while the selected outfits are in different
   categories; choosing a category puts every selected outfit in it.
 - A drag of one selected row moves them all (the main use: many outfits into a category).

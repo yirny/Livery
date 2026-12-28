@@ -29,9 +29,8 @@
 //                  (ChestPages.cpp); opened from the chest editor, Add puts the selection's
 //                  items in the chest
 //   the Wardrobe page - the tab beside the Dress page (docs/wardrobe-edit.md §2): library
-//                  outfits, Add Category... on the list's count line (New category, moving no
-//                  outfit), a base and a layer selectable together (ClickManaged), and the one
-//                  clicked last's icon and name and its pieces under Items for #{Name}, ticked
+//                  outfits, Add Category... on the list's count line (New category), a base and
+//                  a layer selectable together (ClickManaged), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
 //                  as the row Wear Now uses (TickRow) leaves them; the outfit as ticked on the
 //                  preview, a layer over the selected base; while that row holds the outfit the
 //                  ticks are saved on it shortly after the last one, and as another outfit is selected or the page
@@ -47,7 +46,7 @@
 //                  ApplySubject), in the page's button row with Manage Stored Items under the
 //                  outfit list; Escape closes the window
 //   Edit page    - the outfit itself (docs/wardrobe-edit.md §3), a session from Edit... to Done
-//                  (onEditBegin, onEditDone): Name / Icon, Category (written at once), its items
+//                  (onEditBegin, onEditDone): its icon and name, its items
 //                  as the Dress page's item rows with the page's own ticks and item choice, its
 //                  own heading first, Add from Wardrobe..., the line of the items not loaded
 //                  ending in Clean Up (Missing items: Remove / Cancel), the layer flags and Live
@@ -1810,25 +1809,12 @@ namespace CaptureWindow::Internal
 	// SetError the page is greyed.
 	// Contract: the handlers write outfits.json first and change nothing on a refused or failed
 	// write (CLAUDE.md §2.1).
-	void RequestOutfitFolder(State& a_state, std::uint32_t a_folder)
-	{
-		a_state.status = Status::kSaving;
-		a_state.error.clear();
-		auto onFolder = a_state.request.onOutfitFolder;
-		SKSE::GetTaskInterface()->AddTask([onFolder, outfit = ManagedOutfitId(a_state), a_folder] { onFolder(outfit, a_folder); });
-	}
-
-	// The selected outfit goes into the new category only when the Category field's New Category...
-	// opened the popup (FolderForm::newMovesOutfit); Add Category... moves none.
 	void RequestFolderCreate(State& a_state)
 	{
-		const auto outfit = a_state.folderForm.newMovesOutfit && a_state.manage.outfit >= 0 ? ManagedOutfitId(a_state) : 0;
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onCreate = a_state.request.onFolderCreate;
-		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.folderForm.newName.data()), icon = a_state.folderForm.newIcon, outfit] {
-			onCreate(name, icon, outfit);
-		});
+		SKSE::GetTaskInterface()->AddTask([onCreate, name = Trimmed(a_state.folderForm.newName.data()), icon = a_state.folderForm.newIcon] { onCreate(name, icon); });
 	}
 
 	void RequestFolderRemove(State& a_state)
@@ -1883,65 +1869,12 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// The Edit page's Category field under the outfit's name: a dropdown of None, the categories in
-	// their order, then New Category...; a choice writes at once (RequestOutfitFolder), as the
-	// Wardrobe page's categories do. Returns true when New Category... was chosen.
-	bool DrawCategoryField(State& a_state)
-	{
-		const auto& request = a_state.request;
-		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
-		const auto* current = FolderOf(a_state, outfit.folder);
-		const auto  currentId = current ? current->id : 0;
-		Theme::LabelText(Strings::Get(Text::kCategoryLabel));
-		const Theme::FieldStyle style{};
-		ImGui::SetNextItemWidth(-FLT_MIN);
-		ImGui::BeginDisabled(!request.onOutfitFolder);
-		const bool open = Theme::BeginCombo("##category", ImGuiComboFlags_HeightLarge, style);
-		bool       newFolder = false;
-		if (open) {
-			const auto offer = [&](const char* a_label, std::uint32_t a_folder, int a_id) {
-				bool chosen = a_folder == currentId;
-				ImGui::PushID(a_id);
-				if (Theme::DropdownRow(a_label, &chosen, false)) {
-					QueueMenuSound(kFocusSound);
-					ImGui::CloseCurrentPopup();
-					if (a_folder != currentId) {
-						RequestOutfitFolder(a_state, a_folder);
-					}
-				}
-				ImGui::PopID();
-			};
-			offer(Strings::Get(Text::kCategoryNone), 0, -1);
-			for (std::size_t i = 0; i < request.folders.size(); ++i) {
-				offer(request.folders[i].name.c_str(), request.folders[i].id, static_cast<int>(i));
-			}
-			bool chosen = false;
-			ImGui::PushID(-2);
-			ImGui::BeginDisabled(!request.onFolderCreate);
-			if (Theme::DropdownRow(Strings::Get(Text::kNewCategory), &chosen, false)) {
-				ImGui::CloseCurrentPopup();
-				newFolder = true;
-			}
-			ImGui::EndDisabled();
-			ImGui::PopID();
-		}
-		Theme::EndCombo(open, current ? current->name.c_str() : Strings::Get(Text::kCategoryNone), style);
-		ImGui::EndDisabled();
-		return newFolder;
-	}
-
 	// New category: the icon (Choose icon, with no colour, over the popup) and the name, then
 	// Create (Enter with a name no category has) / Cancel (Escape). Returns true on Create; the
-	// name and the icon are FolderForm::newName and newIcon. Opened by the Edit page's Category
-	// field's New Category..., it closes with no outfit selected, which the new category is for.
+	// name and the icon are FolderForm::newName and newIcon.
 	bool DrawNewFolderPopup(State& a_state)
 	{
 		if (!BeginModal(kNewFolderPopup)) {
-			return false;
-		}
-		if (a_state.folderForm.newMovesOutfit && a_state.manage.outfit < 0) {
-			ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
 			return false;
 		}
 		auto& form = a_state.folderForm;
@@ -2826,7 +2759,7 @@ namespace CaptureWindow::Internal
 	// first, the ticks shown saved (ShowManaged); the editor's edits are saved shortly after the last
 	// one (never while the name is typed or cannot be kept) and as it is left: an outfit selected,
 	// another Edit, the page left. Add Category... (`a_addFolder`) opens the New category popup,
-	// which moves no outfit, its icon the icon list's first.
+	// its icon the icon list's first.
 	void TakeFolderClicks(State& a_state, std::uint32_t a_editFolder, const FolderEditorResult& a_editor, bool a_addFolder)
 	{
 		if (a_editFolder != 0) {
@@ -2853,7 +2786,6 @@ namespace CaptureWindow::Internal
 			auto& form = a_state.folderForm;
 			form.newName.fill('\0');
 			form.newIcon = std::string{ OutfitIcons::kKeys.front() };
-			form.newMovesOutfit = false;
 			a_state.error.clear();
 			a_state.focusNameField = true;
 			ImGui::OpenPopup(kNewFolderPopup);
@@ -2906,8 +2838,7 @@ namespace CaptureWindow::Internal
 		FolderEditorResult folderEditor;
 		if (BeginColumns("manage")) {
 			NextColumn();
-			Theme::LabelText(Strings::Get(Text::kOutfitList));
-			controls = DrawBrowserControls(a_state, a_state.manageBrowser, true);
+			controls = DrawBrowserControls(a_state, a_state.manageBrowser);
 			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, &editFolder, PairedIndex(a_state));
 			// On the list's count line, so it stays put as the list scrolls.
 			ImGui::BeginDisabled(!a_state.request.onFolderCreate);
@@ -2976,10 +2907,10 @@ namespace CaptureWindow::Internal
 	// --- Edit page ------------------------------------------------------------
 	//
 	// The outfit itself (docs/wardrobe-edit.md §3), for everyone who wears it: its name and icon,
-	// category, items and layer flags. Each edit is written shortly after the last one
-	// (Request::onEditSave), the category at once (RequestOutfitFolder); nobody is dressed and no
-	// row changes until Done or Escape ends the session (onEditDone, §4). The Wardrobe page's
-	// selected outfit (ManageForm::outfit) is the one edited while the page is open.
+	// items and layer flags. Each edit is written shortly after the last one
+	// (Request::onEditSave); nobody is dressed and no row changes until Done or Escape ends the
+	// session (onEditDone, §4). The Wardrobe page's selected outfit (ManageForm::outfit) is the one
+	// edited while the page is open.
 
 	// The page's list (docs/wardrobe-edit.md §3.2): its ticks and item rows (State::editTicked,
 	// editItem), the edited outfit's heading first, then the actor's and what its Load listed
@@ -3356,14 +3287,13 @@ namespace CaptureWindow::Internal
 		bool       changed = false;    // an edit the page writes: a save is due (ScheduleAutosave)
 		bool       holdsSave = false;  // the name is being typed: no save now
 		bool       icon = false;       // the icon field (Choose icon)
-		bool       newFolder = false;  // the Category field's New Category...
 		bool       cleanUp = false;
 		bool       revert = false;
 		bool       done = false;  // Done, or Escape
 		CountLinks links;
 	};
 
-	// The page's fields, top to bottom: Name / Icon, Category, the items (the last ticked one stays
+	// The page's fields, top to bottom: the icon and name (no label), the items (the last ticked one stays
 	// ticked), their count line with the Add from links, the line of the pieces not loaded while
 	// there are any, the layer flags, Live Preview, then why an item ticked cannot go in an outfit
 	// and the last write's refusal, and Done with Revert Changes at its line's right end.
@@ -3374,12 +3304,12 @@ namespace CaptureWindow::Internal
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
 		const auto  nameBefore = edit.name;
 		const auto  problem = OutfitNameProblem(a_state, edit.name, a_state.manage.outfit);
-		DrawNameField(a_state, edit.name, &edit.icon, &clicks.icon, Strings::Get(Text::kOutfitName), edit.layer, problem);
+		DrawNameField(a_state, edit.name, &edit.icon, &clicks.icon, Strings::Get(Text::kOutfitName), edit.layer, problem, Strings::Get(Text::kOutfitIcon), false, nullptr, nullptr,
+			nullptr, false);
 		// With no problem shown, the field is the last item; a name that cannot be kept is never written.
 		clicks.holdsSave = problem.empty() && ImGui::IsItemActive();
 		clicks.changed = edit.name != nameBefore;
 		Theme::AfterFieldGap();
-		clicks.newFolder = DrawCategoryField(a_state);
 
 		constexpr float kLayerLines = 1.5f;  // frame heights: the Layer tick and the gap over it
 		auto            list = EditPieces(a_state);
@@ -3422,16 +3352,12 @@ namespace CaptureWindow::Internal
 	}
 
 	// The page's popups, each opened by the page in its own ID scope: Choose icon (an edit written
-	// as any other), New category (which moves the outfit into the new category), Clean Up's
-	// Missing items and Revert Changes'.
+	// as any other), Clean Up's Missing items and Revert Changes'.
 	void DrawEditPopups(State& a_state)
 	{
 		if (const auto icon = DrawIconPopup(a_state, true)) {
 			a_state.edit.icon = *icon;
 			ScheduleAutosave(a_state);
-		}
-		if (DrawNewFolderPopup(a_state)) {
-			RequestFolderCreate(a_state);
 		}
 		if (DrawMissingItemsPopup(a_state, a_state.manage.outfit, false) == MissingChoice::kGoOn) {
 			RequestEditCleanUp(a_state);
@@ -3465,16 +3391,6 @@ namespace CaptureWindow::Internal
 			QueueMenuSound(kOkSound);
 			a_state.iconPicker = { .pick = a_state.edit.icon };
 			ImGui::OpenPopup(kIconPopup);
-		}
-		if (clicks.newFolder) {
-			QueueMenuSound(kOkSound);
-			auto& form = a_state.folderForm;
-			form.newName.fill('\0');
-			form.newIcon = a_state.edit.icon.key;
-			form.newMovesOutfit = true;
-			a_state.error.clear();
-			a_state.focusNameField = true;
-			ImGui::OpenPopup(kNewFolderPopup);
 		}
 		if (clicks.cleanUp) {
 			QueueMenuSound(kOkSound);
