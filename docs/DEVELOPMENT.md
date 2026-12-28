@@ -103,7 +103,7 @@ git commit -m "chore(deps): update CommonLibSSE-NG to v10.1.0"
 
 ## Nexus Mods page
 
-`docs/nexus-bbcode.bbcode` is the Nexus Mods page as pasted into its editor, maintained by hand. When a change makes it stale, edit it and paste the whole file into the Nexus Mods page editor; keep its Requirements, Installation and Compatibility in step with the `<!-- nexus:start/end -->` block in `README.md`.
+`docs/nexus/description.bbcode` is the Nexus Mods page as pasted into its editor, maintained by hand. When a change makes it stale, edit it and paste the whole file into the Nexus Mods page editor; keep its Requirements, Installation and Compatibility in step with the `<!-- nexus:start/end -->` block in `README.md`.
 
 ## CI
 

@@ -166,4 +166,4 @@ echo "Tag v${TARGET_VERSION} pushed. release.yml will build, package, and publis
 echo "Watch it with: gh run watch"
 echo ""
 echo "Once release.yml completes, upload the zip to Nexus Mods by hand on the Manage Files page."
-echo "  (if the Nexus page text changed) paste docs/nexus-bbcode.bbcode into the Nexus page editor"
+echo "  (if the Nexus page text changed) paste docs/nexus/description.bbcode into the Nexus page editor"
