@@ -106,6 +106,9 @@ namespace CaptureWindow
 	{
 		StorageRules::Identity item;
 		ItemPlace              place = ItemPlace::kTarget;
+		// In the Wardrobe's storage now, not on loan from it (`place` is kStorage for an item on loan
+		// to someone else too): what Recently Saved lists.
+		bool stored = false;
 		// The item the piece's own row stands for, listed under the piece's heading (Piece::group):
 		// the one they wear, else the one a dressing of the outfit they wear puts on, else the one
 		// they or the player would hand over. Only the first item can be; the others are listed under

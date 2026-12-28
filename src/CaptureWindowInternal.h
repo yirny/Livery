@@ -876,12 +876,11 @@ namespace CaptureWindow::Internal
 	// `a_plainIcon` the icon is drawn in the text colour, not its own (a category's, FolderRowIcon).
 	// `a_customIcon` is drawn in place of `a_icon` (a collection's cards).
 	// `a_edited` and `a_active` (null for neither) are the name field's, read before the reason under
-	// it is drawn, so they stay the field's when that line is the item last drawn. With `a_label`
-	// off, no Name / Icon label over the field.
+	// it is drawn, so they stay the field's when that line is the item last drawn.
 	bool DrawNameField(State& a_state, std::array<char, kNameCapacity>& a_name, const OutfitIcons::Icon* a_icon = nullptr,
 		bool* a_iconClicked = nullptr, const char* a_hint = Strings::Ref{ Strings::Text::kOutfitName }, bool a_layer = false, std::string_view a_problem = {},
 		const char* a_iconTip = Strings::Ref{ Strings::Text::kOutfitIcon }, bool a_plainIcon = false, const Theme::RowIcon* a_customIcon = nullptr,
-		bool* a_edited = nullptr, bool* a_active = nullptr, bool a_label = true);
+		bool* a_edited = nullptr, bool* a_active = nullptr);
 	// Why the outfit name typed in `a_name` cannot be saved, for DrawNameField and the buttons that
 	// save it: another outfit than `a_self` (index into request.existingOutfits, -1 for none) has
 	// it, trimmed and ASCII case ignored, as Library refuses it. Empty when none does.

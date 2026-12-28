@@ -690,8 +690,7 @@ namespace CaptureWindow::Internal
 			// The editor is drawn before the page's popups and the picker: the focus they ask for
 			// (focusNameField) is theirs, not this field's.
 			const bool focus = std::exchange(a_state.focusNameField, false);
-			DrawNameField(a_state, name, nullptr, &a_result.color, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active,
-				false);
+			DrawNameField(a_state, name, nullptr, &a_result.color, Strings::Get(Text::kGroupNameHint), false, problem, Strings::Get(Text::kGroupColor), false, &icon, &edited, &active);
 			a_state.focusNameField = focus;
 			a_result.changed = edited || a_result.changed;
 			a_result.holdsSave = active || !NameKeeps(a_state, a_group);

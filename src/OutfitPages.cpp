@@ -3304,8 +3304,7 @@ namespace CaptureWindow::Internal
 		const auto& outfit = OutfitAt(a_state, a_state.manage.outfit);
 		const auto  nameBefore = edit.name;
 		const auto  problem = OutfitNameProblem(a_state, edit.name, a_state.manage.outfit);
-		DrawNameField(a_state, edit.name, &edit.icon, &clicks.icon, Strings::Get(Text::kOutfitName), edit.layer, problem, Strings::Get(Text::kOutfitIcon), false, nullptr, nullptr,
-			nullptr, false);
+		DrawNameField(a_state, edit.name, &edit.icon, &clicks.icon, Strings::Get(Text::kOutfitName), edit.layer, problem, Strings::Get(Text::kOutfitIcon));
 		// With no problem shown, the field is the last item; a name that cannot be kept is never written.
 		clicks.holdsSave = problem.empty() && ImGui::IsItemActive();
 		clicks.changed = edit.name != nameBefore;

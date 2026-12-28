@@ -289,7 +289,7 @@ Built in 2a to 2c (`src/SituationPage.cpp`, Condition editor); 2d adds the order
   help says so (docs/situation-management-ui.md §4).
 - With `Request::customSituations`, the page's button row gains `New Situation...`: the
   `New situation` popup asks
-  for a colour and a name (`Name / Icon`: the star's field, which opens the outfit colours, bone
+  for a colour and a name (no label: the star's field, which opens the outfit colours, bone
   white until changed, then the name; Create / Cancel, as the New group popup; a name another situation has or a
   preset's as installed turns the field red as it is typed, the reason under it, and greys
   Create), saving the page's edits first; the new
