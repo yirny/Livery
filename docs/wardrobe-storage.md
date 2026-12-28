@@ -389,8 +389,12 @@ part:
 
 - Copies: `Settings::PlayerAddsMissingPieces`. Without them (`Request::carriedOnly`) the piece
   lists fade what the player would not get; a stored item they may borrow counts as carried
-  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`). The Dress page greys such a
-  row and never fills it with a copy (§8.4); its Add from Wardrobe... and Add from Collection...
+  unless InventoryOnly (`Request::borrowsStored`, `FadesNotCarried`): an item of the outfit or
+  the layer they wear whose stored item a dressing borrows unnamed (`Storage::HoldsFor`: no
+  player enchantment, or the one that outfit designates) stays under its heading while it is in
+  the storage, unticked, and its tick puts it on again (`BorrowsOutfitPiece`, `WithNotCarried`;
+  docs/realtime-dress.md). The Dress page greys a row the player would not get and never fills
+  it with a copy (§8.4); its Add from Wardrobe... and Add from Collection...
   are offered at every value, a collection's rows at Inventory only filled from the player's own
   items alone.
 - InventoryOnly (`KeptFromStorage` in `Plugin.cpp`): a save neither stores nor keeps on loan an

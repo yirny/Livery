@@ -884,6 +884,14 @@ namespace Storage
 		return items;
 	}
 
+	bool HoldsFor(std::uint32_t a_outfit, RE::FormID a_armor)
+	{
+		const auto designated = Designated(a_outfit, a_armor);
+		return std::ranges::any_of(Stored(), [&](const Item& a_item) {
+			return a_item.identity.item == a_armor && StorageRules::RankFor(a_item.identity, designated ? &*designated : nullptr).has_value();
+		});
+	}
+
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed)
 	{
 		std::vector<Item>     items;

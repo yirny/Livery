@@ -43,7 +43,11 @@ The Dress page has no Apply: a tick dresses the actor.
 - **A row keeps its outfit.** Every loaded item of the worn outfit and layer is listed under its
   heading, worn or not, carried or not (Plugin.cpp `UnwornOutfitGroup`), so an item left off
   (`EXCL` included) stays in view after the ticks go on and when the window opens again; while
-  the player dresses from their inventory only, one they do not carry stays unlisted. Unticked
+  the player gets no copies (`Request::carriedOnly`), one they do not carry stays unlisted, and
+  the ticks count it as ticked (`Assignments::WithNotCarried`: not carrying it leaves nothing
+  off for good), unless a dressing borrows a stored item for it (`Storage::HoldsFor`,
+  `BorrowsOutfitPiece` in `Plugin.cpp`; docs/wardrobe-storage.md §6.1): that one is listed and
+  ticked as one they carry. Unticked
   items persist on the row it is worn for (`EXCL`, `OutfitRows::ExcludedByTicks`): a ticked item is worn; an unticked
   one that no ticked item outside the outfit covers (body slot) is left off; an unticked one
   such an item covers keeps the state it had. An outfit with every item unticked writes nothing

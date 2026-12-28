@@ -1231,19 +1231,28 @@ namespace
 
 	// `a_ticked` with the items of what the rows put on that the player does not carry: with no
 	// copies made for them (Settings::PlayerAddsMissingPieces off) they cannot tick those,
-	// which leaves nothing off for good (CaptureWindow::Request::carriedOnly).
+	// which leaves nothing off for good (CaptureWindow::Request::carriedOnly). One of the outfit
+	// or the layer whose stored item a dressing borrows (Storage::HoldsFor) is none of those: the
+	// Dress page lists it under its heading, so its missing tick is the user's.
 	// Contract: game thread; `a_actor` is the player.
 	std::vector<RE::TESObjectARMO*> WithNotCarried(const Assignment& a_assignment, RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked)
 	{
-		auto due = ArmorFor(a_assignment, a_assignment.worn, a_assignment.wornOutfit);
-		if (a_assignment.layerRow && a_assignment.layer != 0) {
-			std::ranges::copy(ArmorFor(a_assignment, *a_assignment.layerRow, a_assignment.layer), std::back_inserter(due));
-		}
+		const auto base = ArmorFor(a_assignment, a_assignment.worn, a_assignment.wornOutfit);
+		const bool layered = a_assignment.layerRow && a_assignment.layer != 0;
+		const auto layer = layered ? ArmorFor(a_assignment, *a_assignment.layerRow, a_assignment.layer) : std::vector<RE::TESObjectARMO*>{};
+		const bool borrows = MayBorrow(a_assignment, a_actor);
+		const auto borrowed = [&](const std::vector<RE::TESObjectARMO*>& a_armor, std::uint32_t a_outfit, const RE::TESObjectARMO* a_piece) {
+			return borrows && a_outfit != 0 && std::ranges::find(a_armor, a_piece) != a_armor.end() && Storage::HoldsFor(a_outfit, a_piece->GetFormID());
+		};
 		const auto counts = a_actor.GetInventoryCounts([](RE::TESBoundObject& a_object) { return a_object.IsArmor(); });
-		for (auto* armor : due) {
-			const auto found = counts.find(armor);
-			if ((found == counts.end() || found->second <= 0) && std::ranges::find(a_ticked, armor) == a_ticked.end()) {
-				a_ticked.push_back(armor);
+		for (const auto* due : { &base, &layer }) {
+			for (auto* armor : *due) {
+				const auto found = counts.find(armor);
+				const bool carried = found != counts.end() && found->second > 0;
+				if (!carried && !borrowed(layer, a_assignment.layer, armor) && !borrowed(base, a_assignment.wornOutfit, armor) &&
+					std::ranges::find(a_ticked, armor) == a_ticked.end()) {
+					a_ticked.push_back(armor);
+				}
 			}
 		}
 		return a_ticked;
