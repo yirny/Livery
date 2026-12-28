@@ -84,7 +84,7 @@ The Dress page has no Apply: a tick dresses the actor.
   (`Assignments::ForgetTaken`).
 - **Situation rows hold no items**: `Row::pieces` is on the Default only, and `PCES` is gone
   (never released, so no reader stays; a save that has the record loads without it).
-- **Add from Wardrobe... / Add from Chest...**: the items ticked from them are added items. An
+- **Add from Wardrobe... / Add from Collection...**: the items ticked from them are added items. An
   outfit is assigned to a row only by the Wardrobe page's Wear Now, Create and Wear (on a group Apply, Create and Apply) and the
   Situations page.
 - **Player's Inventory items** move (or are copied, by the setting) as the ticks go on (the
@@ -103,23 +103,16 @@ The Dress page has no Apply: a tick dresses the actor.
   - Player: no adjustment is recorded (it dresses them once); unticked outfit items go to
     `EXCL`, the items they do not carry counting as ticked while they dress from their
     inventory only. With no outfit on the Default, as an NPC: the Default's items.
-  - NPC whose 3D is not loaded: the ticks go on as for an NPC with 3D, read against the Default
-    the window shows (`Assignments::WearTicksAway`): the unticked items of its outfit and layer
-    to the Default's `EXCL`, the rest an adjustment made for that Default, which their next
-    dressing wears if the Default is due with the same outfit and layer and drops otherwise.
-    `AtDefaultOf` shows that adjustment. Nothing moves; Update and Wear work as on an NPC with 3D.
-  - Group: the ticks dress nobody. As the window closes or turns to another target, or with a
-    save that dresses the group (Create and Apply, Update with Apply Now, Update of the outfit
-    the preview shows; `SaveRequest::groupTicks`, after the library write), the unticked items
-    of the outfit and the layer the preview shows go to the group's rows they are shown for as
-    `EXCL` does on an actor (`Request::onGroupTicks`, `WriteGroupTicks`; nothing for an outfit
-    with none of its items ticked; docs/npc-groups.md §4). A tab leaves them as they are. The Dress page has no Apply; a close or a switch with its other ticks
-    changed asks `Discard your changes?`, under it `You are dressing the group {0}.` (the group
-    after the Groups tab's icon) and `To apply your changes to the group, save them to the {0}
-    and assign the outfit in {1}.` (Wardrobe and Situations, each after its tab's icon), then
-    those changes. Update saves the ticks to the outfit the preview wears; the Wardrobe
-    page's Apply and Save to Wardrobe... give the group an outfit (docs/target-switching.md §7).
-- **Update button**, where Apply was: `Update` followed by the worn outfit's icon in its colour
+  - NPC whose 3D is not loaded: the ticks are read against the Default the window shows
+    (`Assignments::WearTicksAway`; docs/target-switching.md §7): the unticked items of its outfit
+    and layer go to the Default's `EXCL`, the rest to an adjustment made for that Default, which
+    their next dressing wears if the Default is due with the same outfit and layer and drops
+    otherwise. `AtDefaultOf` shows that adjustment. Nothing moves; Update and Equip All work as on
+    an NPC with 3D.
+  - Group: the ticks dress nobody. The unticked items of the outfit and the layer the preview
+    shows go to the group's rows (docs/target-switching.md §7); a close or a switch with the other
+    ticks changed asks first (docs/ui-redesign.md §1).
+- **Update button**: `Update` followed by the worn outfit's icon in its colour
   (`Theme::Button(label, icon)`; in Vanilla at 0.6 opacity while the label is grey).
   Pressed, it asks `Update {0}?` (`{0}` the outfit's icon in its colour and its name in the
   emphasis colour), over `Removed`, its loaded items not ticked, and `Added`, the ticks less
@@ -134,15 +127,13 @@ The Dress page has no Apply: a tick dresses the actor.
   skips `Update {0}?` for the Update Outfit popup (after Missing items; `StartUpdateWorn`,
   docs/wardrobe-storage.md §4.1). Tooltip:
   `Update {0} with the equipped items.`, `{0}` the outfit's icon and name in the emphasis
-  colour; Japanese `{0}を現在の装備で更新する`. On a group target it updates the outfit the
+  colour. On a group target it updates the outfit the
   preview on the actor in view wears, and nobody is dressed (docs/target-switching.md §7).
-- **Wear** link at the right end of the OUTFIT heading (`Theme::ListHeadingLink`), where the
+- **Equip All** link at the right end of the OUTFIT heading (`Theme::ListHeadingLink`), where the
   ticks dress the actor and a library outfit is their base: the ticks become the listed items of
   the outfit and the layer as worn together (`LayeredOver`), so as they go on `EXCL` empties and
   the adjustment goes (a base item a ticked layer item covers keeps its `EXCL` state). Hidden
-  when it would change nothing. Tooltip `Equips {0} as saved in the Wardrobe.` /
-  `Items you added here are unequipped.`; Japanese `{0}をワードローブの保存内容で装備する` /
-  `ここで追加したアイテムは外す`.
+  when it would change nothing.
 
 ## Mechanism
 
