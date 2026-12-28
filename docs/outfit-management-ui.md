@@ -212,7 +212,8 @@ makes that sort the one every page's list starts in when the window opens, writt
   dropdown's arrow is grey, white while hovered or open.
 - A *field* is a label (or none) and the control or list it names; a list's count line under
   it belongs to the list's field. Beyond the item spacing, fields are 6px apart in Modern and
-  8px in Vanilla and Nordic (`Theme::SectionGap`); a label sits 3px (Vanilla and Nordic: 5px)
+  8px in Vanilla and Nordic (`Theme::SectionGap`), but the Edit page's Live Preview, right
+  under a tick, 4px in those two; a label sits 3px (Vanilla and Nordic: 5px)
   closer to its control than the item spacing; a count line under a list keeps 6px above it.
 - A *button* sits in a page's or popup's button row (`Theme::Button`); a *link* is a clickable
   label in the label font beside a field or a line (`Restore Presets`, `Remove`, `Edit`).

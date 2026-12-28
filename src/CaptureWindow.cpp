@@ -3875,13 +3875,20 @@ namespace CaptureWindow::Internal
 	// cannot be on; each click queues ApplyPreviewToggle with the list's ticked (or `a_shown`'s)
 	// pieces of that moment, so the piece clicks queued after it apply on top. A
 	// "(?)" beside it explains the preview and its camera controls on hover.
-	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&))
+	void DrawPreviewToggle(State& a_state, const PieceList& a_list, std::vector<std::size_t> (*a_shown)(const State&), bool a_underTick)
 	{
+		// Pixels at 1080p. Vanilla's and Nordic's box is smaller than the button's height it is
+		// centred in, so two ticks in a row already have room between their boxes.
+		constexpr float kSquarePull = 4.0f;
+
 		const auto& note = a_state.request.previewNote;
 		const bool  available = note.empty() && a_state.request.onPreviewOn && a_state.request.onPreviewOff;
 		bool        on = a_state.previewOn && a_state.request.inViewName.empty();  // a far target's preview is DrawInViewToggle's
 		ImGui::BeginDisabled(!available || a_state.previewBusy);
 		Theme::SectionGap();  // a field of its own, with no label
+		if (a_underTick && Theme::AppliedSkin() != Theme::Skin::kModern) {
+			ImGui::SetCursorPosY(ImGui::GetCursorPosY() - kSquarePull * Theme::Scale());
+		}
 		const bool clicked = Theme::Checkbox(Strings::Get(Text::kLivePreview), &on);
 		bool       hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
 		ImGui::EndDisabled();

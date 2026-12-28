@@ -3336,7 +3336,7 @@ namespace CaptureWindow::Internal
 			clicks.changed = true;
 			QueuePreview(a_state, EditPageShown(a_state));
 		}
-		DrawPreviewToggle(a_state, list, &EditPageShown);
+		DrawPreviewToggle(a_state, list, &EditPageShown, true);
 		DrawInViewToggle(a_state, list, &EditPageShown);
 		if (const auto npcOnly = NpcOnlyProblem(a_state, Ticked(a_state, list)); !npcOnly.empty()) {
 			DrawError(npcOnly);
