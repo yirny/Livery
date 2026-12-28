@@ -2796,10 +2796,11 @@ namespace CaptureWindow::Internal
 
 	// --- Variations -------------------------------------------------------------
 
-	// Whether the Dress page lists Variations (docs/wardrobe-storage.md §8.6): not for Save only.
+	// Whether the Dress page lists Variations (docs/wardrobe-storage.md §8.6): not for Save only,
+	// nor with ShowVariations off.
 	bool ListsVariations(const State& a_state)
 	{
-		return !a_state.request.saveOnly;
+		return a_state.showVariations && !a_state.request.saveOnly;
 	}
 
 	// The Dress page's ticks as rows, by piece.
@@ -5515,6 +5516,7 @@ namespace CaptureWindow
 			const auto itemSort = Settings::ItemSort();
 			const auto withoutSlot = itemSort.column == kSlotColumn ? Settings::SortOrder{ kNameColumn, false } : itemSort;
 			state.showSlots = Settings::ShowSlotColumn();
+			state.showVariations = Settings::ShowVariations();
 			const auto pieceSort = state.showSlots ? itemSort : withoutSlot;
 			state.sortColumn = pieceSort.column;
 			state.sortDescending = pieceSort.descending;

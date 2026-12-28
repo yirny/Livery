@@ -77,6 +77,7 @@ namespace
 	constexpr auto kShowPlayerInventoryKey = L"ShowPlayerInventory";
 	constexpr auto kShowPlayerWornKey = L"ShowPlayerWornPieces";
 	constexpr auto kShowSlotColumnKey = L"ShowSlotColumn";
+	constexpr auto kShowVariationsKey = L"ShowVariations";
 	constexpr auto kItemChestsKey = L"ItemChests";
 	constexpr auto kCustomSituationsKey = L"CustomSituations";
 	constexpr auto kNpcGroupsKey = L"NpcGroups";
@@ -162,7 +163,7 @@ namespace
 	// Every key the INI can hold, grouped by section. The INI is not shipped: it is
 	// created from this table on first start, and keys a newer version adds are
 	// appended to the player's file, so an update never resets their settings.
-	constexpr std::array<IniKey, 34> kIniKeys{ {
+	constexpr std::array<IniKey, 35> kIniKeys{ {
 		{ kIniSection, kFollowersAndSpouseKey, L"Full",
 			L"What the hotkey lets you do with your followers and spouse. You can always open Livery for yourself.\n"
 			L"Full = dress them and save what they wear. SaveOnly = only save what they wear as an outfit. Off = nothing." },
@@ -219,6 +220,8 @@ namespace
 			L"In game this is \"Exclude equipped items\", reversed." },
 		{ kWindowSection, kShowSlotColumnKey, L"0",
 			L"1 = the item list shows a Slot column: each item's body slot numbers (32, 34)." },
+		{ kWindowSection, kShowVariationsKey, L"1",
+			L"1 = the Dress page lists Variations: items similar to your selection, from your outfits and collections." },
 		{ kWindowSection, kItemChestsKey, L"0",
 			L"1 = Livery has a Collections tab: a collection holds any number of items, several for one body slot too,\n"
 			L"which you can load on the Dress page. Collections are kept in chests.json beside outfits.json." },
@@ -394,6 +397,7 @@ namespace
 	std::atomic<bool>          g_showPlayerInventory{ true };
 	std::atomic<bool>          g_showPlayerWorn{ false };
 	std::atomic<bool>          g_showSlotColumn{ false };
+	std::atomic<bool>          g_showVariations{ true };
 	std::atomic<bool>          g_itemChests{ false };
 	std::atomic<bool>          g_customSituations{ false };
 	std::atomic<bool>          g_npcGroups{ false };
@@ -1232,6 +1236,8 @@ namespace
 		SaveFlag(kTransferSection, kProtectFavoritesKey, true);
 		g_showSlotColumn = false;
 		SaveFlag(kWindowSection, kShowSlotColumnKey, false);
+		g_showVariations = true;
+		SaveFlag(kWindowSection, kShowVariationsKey, true);
 		g_itemChests = false;
 		SaveFlag(kWindowSection, kItemChestsKey, false);
 		g_customSituations = false;
@@ -1785,6 +1791,15 @@ namespace
 		}
 		SettingTooltip(Text::kSetShowSlotColumnTip, Text::kSetOff);
 
+		// Takes effect the next time the window opens.
+		bool showVariations = g_showVariations.load();
+		if (ImGuiMCP::Checkbox(PageText(Text::kSetShowVariations), &showVariations)) {
+			g_showVariations = showVariations;
+			SaveFlag(kWindowSection, kShowVariationsKey, showVariations);
+			logger::info("ShowVariations = {} (SKSE Menu Framework)", showVariations);
+		}
+		SettingTooltip(Text::kSetShowVariationsTip, Text::kSetOn);
+
 		Heading(PageText(Text::kPageAppearance));
 
 		RenderWindowSkin();
@@ -1907,6 +1922,11 @@ namespace Settings
 		::GetPrivateProfileStringW(kWindowSection, kShowSlotColumnKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
 		g_showSlotColumn = std::wstring_view{ value } == L"1";
 		logger::info("ShowSlotColumn = {}", g_showSlotColumn.load());
+
+		// A missing key keeps the default (on).
+		::GetPrivateProfileStringW(kWindowSection, kShowVariationsKey, L"1", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
+		g_showVariations = std::wstring_view{ value } != L"0";
+		logger::info("ShowVariations = {}", g_showVariations.load());
 
 		// A missing key keeps the default (off).
 		::GetPrivateProfileStringW(kWindowSection, kItemChestsKey, L"0", value, static_cast<DWORD>(std::size(value)), g_iniPath.c_str());
@@ -2124,6 +2144,11 @@ namespace Settings
 	bool ShowSlotColumn()
 	{
 		return g_showSlotColumn.load();
+	}
+
+	bool ShowVariations()
+	{
+		return g_showVariations.load();
 	}
 
 	bool ItemChests()

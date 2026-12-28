@@ -804,7 +804,8 @@ one).
 
 The Dress page lists the items related to what is ticked under `Variations`, its last heading,
 after Recently Saved, so another colour or make of a piece can be tried in turn. Every target
-but Save only; never on the Edit page.
+but Save only; never on the Edit page. `[Window] ShowVariations=0` (default 1; read as the window
+opens) leaves the list out and looks for nothing (`ListsVariations`).
 
 - Bases (`VariationList::bases`, `RebuildVariations`): each row ticked as it was made, in the
   list's order. Made again when the ticks change other than by a click on its own rows (a row

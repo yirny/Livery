@@ -129,6 +129,10 @@ namespace Settings
 	// Read when the window opens. Safe from any thread.
 	bool ShowSlotColumn();
 
+	// Whether the capture window's Dress page lists Variations (docs/wardrobe-storage.md §8.6).
+	// Read when the window opens. Safe from any thread.
+	bool ShowVariations();
+
 	// Whether the capture window has the Chests tab and offers chest items when dressing
 	// (docs/chest-ui.md); off, chests.json is still read. Read when the window opens. Safe from
 	// any thread.

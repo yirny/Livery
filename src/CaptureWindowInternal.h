@@ -775,6 +775,7 @@ namespace CaptureWindow::Internal
 		// Variations (§8.6), made anew for each request; its heading's fold kept as the groups'.
 		VariationList variations;
 		bool          variationsFolded = false;
+		bool          showVariations = true;  // the Dress page lists them (Settings::ShowVariations at Open)
 	};
 
 	// The piece list a page shows (DrawPieceRows): the Dress page's, or the Edit page's (`edit`;
