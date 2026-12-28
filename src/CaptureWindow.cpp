@@ -3422,12 +3422,12 @@ namespace CaptureWindow::Internal
 		return DrawWearHeading(a_source.heading, Theme::HeadingIcon::kBareForm, a_fold, WearLeavesOut(a_state, a_source));
 	}
 
-	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), with the history's clock and ending
-	// in Clear. Returns true when Clear is clicked.
+	// Recently Saved's heading (docs/wardrobe-storage.md §8.5), with the Wardrobe tab's wardrobe
+	// and ending in Clear. Returns true when Clear is clicked.
 	bool DrawRecentHeading(const State& a_state, HeadingFold* a_fold)
 	{
 		const char* heading = Strings::Get(Text::kRecentlySaved);
-		const auto  hover = DrawPieceHeading(heading, Theme::HeadingIcon::kHistory, a_fold, false, a_state.request.onClearRecent ? Strings::Get(Text::kClear) : nullptr);
+		const auto  hover = DrawPieceHeading(heading, Theme::HeadingIcon::kWardrobe, a_fold, false, a_state.request.onClearRecent ? Strings::Get(Text::kClear) : nullptr);
 		if (hover.link) {
 			Theme::Tooltip(Strings::Get(Text::kClearRecentTip));
 		}

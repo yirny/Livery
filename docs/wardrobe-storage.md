@@ -826,8 +826,8 @@ NPC whose 3D is not loaded, a Save only window; `ListsRealItems`) it has no row 
   tick on a row no other heading lists goes with it, the Live Preview following
   (`DropUnlistedTicks`). No outfit or item changes. A save pushed out of the history by a
   newer one unticks its rows alike.
-- The heading has the history's clock (`Theme::HeadingIcon::kHistory`) and no Wear, and never
-  scrolls the list. It folds (§8.4): closed as the window opens, opened by a save or a
+- The heading has the Wardrobe tab's wardrobe (`Theme::HeadingIcon::kWardrobe`) and no Wear,
+  and never scrolls the list. It folds (§8.4): closed as the window opens, opened by a save or a
   collection's storing while it is open
   (`ShowOutfitList`: it goes first and the history keeps as many or more), until the user
   opens or closes it (`State::recentChosen`), which a switch of the target keeps.
