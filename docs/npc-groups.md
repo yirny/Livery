@@ -6,7 +6,7 @@ per row (§5), without being assigned one by one:
 every blacksmith in clothes, a hood and a cloak in the rain; every Whiterun guard in another
 armor. Groups are off by default; a setting adds the Groups tab the next time the window opens.
 
-Built and checked in game (§11): groups dress the NPCs who fit and release them (§6); the
+Built and checked in game: groups dress the NPCs who fit and release them (§6); the
 Groups tab lists, orders, creates, edits, removes and restores them; a group is offered as
 the window's target (§9). What it
 builds on is in `main`: custom situations (docs/custom-situations.md, the editor and the
@@ -545,69 +545,17 @@ Skyrim.esm factions:
 | JobPriestFaction           | 05159A |
 | JobStewardFaction          | 050922 |
 
-## 11. Implementation order
+## 11. Facts checked in game
 
-Each step is a branch from `main`, built, checked and merged before the next.
+Step 0 (a debug log on a branch that is not merged, `debug/unload-release`):
 
-0. Done in game: (a) Release everyone with a dressed NPC out of reach takes Livery's items off
-   them, worn and carried, as they are met again; (b) the events and the lifetime of §5 and §6,
-   from a debug log on a branch that is not merged (`debug/unload-release`). Not tried: a
-   dynamic reference.
-1. Done: the access tier rename (§2).
-2. Done: `GroupRules.h` (the conditions), `GroupFactions.h` (the hostile factions and the presets),
-   `GroupTable.h` (the file's format), their tests, and `GroupStore` with its load at
-   `kDataLoaded`. No text a player sees. Checked by `ctest` and the log's load line.
-3. Done: the two settings (§8), stored and shown.
-4. Fitting and members (§5, §6), in two branches, each checked in game with a `groups.json`
-   written by hand:
-   - 4a. Done: the sinks, the pending list, the tasks, the merge, the group keys, the co-save
-     record, the hold after Release everyone. Checked: bandits and guards dressed, a guard who fits an everyone group too
-     wearing both groups' rows, someone assigned by hand left alone, a save and a load.
-   - 4b. Done: the release paths: the detach, a follower kept, a group removed or unable to
-     dress, the feature turned off, an outfit removed from the library or its layer flag
-     changed. Checked: members released as the player leaves and dressed again on return,
-     one per second; a follower dressed through doors; nothing left on anyone after Release
-     everyone; the feature and the hostile setting turned off; a member's outfit removed in
-     the Wardrobe. A trip through a door releases and dresses again: the loading screen puts
-     the detach and the attach in separate tasks.
-5. Done: the shared editor parts and the picker (§9), behavior unchanged. Checked: the Edit
-   situation popup's conditions and the Add spell popup as before, in Vanilla and Nordic too.
-6. The window's groups, in three branches; each adds its texts to `LIVERY_STRINGS` with their
-   Japanese lines:
-   - 6a. Done: `GroupStore`'s writes (Create, Apply of names, conditions and order, Remove,
-     RestorePresets, ForgetOutfit) over `GroupTable`'s edits, their tests, and the Wardrobe's
-     Remove taking the outfit off the groups' rows. Checked: a bandit whose group's outfit was
-     removed wears Everyone's; groups.json untouched when no row held the outfit.
-   - 6b. Done: the Groups tab: the list and its order, `New Group...`, Remove, Restore Presets,
-     why a group cannot dress, the presets' names shown in the chosen language and kept for
-     them. Checked: the tab and its icon in the three skins, the presets in Japanese, a taken
-     or reserved name refused as it is typed, the order kept after the window opens again,
-     Remove and Restore Presets, a removed group's members released after the close.
-   - 6c. Done: the group editor, the faction and race pickers, the factions' labels shown
-     in the chosen language. Checked: names and conditions edited and written, NPCs dressed and
-     released by the new conditions, the pickers (no nameless faction, no Charm Faction),
-     the hostile setting, taken and reserved names. The Japanese texts are checked later.
-7. A group as the window's target (docs/target-switching.md §10 step 5), in two branches:
-   - 7a. Done, checked in game: the groups in the target dropdown, `GroupStore::SetRows`, and
-     the group's window: the actor in view's items, Preview on #{Name}, the Situations page
-     showing and saving the group's rows.
-   - 7b. Done: Apply, Create and Apply and the Wardrobe page's Apply give the group's Default
-     (docs/target-switching.md §7).
-     Checked: the Wardrobe page's Apply, the Dress page's Apply (a matching outfit, its popup,
-     the Save page for no match), Create and Apply, the members dressed after the close.
-8. Done: docs/design.md and CLAUDE.md §2.1's `groups.json` rules. The README and the Nexus
-   page are written with the release that ships groups.
-9. Built, in-game check open: the Groups tab in two columns (§9): the editor in the right
-   column in place of a popup, its edits saved as they are made, `Dress` and `Set Situations`.
-10. Built, in-game check open: the items an outfit leaves off on a group's rows (§4
-    `excluded`): set by the Situations page's outfit details, the
-    Wardrobe page's Apply and the Dress page's ticks on a group target, carried to the members
-    by the merge (§6) and shown by the group's preview.
-11. Built, in-game check open: the rows in `group-rows.json` apart from `groups.json` (§4),
-    and the first user's key ever made a random number.
+- The events and the lifetime of §5 and §6 are as described there. Not tried: a dynamic reference.
+- Release everyone with a dressed NPC out of reach takes Livery's items off them, worn and
+  carried, as they are met again.
+- A trip through a door releases a member and dresses them again: the loading screen puts the
+  detach and the attach in separate tasks.
 
-Checked in game 2026-11-28, from a debug log on a branch that is not merged
-(`debug/group-checks`):
+2026-11-28 (`debug/group-checks`, not merged either):
 
 - A dynamic member met again after a load (a `PlaceAtMe` NPC) was dressed with no copy added.
 - A task queued at the detach found the dynamic members outdoors (an encounter's, `PlaceAtMe`
@@ -620,7 +568,7 @@ Checked in game 2026-11-28, from a debug log on a branch that is not merged
   sinks and 7 µs sorting the lists; judging and dressing one NPC take 0.1–0.2 ms.
 - No two SKSE tasks ran at once in about 450 (docs/design.md §6).
 
-Checked in game 2026-12-03 and 2026-12-04 (runtime 1.6.1170, SPID 7.3.3, `main` at 1ec021c):
+2026-12-03 and 2026-12-04 (runtime 1.6.1170, SPID 7.3.3, `main` at 1ec021c):
 
 - Whiterun guards with a distributed outfit: a group with a base, a group with a layer only,
   the group's conditions removed, the feature turned off, Release everyone, doors and a load
@@ -634,7 +582,7 @@ Checked in game 2026-12-03 and 2026-12-04 (runtime 1.6.1170, SPID 7.3.3, `main` 
 - `CorpseLoot = Original`: a `PlaceAtMe` bandit killed with no load between left the original
   outfit alone; one killed after a save and a load left both outfits (§6).
 
-Seen in livery.log 2026-12-16 (`main` at 1976d12, Whiterun guards, the window closed):
+2026-12-16, from livery.log (`main` at 1976d12, Whiterun guards, the window closed):
 
 - Three guards who came into the loaded area on their own, through a load door as far as the
   user could tell, were dressed after neither event in 74 s and 2 min of play, and at once
@@ -643,7 +591,7 @@ Seen in livery.log 2026-12-16 (`main` at 1976d12, Whiterun guards, the window cl
 - A member left the loaded area with no detach event and was not released: they keep
   Livery's items until judged again.
 
-Checked in game 2026-12-16 (`fix/group-arrivals-sweep` at 42a0a17):
+2026-12-16 (`fix/group-arrivals-sweep` at 42a0a17):
 
 - The sweep (§5) dressed guards who walked in on their own with the window never opened
   (`NPC groups: N loaded NPC(s) not judged yet wait for their turn`, then `Dressed ... as a

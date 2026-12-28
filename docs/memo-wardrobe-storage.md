@@ -1,12 +1,11 @@
 # Memo: Wardrobe storage, open points
 
-Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md; decided and not
-built: docs/wardrobe-storage-revision.md.
+Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
-## Revision (docs/wardrobe-storage-revision.md)
-
-- Provisional: no control stores an NPC's own item on purpose (§13 there, with what opens it
-  again).
+- Provisional: no control stores an NPC's own item on purpose. Your Inventory lists the player's
+  alone; an item of an NPC the player can trade with can be taken in the trade menu and stored from
+  there. To open again when play shows it to be unnatural, when coming from an older version proves
+  a burden, or when users report it.
 
 ## Storage itself
 
@@ -14,8 +13,8 @@ built: docs/wardrobe-storage-revision.md.
   used; merging them or choosing one is not built.
 - A copy Livery added that is no longer tracked (one that left the inventory and came back, or
   one a refused equip left beside the actor's own items, docs/wardrobe-storage.md §8) looks like
-  a real item and can be stored; until the plain limit of docs/wardrobe-storage-revision.md §2 is
-  built, nothing bounds how many. Direction: close the sources. Two log lines tell what a
+  a real item and can be stored, one per armor by the plain limit (docs/wardrobe-storage.md §3).
+  Direction: close the sources. Two log lines tell what a
   removal that names no extra list would take, the fact the first source's fix waits for: `Storage: armor ... left ... with
   no extra list named: N on an extra list there before, M after` (a plain item moved beside
   others on extra lists; N = M: the engine took the one with none) and `An added copy of armor
@@ -29,7 +28,7 @@ built: docs/wardrobe-storage-revision.md.
 ## Later stages
 
 - Whether the last save's log line shows in the collection editor once it stores
-  (docs/wardrobe-storage-revision.md §7, docs/wardrobe-storage.md §6.2).
+  (docs/wardrobe-storage.md §8.7, §6.2).
 - When the Update Outfit popup can be skipped: it asks for every piece whose saved item changes
   what the outfit has for it (docs/wardrobe-storage.md §4.1), the designated item available or
   not; a player-enchanted item ticked on the Dress page may be an explicit choice that needs no
@@ -256,13 +255,12 @@ built: docs/wardrobe-storage-revision.md.
   user's choice, to judge in play).
 - A move unticks every row of both lists (they are read again), after a double-click too.
 
-## Wear Now (docs/wardrobe-edit.md step 1)
+## Wear Now (docs/wardrobe-edit.md §2.3)
 
 - Changelog lines for 1.4.0, drafts for the wording pass: `Apply to <name> on the Wardrobe page
   is now Wear Now, and Apply Now and Create and Apply on the Save page are now Wear Now and Create
   and Wear.`; `Removed Apply as Default: to change the default outfit while a situation's outfit
   is worn, use the Situations page.`
-- Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`) and the Save
-  page's tick help, shown on a group too (`Wear the new outfit as
-  soon as it is saved.`), wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
+- Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`)
+  wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
   `Apply to [character name]`).

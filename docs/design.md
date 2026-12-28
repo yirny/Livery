@@ -1105,38 +1105,9 @@ Checks the design rests on:
    pass over the others, the window dresses the captured actor or the player); checked in the
    code, 2026-11-24.
 
-## 8. Plan
+## 8. Open in-game checks
 
-Built and checked in game: the dressing core (§2), the library and the capture window
-(hotkey Shift + V by default), the trade-menu filter (§3), situation outfits for NPCs and
-the player (§7), the window's pages (docs/ui-redesign.md, docs/outfit-management-ui.md,
-docs/situation-management-ui.md) and the chests (docs/chest-ui.md, behind the `Enable collections`
-setting, off by default) and the user-defined situations (docs/custom-situations.md: the
-conditions, one order for the presets and the user's, the presets' rules editable, behind the
-`Enable custom situations` setting, off by default) and the NPC groups (docs/npc-groups.md:
-the NPCs who fit a group's conditions wear its rows, the Groups tab, a group as the window's
-target, behind the `Enable NPC groups` setting, off by default). Open:
-
-1. Layer outfits (§7 Layers): in `main` since 2026-11-24 (pushed); checked in
-   game: an existing save, a situation's layer and `B over A`, its end, the draws and
-   Selection Chances, the Dress page's layer heading and its items unticked, the Wardrobe
-   page's preview after Apply or Save, `Keep items beneath` (on and off, over a base and over
-   their own clothes, the body armor rule, the Dress page's Apply), a layer over their own
-   clothes across a 3D reload, checks 1, 2 and 4 of §7 Layers, the diamond badge on every
-   outfit icon, a size larger, with the layer's name light blue and `Layered outfit` over the
-   icon on hover, the Edit page's preview of a layer, the dice picking the one worn again at
-   times, the Save page's ticks, the `Layered outfit` tick's example line, a layer over their
-   own clothes after its situation changed while they were away, the Icon sort's layers after
-   the other outfits, `outfits.json` staying `"version": 1` until an outfit is a layer and
-   returning to it when none is, the `Layered outfit` and `Keep items beneath` ticks on the
-   Create tab and the Wardrobe page (their place on each, and the badge's
-   size), Wear Now and Create and Wear of a layer, with and without a situation's
-   outfit worn, the other previews. Tableau's `lib/sarrai-common` is not bumped to the icon
-   badge.
-   - In game, open: Save's `Layered outfit: on` / `off` and `Keep items beneath: on` / `off`
-     lines; a layer alone on an NPC Livery does not dress (their clothes stay).
-2. The open in-game checks: quickload with the window open, then New Game; the player's
-   left-hand weapon back after a shield preview.
+- Quickload with the window open, then New Game.
 
 ## 9. Piece icons
 

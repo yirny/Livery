@@ -1,6 +1,6 @@
 # Outfit categories
 
-Both stages (§9) built. A category is a user-made group of Wardrobe outfits: each outfit is
+A category is a user-made group of Wardrobe outfits: each outfit is
 in one category or in none, the outfit lists show the categories as headings, and the user
 orders categories and outfits by drag. The window says *category*; the code says *folder*
 (`Library::Folder`), because `Request::categories` already names the Situation marks of the
@@ -140,34 +140,14 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
 A category's name: not empty, unused by any other category (ASCII case ignored), and never
 `None` or `Uncategorized` as shown.
 
-## 8. Writes (to add to CLAUDE.md §2.1)
+## 8. Writes
 
-- A category is created only by the `New category` popup's Create (no outfit moves); its name and icon change
-  only through the category editor's save; it is removed only through the editor's Remove
-  popup, which leaves its outfits in None. The categories' order changes only by a heading's
-  drag.
-- An outfit's category changes only by a drop of the
-  outfit in an outfit list, or the removal of its category; its place in the custom order only
-  by such a drop, a move to another category, a Create or a Duplicate. Duplicate keeps the
-  source's category.
-- These writes change no outfit's name, items, icon or layer flags, no row and no assignment,
-  and redress nobody. `Library::Update` keeps an outfit's category and place.
-- Each is one write of `outfits.json`, game thread only, under the library's load and write
-  rules; a refused or failed write leaves the lists as they were.
-
-## 9. Stages
-
-Both ship in one release; each needs its own approval.
-
-1. The data and the library functions, headings with open and close, the search rules, the
-   `Add Category...`, the category editor and Remove. Categories stay in
-   creation order, newest first.
-2. Grips on every list, drag and drop, the Custom sort and its label.
+CLAUDE.md §2.1 has the rules: what creates, changes, moves and removes a category, and what these
+writes never touch. Each is one write of `outfits.json`, game thread only, under the library's
+load and write rules; a refused or failed write leaves the lists as they were.
 
 ## 10. Open points
 
-- The wording of every new text (`Add Category...`, `New category`, `Uncategorized`, `None`,
-  the Remove popup, the grip label's tooltip).
 - When the Wardrobe becomes per character, the collapsed state moves from the INI to it.
 - Export and import (docs/export-import.md) carry categories by name.
 

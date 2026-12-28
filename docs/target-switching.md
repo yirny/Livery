@@ -4,8 +4,7 @@ The window's target (the actor, or the NPC group, whose outfits it edits) can be
 inside the window, without closing it and aiming the hotkey again. When the new target stands
 near the player the camera moves over to them, keeping the view it had of the one before.
 
-Steps 1 to 5 (§10) are built and checked in game, step 5 being a group as a target
-(docs/npc-groups.md step 7); the rest is not built.
+Built and checked in game, but for §8, which is not built.
 
 ## 1. Scope
 
@@ -242,7 +241,7 @@ window gets no camera input, as at Open. Game thread.
   written, and the group's members wearing it are dressed anew once the window is closed
   (`Assignments::MarkPending`). `Create and Apply` and the Wardrobe page's Apply
   give the outfit to a row of the group's as they give an actor's: the Default (the
-  popup asks first when the Default holds another of its kind: `Set A as the default
+  popup asks first when the Default holds another of its kind: `Set A as the Default
   outfit for #{Group}?`), or, while the preview wears another outfit for a
   situation, that situation's row after Yes on the popup an actor gets (`#{Name} is wearing B
   for Town.`, naming the actor in view). On a group these keep Apply in their labels (`Apply to
@@ -277,24 +276,3 @@ it and the actor, is not seen by the ray.
   the next load.
 - The player's third-person model after a switch to them from first person, and after `End`.
 - Preview on the actor in view: copies gone after `End`; the actor in view's locks back on.
-
-## 10. Implementation order
-
-Each step is a branch from `main`, built, checked and merged before the next; steps 2 to 4 are
-stacked branches, checked in one session.
-
-1. Done: `FreeCamera::Retarget` and a switch among near actors on the Dress page, a window that
-   only saves included (§3–§5), for the feel of the camera, of `kNearUnits` and of
-   `kOthersOffered`. Checked: the dropdown's list, switches among NPCs and to and from the
-   player, the camera carried over.
-2. Done: the Situations page's dropdown (a pick saves the page's edits first, as a tab does);
-   far actors with 3D, Live Preview greyed on them (`{0} is too far away to preview.`) and its
-   tick taken back at the next near actor.
-3. Done: far actors without 3D, in memory (§3, §7), dressed at their 3D load.
-4. Done: preview on the actor in view (§6).
-   Steps 2 to 4 and §9 checked in game in one session.
-5. Done: groups as targets (§6, §7), docs/npc-groups.md's step 7, checked in game.
-6. The wall check (§8).
-7. Texts into `LIVERY_STRINGS` with their Japanese lines; docs/design.md, docs/ui-redesign.md,
-   the README and the Nexus page. CLAUDE.md §2.1 holds the Dress page's write to
-   `group-rows.json` (docs/npc-groups.md step 8).

@@ -1,6 +1,6 @@
 # User-defined situations
 
-Design, decided 2026-11-13. Built and checked in game: 2a to 2d (§9). It turns the situations of
+Built and checked in game; still open: §10. It turns the situations of
 docs/design.md §7 into one model: the five presets and the situations the user defines, each
 a key, a name, a list of conditions and a place in one order. The registry
 (`Situations::Count`, `Order`, `AddUser`, `kMaxSituations = 64`) is its base; the model is
@@ -512,19 +512,6 @@ out on both sides. A situation that never applies (no row with something selecte
 marked, as its Applies line shows (`-`, or every row greyed), and covers nothing. Nothing else is told, so a missing
 mark proves nothing; the tooltip names what was found. The mark does not read the actor's rows
 (whether they have an outfit for B): the file is every save's; revisited after use.
-
-## 9. Implementation order
-
-1. 2a: the condition model, situations.json version 2, the mutable registry, the editor, and
-   the kinds that need no form picker: State, Location type, Weather, Time of day. Usable on its own; the prototype of §7 is checked here.
-   Built on `feat/cs-model`, checked in game.
-2. 2b: Place, with its list line and the add-current-place popup (the first form picker).
-   Built on `feat/cs-place`, checked in game.
-3. 2c: Spell, reusing 2b's list line, with the search picker and the active-effect walk.
-   Built on `feat/cs-spell`, checked in game.
-4. 2d: the order and the presets' rules (§8): one list, the presets' rules in the model, the
-   grip drag, Restore Presets with rules, the never-worn mark, `Enable custom situations` (§1).
-   Built on `feat/cs-priority`, checked in game.
 
 ## 10. Open and in-game checks
 
