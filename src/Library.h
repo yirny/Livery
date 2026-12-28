@@ -116,9 +116,8 @@ namespace Library
 	// changed nothing: a name that is empty, another folder's (ASCII case ignored) or `None` or
 	// `Uncategorized` as shown, a folder or an outfit that is gone, or a file it cannot write.
 
-	// Adds a folder named `a_name` with icon `a_icon` (Folder::icon), first in the order, and
-	// moves outfit `a_outfit` into it, last in its order; with `a_outfit` 0 no outfit moves.
-	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon, std::uint32_t a_outfit);
+	// Adds a folder named `a_name` with icon `a_icon` (Folder::icon), empty and first in the order.
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon);
 
 	// Renames folder `a_id` and gives it icon `a_icon`; its place and its outfits stay.
 	std::optional<std::string> UpdateFolder(std::uint32_t a_id, std::string_view a_name, std::string_view a_icon);

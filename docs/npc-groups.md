@@ -384,7 +384,7 @@ reads them as it opens, as `ItemChests`; groups read them as they dress.
   reserved); selecting another group, leaving the page or opening a popup then gives the group
   its own name back, with no message, and saves the rest. After a refused or failed write the edits stay
   with the reason shown; selecting or leaving again gives them up.
-- **Group editor** (`src/GroupEditor.cpp`), the right column: Name / Icon (the figures in the
+- **Group editor** (`src/GroupEditor.cpp`), the right column: the icon and name with no label (the figures in the
   group's colour; a click opens the colour popup, OK on a change saved as the name is), `Applies` over the
   conditions as edited in one sentence, a clause per row in order joined as a situation's Applies
   line (`In Guards or Stormcloaks, not in Thalmor, female, Nord or Imperial, level 10 to 30.`;

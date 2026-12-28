@@ -54,7 +54,6 @@
 	X(kDiscardChanges, "Discard Changes")                                                                                           \
 	X(kApplying, "Applying...")                                                                                                     \
 	X(kSaving, "Saving...")                                                                                                         \
-	X(kEditHeading, "Edit {0}")                                                                                                     \
 	X(kQuotedName, "\"{0}\"")                                                                                                       \
 	X(kNewName, "New name: {0}")                                                                                                    \
 	X(kOutfitIcon, "Outfit Icon")                                                                                                   \
@@ -282,12 +281,10 @@
 	X(kRemoveMissingTip, "Remove them from {0}.")                                                                                                                                               \
 	X(kKeepMissingTip, "Keep them in {0}.")
 
-// The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the Wardrobe
-// page's Category field, the New category popup, the category editor and its Remove popup.
+// The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the New
+// category popup, the category editor and its Remove popup.
 #define LIVERY_STRINGS_CATEGORIES(X)                                            \
-	X(kCategoryLabel, "Category")                                               \
 	X(kCategoryNone, "None")                                                    \
-	X(kNewCategory, "New Category...")                                          \
 	X(kAddCategory, "Add Category...")                                          \
 	X(kNameNewCategory, "Name the new category and choose its icon.")           \
 	X(kCategoryNameHint, "Category Name")                                       \
@@ -406,7 +403,7 @@
 	X(kNotUsedInOutfit, "Not used in any outfit.")                                                                                                                                                                                                          \
 	X(kNotAvailableUntilNearby, "Not available until they are nearby.")                                                                                                                                                                                     \
 	X(kRecentlySaved, "Recently Saved to the Wardrobe")                                                                                                                                                                                                     \
-	X(kClearRecentTip, "Clear the recently saved outfit history.")                                                                                                                                                                                          \
+	X(kClearRecentTip, "Clear the recently saved history.")                                                                                                                                                                                                 \
 	X(kSavedItemNotFound, "The item saved with this outfit could not be found.")                                                                                                                                                                            \
 	X(kSavedWith, "This outfit was saved with {0}.")                                                                                                                                                                                                        \
 	X(kNotSavedInOutfit, "Not saved in this outfit.")                                                                                                                                                                                                       \
@@ -470,7 +467,6 @@
 	X(kSituationNameHint, "Situation Name")                                                                                                                                                                                                                                  \
 	X(kSituationColor, "Icon Color")                                                                                                                                                                                                                                         \
 	X(kUnnamedSituation, "Unnamed Situation")                                                                                                                                                                                                                                \
-	X(kNameLabel, "Name")                                                                                                                                                                                                                                                    \
 	X(kNeverWorn, "Never worn: {0} takes priority whenever this situation applies.")                                                                                                                                                                                         \
 	X(kNeverWornFix, "Add a condition, edit {0}, or change their order.")                                                                                                                                                                                                    \
 	X(kMetButOverridden, "Met now, but {0} takes priority.")                                                                                                                                                                                                                 \

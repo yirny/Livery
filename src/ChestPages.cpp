@@ -118,14 +118,14 @@ namespace CaptureWindow::Internal
 		auto& form = a_state.chest;
 		form.chest = a_index;
 		form.name.fill('\0');
-		form.titleName.clear();
+		form.lastName.clear();
 		form.pieces.clear();
 		form.takenOut.clear();
 		form.color = std::string{ OutfitIcons::kDefaultColor };
 		if (a_index >= 0) {
 			const auto& chest = ChestAt(a_state, a_index);
 			std::strncpy(form.name.data(), chest.name.c_str(), kNameCapacity - 1);
-			form.titleName = chest.name;
+			form.lastName = chest.name;
 			form.pieces = chest.pieces;
 			form.color = chest.color;
 		}
@@ -600,8 +600,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// The name as entered: an empty one, or one another chest has (ASCII case ignored), gives
-	// way to the name as saved, with no message. A new name goes to the title and is saved as
-	// any edit is. Contract: the field is not being typed in.
+	// way to the name as saved, with no message. A new name is saved as any edit
+	// is. Contract: the field is not being typed in.
 	void SettleChestName(State& a_state)
 	{
 		auto& form = a_state.chest;
@@ -618,8 +618,8 @@ namespace CaptureWindow::Internal
 			form.name.fill('\0');
 			std::strncpy(form.name.data(), entered.c_str(), kNameCapacity - 1);
 		}
-		if (entered != form.titleName) {
-			form.titleName = std::move(entered);
+		if (entered != form.lastName) {
+			form.lastName = std::move(entered);
 			ScheduleAutosave(a_state);
 		}
 	}
@@ -672,7 +672,7 @@ namespace CaptureWindow::Internal
 		bool       iconClicked = false;
 		DrawNameField(a_state, form.name, nullptr, &iconClicked, Strings::Get(Text::kChestName), false,
 			form.chest >= 0 ? ChestNameProblem(a_state, form.name, ChestAt(a_state, form.chest).id) : std::string{},
-			Strings::Get(Text::kCollectionColor), false, &icon);
+			Strings::Get(Text::kCollectionColor), false, &icon, nullptr, nullptr, false);
 		// The name counts once it is entered: Enter or the field losing focus. Polled, as a
 		// link's click can leave the page in the frame the field lets go.
 		const bool nameActive = ImGui::IsItemActive();

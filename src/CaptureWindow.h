@@ -34,7 +34,7 @@ namespace RE
 // and their rows to onManageApply and its ticks one row to onSituationsSave, the Edit page's session
 // to onEditBegin, onEditSave, onEditRevert and onEditDone, its New category popup,
 // category editor and that editor's Remove to onFolderCreate, onFolderUpdate and onFolderRemove,
-// the Category field to onOutfitFolder, a drop in an outfit list to onOutfitPlace or onFolderPlace,
+// a drop in an outfit list to onOutfitPlace or onFolderPlace,
 // the Situations page's edits as they are saved, New Situation..., Duplicate, Remove (a situation)
 // and Restore Presets go to Request::onSituationsSave, onSituationCreate, onSituationDuplicate,
 // onSituationRemove and onRestorePresets, the Edit situation popup's conditions to onCheckConditions,
@@ -173,6 +173,9 @@ namespace CaptureWindow
 	// One frame of mouse and key input over the game rather than the window,
 	// for the preview camera.
 	using ViewInput = FreeCamera::ViewInput;
+
+	// One save the Dress page's Recently Saved lists (docs/wardrobe-storage.md §8.5).
+	using RecentSave = StorageRules::RecentSave;
 
 	// A piece of an outfit or a chest whose form is not found (its plugin is not loaded), as the
 	// file keeps it, for the count line's tooltip.
@@ -640,10 +643,11 @@ namespace CaptureWindow
 		std::vector<CategoryOption>  categories;
 		std::vector<ExistingOutfit>  existingOutfits;  // listed on the outfit pages and the Update tab, in display order
 		std::vector<FolderInfo>      folders;          // the Wardrobe's categories, in the lists' order; none shows the lists with no headings
-		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last,
-		// library ids, newest first, StorageRules::kRecentOutfits at most; kept by the game until
-		// it closes, and replaced by SetOutfits.
-		std::vector<std::uint32_t>   recentOutfits;
+		// The Dress page's Recently Saved (docs/wardrobe-storage.md §8.5): the outfits saved last
+		// (library ids) and the items a leave of the collection editor stored, newest first,
+		// StorageRules::kRecentSaves at most; kept by the game until it closes, and replaced by
+		// SetOutfits.
+		std::vector<RecentSave>      recentSaves;
 		std::vector<SituationInfo>   situations;       // one per row of `assigned`: the Default, then the situations not removed
 		std::vector<RowAssignment>   assigned;         // one per row, in `situations`' order
 		std::vector<std::string>     restoreChanges;   // what Restore Presets would change, one line each; empty while every preset is as installed
@@ -830,19 +834,16 @@ namespace CaptureWindow
 		std::function<void(const std::vector<ManageApply>& applies)> onManageApply;
 
 		// Run on the game thread from the Wardrobe page's categories (docs/outfit-categories.md §6):
-		// onOutfitFolder with the outfit and the category (`folder`, 0 for none) the Category
-		// field chose, onFolderCreate with the New category popup's name and icon and the selected
-		// outfit, which goes into it (0 from Add Category..., which moves none), onFolderUpdate with
+		// onFolderCreate with the New category popup's name and icon, onFolderUpdate with
 		// the category editor's edits, shortly after the
 		// last one or as the editor is left, onFolderRemove with the category its Remove popup
 		// confirmed. Each writes outfits.json first; a refused or failed write changes nothing. No
 		// outfit's name, items, icon or layer flags and no row change, and nobody is redressed.
 		// Each must end by calling SetOutfits(), with OutfitList::folderChange set, or SetError().
 		// Empty greys the field, the link or the button.
-		std::function<void(std::uint32_t outfit, std::uint32_t folder)>                             onOutfitFolder;
-		std::function<void(const std::string& name, const std::string& icon, std::uint32_t outfit)> onFolderCreate;
-		std::function<void(const FolderEdit& edit)>                                                 onFolderUpdate;
-		std::function<void(std::uint32_t folder)>                                                   onFolderRemove;
+		std::function<void(const std::string& name, const std::string& icon)> onFolderCreate;
+		std::function<void(const FolderEdit& edit)>                           onFolderUpdate;
+		std::function<void(std::uint32_t folder)>                             onFolderRemove;
 
 		// Run on the game thread from a drop in an outfit list (docs/outfit-categories.md §5):
 		// onOutfitPlace with the outfit dropped, which goes right before outfit `anchor`, or right
@@ -917,7 +918,7 @@ namespace CaptureWindow
 		// did not ask for. Empty: nothing stored.
 		std::function<void(const std::vector<std::uint32_t>& armor)> onChestStore;
 		// Run on the game thread by Recently Saved's Clear, after the window emptied
-		// `recentOutfits`: the game forgets the history too. No outfit or item changes, and
+		// `recentSaves`: the game forgets the history too. No outfit or item changes, and
 		// nothing is handed back.
 		std::function<void()> onClearRecent;
 
@@ -1017,8 +1018,8 @@ namespace CaptureWindow
 	struct OutfitList
 	{
 		std::vector<ExistingOutfit> existingOutfits;  // indices into Request::pieces as the window has them
-		std::vector<std::uint32_t>  recentOutfits;    // as Request::recentOutfits
-		bool                        savedRecent = false;  // a save went into them since the last list, its outfit their first already or not
+		std::vector<RecentSave>     recentSaves;          // as Request::recentSaves
+		bool                        savedRecent = false;  // a save went into them since the last list, their first already or not
 		std::vector<FolderInfo>     folders;
 		std::vector<CategoryOption> categories;
 		std::vector<RowAssignment>  assigned;
@@ -1066,7 +1067,7 @@ namespace CaptureWindow
 		// page. After onEditRevert: the Edit page's edits start again from the outfit as written.
 		bool editDone = false;
 		bool editReverted = false;
-		// After a category write (onOutfitFolder, onFolderCreate, onFolderUpdate, onFolderRemove),
+		// After a category write (onFolderCreate, onFolderUpdate, onFolderRemove),
 		// which changes no outfit: the Wardrobe page keeps its selected outfit's unsaved edits, and
 		// the Situations page its edits, which no category write changes either.
 		bool folderChange = false;

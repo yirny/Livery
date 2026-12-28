@@ -413,17 +413,27 @@ namespace StorageRules
 
 	// --- The Dress page's Recently Saved (§8.5) ---
 
-	// How many outfits Recently Saved lists.
-	inline constexpr std::size_t kRecentOutfits = 3;
+	// How many saves Recently Saved lists.
+	inline constexpr std::size_t kRecentSaves = 3;
 
-	// The outfits Recently Saved lists (library ids, newest first) after a save of outfit
-	// `a_outfit`: it goes first, once, and those past kRecentOutfits leave.
-	inline std::vector<std::uint32_t> NoteRecent(std::vector<std::uint32_t> a_recent, std::uint32_t a_outfit)
+	// One save Recently Saved lists: an outfit saved, or the items one leave of the collection
+	// editor put into the storage (§8.7).
+	struct RecentSave
 	{
-		std::erase(a_recent, a_outfit);
-		a_recent.insert(a_recent.begin(), a_outfit);
-		if (a_recent.size() > kRecentOutfits) {
-			a_recent.resize(kRecentOutfits);
+		std::uint32_t         outfit = 0;  // the outfit's library id; 0 for a collection's items
+		std::vector<Identity> items;       // the items that went in, each by its values; empty for an outfit
+
+		bool operator==(const RecentSave&) const = default;
+	};
+
+	// The saves Recently Saved lists (newest first) after `a_save`: it goes first, once, and those
+	// past kRecentSaves leave.
+	inline std::vector<RecentSave> NoteRecent(std::vector<RecentSave> a_recent, RecentSave a_save)
+	{
+		std::erase(a_recent, a_save);
+		a_recent.insert(a_recent.begin(), std::move(a_save));
+		if (a_recent.size() > kRecentSaves) {
+			a_recent.resize(kRecentSaves);
 		}
 		return a_recent;
 	}

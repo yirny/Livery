@@ -301,7 +301,7 @@ namespace
 
 	// Why `a_name` cannot be folder `a_self`'s (0 for a new one), or nullopt: it is empty, another
 	// folder's (ASCII case ignored), or a name the lists show in a folder's place as shown (the
-	// Category field's None, the Uncategorized heading).
+	// None of an outfit in no category, the Uncategorized heading).
 	std::optional<std::string> FolderNameProblem(std::string_view a_name, std::uint32_t a_self)
 	{
 		if (a_name.empty()) {
@@ -600,7 +600,7 @@ namespace Library
 	// --- Folders ----------------------------------------------------------------
 
 	// Contract: as Create; every refusal is checked before anything changes.
-	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon, std::uint32_t a_outfit)
+	std::optional<std::string> CreateFolder(std::string_view a_name, std::string_view a_icon)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
@@ -608,20 +608,11 @@ namespace Library
 		if (auto problem = FolderNameProblem(a_name, 0)) {
 			return problem;
 		}
-		const auto index = a_outfit != 0 ? OutfitIndex(a_outfit) : std::nullopt;
-		if (a_outfit != 0 && !index) {
-			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
-		}
 		auto folders = g_folders;
 		folders.insert(folders.begin(), Folder{ .id = g_nextFolderId, .name = std::string{ a_name }, .icon = std::string{ a_icon } });  // a new one goes first
-		auto outfits = g_outfits;
-		if (index) {
-			MoveToFolder(outfits, *index, g_nextFolderId);
-		}
-		if (auto problem = WriteLibrary(outfits, folders, g_nextFolderId + 1)) {
+		if (auto problem = WriteLibrary(g_outfits, folders, g_nextFolderId + 1)) {
 			return problem;
 		}
-		g_outfits = std::move(outfits);
 		g_folders = std::move(folders);
 		++g_nextFolderId;
 		return std::nullopt;

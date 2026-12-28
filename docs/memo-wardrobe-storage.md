@@ -190,6 +190,10 @@ built: docs/wardrobe-storage-revision.md.
 
 - A save of the outfit already first in Recently Saved leaves the history as it was, so it does
   not open the heading (the window tells a save by the history's change).
+- A closed heading holding a ticked row is not marked: with several headings listing the same
+  items (Recently Saved, Variations) the marks were noise. To bring the mark back, set
+  `Theme::FoldListHeadingLook::marked`, which still draws it; marking the actor's own headings
+  alone is an option.
 - A loaded heading's fold goes with its source: Stored Items, like an outfit's, opens again when
   the target changes or it is added again; only the actor's groups' folds last until the game
   closes.

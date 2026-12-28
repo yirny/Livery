@@ -297,7 +297,7 @@ The page holds the target's own settings for an outfit; the outfit itself change
 page (docs/wardrobe-edit.md §1).
 
 - Title `Wardrobe` (the tab's name too), no summary line. Two columns as on the Load
-  page: the outfit list (§1) on the left, its count line ending in `Add Category...`
+  page: the outfit list (§1) on the left with no label, its count line ending in `Add Category...`
   (`Theme::LabelLink`; docs/outfit-categories.md §6), outside the scrolling list; on the right
   the selected outfit, or `Select an outfit.` (`kNeedOutfit`) as a label with none:
   - its icon and name (`Theme::OutfitNameText`), as over the Load page's details.
@@ -405,12 +405,9 @@ page (docs/wardrobe-edit.md §1).
 The outfit itself, for everyone who wears it (docs/wardrobe-edit.md §3, §4): a session from
 `Edit...` on the Wardrobe page to `Done`.
 
-- Title `Edit #{Outfit}`, the outfit as written. One column, top to bottom:
-  - `Name / Icon` (`DrawNameField`): the icon field (Choose icon, with the colours) and the name;
+- No title. One column, top to bottom:
+  - `DrawNameField` with no label: the icon field (Choose icon, with the colours) and the name;
     a name another outfit has turns red with the reason under it.
-  - `Category` (`DrawCategoryField`): `None`, the categories, `New Category...` (the New
-    category popup, which moves the outfit into the new one); a choice writes at once
-    (docs/outfit-categories.md §6).
   - The items as the Dress page's item rows with the page's own ticks and item per piece
     (`State::editTicked`, `editItem`; docs/wardrobe-edit.md §3.2): the outfit's heading first,
     its loaded pieces as the page opened, ticked, each on the item it designates; then the
