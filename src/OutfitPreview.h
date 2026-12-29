@@ -41,6 +41,12 @@ namespace OutfitPreview
 	// preview shows them; false leaves them to Assignments.
 	bool Reapply(RE::FormID actor);
 
+	// Rebuilds the player's model once more when armor went on or came off in the frames after a
+	// preview change rebuilt it: another mod answers the change with an equip the engine queues,
+	// which that rebuild did not show (docs/design.md §6). Does nothing without such a change.
+	// Contract: game thread, once a frame while the window is open (Overlay::Config::advance).
+	void FollowLateEquips();
+
 	// Puts back what Begin found, the same copies, so an NPC's pieces rolled from
 	// leveled lists stay as rolled: the window closes or leaves the actor, Livery dresses them
 	// with the window open, or the preview on a far target's actor in view goes off.

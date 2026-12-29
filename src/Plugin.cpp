@@ -6544,6 +6544,7 @@ namespace
 				[] {
 					MovementHold::Enforce();
 					WatchForCombat();
+					OutfitPreview::FollowLateEquips();
 				},
 			// The game closed the menu on its own: the Dress page's ticks not gone on yet are
 			// dropped, as for a fight (WatchForCombat), so the close dresses nobody in them.
