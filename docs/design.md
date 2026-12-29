@@ -854,6 +854,9 @@ export and import: docs/export-import.md (not built).
   player wears with that at the rebuild, and rebuilds the model once more, as an SKSE task, when
   it differs. Log `Preview rebuilt the player's model again: armor went on or came off N frame(s)
   after its change`.
+  Checked in game (2026-12-30): the queued equip was done 2 frames after each change, and the
+  cover showed. With Live Preview off it does not: the frozen game leaves the queue alone, so the
+  cover stays off the model while the window is open.
 - The trade-menu filter (§3) hides Livery's copies in the pickpocket menu too (2026-10-23):
   it fills its list through the hooked container-menu call sites.
 - `ExtraUniqueID` across moves (2026-12-16 and 12-17, log): an item moved between a follower
