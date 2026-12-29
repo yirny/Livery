@@ -260,6 +260,25 @@ namespace OutfitBrowser
 		return { .folder = folder, .anchor = idAt(a_shown), .after = true };
 	}
 
+	std::vector<std::uint32_t> RangeOf(const State& a_state, const CaptureWindow::Request& a_request, std::uint32_t a_from, std::uint32_t a_to)
+	{
+		// The rows shown, top to bottom: every one with no heading, else those under an open one.
+		std::vector<std::uint32_t> shown;
+		for (std::size_t place = 0; place < a_state.visible.size(); ++place) {
+			const auto section = std::ranges::find_if(a_state.sections, [place](const Section& a_section) { return place >= a_section.begin && place < a_section.begin + a_section.count; });
+			if (section == a_state.sections.end() || IsOpen(a_state, section->folder)) {
+				shown.push_back(a_request.existingOutfits[static_cast<std::size_t>(a_state.visible[place])].id);
+			}
+		}
+		const auto from = std::ranges::find(shown, a_from);
+		const auto to = std::ranges::find(shown, a_to);
+		if (from == shown.end() || to == shown.end()) {
+			return {};
+		}
+		const auto [first, last] = std::minmax(from, to);
+		return std::vector<std::uint32_t>(first, std::next(last));
+	}
+
 	bool IsSearching(const State& a_state)
 	{
 		return a_state.search[0] != '\0';

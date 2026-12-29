@@ -100,6 +100,12 @@ namespace OutfitBrowser
 	// Contract: `shown` < visible.size().
 	Place PlaceAt(const State& state, const CaptureWindow::Request& request, std::size_t shown, bool below);
 
+	// The outfits (ExistingOutfit::id) of the rows shown from outfit `from`'s row to outfit `to`'s,
+	// both included, in the list's order whichever comes first: a Shift + click's range
+	// (docs/memo-outfit-multi-select.md §2). A row under a closed heading is not shown. Empty when
+	// either has no row shown.
+	std::vector<std::uint32_t> RangeOf(const State& state, const CaptureWindow::Request& request, std::uint32_t from, std::uint32_t to);
+
 	bool IsSearching(const State& state);
 	bool IsFiltering(const State& state);
 	void ClearSearch(State& state);

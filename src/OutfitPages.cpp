@@ -30,7 +30,9 @@
 //                  items in the chest
 //   the Wardrobe page - the tab beside the Dress page (docs/wardrobe-edit.md §2): library
 //                  outfits, Add Category... on the list's count line (New category), a base and
-//                  a layer selectable together (ClickManaged), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
+//                  a layer selectable together (ClickManaged), several outfits by Ctrl or Shift +
+//                  click (a multiple selection, docs/memo-outfit-multi-select.md: the right column
+//                  then counts them and shows no outfit), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
 //                  as the row Wear Now uses (TickRow) leaves them; the outfit as ticked on the
 //                  preview, a layer over the selected base; while that row holds the outfit the
 //                  ticks are saved on it shortly after the last one, and as another outfit is selected or the page
@@ -573,7 +575,8 @@ namespace CaptureWindow::Internal
 	// Returns the index into request.existingOutfits of the one clicked, or -1;
 	// a click plays the focus sound. `a_draggable` (the Situations page): each row drags a copy of
 	// its outfit onto the Situation List, and Nothing comes first, whatever the search and the
-	// sort, a row that drags as an outfit does but has no preview. The count
+	// sort, a row that drags as an outfit does but has no preview. The outfits of `a_alsoSelected`
+	// (library ids) are highlighted too. The count
 	// line counts the library's outfits alone. With request.folders, the rows go under their
 	// category's heading (DrawFolderHeading), Uncategorized last, a closed one's hidden.
 	// While the window moves outfits (MovesOutfits), every row and every category's heading drags
@@ -581,7 +584,7 @@ namespace CaptureWindow::Internal
 	// the others sorts by Custom; the rows have a grip then, and on the Situations page.
 	// Names are shown as they are (Theme::SelectRow).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, std::uint32_t* a_editFolder,
-		int a_alsoSelected)
+		std::span<const std::uint32_t> a_alsoSelected)
 	{
 		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order, Custom's the grip column
 
@@ -620,7 +623,7 @@ namespace CaptureWindow::Internal
 			const int index = visible[a_shown];
 			ImGui::PushID(index);
 			const float top = ImGui::GetCursorScreenPos().y;
-			const bool  selected = a_selected == index || a_alsoSelected == index;
+			const bool  selected = a_selected == index || std::ranges::find(a_alsoSelected, OutfitAt(a_state, index).id) != a_alsoSelected.end();
 			if (DrawOutfitRow(a_state, a_browser, index, selected, grip)) {
 				clicked = index;
 			}
@@ -1551,6 +1554,7 @@ namespace CaptureWindow::Internal
 			a_state.manageApplyTip.clear();
 			return;
 		}
+		form.multi.clear();  // Contract (ManageForm::multi): an outfit shown ends a multiple selection
 		const auto& outfit = OutfitAt(a_state, a_index);
 		form.pieces = outfit.pieces;
 		form.layer = outfit.layer;
@@ -1639,6 +1643,7 @@ namespace CaptureWindow::Internal
 	// shown, the other kind's staying selected.
 	void ClickManaged(State& a_state, int a_index)
 	{
+		a_state.manage.anchor = OutfitAt(a_state, a_index).id;
 		const auto& form = a_state.manage;
 		const int   paired = PairedIndex(a_state);
 		if (a_index == form.outfit) {
@@ -1658,6 +1663,106 @@ namespace CaptureWindow::Internal
 		} else {
 			ShowManaged(a_state, a_index, form.paired);
 		}
+	}
+
+	// A multiple selection (docs/memo-outfit-multi-select.md §2): Ctrl and Shift + click select
+	// several outfits, as Windows lists do, and the right column then shows no outfit.
+
+	// The outfits highlighted beside the one the right column shows (library ids): the multiple
+	// selection, else the paired outfit.
+	std::span<const std::uint32_t> AlsoSelected(const State& a_state)
+	{
+		const auto& form = a_state.manage;
+		if (!form.multi.empty()) {
+			return form.multi;
+		}
+		return form.paired.id != 0 ? std::span<const std::uint32_t>{ &form.paired.id, 1 } : std::span<const std::uint32_t>{};
+	}
+
+	// Every outfit the list shows selected (library ids): the multiple selection's, else the one
+	// the right column shows and the one paired with it.
+	std::vector<std::uint32_t> SelectedOutfits(const State& a_state)
+	{
+		const auto& form = a_state.manage;
+		if (!form.multi.empty()) {
+			return form.multi;
+		}
+		std::vector<std::uint32_t> ids;
+		if (form.outfit >= 0) {
+			ids.push_back(ManagedOutfitId(a_state));
+		}
+		if (PairedIndex(a_state) >= 0) {
+			ids.push_back(form.paired.id);
+		}
+		return ids;
+	}
+
+	// Lets the paired outfit go, the one shown staying as ticked.
+	// Contract: an outfit is shown.
+	void DropPaired(State& a_state)
+	{
+		a_state.manage.paired = {};
+		a_state.manageApplyTip = ApplyTooltip(a_state);
+		QueuePreview(a_state, ManagedPreview(a_state));
+	}
+
+	// Selects the outfits `a_ids` (library ids, each once). Two or more are a multiple selection:
+	// the outfit shown is let go, its ticks saved first, and the preview shows what the actor wears
+	// (ShowManaged). One is a plain selection of it alone, left as ticked when it is the one shown
+	// already. None lets every outfit go.
+	void SelectOutfits(State& a_state, std::vector<std::uint32_t> a_ids)
+	{
+		auto& form = a_state.manage;
+		if (a_ids.size() >= 2) {
+			if (form.outfit >= 0) {
+				ShowManaged(a_state, -1, {});
+			}
+			form.multi = std::move(a_ids);
+			return;
+		}
+		const int index = a_ids.empty() ? -1 : IndexOfOutfit(a_state, a_ids.front());
+		if (index >= 0 && index == form.outfit) {
+			if (form.paired.id != 0) {
+				DropPaired(a_state);
+			}
+			return;
+		}
+		form.multi.clear();
+		if (index >= 0 || form.outfit >= 0) {
+			ShowManaged(a_state, index, {});
+		}
+	}
+
+	// Ctrl + click on outfit `a_index`: it joins the outfits selected, or leaves them. On the one
+	// the right column shows it is a plain click, which lets that one go.
+	void CtrlClickManaged(State& a_state, int a_index)
+	{
+		if (a_index == a_state.manage.outfit) {
+			ClickManaged(a_state, a_index);
+			return;
+		}
+		const auto id = OutfitAt(a_state, a_index).id;
+		a_state.manage.anchor = id;
+		auto ids = SelectedOutfits(a_state);
+		if (std::erase(ids, id) == 0) {
+			ids.push_back(id);
+		}
+		SelectOutfits(a_state, std::move(ids));
+	}
+
+	// Shift + click on outfit `a_index`: the rows shown from the outfit clicked last
+	// (ManageForm::anchor) to it are selected in place of the selection; with no such row shown,
+	// it alone.
+	void ShiftClickManaged(State& a_state, int a_index)
+	{
+		auto&      form = a_state.manage;
+		const auto id = OutfitAt(a_state, a_index).id;
+		auto       ids = OutfitBrowser::RangeOf(a_state.manageBrowser, a_state.request, form.anchor, id);
+		if (ids.empty()) {
+			form.anchor = id;
+			ids.push_back(id);
+		}
+		SelectOutfits(a_state, std::move(ids));
 	}
 
 	void RefillManageTicks(State& a_state)
@@ -1867,6 +1972,12 @@ namespace CaptureWindow::Internal
 		if (a_showFolder && a_index >= 0 && OutfitBrowser::OpenFolder(a_state.manageBrowser, OutfitAt(a_state, a_index).folder)) {
 			RememberCollapsed(a_state);
 		}
+		// A multiple selection keeps the outfits still in the library, and ends with fewer than two.
+		auto& multi = a_state.manage.multi;
+		std::erase_if(multi, [&a_state](std::uint32_t a_id) { return IndexOfOutfit(a_state, a_id) < 0; });
+		if (multi.size() < 2) {
+			multi.clear();
+		}
 	}
 
 	// New category: the icon (Choose icon, with no colour, over the popup) and the name, then
@@ -2075,6 +2186,13 @@ namespace CaptureWindow::Internal
 		}
 		Theme::CountText(Strings::Format(Text::kItemsSelected, ManagedWorn(a_state).size(), form.pieces.size()).c_str(), false);
 		return DrawManageFormButtons(a_state);
+	}
+
+	// The right column for a multiple selection, in place of an outfit's form
+	// (docs/memo-outfit-multi-select.md §3): how many outfits are selected.
+	void DrawSeveralForm(const State& a_state)
+	{
+		Theme::LabelText(Strings::Format(Text::kOutfitsSelected, a_state.manage.multi.size()).c_str());
 	}
 
 	// Wear Now (on a group Apply to #{Name}, ManageApplyRuns) as wide as its cell, while an outfit
@@ -2767,6 +2885,7 @@ namespace CaptureWindow::Internal
 			if (a_state.manage.outfit >= 0) {
 				ShowManaged(a_state, -1, {});
 			}
+			a_state.manage.multi.clear();
 			OpenFolderEditor(a_state, a_editFolder);
 		}
 		if (a_editor.changed) {
@@ -2839,7 +2958,7 @@ namespace CaptureWindow::Internal
 		if (BeginColumns("manage")) {
 			NextColumn();
 			controls = DrawBrowserControls(a_state, a_state.manageBrowser);
-			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, &editFolder, PairedIndex(a_state));
+			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, &editFolder, AlsoSelected(a_state));
 			// On the list's count line, so it stays put as the list scrolls.
 			ImGui::BeginDisabled(!a_state.request.onFolderCreate);
 			addFolder = Theme::LabelLink(Strings::Get(Text::kAddCategory));
@@ -2848,6 +2967,8 @@ namespace CaptureWindow::Internal
 			ResetCellBaseline();
 			if (a_state.folderForm.folder != 0) {
 				folderEditor = DrawFolderEditor(a_state);
+			} else if (!a_state.manage.multi.empty()) {
+				DrawSeveralForm(a_state);
 			} else {
 				formClick = DrawManageForm(a_state);
 			}
@@ -2880,7 +3001,14 @@ namespace CaptureWindow::Internal
 		}
 		if (clicked >= 0) {
 			CloseFolderEditor(a_state);
-			ClickManaged(a_state, clicked);
+			// Ctrl and Shift as the click is made; a controller's press is always a plain click.
+			if (ImGui::GetIO().KeyShift) {
+				ShiftClickManaged(a_state, clicked);
+			} else if (ImGui::GetIO().KeyCtrl) {
+				CtrlClickManaged(a_state, clicked);
+			} else {
+				ClickManaged(a_state, clicked);
+			}
 		}
 		TakeFolderClicks(a_state, editFolder, folderEditor, addFolder);
 		TakeManageFormClick(a_state, formClick);

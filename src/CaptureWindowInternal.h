@@ -289,6 +289,14 @@ namespace CaptureWindow::Internal
 			std::vector<std::uint32_t> excluded;
 		};
 		Paired paired;
+		// A multiple selection (docs/memo-outfit-multi-select.md §2): the library ids of the outfits
+		// selected by Ctrl or Shift + click, two or more, each once; empty for none.
+		// Contract: while it holds any, `outfit` is -1 and `paired` empty, as the right column
+		// shows no outfit (FillManageForm ends it for an outfit shown).
+		std::vector<std::uint32_t> multi;
+		// The outfit clicked last by a plain or a Ctrl + click, which a Shift + click's range starts
+		// from: its library id; 0 for none.
+		std::uint32_t anchor = 0;
 	};
 
 	// The Wardrobe page's categories (docs/outfit-categories.md §6): the category editor, shown in
@@ -1298,10 +1306,10 @@ namespace CaptureWindow::Internal
 	// `a_editFolder` (the Wardrobe page) each has Edit, whose click sets `*a_editFolder` to its
 	// id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
 	// rows and the categories' headings drag and drop within the list, written at once
-	// (docs/outfit-categories.md §5). `a_alsoSelected` is highlighted as `a_selected` is (the
-	// Wardrobe page's paired outfit; -1 for none).
+	// (docs/outfit-categories.md §5). The outfits of `a_alsoSelected` (library ids) are highlighted
+	// as `a_selected` is (the Wardrobe page's paired outfit, or its multiple selection).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false,
-		std::uint32_t* a_editFolder = nullptr, int a_alsoSelected = -1);
+		std::uint32_t* a_editFolder = nullptr, std::span<const std::uint32_t> a_alsoSelected = {});
 
 	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
 	// writes them as the window closes. Not per frame: after a change of them only.

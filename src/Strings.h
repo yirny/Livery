@@ -189,6 +189,7 @@
 	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe")                          \
 	X(kOutfitsInWardrobeOne, "{0} outfit in the Wardrobe")                        \
 	X(kOutfitsShown, "{0} of {1} outfits")                                        \
+	X(kOutfitsSelected, "{0} outfits selected")                                   \
 	X(kItemsCount, "{0} items")                                                   \
 	X(kItemsCountOne, "{0} item")                                                 \
 	X(kItemsCountUnloaded, "{0} items, {1} not loaded")                           \

@@ -469,6 +469,38 @@ TEST_CASE("A drop during a search never puts a hidden row between", "[browser][c
 	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true), 0, 1, true));                                            // after iron set
 }
 
+TEST_CASE("A range takes the rows shown between two outfits, in the list's order", "[browser][range]")
+{
+	const auto           request = MakeRequest();  // no category: no headings
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	// Shown: Bare, Guard Uniform, iron set, Scout, Town Dress.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(OutfitBrowser::RangeOf(state, request, 2, 5) == Ids{ 2, 1, 5 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 2) == Ids{ 2, 1, 5 });  // upwards: the same rows
+	CHECK(OutfitBrowser::RangeOf(state, request, 4, 4) == Ids{ 4 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 0, 4).empty());  // no row to start from
+
+	Search(state, "o");
+	OutfitBrowser::Refresh(state, request);
+	CHECK(OutfitBrowser::RangeOf(state, request, 2, 3) == Ids{ 2, 1, 5, 3 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 4, 3).empty());  // Bare is hidden
+}
+
+TEST_CASE("A range crosses headings and leaves out the rows under a closed one", "[browser][range]")
+{
+	const auto           request = MakeFolderRequest();
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	// Shown: Guard Uniform, Scout | Town Dress | Bare, iron set.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 4) == Ids{ 5, 3, 4 });
+
+	CHECK(OutfitBrowser::Toggle(state, 3));
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 4) == Ids{ 5, 4 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 3, 4).empty());  // Town Dress is under the closed heading
+}
+
 TEST_CASE("Outfit colours are named by key; an unknown key draws the default", "[icons]")
 {
 	CHECK(OutfitIcons::ColorOf("glass-teal-light").name == Strings::Text::kColorGlassTealLight);
