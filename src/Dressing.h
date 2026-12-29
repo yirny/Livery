@@ -259,7 +259,9 @@ namespace Dressing
 	// `items` (one per armor, or empty), the copy with those values instead (the Dress page's
 	// ticked item, docs/wardrobe-storage.md §8.3), none when the player has none. Never one of
 	// `copies`, the player's copies this module added (IsAddedCopy). Returns the armor that did
-	// not reach `npc`, read from its inventory again after the moves.
+	// not reach `npc`, read from its inventory again after the moves. The outfit mark of an item
+	// the player took from an NPC (ExtraOutfitItem) comes off first, off its whole stack, and stays
+	// off when the move did not take (docs/wardrobe-storage.md §3).
 	// Contract: game thread; `npc` is not the player. A moved copy is the NPC's own from then on:
 	// Dress puts it on without counting it `added`, so Release leaves it with them.
 	std::vector<RE::TESObjectARMO*> MoveFromPlayer(RE::Actor& player, RE::Actor& npc, const std::vector<RE::TESObjectARMO*>& armor, bool allowWorn,

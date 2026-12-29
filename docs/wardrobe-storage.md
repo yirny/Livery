@@ -88,8 +88,12 @@ In the player's inventory the mark is no refusal: the item is stored, or kept on
 as any other of theirs, and the mark comes off then (`DropOutfitMark` in `Storage.cpp`: off the
 stored item in the container once the move took, off the worn one as its loan is recorded), so a
 loan never puts an outfit item on a follower. Nothing else of the item changes. Log `Storage:
-took the outfit mark off armor ........`. An item a save hands from the player to an NPC is
-judged as the NPC's: with the mark it stays unmanaged.
+took the outfit mark off armor ........`. Every hand-over from the player to an NPC, with a save
+or not, takes the mark off too (`Dressing::MoveFromPlayer`; log `Hand-over: took the outfit mark
+off armor ........`), so the item is a follower's like any other (§4.1), and a gift to any other
+NPC no outfit item. It comes off before the move, as on the NPC the item could not be told from
+an outfit item of their own: off the whole stack the item is in, and for good when the move does
+not take.
 
 The plain limit (`Storage::RefusesPlain`, `StorageRules::OnSave`'s `kRefused`, unit-tested): the
 Wardrobe manages one plain item per armor, the stored one and one on loan to anyone counted alike.

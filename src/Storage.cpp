@@ -174,9 +174,9 @@ namespace
 	// The rules on the item itself (Storage::Candidates). Armor made in game (FF......) has no
 	// plugin to name it by, so no outfit holds it. With `a_worn`, the rules on one worn, which a
 	// save keeps on loan (Storage::KeepSaved): a lock (ExtraCannotWear) is then no refusal, as a
-	// dressing by Livery locks what an NPC wears. With `a_marked`, an item of the player's that
-	// stays theirs: the outfit mark of an item they took from an NPC (ExtraOutfitItem) is then no
-	// refusal, and comes off as the item is stored or kept on loan (DropOutfitMark).
+	// dressing by Livery locks what an NPC wears. With `a_marked`, an item of the player's: the
+	// outfit mark of one they took from an NPC (ExtraOutfitItem) is then no refusal, and comes off
+	// as the item is stored or kept on loan (DropOutfitMark) or handed over (Dressing::MoveFromPlayer).
 	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed, bool a_worn = false, bool a_marked = false)
 	{
 		if (IsWorn(a_instance) != a_worn || a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor, a_instance.extra)) {
@@ -1437,8 +1437,7 @@ namespace Storage
 		const auto                            plainManaged = PlainArmorManaged(Container());
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
-		// One the player hands to an NPC is judged as an NPC's: it is theirs once moved.
-		const bool marked = a_owner.IsPlayerRef() && !a_giving;
+		const bool marked = a_owner.IsPlayerRef();
 		for (std::size_t i = 0; i < a_armor.size(); ++i) {
 			const auto* armor = a_armor[i];
 			const auto* wanted = i < a_items.size() && a_items[i] ? &*a_items[i] : nullptr;
