@@ -174,15 +174,35 @@ namespace
 	// The rules on the item itself (Storage::Candidates). Armor made in game (FF......) has no
 	// plugin to name it by, so no outfit holds it. With `a_worn`, the rules on one worn, which a
 	// save keeps on loan (Storage::KeepSaved): a lock (ExtraCannotWear) is then no refusal, as a
-	// dressing by Livery locks what an NPC wears.
-	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed, bool a_worn = false)
+	// dressing by Livery locks what an NPC wears. With `a_marked`, an item of the player's that
+	// stays theirs: the outfit mark of an item they took from an NPC (ExtraOutfitItem) is then no
+	// refusal, and comes off as the item is stored or kept on loan (DropOutfitMark).
+	bool IsStorable(const Instance& a_instance, const Storage::Allowed& a_allowed, bool a_worn = false, bool a_marked = false)
 	{
 		if (IsWorn(a_instance) != a_worn || a_instance.questItem || a_instance.armor->IsDynamicForm() || !a_allowed || !a_allowed(*a_instance.armor, a_instance.extra)) {
 			return false;
 		}
 		auto* extra = a_instance.extra;
-		return !extra || (!extra->HasType<RE::ExtraHotkey>() && !extra->HasType<RE::ExtraOutfitItem>() && (a_worn || !extra->HasType<RE::ExtraCannotWear>()) &&
-							 !extra->HasQuestObjectAlias());
+		return !extra || (!extra->HasType<RE::ExtraHotkey>() && (a_marked || !extra->HasType<RE::ExtraOutfitItem>()) &&
+							 (a_worn || !extra->HasType<RE::ExtraCannotWear>()) && !extra->HasQuestObjectAlias());
+	}
+
+	// Takes the outfit mark (ExtraOutfitItem) off the items of `a_item`'s armor that `a_holder`
+	// holds, the worn one with `a_worn`, else those not worn, and logs each: an item of the
+	// player's that came under management (IsStorable's `a_marked`), which a loan would else put on
+	// a follower as an outfit item (docs/wardrobe-storage.md §3). Nothing else of the item changes.
+	// Contract: game thread; `a_holder` is the container (no item there but the one just stored
+	// carries the mark) or the player.
+	void DropOutfitMark(RE::TESObjectREFR& a_holder, const Storage::Identity& a_item, bool a_worn)
+	{
+		for (const auto& instance : InstancesOf(a_holder)) {
+			if (instance.armor->GetFormID() != a_item.item || !instance.extra || IsWorn(instance) != a_worn || !instance.extra->HasType<RE::ExtraOutfitItem>()) {
+				continue;
+			}
+			instance.extra->RemoveByType(RE::ExtraDataType::kOutfitItem);  // from the list only: `instance` stays valid
+			a_holder.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);
+			logger::info("Storage: took the outfit mark off armor {:08X}, {:08X}", a_item.item, a_holder.GetFormID());
+		}
 	}
 
 	// Adds `a_item` to `a_items`, which list items with the same values once: to the count of the
@@ -223,8 +243,8 @@ namespace
 
 	// Whether `a_left` is the better of two items a window's row may stand for (Plugin.cpp's
 	// CopyMarksOf): a player enchantment first, then the more tempered; of two alike, the one that
-	// may be stored, so the save finds one when the row's marks fit it.
-	bool BetterRowItem(const Instance& a_left, const Instance& a_right, const Storage::Allowed& a_allowed)
+	// may be stored (`a_marked` as IsStorable's), so the save finds one when the row's marks fit it.
+	bool BetterRowItem(const Instance& a_left, const Instance& a_right, const Storage::Allowed& a_allowed, bool a_marked)
 	{
 		const auto left = IdentityOf(a_left);
 		const auto right = IdentityOf(a_right);
@@ -234,12 +254,12 @@ namespace
 		if (!StorageRules::SameHealth(left.health, right.health)) {
 			return left.health > right.health;
 		}
-		return IsStorable(a_left, a_allowed) && !IsStorable(a_right, a_allowed);
+		return IsStorable(a_left, a_allowed, false, a_marked) && !IsStorable(a_right, a_allowed, false, a_marked);
 	}
 
 	// The item of `a_armor` among `a_instances` a window's row stands for (Storage::SavedItems);
 	// nullptr for none.
-	const Instance* RowItem(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, bool a_giving, const Storage::Allowed& a_allowed)
+	const Instance* RowItem(const std::vector<Instance>& a_instances, const RE::TESObjectARMO& a_armor, bool a_giving, const Storage::Allowed& a_allowed, bool a_marked)
 	{
 		const Instance* worn = nullptr;
 		const Instance* best = nullptr;  // not worn
@@ -249,7 +269,7 @@ namespace
 			}
 			if (IsWorn(instance)) {
 				worn = &instance;
-			} else if (!best || BetterRowItem(instance, *best, a_allowed)) {
+			} else if (!best || BetterRowItem(instance, *best, a_allowed, a_marked)) {
 				best = &instance;
 			}
 		}
@@ -899,7 +919,7 @@ namespace Storage
 		const auto            owner = a_owner.GetFormID();
 		const auto            instances = InstancesOf(a_owner);
 		for (const auto& instance : instances) {
-			if (!IsStorable(instance, a_allowed)) {
+			if (!IsStorable(instance, a_allowed, false, a_owner.IsPlayerRef())) {
 				continue;
 			}
 			auto       item = ItemOf(instance);
@@ -934,7 +954,9 @@ namespace Storage
 		}
 		// One that may be stored, while more of them may than are on loan to them unworn (LentUnworn).
 		const auto find = [&](const std::vector<Instance>& a_instances) {
-			const auto storable = [&](const Instance& a_instance) { return IsStorable(a_instance, a_allowed) && StorageRules::SameItem(IdentityOf(a_instance), a_item); };
+			const auto storable = [&](const Instance& a_instance) {
+				return IsStorable(a_instance, a_allowed, false, a_owner.IsPlayerRef()) && StorageRules::SameItem(IdentityOf(a_instance), a_item);
+			};
 			if (std::ranges::count_if(a_instances, storable) <= LentUnworn(a_owner.GetFormID(), a_instances, a_item)) {
 				return a_instances.end();
 			}
@@ -958,6 +980,9 @@ namespace Storage
 			return false;
 		}
 		LogMove("stored", a_item, a_owner);
+		if (a_owner.IsPlayerRef()) {
+			DropOutfitMark(*container, a_item, false);
+		}
 		return true;
 	}
 
@@ -1412,17 +1437,19 @@ namespace Storage
 		const auto                            plainManaged = PlainArmorManaged(Container());
 		std::vector<std::optional<SavedItem>> items;
 		items.reserve(a_armor.size());
+		// One the player hands to an NPC is judged as an NPC's: it is theirs once moved.
+		const bool marked = a_owner.IsPlayerRef() && !a_giving;
 		for (std::size_t i = 0; i < a_armor.size(); ++i) {
 			const auto* armor = a_armor[i];
 			const auto* wanted = i < a_items.size() && a_items[i] ? &*a_items[i] : nullptr;
-			const auto* instance = armor ? (wanted ? ItemWithValues(instances, *armor, *wanted) : RowItem(instances, *armor, a_giving, a_allowed)) : nullptr;
+			const auto* instance = armor ? (wanted ? ItemWithValues(instances, *armor, *wanted) : RowItem(instances, *armor, a_giving, a_allowed, marked)) : nullptr;
 			if (!instance) {
 				items.emplace_back();
 				continue;
 			}
 			SavedItem  saved{ .item = IdentityOf(*instance) };
 			const bool worn = IsWorn(*instance);
-			if (IsStorable(*instance, a_allowed, worn)) {
+			if (IsStorable(*instance, a_allowed, worn, marked)) {
 				const bool replaceable = worn && a_replaceable && a_replaceable(*instance->armor, instance->extra);
 				const bool limited = std::ranges::find(plainManaged, saved.item.item) != plainManaged.end();
 				saved.move = StorageRules::OnSave(saved.item, worn, replaceable, IsLent(owner, saved.item), limited);
@@ -1458,7 +1485,7 @@ namespace Storage
 		const auto owner = a_owner.GetFormID();
 		const auto instances = InstancesOf(a_owner);
 		const bool wears = std::ranges::any_of(instances, [&](const Instance& a_instance) {
-			return IsStorable(a_instance, a_allowed, true) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
+			return IsStorable(a_instance, a_allowed, true, a_owner.IsPlayerRef()) && StorageRules::SameItem(IdentityOf(a_instance), a_saved.item);
 		});
 		// Not replaceable: the move asked for keeps it on, so no copy was to replace it.
 		if (!wears || StorageRules::OnSave(a_saved.item, true, false, IsLent(owner, a_saved.item), false) != SaveMove::kKeepOnLoan) {
@@ -1473,6 +1500,9 @@ namespace Storage
 		}
 		g_loans.push_back({ owner, a_saved.item });
 		LogMove("kept on loan", a_saved.item, a_owner);
+		if (a_owner.IsPlayerRef()) {
+			DropOutfitMark(a_owner, a_saved.item, true);
+		}
 		AddOwned(a_owner, a_saved.item, true);
 		return true;
 	}

@@ -74,7 +74,7 @@ What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
   every outfit and every chest, whatever `[Window] ItemChests` says), and not a copy Livery added
   (below); their other items of that armor may be stored.
 - Not worn, not a favorite (`ExtraHotkey`), not a quest item (the entry's or the copy's alias),
-  not an NPC's own outfit item (`ExtraOutfitItem`), not a copy Livery locked (`ExtraCannotWear`),
+  not an outfit item an NPC carries (`ExtraOutfitItem`), not a copy Livery locked (`ExtraCannotWear`),
   not armor made in game (`FF......`, which no outfit can name), not an item on loan to them
   (§8; of items alike, as many unworn ones as their loans with those values past the worn ones:
   `LentUnworn` in `Storage.cpp`), which goes back by `Storage::Settle`, its loan with it.
@@ -82,6 +82,14 @@ What may be stored (`Storage::Candidates`, asked again by `Storage::Store`):
   (`Storage::Item::count`), and the storage lists them so too; but the plain limit below.
 
 A stored item stays stored when its last outfit or collection is removed.
+
+An item the player took from an NPC keeps the outfit mark the engine gave it (`ExtraOutfitItem`).
+In the player's inventory the mark is no refusal: the item is stored, or kept on loan by a save,
+as any other of theirs, and the mark comes off then (`DropOutfitMark` in `Storage.cpp`: off the
+stored item in the container once the move took, off the worn one as its loan is recorded), so a
+loan never puts an outfit item on a follower. Nothing else of the item changes. Log `Storage:
+took the outfit mark off armor ........`. An item a save hands from the player to an NPC is
+judged as the NPC's: with the mark it stays unmanaged.
 
 The plain limit (`Storage::RefusesPlain`, `StorageRules::OnSave`'s `kRefused`, unit-tested): the
 Wardrobe manages one plain item per armor, the stored one and one on loan to anyone counted alike.
@@ -172,7 +180,7 @@ before the save.
   item an NPC wears that no copy may replace (an NPC Livery does not dress, or armor outside its
   pieces) stays theirs, unmanaged: no plain item is on loan to an NPC (§8.1). Nothing for one
   already on loan, and nothing for a plain one the plain limit refuses (§3). Favorites, quest items
-  and an NPC's own outfit items are never stored.
+  and an NPC's outfit items are never stored; the player's item with an outfit mark is (§3).
 - A plain item of the player's the limit refuses is never handed to a follower in the stored
   one's stead (`HoldBackPlain`): a save that dresses them takes it out of the hand-over before the
   dressing, the item stays with the player (the HUD tells it), and the dressing gives them what it
