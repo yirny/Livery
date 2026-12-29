@@ -7,7 +7,7 @@
 //   Dressing  - Equip / Unequip / TakeBack by key, the hands; Dress picks a copy per piece
 //               and puts it on after the rest came off; Restore takes off what the preview
 //               put on and puts back what Begin found
-//   API       - Begin / SetPiece / Show / Reapply / End / Abandon / IsActive
+//   API       - Begin / SetPiece / Show / Reapply / FollowLateEquips / End / Abandon / IsActive
 //
 // The character is dressed through their inventory, never through their outfit record:
 // the engine's outfit swap removes every copy of the old outfit's pieces, the NPC's own
@@ -76,6 +76,18 @@ namespace
 	// game thread, read by OwnOutfitGuard on the worn-gear pass's thread, which is not always
 	// the game thread (docs/design.md §6), hence atomic.
 	std::atomic<RE::FormID> g_previewedNpc{ 0 };
+
+	// What the player wore as a preview change rebuilt their model, looked at again for a few
+	// frames (OutfitPreview::FollowLateEquips).
+	struct LateEquips
+	{
+		std::vector<RE::FormID> worn;            // WornForms
+		int                     framesLeft = 0;  // 0: nothing to look at
+		int                     frames = 0;      // looked at so far, for the log
+	};
+
+	// Contract: game thread only.
+	LateEquips g_lateEquips;
 
 	// --- Inventory ------------------------------------------------------------
 
@@ -510,6 +522,27 @@ namespace
 
 	// --- API ------------------------------------------------------------------
 
+	// The armor worn, sorted: every worn copy, the non-playable armor another mod puts on included.
+	std::vector<RE::FormID> WornForms(RE::Actor& actor)
+	{
+		std::vector<RE::FormID> forms;
+		for (const auto& copy : Copies(actor)) {
+			if (copy.extra->GetWorn()) {
+				forms.push_back(copy.armor->GetFormID());
+			}
+		}
+		std::ranges::sort(forms);
+		return forms;
+	}
+
+	// Has the next frames look for armor that goes on or comes off after the player's model was
+	// rebuilt (OutfitPreview::FollowLateEquips).
+	void WatchLateEquips(RE::Actor& player)
+	{
+		constexpr int kSettleFrames = 10;  // an equip another mod queued should be done by then
+		g_lateEquips = { .worn = WornForms(player), .framesLeft = kSettleFrames };
+	}
+
 	// Contract: an NPC's model is rebuilt too while the game is halted (Live Preview off, which
 	// keeps the preview on: docs/realtime-dress.md), as the halted game skips their actor update.
 	void Redress(RE::Actor& actor)
@@ -521,6 +554,9 @@ namespace
 		BipedDump::Log(actor, "right after a preview change");
 		if (g_isPlayer || Dressing::GameHalted()) {
 			RefreshModel(actor);
+		}
+		if (g_isPlayer) {
+			WatchLateEquips(actor);
 		}
 	}
 
@@ -548,6 +584,7 @@ namespace
 		g_actorID = 0;
 		g_pieces.clear();
 		g_snapshot = {};
+		g_lateEquips = {};
 	}
 }
 
@@ -618,6 +655,29 @@ namespace OutfitPreview
 			}
 		}
 		return true;
+	}
+
+	void FollowLateEquips()
+	{
+		if (g_lateEquips.framesLeft == 0) {
+			return;
+		}
+		--g_lateEquips.framesLeft;
+		++g_lateEquips.frames;
+		const auto actor = g_actor.get();
+		if (!actor || WornForms(*actor) == g_lateEquips.worn) {
+			return;
+		}
+		g_lateEquips.framesLeft = 0;  // one more rebuild a change, never a loop with the other mod
+		// As a task, outside the menu's AdvanceMovie; the preview may have ended by then.
+		SKSE::GetTaskInterface()->AddTask([frames = g_lateEquips.frames] {
+			const auto player = g_active && g_isPlayer ? g_actor.get() : nullptr;
+			if (!player) {
+				return;
+			}
+			RefreshModel(*player);
+			logger::info("Preview rebuilt the player's model again: armor went on or came off {} frame(s) after its change", frames);
+		});
 	}
 
 	void End(bool gameHalts)

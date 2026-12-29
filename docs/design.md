@@ -844,6 +844,16 @@ export and import: docs/export-import.md (not built).
   running game ended a concentration spell being cast (a situation on Healing's effect
   flipped back at once), and a running game shows the player's equip change without it,
   Live Preview on included.
+- A preview change on the player rebuilds their model at once (`OutfitPreview`'s `Redress`), and
+  another mod's answer to the change can miss that rebuild (2026-12-29, `[Debug] DumpBiped`, The
+  New Gentleman 4.2.7). Its cover (`TNG_GenitalCover`, slot 52, non-playable) goes as the body
+  armor comes off and is put on again as the next goes on, by an equip left to the engine's queue
+  (its source): after a change of the body armor slot 52 held the skin's own part until the next
+  change. An NPC's model, left to the actor update, showed the cover. So for 10 frames after a
+  change `OutfitPreview::FollowLateEquips` (the overlay menu's advance) compares the armor the
+  player wears with that at the rebuild, and rebuilds the model once more, as an SKSE task, when
+  it differs. Log `Preview rebuilt the player's model again: armor went on or came off N frame(s)
+  after its change`.
 - The trade-menu filter (§3) hides Livery's copies in the pickpocket menu too (2026-10-23):
   it fills its list through the hooked container-menu call sites.
 - `ExtraUniqueID` across moves (2026-12-16 and 12-17, log): an item moved between a follower
