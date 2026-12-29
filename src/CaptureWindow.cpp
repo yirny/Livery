@@ -5895,6 +5895,7 @@ namespace CaptureWindow
 		request.dressed = a_list.dressed;
 		request.piecesNotWorn = a_list.piecesNotWorn;
 		request.extraWorn = a_list.extraWorn;
+		request.undressedForNow = a_list.undressedForNow;
 		request.member = std::move(a_list.member);
 		// The storage lists as they are now, nothing ticked, before the Dress page follows the
 		// actor's pieces: a stored item counts as carried (FadesNotCarried).

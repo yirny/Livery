@@ -2173,13 +2173,14 @@ namespace CaptureWindow::Internal
 	// now, every piece Livery put on still on them (a piece taken back in the trade menu is not:
 	// Apply puts a copy on) and nothing else worn (Apply takes it off), for the Default or a
 	// situation not removed, the row Apply would give it again, with the items that row leaves
-	// off unticked.
+	// off unticked. Never while the Dress page's ticks left them with nothing on for now
+	// (Request::undressedForNow): Apply puts the outfit on again.
 	bool WearsAsIs(const State& a_state, int a_index)
 	{
 		const auto& request = a_state.request;
 		const auto& outfit = OutfitAt(a_state, a_index);
 		const bool  layer = outfit.layer;
-		if (WornOfKind(a_state, layer) != outfit.id || request.piecesNotWorn > 0 || request.extraWorn > 0) {
+		if (WornOfKind(a_state, layer) != outfit.id || request.piecesNotWorn > 0 || request.extraWorn > 0 || request.undressedForNow) {
 			return false;
 		}
 		const auto& pieces = a_index == a_state.manage.outfit ? a_state.manage.pieces : outfit.pieces;

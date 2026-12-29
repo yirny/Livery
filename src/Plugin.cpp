@@ -1745,6 +1745,8 @@ namespace
 	// While their rows wait for a dressing at their 3D load (Choices::pending) the line says so,
 	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
 	// on them shows the change.
+	// With nothing on for now by the Dress page's ticks (Choices::undressedForNow) the outfit is
+	// only theirs too, and the line says so first: `Assigned X as Default, undressed for now.`
 	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
 	// you wear tells you nothing, as you change it yourself.
 	// A group's member (`actor`) has the group named under that line (MemberGroupOf).
@@ -1759,7 +1761,8 @@ namespace
 		}
 		const auto* stored = choices.wornOutfit ? Library::Find(choices.wornOutfit) : nullptr;
 		const auto* layer = choices.layer ? Library::Find(choices.layer) : nullptr;
-		const auto  notes = GapsText(gaps) + (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
+		const auto  notes = std::string{ choices.undressedForNow ? Strings::Get(Text::kGapUndressedForNow) : "" } + GapsText(gaps) +
+		                    (choices.pending ? Strings::Get(Text::kGapUntilNearby) : "");
 		// Nothing is named as a library outfit is, with no icon but a layer's over it.
 		const bool nothing = choices.wornOutfit == OutfitRows::kNothing;
 		const bool base = stored || nothing;
@@ -1772,7 +1775,7 @@ namespace
 		const auto baseName = stored ? stored->name : std::string{ Strings::Get(Text::kNothing) };
 		const auto row = base ? choices.worn : choices.layerRow.value_or(Situations::Situation::kDefault);
 		const bool isDefault = row == Situations::Situation::kDefault;
-		const bool wearing = gaps.notWorn == 0;
+		const bool wearing = gaps.notWorn == 0 && !choices.undressedForNow;
 		const auto member = player ? MemberGroup{} : MemberGroupOf(actor, choices);
 		return { .text = isDefault ? (wearing ? Text::kSummaryWearingAs : Text::kSummaryAssignedAs) : (wearing ? Text::kSummaryWearingFor : Text::kSummaryAssignedFor),
 			.outfit = base && layer ? Strings::Format(Text::kOutfitOver, layer->name, baseName) : (base ? baseName : layer->name),
@@ -3518,6 +3521,7 @@ namespace
 			list.dressed = choices->dressed;
 			list.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			list.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
+			list.undressedForNow = choices->undressedForNow;
 		}
 		list.member = MemberWearOf(actorID);
 		if (actorID != g_awayActor) {  // the window shows them with Request::offersStorage
@@ -3787,6 +3791,7 @@ namespace
 			request.dressed = choices->dressed;
 			request.piecesNotWorn = choices->dressed ? g_capturedGaps.notWorn : 0;
 			request.extraWorn = choices->dressed ? g_capturedGaps.extra : 0;
+			request.undressedForNow = choices->undressedForNow;
 		}
 	}
 

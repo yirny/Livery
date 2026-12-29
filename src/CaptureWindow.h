@@ -607,6 +607,9 @@ namespace CaptureWindow
 		bool               previewOn = false;  // Live Preview is on as the window opens; off, the window freezes the game
 		std::string        previewNote;        // why Live Preview cannot be on, shown over its greyed tick; "" when it can
 		std::string        suggestedName;      // the Create tab's name as the window opens; after a Create, OutfitList::suggestedName
+		// The Dress page's ticks left them with nothing on for now (Assignments::Choices): with
+		// `dressed`, no piece is on them, so they wear no outfit as it is and Wear Now stays offered.
+		bool undressedForNow = false;
 		// A far target's (docs/target-switching.md §6): the actor in view's name for the tick
 		// under the greyed Live Preview, `Preview on #{Name}`, which turns the preview on and off
 		// through onPreviewOn and onPreviewOff as Live Preview's tick does; "" hides it. Off as the
@@ -1039,6 +1042,8 @@ namespace CaptureWindow
 		std::size_t                 piecesNotWorn = 0;  // as Request::piecesNotWorn
 		std::size_t                 extraWorn = 0;      // as Request::extraWorn
 		std::optional<MemberWear>   member;             // as Request::member
+		// As Request::undressedForNow.
+		bool undressedForNow = false;
 		// Set when the change redressed the captured actor (with Live Preview on, the handler
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.
