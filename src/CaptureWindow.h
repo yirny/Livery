@@ -161,6 +161,7 @@ namespace CaptureWindow
 		bool          playerEnchanted = false;  // that enchantment is the player's (an item's own), its mark in its own colour
 		std::string   temper;           // the hover text of the mark after a tempered piece's name, its quality ("Fine"); "" for none (no mark)
 		bool          npcOnly = false;  // non-playable: an NPC's own outfit item, which no outfit or chest takes (PieceFile::ToPieces)
+		bool          keptOff = false;  // Livery keeps it off them, unticked with no act of the user's (Assignments::ShieldsKeptOff, docs/realtime-dress.md)
 		// Its look, as Variations reads it (VariationRules, VariationWords): the name of the armor it
 		// takes its look from (its template), else its own; its ArmorAddons' FormIDs, ascending;
 		// the words of that name its plugin uses often; and its armor class (light, heavy or
@@ -1003,6 +1004,7 @@ namespace CaptureWindow
 	{
 		std::vector<PieceGroup>  groups;          // one per Request::pieces
 		std::vector<std::size_t> ticked;          // the listed pieces they wear, ascending
+		std::vector<std::size_t> keptOff;         // those Livery keeps off them (Piece::keptOff)
 		std::string              outfitName;      // as Request::outfitName
 		std::uint32_t            wornOutfit = 0;  // as Request::wornOutfit
 		// As Request::wornFor.
@@ -1048,9 +1050,10 @@ namespace CaptureWindow
 		// began the preview again), or changed what ActorPieces says otherwise; the Dress page then
 		// follows it.
 		std::optional<ActorPieces> actorPieces;
-		// With `actorPieces` after a storage request moved an item, which gives no new instruction
-		// on what they wear: the Dress page's ticks that differ from what they wore stay, over what
-		// they wear now, and its loaded outfit stays (docs/wardrobe-storage.md §6).
+		// With `actorPieces` after a storage request moved an item, or a situation's Unequip
+		// weapons, turned on, emptied their hands, which give no new instruction on what they
+		// wear: the Dress page's ticks that differ from what they wore stay, over what they wear
+		// now, and its loaded outfit stays (docs/wardrobe-storage.md §6).
 		bool keepTicks = false;
 		// After onStorageList, onStore or onTake: the storage popups' lists, which start again
 		// with nothing ticked; nullopt leaves Request::storage as it is.

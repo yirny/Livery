@@ -273,4 +273,13 @@ namespace Dressing
 	// next dressing. Out of combat an NPC stays unarmed until a fight, or until a worn-gear pass
 	// puts the weapon on again (docs/design.md §6). Returns how many it unequipped.
 	std::size_t UnequipHands(RE::Actor& actor, std::vector<Piece>& pieces);
+
+	// The armor of the shields among `pieces` they carry and do not wear: those UnequipHands took
+	// off, while the caller's rules keep a shield off.
+	std::vector<RE::FormID> ShieldsOff(RE::Actor& actor, const std::vector<Piece>& pieces);
+
+	// Takes the pieces of `armor` they wear off again, an NPC's locked as UnequipHands leaves a
+	// shield, so the worn-gear pass does not put it on again: a dressing puts every piece on, one
+	// kept off before it too. The player's gets no lock, as none of their pieces does.
+	void TakeOffAgain(RE::Actor& actor, std::vector<Piece>& pieces, std::span<const RE::FormID> armor);
 }

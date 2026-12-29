@@ -10,7 +10,7 @@
 //               UnlockOutfitCopies / UnlockUnwornCopies / PutOnOutfitItems / Replenish / Upgrade /
 //               StoreAndReplace / Release / PutBack / IdentityOf / Wears / RuleNeverWears / CarriedKeys / IsAddedCopy /
 //               RemoveOwnCopies / MarkAsOutfitItems / UnmarkOutfitItems / WornArmor / MoveFromPlayer /
-//               UnequipHands
+//               UnequipHands / ShieldsOff / TakeOffAgain
 //
 // The inventory helpers follow src/OutfitPreview.cpp, itself from Tailor 3.0's
 // src/player/PlayerWardrobe.cpp; setting ExtraCannotWear directly follows Tailor's
@@ -1361,5 +1361,35 @@ namespace Dressing
 			}
 		}
 		return taken;
+	}
+
+	std::vector<RE::FormID> ShieldsOff(RE::Actor& actor, const std::vector<Piece>& pieces)
+	{
+		std::vector<RE::FormID> off;
+		for (const auto& piece : pieces) {
+			if (const auto copy = Find(actor, piece.key); copy.extra && !copy.extra->GetWorn() && copy.armor->IsShield()) {
+				off.push_back(piece.key.armor);
+			}
+		}
+		return off;
+	}
+
+	void TakeOffAgain(RE::Actor& actor, std::vector<Piece>& pieces, std::span<const RE::FormID> armor)
+	{
+		auto* equipManager = RE::ActorEquipManager::GetSingleton();
+		if (!equipManager) {
+			return;
+		}
+		for (auto& piece : pieces) {
+			if (std::ranges::find(armor, piece.key.armor) == armor.end()) {
+				continue;
+			}
+			if (!actor.IsPlayerRef()) {
+				KeepShieldOff(actor, piece, *equipManager);
+			} else if (const auto worn = Find(actor, piece.key); worn.extra && worn.extra->GetWorn()) {
+				equipManager->UnequipObject(&actor, worn.armor, nullptr, 1, nullptr, false, false, false, true);
+			}
+		}
+		RefreshPlayerIfHalted(actor);
 	}
 }

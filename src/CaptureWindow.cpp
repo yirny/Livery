@@ -2722,6 +2722,7 @@ namespace CaptureWindow::Internal
 		const bool items = a_pieces.items.size() == request.pieces.size();
 		for (std::size_t i = 0; i < request.pieces.size(); ++i) {
 			request.pieces[i].group = a_pieces.groups[i];
+			request.pieces[i].keptOff = false;
 			a_state.pieceTicked[i] = false;
 			if (marks) {
 				request.pieces[i].enchantment = a_pieces.enchantments[i];
@@ -2740,6 +2741,9 @@ namespace CaptureWindow::Internal
 		}
 		for (const auto index : a_pieces.ticked) {
 			a_state.pieceTicked[index] = true;
+		}
+		for (const auto index : a_pieces.keptOff) {
+			request.pieces[index].keptOff = true;
 		}
 		a_state.wornPieces = a_pieces.ticked;
 		request.outfitName = a_pieces.outfitName;
@@ -4046,10 +4050,27 @@ namespace CaptureWindow::Internal
 		return a_pieces;
 	}
 
-	// The ticks less the pieces of the layer they wear.
+	// The ticks less the pieces of the layer they wear, ascending, with the items of the outfit
+	// they wear that Livery keeps off them (Piece::keptOff) and no ticked item has the slot of
+	// (OutfitRows::WithKeptOff): the Dress page's Update keeps those in the outfit.
 	std::vector<std::size_t> BaseTicks(const State& a_state)
 	{
-		return WithoutLayer(a_state, TickedPieces(a_state));
+		auto        ticked = TickedPieces(a_state);
+		const auto& pieces = a_state.request.pieces;
+		const int   worn = WornOutfitIndex(a_state);
+		if (worn >= 0) {
+			std::vector<std::size_t> keptOff;
+			for (const auto piece : OutfitAt(a_state, worn).pieces) {
+				if (pieces[piece].keptOff && !a_state.pieceTicked[piece]) {
+					keptOff.push_back(piece);
+				}
+			}
+			if (!keptOff.empty()) {
+				ticked = OutfitRows::WithKeptOff(std::move(ticked), keptOff, [&pieces](std::size_t a_piece) { return pieces[a_piece].slots; });
+				std::ranges::sort(ticked);
+			}
+		}
+		return WithoutLayer(a_state, std::move(ticked));
 	}
 
 	constexpr Strings::Ref kSaveToWardrobe{ Text::kSaveToWardrobe };

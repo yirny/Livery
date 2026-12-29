@@ -138,13 +138,16 @@ namespace Assignments
 	// with every ticked item in `a_leaveOut` nothing is written, and they are dressed again in
 	// what they wore. A group's member keeps the rows as they are, every change in the
 	// adjustment, and stays a member; the player is dressed in theirs once and keeps none but one
-	// with none ticked.
+	// with none ticked. With `a_asWorn` (the Dress page's ticks, read off what they wear) a shield
+	// Livery keeps off them (ShieldsKeptOff), unticked there with no act of the user's, counts as
+	// ticked unless a ticked item has its slot (OutfitRows::WithKeptOff), and stays off; one
+	// ticked by hand goes on. Without it (a member's Wardrobe ticks) the ticks are read as they are.
 	// `a_items`, the real items ticked (docs/wardrobe-storage.md §8.3), go on first for their
 	// armor in that dressing alone, their tempering too: a tick designates nothing, and their
 	// next dressing picks by the order again.
 	// Contract: game thread; no preview is on; their 3D is loaded.
 	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut,
-		std::vector<StorageRules::Identity> a_items = {});
+		std::vector<StorageRules::Identity> a_items = {}, bool a_asWorn = true);
 
 	// WearTicks for an NPC whose 3D is not loaded, read against what a dressing for the Default
 	// alone would put on them (AtDefaultOf; docs/target-switching.md §7): their own clothes or the
@@ -202,7 +205,8 @@ namespace Assignments
 	// Into another situation, its Unequip weapons as WearFor's. Nothing for an actor Livery does
 	// not dress. Shows a HUD message.
 	// Contract: game thread; no preview is on (OutfitPreview::End ran).
-	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {}, const std::vector<StorageRules::Identity>& a_items = {});
+	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks = {}, const std::vector<StorageRules::Identity>& a_items = {},
+		const std::vector<RE::FormID>& a_shieldsOn = {});
 
 	// Library outfit `a_outfit` no longer holds armor `a_armor` (the Edit page's session ended,
 	// docs/wardrobe-edit.md §5): on every actor's rows, kept rows included, it goes from the items
@@ -268,9 +272,16 @@ namespace Assignments
 	// Takes off what the hands hold of everyone who wears one of `a_situations` now, while their
 	// 3D is loaded and they are alive and out of combat (the player not in beast form): Unequip
 	// weapons was turned on for those situations while they wore them. With `a_only`, of that
-	// actor alone.
+	// actor alone; with `a_except`, of everyone but that actor.
 	// Contract: game thread; no preview is on.
-	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations, RE::FormID a_only = 0);
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations, RE::FormID a_only = 0, RE::FormID a_except = 0);
+
+	// The armor of the shields among their pieces Livery keeps off them now: their situation's
+	// Unequip weapons, or Nothing, took them off, and they are out of combat (docs/design.md §7
+	// Switching). A dressing that keeps the situation leaves them off, and the Dress page lists
+	// them unticked with no act of the user's. None for one whose shield is on.
+	// Contract: game thread; no preview is on (it reads what they wear).
+	std::vector<RE::FormID> ShieldsKeptOff(RE::Actor& a_actor);
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their
