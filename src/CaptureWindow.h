@@ -816,11 +816,13 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t outfit)> onEditRevert;
 		std::function<void(const EditDone& done)> onEditDone;
 
-		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
-		// outfit `outfit`. The library write comes first; a refused or failed write assigns nothing.
-		// The window stays open: it must end by calling SetOutfits() with the library as written,
-		// or SetError(). Empty greys Remove.
-		std::function<void(std::uint32_t outfit)> onManageRemove;
+		// Runs on the game thread when the user confirms the Wardrobe page's Remove of the library
+		// outfits `outfits`: the one selected, or its multiple selection
+		// (docs/memo-outfit-multi-select.md §5), which one library write takes out together. The
+		// library write comes first; a refused or failed write assigns nothing. The window stays
+		// open: it must end by calling SetOutfits() with the library as written, or SetError().
+		// Empty greys Remove.
+		std::function<void(const std::vector<std::uint32_t>& outfits)> onManageRemove;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Duplicate:
 		// library outfit `outfit` as the library has it is copied under `name`, an unused one; no

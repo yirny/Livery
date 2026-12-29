@@ -268,6 +268,8 @@
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
+	X(kRemoveSeveralFromWardrobe, "Remove {0} outfits from the Wardrobe?")                                                                                                                      \
+	X(kRemoveSeveralFallback, "Situations using them fall back to the default outfit. Where one is the default outfit, its items stay as an outfit not in the Wardrobe.")                       \
 	X(kNotCarriedFrom, "You don't carry these items from {0}:")                                                                                                                                 \
 	X(kOnlyCarriedEquipped, "Only carried items will be equipped.")                                                                                                                             \
 	X(kCarryNone, "You carry none of these items.")                                                                                                                                             \
@@ -935,6 +937,7 @@
 	X(kHudRemovedOutfit, "Livery: removed \"{0}\".")                                                    \
 	X(kHudRemovedOutfitFrom, "Livery: removed \"{0}\"; cleared from {1} characters.")                   \
 	X(kHudRemovedOutfitFromOne, "Livery: removed \"{0}\"; cleared from {1} character.")                 \
+	X(kHudRemovedOutfits, "Livery: removed {0} outfits.")                                               \
 	X(kHudCreatedChest, "Livery: created the collection \"{0}\".")                                      \
 	X(kHudRemovedChest, "Livery: removed the collection \"{0}\".")                                      \
 	X(kHudNotReady, "Livery is not ready.")                                                             \

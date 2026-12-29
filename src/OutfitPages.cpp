@@ -34,8 +34,9 @@
 //                  a layer selectable together (ClickManaged), several outfits by Ctrl or Shift +
 //                  click (a multiple selection, docs/memo-outfit-multi-select.md: the right column
 //                  then counts them and shows no outfit but their Category field, whose choice
-//                  moves them as a drop of them on that category, and a drag of one of their
-//                  rows carries them all), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
+//                  moves them as a drop of them on that category, and Remove, which names them
+//                  and who has each (Remove outfits?) and hands them to onManageRemove together;
+//                  a drag of one of their rows carries them all), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
 //                  as the row Wear Now uses (TickRow) leaves them; the outfit as ticked on the
 //                  preview, a layer over the selected base; while that row holds the outfit the
 //                  ticks are saved on it shortly after the last one, and as another outfit is selected or the page
@@ -2222,7 +2223,8 @@ namespace CaptureWindow::Internal
 	// What the multiple selection's form left for the page.
 	struct SeveralFormResult
 	{
-		std::optional<std::uint32_t> folder;  // the Category field's choice, another than the one they are all in: Request::folders' id, 0 for Uncategorized
+		std::optional<std::uint32_t> folder;          // the Category field's choice, another than the one they are all in: Request::folders' id, 0 for Uncategorized
+		bool                         remove = false;  // Remove was clicked
 	};
 
 	// The multiple selection's Category field (docs/memo-outfit-multi-select.md §4), only while
@@ -2274,12 +2276,15 @@ namespace CaptureWindow::Internal
 	}
 
 	// The right column for a multiple selection, in place of an outfit's form
-	// (docs/memo-outfit-multi-select.md §3): how many outfits are selected, then the Category
-	// field.
+	// (docs/memo-outfit-multi-select.md §3): how many outfits are selected, with Remove at that
+	// line's right end (greyed without Request::onManageRemove), then the Category field.
 	SeveralFormResult DrawSeveralForm(const State& a_state)
 	{
 		SeveralFormResult result;
 		Theme::LabelText(Strings::Format(Text::kOutfitsSelected, a_state.manage.multi.size()).c_str());
+		ImGui::BeginDisabled(!a_state.request.onManageRemove);
+		result.remove = Theme::LabelLineLink(Theme::LinkIcon::kMinus, Strings::Get(Text::kRemove));
+		ImGui::EndDisabled();
 		result.folder = DrawSeveralCategory(a_state);
 		return result;
 	}
@@ -2710,6 +2715,67 @@ namespace CaptureWindow::Internal
 		return remove;
 	}
 
+	// The multiple selection's Remove (docs/memo-outfit-multi-select.md §5): how many outfits, then
+	// each one's name, in name order (Request::existingOutfits'), over who has it among Livery's
+	// assignments in this save, in an area that scrolls to keep the popup within the screen; under
+	// it, while anyone has one, what becomes of them; then Remove / Cancel. Returns true on Remove.
+	bool DrawRemoveSeveralPopup(const State& a_state)
+	{
+		constexpr float kWidthInFonts = 28.0f;  // the popup's content width, in font sizes
+
+		// Set before the popup begins: the area's scroll bar goes into the window's padding, which a
+		// popup fitted to its content would grow by each frame (Theme::BeginScrollArea).
+		const float width = ImGui::GetFontSize() * kWidthInFonts + ImGui::GetStyle().WindowPadding.x * 2.0f;
+		ImGui::SetNextWindowSizeConstraints(ImVec2(width, 0.0f), ImVec2(width, FLT_MAX));
+		if (!BeginModal(kRemoveSeveralPopup)) {
+			return false;
+		}
+		const auto& multi = a_state.manage.multi;
+		if (multi.empty()) {
+			ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+			return false;
+		}
+		const auto& outfits = a_state.request.existingOutfits;
+		const auto  selected = [&multi](const CaptureWindow::ExistingOutfit& a_outfit) { return std::ranges::find(multi, a_outfit.id) != multi.end(); };
+		const bool  used = std::ranges::any_of(outfits, [&selected](const CaptureWindow::ExistingOutfit& a_outfit) { return selected(a_outfit) && !a_outfit.users.empty(); });
+		ImGui::TextUnformatted(Strings::Format(Text::kRemoveSeveralFromWardrobe, multi.size()).c_str());
+		// Under the area: what becomes of those who have one, wrapped to the popup's width.
+		const char* fallback = Strings::Get(Text::kRemoveSeveralFallback);
+		const float under = used ? ImGui::CalcTextSize(fallback, nullptr, false, ImGui::GetContentRegionAvail().x).y + ImGui::GetStyle().ItemSpacing.y : 0.0f;
+		const float cap = ListBottom() - ImGui::GetCursorScreenPos().y - under;
+		if (Theme::BeginScrollArea("removed", (std::max)(ImGui::GetTextLineHeight(), cap))) {
+			for (const auto& outfit : outfits) {
+				if (!selected(outfit)) {
+					continue;
+				}
+				const Theme::SubtitleRun name[] = { OutfitRun(outfit) };
+				Theme::RunTextWrapped(name);
+				for (const auto& user : outfit.users) {
+					ImGui::Bullet();
+					ImGui::TextWrapped("%s", user.c_str());
+				}
+			}
+		}
+		Theme::EndScrollArea();
+		if (used) {
+			ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+			ImGui::TextWrapped("%s", fallback);
+			ImGui::PopStyleColor();
+		}
+		BeginButtonRow({ Strings::Get(Text::kRemove), Strings::Get(Text::kCancel) });
+		const bool remove = Theme::Button(Strings::Get(Text::kRemove));
+		ImGui::SameLine();
+		const bool cancel = Theme::Button(Strings::Get(Text::kCancel)) || ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+		EndButtonRow();
+		if (remove || cancel) {
+			QueueMenuSound(remove ? kOkSound : kCancelSound);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::EndPopup();
+		return remove;
+	}
+
 	// The items ticked on the Wardrobe page that the player would not get (FadesNotCarried), of
 	// each outfit Wear Now gives (ApplyIndices) in its order; nothing with none selected.
 	std::vector<std::vector<std::size_t>> ManagedNotCarried(const State& a_state)
@@ -2782,15 +2848,16 @@ namespace CaptureWindow::Internal
 		return ok;
 	}
 
-	// Hands the outfit to onManageRemove; until the handler ends with SetOutfits or SetError
-	// the page is greyed.
-	// Contract: the handler changes no assignment for a refused or failed write (CLAUDE.md §2.1).
-	void RequestManageRemove(State& a_state)
+	// Hands `a_outfits` (the selected outfit, or the multiple selection) to onManageRemove; until
+	// the handler ends with SetOutfits or SetError the page is greyed.
+	// Contract: the handler takes them all out in one library write, and changes no assignment for
+	// a refused or failed one (CLAUDE.md §2.1).
+	void RequestManageRemove(State& a_state, std::vector<std::uint32_t> a_outfits)
 	{
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		auto onRemove = a_state.request.onManageRemove;
-		SKSE::GetTaskInterface()->AddTask([onRemove, outfit = ManagedOutfitId(a_state)] { onRemove(outfit); });
+		SKSE::GetTaskInterface()->AddTask([onRemove, outfits = std::move(a_outfits)] { onRemove(outfits); });
 	}
 
 	// Hands the selected outfit and its copy's name (CopyName among the library's names, short
@@ -2968,7 +3035,11 @@ namespace CaptureWindow::Internal
 		}
 		if (DrawRemovePopup(a_state)) {
 			a_state.autosaveAt = 0.0;
-			RequestManageRemove(a_state);
+			RequestManageRemove(a_state, { ManagedOutfitId(a_state) });
+		}
+		// No ticks wait during a multiple selection: they were saved as it began.
+		if (DrawRemoveSeveralPopup(a_state)) {
+			RequestManageRemove(a_state, a_state.manage.multi);
 		}
 	}
 
@@ -3114,6 +3185,10 @@ namespace CaptureWindow::Internal
 		TakeManageFormClick(a_state, formClick);
 		if (several.folder) {
 			RequestSeveralFolder(a_state, *several.folder);
+		}
+		if (several.remove) {
+			QueueMenuSound(kOkSound);
+			ImGui::OpenPopup(kRemoveSeveralPopup);
 		}
 		if (wear) {
 			QueueMenuSound(kOkSound);

@@ -108,9 +108,10 @@ namespace Library
 	// or taken name, or a file it cannot write.
 	std::optional<std::string> Duplicate(std::uint32_t a_id, std::string_view a_name);
 
-	// Takes the outfit out and writes the file; its id is never given again. Returns why it
-	// refused, having changed nothing: the outfit is gone already, or a file it cannot write.
-	std::optional<std::string> Remove(std::uint32_t a_id);
+	// Takes the outfits `a_ids` out (one, or the Wardrobe page's multiple selection) in one write
+	// of the file; their ids are never given again. Returns why it refused, having changed
+	// nothing: one of them is gone already, or a file it cannot write.
+	std::optional<std::string> Remove(std::span<const std::uint32_t> a_ids);
 
 	// The folder writes (docs/outfit-categories.md §8). None changes an outfit's name, pieces, icon
 	// or layer flags, and each is one write of the file; each returns why it refused, having

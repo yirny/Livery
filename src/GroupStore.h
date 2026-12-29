@@ -96,9 +96,9 @@ namespace GroupStore
 	// popup (GroupTable::ClearRows); refused as SetRows refuses (CheckRows).
 	std::optional<std::string> ClearRows(const std::string& a_key);
 
-	// `a_outfit` off every group's row, after Library::Remove took it out of the library. Nothing
-	// is written when no row holds it.
-	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit);
+	// The outfits `a_outfits` off every group's row in one write, after Library::Remove took them
+	// out of the library. Nothing is written when no row holds any.
+	std::optional<std::string> ForgetOutfit(std::span<const std::uint32_t> a_outfits);
 
 	// `a_outfit` no longer holds `a_pieces` (the Edit page's session ended,
 	// docs/wardrobe-edit.md §5): no group's row leaves them off any more (GroupTable::ForgetPieces).

@@ -1,7 +1,7 @@
 # Memo: selecting several outfits
 
 Built in three steps: the selection alone, then the category of several outfits, then their
-removal (§5, not built yet). Each new library write path enters CLAUDE.md §2.1 as it is built.
+removal. Each new library write path is in CLAUDE.md §2.1.
 
 ## 1. Where
 
@@ -35,9 +35,9 @@ lists do:
 
 ## 3. The right column
 
-With a multiple selection, in place of an outfit's form: `N outfits selected`, the Category
-field (§4) and Remove (§5). The preview shows what the target wears now. No Wear Now,
-Duplicate or Edit...: those act on one outfit.
+With a multiple selection, in place of an outfit's form: `N outfits selected` with Remove (§5)
+at that line's right end, then the Category field (§4). The preview shows what the target wears
+now. No Wear Now, Duplicate or Edit...: those act on one outfit.
 
 ## 4. Category
 
@@ -65,15 +65,18 @@ Duplicate or Edit...: those act on one outfit.
 
 ## 5. Remove
 
-- One popup: `Remove N outfits from the Wardrobe?`, each outfit's name with who has it under
-  it, then `Remove` / `Cancel`.
+- One popup (`DrawRemoveSeveralPopup`), of a fixed width: `Remove N outfits from the Wardrobe?`,
+  each outfit's name, in name order, with who has it under it (the lines of a single
+  Remove's `Used by:`), in an area that scrolls to keep the popup within the screen; while
+  anyone has one, the line on what becomes of them (§6); then `Remove` / `Cancel` (Escape).
+- `Request::onManageRemove` takes the outfits, one for a single Remove.
 - One write of `outfits.json` takes them all out, or none: a refused or failed write changes no
   row and nobody's clothes.
 - Then, for each outfit, what a single Remove does (docs/outfit-management-ui.md §5): its
   designated items, Recently Saved, `Assignments::ForgetOutfit`. The groups' rows lose them in
-  one write of `group-rows.json`. The window's target is redressed once, the others who wore one
-  as after a single Remove. One HUD line, `Livery: removed N outfits.`, without the count of
-  characters: the popup named them.
+  one write of `group-rows.json` (`GroupStore::ForgetOutfit`). The window's target is redressed
+  once, the others who wore one as after a single Remove. One HUD line,
+  `Livery: removed N outfits.`, without the count of characters: the popup named them.
 - Accepted: a Default whose outfits all go at once keeps the items of the one taken last, not
   of the one worn, as two single removes in a row leave it. `Assignments` does not change for
   this.

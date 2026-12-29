@@ -52,6 +52,7 @@ namespace CaptureWindow::Internal
 	// the Wardrobe page's popups.
 	constexpr const char* kManageApplyPopup = "Apply outfit?";
 	constexpr const char* kRemovePopup = "Remove outfit?";
+	constexpr const char* kRemoveSeveralPopup = "Remove outfits?";  // the multiple selection's Remove (DrawRemoveSeveralPopup)
 	constexpr const char* kNotCarriedPopup = "Items not carried";
 	constexpr const char* kIconPopup = "Choose icon";
 	constexpr const char* kRestorePopup = "Restore original outfit?";

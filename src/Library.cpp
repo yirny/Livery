@@ -581,16 +581,18 @@ namespace Library
 		return std::nullopt;
 	}
 
-	// Contract: as Create; nextId stays, so the id is never reused.
-	std::optional<std::string> Remove(std::uint32_t a_id)
+	// Contract: as Create; nextId stays, so no id is reused. Every outfit is found before anything
+	// changes, so the one write takes them all out or none.
+	std::optional<std::string> Remove(std::span<const std::uint32_t> a_ids)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
 		}
-		auto outfits = g_outfits;
-		if (std::erase_if(outfits, [a_id](const Outfit& a_outfit) { return a_outfit.id == a_id; }) == 0) {
+		if (a_ids.empty() || !AllInLibrary(a_ids)) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
+		auto outfits = g_outfits;
+		std::erase_if(outfits, [a_ids](const Outfit& a_outfit) { return Holds(a_ids, a_outfit.id); });
 		if (auto problem = WriteLibrary(outfits, g_nextId)) {
 			return problem;
 		}
