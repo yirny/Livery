@@ -278,7 +278,8 @@
 	X(kKeepMissingTip, "Keep them in {0}.")
 
 // The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the New
-// category popup, the category editor and its Remove popup.
+// category popup, the category editor and its Remove popup, and the multiple selection's
+// Category field (docs/memo-outfit-multi-select.md §4).
 #define LIVERY_STRINGS_CATEGORIES(X)                                            \
 	X(kCategoryNone, "None")                                                    \
 	X(kAddCategory, "Add Category...")                                          \
@@ -288,6 +289,8 @@
 	X(kUncategorized, "Uncategorized")                                          \
 	X(kCategoryOutfitsCount, "{0} outfits")                                     \
 	X(kCategoryOutfitsCountOne, "{0} outfit")                                   \
+	X(kCategoryField, "Category")                                               \
+	X(kCategoryMixed, "(Mixed)")                                                \
 	X(kRemoveCategoryQuestion, "Remove {0}?")                                   \
 	X(kCategoryOutfitsUncategorized, "Its outfits will move to Uncategorized.") \
 	X(kCategoryNameTaken, "A category named \"{0}\" already exists.")           \

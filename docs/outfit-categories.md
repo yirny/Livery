@@ -9,7 +9,8 @@ outfit list (docs/outfit-management-ui.md §1).
 A category organizes the list and nothing else: it never changes what an outfit holds, who has
 it or what anyone wears.
 
-Later, apart from this: selecting several outfits at once (docs/memo-outfit-multi-select.md).
+Several outfits selected on the Wardrobe page change their category together: its Category
+field and the drag of its rows are in docs/memo-outfit-multi-select.md §4.
 
 ## 1. Data
 
@@ -98,7 +99,10 @@ no handlers (`Request::onOutfitPlace`, `onFolderPlace`). Drops within the list:
 | Outfit | Custom | a heading, open or closed (framed) | that category, last in its custom order |
 | Heading | any | a heading's upper half: before it; lower on it or its rows: after it; `Uncategorized`: before it (insert line) | §3 |
 
-- A drop next to the outfit itself, or into its own category, does nothing and shows nothing.
+- A drop where the outfit stands already, or into its own category, does nothing and shows
+  nothing.
+- A drag of a row of the Wardrobe page's multiple selection carries every selected outfit
+  (docs/memo-outfit-multi-select.md §4); the table holds for them together.
 
 - While the search narrows the list, a drop works as without it. Under Custom the place is
   taken from the rows shown: right before the row under the insert line, or, below the last

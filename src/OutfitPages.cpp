@@ -9,7 +9,8 @@
 //                  list in its column, in the small font (OutfitBrowser.cpp narrows and
 //                  orders it), how many outfits match under it; each page has its own; Escape
 //                  first clears the search
-//   Outfit list drops - an outfit or a category's heading dragged within an outfit list
+//   Outfit list drops - an outfit, the Wardrobe page's multiple selection or a category's
+//                  heading dragged within an outfit list
 //                  (docs/outfit-categories.md §5): where it goes, the insert line or the lit
 //                  category, the scroll at the list's edges, the write (onOutfitPlace,
 //                  onFolderPlace)
@@ -32,7 +33,9 @@
 //                  outfits, Add Category... on the list's count line (New category), a base and
 //                  a layer selectable together (ClickManaged), several outfits by Ctrl or Shift +
 //                  click (a multiple selection, docs/memo-outfit-multi-select.md: the right column
-//                  then counts them and shows no outfit), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
+//                  then counts them and shows no outfit but their Category field, whose choice
+//                  moves them as a drop of them on that category, and a drag of one of their
+//                  rows carries them all), and the one clicked last's icon and name and its pieces under Items for #{Name}, ticked
 //                  as the row Wear Now uses (TickRow) leaves them; the outfit as ticked on the
 //                  preview, a layer over the selected base; while that row holds the outfit the
 //                  ticks are saved on it shortly after the last one, and as another outfit is selected or the page
@@ -216,10 +219,10 @@ namespace CaptureWindow::Internal
 	// A drop in an outfit list, handed over once the list is drawn (RequestListDrop).
 	struct ListDrop
 	{
-		std::uint32_t outfit = 0;  // the outfit dropped; 0 for a heading
-		std::uint32_t folder = 0;  // the heading dropped, or the category the outfit goes into (0 for none)
-		std::uint32_t anchor = 0;  // the outfit or the category it goes next to; 0 for last
-		bool          after = false;
+		std::vector<std::uint32_t> outfits;     // the outfits dropped (CarriedOutfits); none for a heading
+		std::uint32_t              folder = 0;  // the heading dropped, or the category the outfits go into (0 for none)
+		std::uint32_t              anchor = 0;  // the outfit or the category it goes next to; 0 for last
+		bool                       after = false;
 	};
 
 	// The outfit a drag from an outfit list carries, which a drop inside it moves: never Nothing,
@@ -229,6 +232,15 @@ namespace CaptureWindow::Internal
 	{
 		const auto* dragged = DraggedOutfit();
 		return dragged && dragged->from < 0 && dragged->outfit != OutfitRows::kNothing ? dragged : nullptr;
+	}
+
+	// The outfits the drag `a_dragged` from an outfit list carries (library ids): the Wardrobe
+	// page's multiple selection for one that stands for it (docs/memo-outfit-multi-select.md §4),
+	// else its own outfit.
+	// Contract: a copy, as a delivered payload is cleared before it is used (AcceptListDrop).
+	std::vector<std::uint32_t> CarriedOutfits(const State& a_state, const OutfitPayload& a_dragged)
+	{
+		return a_dragged.selection ? a_state.manage.multi : std::vector{ a_dragged.outfit };
 	}
 
 	// The category heading the drag on now carries; nullptr for none.
@@ -277,47 +289,59 @@ namespace CaptureWindow::Internal
 		return payload != nullptr;
 	}
 
-	// Under Custom, an outfit from the list over row `a_shown` of `visible`, from screen Y `a_top`
-	// to `a_bottom`: its upper half puts it right before the row, its lower half where PlaceAt
-	// says, the insert line showing where; nothing next to the outfit itself.
+	// Under Custom, the outfits a drag from the list carries (CarriedOutfits) over row `a_shown` of
+	// `visible`, from screen Y `a_top` to `a_bottom`: its upper half puts them right before the
+	// row, its lower half where PlaceAt says, the insert line showing where; nothing where they
+	// stand already. The place is worked out for the row under the mouse alone.
 	void AcceptRowDrop(const State& a_state, const OutfitBrowser::State& a_browser, std::size_t a_shown, float a_top, float a_bottom,
 		std::optional<ListDrop>& a_drop)
 	{
 		const auto* dragged = DraggedListOutfit();
-		if (!dragged) {
+		const float mouseY = ImGui::GetMousePos().y;
+		if (!dragged || mouseY < a_top || mouseY >= a_bottom) {
 			return;
 		}
-		const bool                   below = ImGui::GetMousePos().y >= (a_top + a_bottom) * 0.5f;
-		const auto                   place = OutfitBrowser::PlaceAt(a_browser, a_state.request, a_shown, below);
+		auto carried = CarriedOutfits(a_state, *dragged);
+		if (carried.empty()) {
+			return;
+		}
+		const bool                   below = mouseY >= (a_top + a_bottom) * 0.5f;
+		const auto                   place = OutfitBrowser::PlaceAt(a_browser, a_state.request, a_shown, below, carried);
 		std::optional<OutfitPayload> delivered;
-		if (place.anchor == dragged->outfit || !AcceptListDrop("rowDrop", kOutfitPayload, ListBand(a_top, a_bottom), delivered)) {
+		if (!place || !AcceptListDrop("rowDrop", kOutfitPayload, ListBand(a_top, a_bottom), delivered)) {
 			return;
 		}
 		DrawInsertLine(below ? a_bottom : a_top);
 		if (delivered) {
-			a_drop = ListDrop{ .outfit = delivered->outfit, .folder = place.folder, .anchor = place.anchor, .after = place.after };
+			a_drop = ListDrop{ .outfits = std::move(carried), .folder = place->folder, .anchor = place->anchor, .after = place->after };
 		}
 	}
 
 	// A drag over the block of category `a_folder` (0 for Uncategorized): its heading from screen Y
-	// `a_top` to `a_headingBottom`, then its rows shown to `a_bottom`. An outfit from the list goes
-	// last into the category, dropped on the heading under Custom (the heading lit) or anywhere on
-	// the block under Icon or Name (the block lit), never into its own. A heading goes right before
+	// `a_top` to `a_headingBottom`, then its rows shown to `a_bottom`. The outfits a drag from the
+	// list carries (CarriedOutfits) go into the category, those not in it already last, dropped on
+	// the heading under Custom (the heading lit) or anywhere on the block under Icon or Name (the
+	// block lit); nothing where every one is in it already. A heading goes right before
 	// this one over its heading's upper half, else right after it, but always before
 	// Uncategorized, the insert line showing where.
 	void AcceptFolderDrop(const State& a_state, const OutfitBrowser::State& a_browser, std::uint32_t a_folder, float a_top, float a_headingBottom, float a_bottom,
 		std::optional<ListDrop>& a_drop)
 	{
 		if (const auto* dragged = DraggedListOutfit()) {
-			if (ListedFolderOf(a_state, dragged->outfit) == a_folder) {
+			const auto  band = ListBand(a_top, a_browser.sort == OutfitBrowser::SortKey::kCustom ? a_headingBottom : a_bottom);
+			const float mouseY = ImGui::GetMousePos().y;
+			if (mouseY < band.Min.y || mouseY >= band.Max.y) {
+				return;  // the outfits carried are read for the block under the mouse alone
+			}
+			auto carried = CarriedOutfits(a_state, *dragged);
+			if (std::ranges::all_of(carried, [&](std::uint32_t a_outfit) { return ListedFolderOf(a_state, a_outfit) == a_folder; })) {
 				return;
 			}
-			const auto                   band = ListBand(a_top, a_browser.sort == OutfitBrowser::SortKey::kCustom ? a_headingBottom : a_bottom);
 			std::optional<OutfitPayload> delivered;
 			if (AcceptListDrop("folderDrop", kOutfitPayload, band, delivered)) {
 				DrawDropFrame(band.Min, band.Max);
 				if (delivered) {
-					a_drop = ListDrop{ .outfit = delivered->outfit, .folder = a_folder };
+					a_drop = ListDrop{ .outfits = std::move(carried), .folder = a_folder };
 				}
 			}
 		} else if (const auto* heading = DraggedFolder(); heading && heading->folder != a_folder) {
@@ -360,9 +384,10 @@ namespace CaptureWindow::Internal
 		}
 	}
 
-	// Hands a drop in an outfit list to onOutfitPlace or onFolderPlace; the lists take no drop
-	// until the handler ends with SetOutfits or SetError. Quiet (State::quietSave), as a save made
-	// as the page is edited: the page does not grey.
+	// Hands a drop in an outfit list to onOutfitPlace or onFolderPlace, and so the choice of the
+	// multiple selection's Category field, a drop of its outfits on that category; the lists take
+	// no drop until the handler ends with SetOutfits or SetError. Quiet (State::quietSave), as a
+	// save made as the page is edited: the page does not grey.
 	// Contract: the handlers write outfits.json first and change nothing on a refused or failed
 	// write (CLAUDE.md §2.1).
 	void RequestListDrop(State& a_state, const ListDrop& a_drop)
@@ -370,8 +395,8 @@ namespace CaptureWindow::Internal
 		a_state.status = Status::kSaving;
 		a_state.error.clear();
 		a_state.quietSave = true;
-		if (a_drop.outfit != 0) {
-			SKSE::GetTaskInterface()->AddTask([onPlace = a_state.request.onOutfitPlace, a_drop] { onPlace(a_drop.outfit, a_drop.folder, a_drop.anchor, a_drop.after); });
+		if (!a_drop.outfits.empty()) {
+			SKSE::GetTaskInterface()->AddTask([onPlace = a_state.request.onOutfitPlace, a_drop] { onPlace(a_drop.outfits, a_drop.folder, a_drop.anchor, a_drop.after); });
 		} else {
 			SKSE::GetTaskInterface()->AddTask([onPlace = a_state.request.onFolderPlace, a_drop] { onPlace(a_drop.folder, a_drop.anchor, a_drop.after); });
 		}
@@ -576,7 +601,8 @@ namespace CaptureWindow::Internal
 	// a click plays the focus sound. `a_draggable` (the Situations page): each row drags a copy of
 	// its outfit onto the Situation List, and Nothing comes first, whatever the search and the
 	// sort, a row that drags as an outfit does but has no preview. The outfits of `a_alsoSelected`
-	// (library ids) are highlighted too. The count
+	// (library ids) are highlighted too; with `a_dragTogether` (the Wardrobe page's multiple
+	// selection) a drag of one of their rows carries them all, its copy reading `N outfits`. The count
 	// line counts the library's outfits alone. With request.folders, the rows go under their
 	// category's heading (DrawFolderHeading), Uncategorized last, a closed one's hidden.
 	// While the window moves outfits (MovesOutfits), every row and every category's heading drags
@@ -584,7 +610,7 @@ namespace CaptureWindow::Internal
 	// the others sorts by Custom; the rows have a grip then, and on the Situations page.
 	// Names are shown as they are (Theme::SelectRow).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable, std::uint32_t* a_editFolder,
-		std::span<const std::uint32_t> a_alsoSelected)
+		std::span<const std::uint32_t> a_alsoSelected, bool a_dragTogether)
 	{
 		const std::array<const char*, 2> labels{ "##iconColumn", Strings::Get(Text::kColumnName) };  // in OutfitBrowser::SortKey's order, Custom's the grip column
 
@@ -618,18 +644,23 @@ namespace CaptureWindow::Internal
 		const bool              drops = movable && a_state.status == Status::kEditing;
 		const bool              custom = a_browser.sort == OutfitBrowser::SortKey::kCustom;
 		std::optional<ListDrop> drop;
+		const std::string       togetherLabel = a_dragTogether ? Strings::Format(Text::kCategoryOutfitsCount, a_alsoSelected.size()) : std::string{};
 		// Row `a_shown` of `visible`.
 		const auto drawRow = [&](std::size_t a_shown) {
 			const int index = visible[a_shown];
 			ImGui::PushID(index);
 			const float top = ImGui::GetCursorScreenPos().y;
-			const bool  selected = a_selected == index || std::ranges::find(a_alsoSelected, OutfitAt(a_state, index).id) != a_alsoSelected.end();
-			if (DrawOutfitRow(a_state, a_browser, index, selected, grip)) {
+			const bool  also = std::ranges::find(a_alsoSelected, OutfitAt(a_state, index).id) != a_alsoSelected.end();
+			if (DrawOutfitRow(a_state, a_browser, index, a_selected == index || also, grip)) {
 				clicked = index;
 			}
 			if (a_draggable || movable) {
 				const auto& outfit = OutfitAt(a_state, index);
-				OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), grip, &outfit.icon, outfit.layer);
+				if (a_dragTogether && also) {
+					OfferOutfitDrag({ .outfit = outfit.id, .selection = true }, togetherLabel.c_str(), grip, nullptr);
+				} else {
+					OfferOutfitDrag({ .outfit = outfit.id }, outfit.name.c_str(), grip, &outfit.icon, outfit.layer);
+				}
 			}
 			if (drops && custom) {
 				AcceptRowDrop(a_state, a_browser, a_shown, top, top + Theme::OutfitRowHeight(), drop);
@@ -2188,11 +2219,79 @@ namespace CaptureWindow::Internal
 		return DrawManageFormButtons(a_state);
 	}
 
-	// The right column for a multiple selection, in place of an outfit's form
-	// (docs/memo-outfit-multi-select.md §3): how many outfits are selected.
-	void DrawSeveralForm(const State& a_state)
+	// What the multiple selection's form left for the page.
+	struct SeveralFormResult
 	{
+		std::optional<std::uint32_t> folder;  // the Category field's choice, another than the one they are all in: Request::folders' id, 0 for Uncategorized
+	};
+
+	// The multiple selection's Category field (docs/memo-outfit-multi-select.md §4), only while
+	// there is a category: the one every selected outfit is listed in, or (Mixed) while they
+	// differ; its choices the categories in their order, then Uncategorized. Returns the choice of
+	// another category than the one they are all in. Greyed without Request::onOutfitPlace.
+	std::optional<std::uint32_t> DrawSeveralCategory(const State& a_state)
+	{
+		const auto& multi = a_state.manage.multi;
+		const auto& folders = a_state.request.folders;
+		if (folders.empty() || multi.empty()) {
+			return std::nullopt;
+		}
+		std::optional<std::uint32_t> common = ListedFolderOf(a_state, multi.front());
+		if (std::ranges::any_of(multi, [&](std::uint32_t a_outfit) { return ListedFolderOf(a_state, a_outfit) != *common; })) {
+			common.reset();
+		}
+		const auto nameOf = [&](std::uint32_t a_folder) {
+			const auto* folder = FolderOf(a_state, a_folder);
+			return folder ? folder->name.c_str() : Strings::Get(Text::kUncategorized);
+		};
+		std::optional<std::uint32_t> choice;
+		const auto                   row = [&](std::uint32_t a_folder) {
+			bool chosen = common == a_folder;
+			ImGui::PushID(static_cast<int>(a_folder));
+			if (Theme::DropdownRow(nameOf(a_folder), &chosen, false)) {
+				QueueMenuSound(kFocusSound);
+				if (common != a_folder) {
+					choice = a_folder;
+				}
+				ImGui::CloseCurrentPopup();
+			}
+			ImGui::PopID();
+		};
+		const Theme::FieldStyle style{};
+		Theme::LabelText(Strings::Get(Text::kCategoryField));
+		ImGui::BeginDisabled(!a_state.request.onOutfitPlace);
+		ImGui::SetNextItemWidth(-FLT_MIN);
+		const bool open = Theme::BeginCombo("##severalCategory", ImGuiComboFlags_HeightLarge, style);
+		if (open) {
+			for (const auto& folder : folders) {
+				row(folder.id);
+			}
+			row(0);
+		}
+		Theme::EndCombo(open, common ? nameOf(*common) : Strings::Get(Text::kCategoryMixed), style);
+		ImGui::EndDisabled();
+		return choice;
+	}
+
+	// The right column for a multiple selection, in place of an outfit's form
+	// (docs/memo-outfit-multi-select.md §3): how many outfits are selected, then the Category
+	// field.
+	SeveralFormResult DrawSeveralForm(const State& a_state)
+	{
+		SeveralFormResult result;
 		Theme::LabelText(Strings::Format(Text::kOutfitsSelected, a_state.manage.multi.size()).c_str());
+		result.folder = DrawSeveralCategory(a_state);
+		return result;
+	}
+
+	// The Category field's choice: the selected outfits go into category `a_folder` (0 for none),
+	// those not there already last, as a drop of them on it (RequestListDrop), written at once.
+	void RequestSeveralFolder(State& a_state, std::uint32_t a_folder)
+	{
+		if (a_state.status != Status::kEditing || !a_state.request.onOutfitPlace || a_state.manage.multi.empty()) {
+			return;
+		}
+		RequestListDrop(a_state, ListDrop{ .outfits = a_state.manage.multi, .folder = a_folder });
 	}
 
 	// Wear Now (on a group Apply to #{Name}, ManageApplyRuns) as wide as its cell, while an outfit
@@ -2955,10 +3054,11 @@ namespace CaptureWindow::Internal
 		bool               wear = false;
 		auto               formClick = ManageFormClick::kNone;
 		FolderEditorResult folderEditor;
+		SeveralFormResult  several;
 		if (BeginColumns("manage")) {
 			NextColumn();
 			controls = DrawBrowserControls(a_state, a_state.manageBrowser);
-			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, &editFolder, AlsoSelected(a_state));
+			clicked = DrawOutfitList(a_state, a_state.manageBrowser, a_state.manage.outfit, false, &editFolder, AlsoSelected(a_state), !a_state.manage.multi.empty());
 			// On the list's count line, so it stays put as the list scrolls.
 			ImGui::BeginDisabled(!a_state.request.onFolderCreate);
 			addFolder = Theme::LabelLink(Strings::Get(Text::kAddCategory));
@@ -2968,7 +3068,7 @@ namespace CaptureWindow::Internal
 			if (a_state.folderForm.folder != 0) {
 				folderEditor = DrawFolderEditor(a_state);
 			} else if (!a_state.manage.multi.empty()) {
-				DrawSeveralForm(a_state);
+				several = DrawSeveralForm(a_state);
 			} else {
 				formClick = DrawManageForm(a_state);
 			}
@@ -3012,6 +3112,9 @@ namespace CaptureWindow::Internal
 		}
 		TakeFolderClicks(a_state, editFolder, folderEditor, addFolder);
 		TakeManageFormClick(a_state, formClick);
+		if (several.folder) {
+			RequestSeveralFolder(a_state, *several.folder);
+		}
 		if (wear) {
 			QueueMenuSound(kOkSound);
 			StartManageApply(a_state);

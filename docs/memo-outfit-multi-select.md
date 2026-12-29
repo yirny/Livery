@@ -1,8 +1,7 @@
 # Memo: selecting several outfits
 
-The design as decided; not built. It is built in three steps: the selection alone, then the
-category of several outfits, then their removal. Each new library write path enters CLAUDE.md
-§2.1 as it is built.
+Built in three steps: the selection alone, then the category of several outfits, then their
+removal (§5, not built yet). Each new library write path enters CLAUDE.md §2.1 as it is built.
 
 ## 1. Where
 
@@ -53,11 +52,16 @@ Duplicate or Edit...: those act on one outfit.
   `N outfits`. The payload carries a mark that it stands for the selection, whose ids are read
   at the drop.
 - Drops (docs/outfit-categories.md §5) with several outfits carried: between two rows under
-  Custom, they go to that place together, in the order they stood in, the row they go next to
-  never one of them; on a heading or a category's rows, as the field's choice. Nothing where
-  every outfit carried is in that category already.
+  Custom, they go to that place together, in the order they stood in; on a heading or a
+  category's rows, as the field's choice. Nothing where every outfit carried is in that
+  category already.
+- The outfit they go next to is never one of them (`OutfitBrowser::PlaceAt`): where the row the
+  place is taken from is carried, it keeps its place and the others join it there, next to the
+  nearest outfit of the category that stays (the one before it in the custom order, else the
+  one after it). A drop where they stand together already does nothing and shows nothing, a
+  single outfit's too.
 - `Library::PlaceOutfit` and `SetOutfitFolder` take several outfits, each still one write;
-  `Request::onOutfitPlace` hands them over.
+  `Request::onOutfitPlace` hands them over, the field's choice as a drop on that category.
 
 ## 5. Remove
 

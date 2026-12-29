@@ -320,21 +320,22 @@ namespace
 		return std::nullopt;
 	}
 
-	// Outfit `a_index` of `a_outfits` into folder `a_folder` (0 for none), last in its order: the
-	// end of the list, whose order is each folder's.
-	void MoveToFolder(std::vector<Library::Outfit>& a_outfits, std::size_t a_index, std::uint32_t a_folder)
-	{
-		auto outfit = std::move(a_outfits[a_index]);
-		outfit.folder = a_folder;
-		a_outfits.erase(a_outfits.begin() + static_cast<std::ptrdiff_t>(a_index));
-		a_outfits.push_back(std::move(outfit));
-	}
-
 	// Index into g_outfits of outfit `a_id`; nullopt for none.
 	std::optional<std::size_t> OutfitIndex(std::uint32_t a_id)
 	{
 		const auto found = std::ranges::find(g_outfits, a_id, &Library::Outfit::id);
 		return found != g_outfits.end() ? std::optional{ static_cast<std::size_t>(found - g_outfits.begin()) } : std::nullopt;
+	}
+
+	bool Holds(std::span<const std::uint32_t> a_ids, std::uint32_t a_id)
+	{
+		return std::ranges::find(a_ids, a_id) != a_ids.end();
+	}
+
+	// Whether every outfit of `a_ids` is in the library.
+	bool AllInLibrary(std::span<const std::uint32_t> a_ids)
+	{
+		return std::ranges::all_of(a_ids, [](std::uint32_t a_id) { return OutfitIndex(a_id).has_value(); });
 	}
 }
 
@@ -669,23 +670,26 @@ namespace Library
 	}
 
 	// Contract: as Create.
-	std::optional<std::string> SetOutfitFolder(std::uint32_t a_outfit, std::uint32_t a_folder)
+	std::optional<std::string> SetOutfitFolder(std::span<const std::uint32_t> a_outfits, std::uint32_t a_folder)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
 		}
-		const auto index = OutfitIndex(a_outfit);
-		if (!index) {
+		if (!AllInLibrary(a_outfits)) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
 		if (a_folder != 0 && std::ranges::find(g_folders, a_folder, &Folder::id) == g_folders.end()) {
 			return Strings::Get(Strings::Text::kCategoryNoLongerExists);
 		}
-		if (g_outfits[*index].folder == a_folder) {
+		const auto stays = [&](const Outfit& a_outfit) { return a_outfit.folder == a_folder || !Holds(a_outfits, a_outfit.id); };
+		if (std::ranges::all_of(g_outfits, stays)) {
 			return std::nullopt;
 		}
+		// Those that move go last in the folder's order, the end of the list, as they stand.
 		auto outfits = g_outfits;
-		MoveToFolder(outfits, *index, a_folder);
+		for (auto& outfit : std::ranges::stable_partition(outfits, stays)) {
+			outfit.folder = a_folder;
+		}
 		if (auto problem = WriteLibrary(outfits, g_nextId)) {
 			return problem;
 		}
@@ -694,25 +698,28 @@ namespace Library
 	}
 
 	// Contract: as Create.
-	std::optional<std::string> PlaceOutfit(std::uint32_t a_outfit, std::uint32_t a_anchor, bool a_after)
+	std::optional<std::string> PlaceOutfit(std::span<const std::uint32_t> a_outfits, std::uint32_t a_anchor, bool a_after)
 	{
 		if (!g_writable) {
 			return UnreadableMessage();
 		}
-		const auto index = OutfitIndex(a_outfit);
-		if (!index || !OutfitIndex(a_anchor)) {
+		if (!AllInLibrary(a_outfits) || !OutfitIndex(a_anchor)) {
 			return Strings::Get(Strings::Text::kOutfitNoLongerExists);
 		}
-		if (a_outfit == a_anchor) {
+		if (Holds(a_outfits, a_anchor)) {
 			return std::nullopt;
 		}
-		auto outfits = g_outfits;
-		auto outfit = std::move(outfits[*index]);
-		outfits.erase(outfits.begin() + static_cast<std::ptrdiff_t>(*index));
+		// Taken out as they stand, then put back together next to the anchor.
+		auto                outfits = g_outfits;
+		const auto          taken = std::ranges::stable_partition(outfits, [&](const Outfit& a_outfit) { return !Holds(a_outfits, a_outfit.id); });
+		std::vector<Outfit> moved(std::make_move_iterator(taken.begin()), std::make_move_iterator(taken.end()));
+		outfits.erase(taken.begin(), taken.end());
 		const auto anchor = std::ranges::find(outfits, a_anchor, &Outfit::id);
-		const auto folder = anchor->folder;
-		outfit.folder = std::ranges::find(g_folders, folder, &Folder::id) != g_folders.end() ? folder : 0;
-		outfits.insert(a_after ? std::next(anchor) : anchor, std::move(outfit));
+		const auto folder = std::ranges::find(g_folders, anchor->folder, &Folder::id) != g_folders.end() ? anchor->folder : 0;
+		for (auto& outfit : moved) {
+			outfit.folder = folder;
+		}
+		outfits.insert(a_after ? std::next(anchor) : anchor, std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end()));
 		const auto same = [](const Outfit& a_left, const Outfit& a_right) { return a_left.id == a_right.id && a_left.folder == a_right.folder; };
 		if (std::ranges::equal(outfits, g_outfits, same)) {
 			return std::nullopt;

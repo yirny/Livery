@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -126,14 +127,16 @@ namespace Library
 	// Its id is never given again.
 	std::optional<std::string> RemoveFolder(std::uint32_t a_id);
 
-	// Moves outfit `a_outfit` into folder `a_folder` (0 for none), last in its order; nothing,
-	// with no write, when it is there already.
-	std::optional<std::string> SetOutfitFolder(std::uint32_t a_outfit, std::uint32_t a_folder);
+	// Moves the outfits `a_outfits` into folder `a_folder` (0 for none): those there already keep
+	// their place, the others go last in its order, in the order they stood in. Nothing, with no
+	// write, when every one is there already.
+	std::optional<std::string> SetOutfitFolder(std::span<const std::uint32_t> a_outfits, std::uint32_t a_folder);
 
-	// Moves outfit `a_outfit` into outfit `a_anchor`'s folder (none for an id no folder has), right
-	// before it in that folder's order, or right after it with `a_after`; nothing, with no write,
-	// when neither its folder nor its place changes.
-	std::optional<std::string> PlaceOutfit(std::uint32_t a_outfit, std::uint32_t a_anchor, bool a_after);
+	// Moves the outfits `a_outfits` into outfit `a_anchor`'s folder (none for an id no folder has),
+	// together right before it in that folder's order, or right after it with `a_after`, in the
+	// order they stood in; nothing, with no write, when `a_anchor` is one of them, or when no
+	// outfit's folder or place changes.
+	std::optional<std::string> PlaceOutfit(std::span<const std::uint32_t> a_outfits, std::uint32_t a_anchor, bool a_after);
 
 	// Moves folder `a_id` right before folder `a_anchor`, or right after it with `a_after`; last
 	// for `a_anchor` 0. Nothing, with no write, when its place does not change.

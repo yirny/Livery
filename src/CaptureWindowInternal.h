@@ -196,6 +196,9 @@ namespace CaptureWindow::Internal
 	{
 		int           from = -1;   // the situation it is dragged from: index into request.situations; -1 for the outfit list
 		std::uint32_t outfit = 0;  // its library id
+		// It stands for the Wardrobe page's multiple selection (ManageForm::multi), read as it is
+		// dropped: a drag of one of its rows carries them all (docs/memo-outfit-multi-select.md §4).
+		bool selection = false;
 	};
 
 	// The outfit the drag on now carries; nullptr for none.
@@ -1307,9 +1310,10 @@ namespace CaptureWindow::Internal
 	// id (0 for none). With Request::onOutfitPlace and onFolderPlace, the
 	// rows and the categories' headings drag and drop within the list, written at once
 	// (docs/outfit-categories.md §5). The outfits of `a_alsoSelected` (library ids) are highlighted
-	// as `a_selected` is (the Wardrobe page's paired outfit, or its multiple selection).
+	// as `a_selected` is (the Wardrobe page's paired outfit, or its multiple selection, a drag of
+	// whose rows carries them all with `a_dragTogether`).
 	int DrawOutfitList(State& a_state, OutfitBrowser::State& a_browser, int a_selected, bool a_draggable = false,
-		std::uint32_t* a_editFolder = nullptr, std::span<const std::uint32_t> a_alsoSelected = {});
+		std::uint32_t* a_editFolder = nullptr, std::span<const std::uint32_t> a_alsoSelected = {}, bool a_dragTogether = false);
 
 	// Hands each outfit list's closed headings (OutfitBrowser::State::collapsed) to Settings, which
 	// writes them as the window closes. Not per frame: after a change of them only.

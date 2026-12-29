@@ -3810,8 +3810,8 @@ namespace
 		request.onFolderCreate = [show](const std::string& name, const std::string& icon) { show(Library::CreateFolder(name, icon), false); };
 		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon), false); };
 		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder), false); };
-		request.onOutfitPlace = [show](std::uint32_t outfit, std::uint32_t folder, std::uint32_t anchor, bool after) {
-			show(anchor != 0 ? Library::PlaceOutfit(outfit, anchor, after) : Library::SetOutfitFolder(outfit, folder), true);
+		request.onOutfitPlace = [show](const std::vector<std::uint32_t>& outfits, std::uint32_t folder, std::uint32_t anchor, bool after) {
+			show(anchor != 0 ? Library::PlaceOutfit(outfits, anchor, after) : Library::SetOutfitFolder(outfits, folder), true);
 		};
 		request.onFolderPlace = [show](std::uint32_t folder, std::uint32_t anchor, bool after) { show(Library::PlaceFolder(folder, anchor, after), true); };
 	}
