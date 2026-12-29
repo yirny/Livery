@@ -898,6 +898,23 @@ TEST_CASE("IsFor matches the base row and outfit and the layer row and layer", "
 	CHECK_FALSE(OutfitRows::IsFor(noLayer, Situation::kDefault, 1, Situation::kDefault, 0));
 }
 
+TEST_CASE("LeavesAllOff holds for an adjustment with none ticked, for what it was made for", "[rows][adjustment]")
+{
+	const OutfitRows::Adjustment none{ .row = Situation::kTown, .outfit = 1, .layerRow = Situation::kDefault, .layer = 101, .allOff = true };
+	CHECK(OutfitRows::LeavesAllOff(none, Situation::kTown, 1, Situation::kDefault, 101));
+	CHECK_FALSE(OutfitRows::LeavesAllOff(none, Situation::kDefault, 1, Situation::kDefault, 101));  // another row's dressing
+	CHECK_FALSE(OutfitRows::LeavesAllOff(none, Situation::kTown, 2, Situation::kDefault, 101));     // another outfit's
+	CHECK_FALSE(OutfitRows::LeavesAllOff(none, Situation::kTown, 1, std::nullopt, 0));              // without the layer
+
+	// Every item left off one by one is not none ticked: the rows may put on more later.
+	const OutfitRows::Adjustment listed{ .outfit = 1, .leftOff = { 0x1, 0x2 } };
+	CHECK_FALSE(OutfitRows::LeavesAllOff(listed, Situation::kDefault, 1, std::nullopt, 0));
+
+	// Their own clothes, with no row holding anything.
+	const OutfitRows::Adjustment own{ .allOff = true };
+	CHECK(OutfitRows::LeavesAllOff(own, Situation::kDefault, 0, std::nullopt, 0));
+}
+
 TEST_CASE("SetTicks adds the ticked items not due and leaves off the due ones unticked", "[rows][adjustment]")
 {
 	OutfitRows::Adjustment adjustment{ .added = { 0x40 }, .leftOff = { 0x80 } };

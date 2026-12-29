@@ -132,9 +132,13 @@ namespace Assignments
 	// items of the outfit and the layer they wear left unticked are left off on the rows they
 	// are worn for (OutfitRows::ExcludedByTicks; the player's items they cannot carry count as
 	// ticked), and the rest is their adjustment (SetTicks against what the rows put on). With
-	// none ticked nothing is written, and they are dressed again in what they wore. A group's
-	// member keeps the rows as they are, every change in the adjustment, and stays a member; the
-	// player is dressed in theirs once and keeps none.
+	// none ticked they wear nothing for now, whatever they wore, one Livery did not dress too: an
+	// adjustment made for what they wear that puts nothing on and takes everything else off
+	// (OutfitRows::Adjustment::allOff), with no row, item left off or Default's item written;
+	// with every ticked item in `a_leaveOut` nothing is written, and they are dressed again in
+	// what they wore. A group's member keeps the rows as they are, every change in the
+	// adjustment, and stays a member; the player is dressed in theirs once and keeps none but one
+	// with none ticked.
 	// `a_items`, the real items ticked (docs/wardrobe-storage.md §8.3), go on first for their
 	// armor in that dressing alone, their tempering too: a tick designates nothing, and their
 	// next dressing picks by the order again.
@@ -147,7 +151,8 @@ namespace Assignments
 	// Default's items become the Default's items (AssignAway), never while a base is on the
 	// Default's list; otherwise the unticked items of the Default's outfit and layer are left off
 	// on the Default (OutfitRows::ExcludedByTicks), and the rest is their adjustment, made for
-	// that dressing (SetAdjustmentAway). With none ticked nothing is written. A group's member
+	// that dressing (SetAdjustmentAway). With none ticked that adjustment puts nothing on, as
+	// WearTicks's, for one Livery did not dress too. A group's member
 	// keeps the rows as they are and every change in the adjustment. Nothing moves and nobody is
 	// dressed: their next dressing wears it when the Default is due with that outfit and layer.
 	// Contract: game thread; their 3D is not loaded.
@@ -164,7 +169,9 @@ namespace Assignments
 	// The Wardrobe page's ticks of a group's member (MemberLeavesOff's outfit): they wear it less
 	// `a_excluded` for now, the rest of what they wear as it is, by WearTicks (`a_away`:
 	// WearTicksAway) as the Dress page's ticks would dress them: their adjustment, their rows kept,
-	// a member still. Nothing for one who is no member or does not wear it.
+	// a member still. With none left to wear nothing is written (one whose 3D is loaded is dressed
+	// again in what they wore): these ticks never leave them with nothing on. Nothing for one who
+	// is no member or does not wear it.
 	// Contract: game thread; no preview is on; `a_away` as their 3D is loaded or not.
 	void WearMemberTicks(RE::Actor& a_actor, std::uint32_t a_outfit, const std::vector<RE::FormID>& a_excluded, bool a_away);
 
@@ -386,7 +393,7 @@ namespace Assignments
 	// What Livery has chosen for them, for the window's rows, summary line and piece headings.
 	struct Choices
 	{
-		bool                    dressed = false;                         // Livery has pieces on them now, or keeps them in Nothing
+		bool                    dressed = false;                         // Livery has pieces on them now, or keeps every item off them (Nothing, `undressedForNow`)
 		std::vector<RE::FormID> wornArmor;                               // the armor of those pieces
 		OutfitRows::Rows        rows;                                    // the Default with its pieces, then the situations; gone outfits included (OutfitRows::WithoutGone)
 		Situations::Situation   worn = Situations::Situation::kDefault;  // the row the base they wear is for
@@ -399,6 +406,10 @@ namespace Assignments
 		// Their rows changed while their 3D was not loaded: they are dressed anew once it loads
 		// (MarkPending), and until then wear what this says.
 		bool pending = false;
+		// The Dress page's ticks went on with none ticked (docs/realtime-dress.md): no piece is on
+		// and every item is kept off for now, with `wornOutfit` and `layer` still what their rows
+		// put on.
+		bool undressedForNow = false;
 	};
 
 	// nullopt when Livery does not dress them. Contract: game thread.

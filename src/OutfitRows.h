@@ -663,6 +663,9 @@ namespace OutfitRows
 		std::uint32_t                        layer = 0;                              // 0 for none
 		std::vector<std::uint32_t>           added;                                  // armor FormIDs worn over what the rows put on, in the order ticked
 		std::vector<std::uint32_t>           leftOff;                                // armor FormIDs of what the rows put on left off
+		// The Dress page's ticks went on with none ticked: every item stays off for now, whatever
+		// the rows put on and whatever the two lists hold (LeavesAllOff).
+		bool allOff = false;
 
 		friend bool operator==(const Adjustment&, const Adjustment&) = default;
 	};
@@ -671,6 +674,14 @@ namespace OutfitRows
 	inline bool IsFor(const Adjustment& a_adjustment, Situations::Situation a_row, std::uint32_t a_outfit, std::optional<Situations::Situation> a_layerRow, std::uint32_t a_layer)
 	{
 		return a_adjustment.row == a_row && a_adjustment.outfit == a_outfit && a_adjustment.layerRow == a_layerRow && a_adjustment.layer == a_layer;
+	}
+
+	// Whether a dressing of this base and layer puts nothing on and takes everything else off, by
+	// `a_adjustment`: one made for it (IsFor) with none ticked (`allOff`).
+	inline bool LeavesAllOff(const Adjustment& a_adjustment, Situations::Situation a_row, std::uint32_t a_outfit, std::optional<Situations::Situation> a_layerRow,
+		std::uint32_t a_layer)
+	{
+		return a_adjustment.allOff && IsFor(a_adjustment, a_row, a_outfit, a_layerRow, a_layer);
 	}
 
 	// Sets `a_adjustment`'s items so that it turns `a_due`, what the rows put on, into `a_ticked`
