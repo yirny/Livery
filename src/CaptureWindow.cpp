@@ -4709,7 +4709,8 @@ namespace CaptureWindow::Internal
 	}
 
 	// The pieces the Save page lists that are ticked there, ascending: what Create and Update
-	// save, which leaves the Dress page's ticks as they are.
+	// save (an Update of the outfit they wear with PiecesToWrite's), which leaves the Dress
+	// page's ticks as they are.
 	std::vector<std::size_t> SavePieces(const State& a_state)
 	{
 		auto pieces = a_state.saveShown;
@@ -5020,6 +5021,32 @@ namespace CaptureWindow::Internal
 		return a_state.updateTab && a_state.chosenOutfit >= 0 && !a_state.request.saveOnly && a_state.updateApplyNow && !UpdatesWornOutfit(a_state);
 	}
 
+	// The pieces the save writes, ascending: the ticked ones (SavePieces), and for an update of
+	// what they wear (UpdatesWornOutfit) its items Livery keeps off them (Piece::keptOff), as the
+	// Dress page's Update (BaseTicks), unless a ticked one has the slot (OutfitRows::WithKeptOff).
+	// Contract: one the page lists (State::saveShown) is the user's to untick, and is never added;
+	// whether a save has anything to write is read from SavePieces (DrawSaveButtons), so none
+	// writes an item the page does not list alone.
+	std::vector<std::size_t> PiecesToWrite(const State& a_state)
+	{
+		auto written = SavePieces(a_state);
+		if (!UpdatesWornOutfit(a_state)) {
+			return written;
+		}
+		const auto&              pieces = a_state.request.pieces;
+		std::vector<std::size_t> keptOff;
+		for (const auto piece : OutfitAt(a_state, a_state.chosenOutfit).pieces) {
+			if (pieces[piece].keptOff && !std::ranges::binary_search(a_state.saveShown, piece)) {
+				keptOff.push_back(piece);
+			}
+		}
+		if (!keptOff.empty()) {
+			written = OutfitRows::WithKeptOff(std::move(written), keptOff, [&pieces](std::size_t a_piece) { return pieces[a_piece].slots; });
+			std::ranges::sort(written);
+		}
+		return written;
+	}
+
 	// The Apply Now tick under the tab's items, a blank line over it (ApplyNowGap), with its "(?)",
 	// none in a Save only window (CreateApplies, UpdateApplies). On the Update tab it is greyed
 	// while no outfit is chosen, and ticked and greyed for one they wear (UpdatesWornOutfit),
@@ -5195,13 +5222,14 @@ namespace CaptureWindow::Internal
 	}
 
 	// The popup of Create with Apply Now on, opened when it asks first (ApplyAsksFirst): the Wardrobe page's
-	// What the Update tab's save changes: the outfit's pieces replaced by the ticked ones, and its
-	// name by the tab's when that differs. Contract: the Update tab has an outfit chosen.
+	// What the Update tab's save changes: the outfit's pieces replaced by those it writes
+	// (PiecesToWrite), and its name by the tab's when that differs. Contract: the Update tab has
+	// an outfit chosen.
 	void DrawUpdateChangeLines(const State& a_state)
 	{
 		const auto& outfit = OutfitAt(a_state, a_state.chosenOutfit);
 		const auto  current = std::to_string(outfit.pieces.size());
-		const auto  selected = std::to_string(SavePieces(a_state).size());
+		const auto  selected = std::to_string(PiecesToWrite(a_state).size());
 		RunLine(Text::kReplaceItems, { OutfitRun(outfit), TextRun(current.c_str()), TextRun(selected.c_str()) });
 		if (const auto name = Trimmed(a_state.updateName.data()); name != outfit.name) {
 			RunLine(Text::kNewName, { OutfitRun(name, outfit.icon, outfit.layer) });
@@ -5324,7 +5352,7 @@ namespace CaptureWindow::Internal
 	void RequestSave(State& a_state, std::optional<std::size_t> a_applyRow)
 	{
 		const int updated = a_state.updateTab ? a_state.chosenOutfit : -1;  // the Update tab's outfit; a Create has no designations
-		if (AsksDesignations(a_state, updated, SavePieces(a_state), { .applyRow = a_applyRow })) {
+		if (AsksDesignations(a_state, updated, PiecesToWrite(a_state), { .applyRow = a_applyRow })) {
 			return;  // handed over once the popup is answered (DrawDesignationPopup)
 		}
 		a_state.status = Status::kSaving;
@@ -5333,7 +5361,7 @@ namespace CaptureWindow::Internal
 		a_state.ticksBackAfterSave = !dresses && !a_state.request.saveOnly;
 		CaptureWindow::SaveRequest save{ .outfit = TargetOutfit(a_state),
 			.name = Trimmed(ActiveName(a_state).data()),
-			.pieces = SavePieces(a_state),
+			.pieces = PiecesToWrite(a_state),
 			.applyRow = a_applyRow };
 		// An update stores its changes alone (StoringPieces); one whose popup chose an item again
 		// changes the designations whatever it stores.
@@ -5390,15 +5418,16 @@ namespace CaptureWindow::Internal
 		return DirectApplyRow(a_state, OutfitAt(a_state, a_state.chosenOutfit).layer);
 	}
 
-	// Contract: its own ticks (StartSaveTicks) are all Create and Update save, and both are greyed
-	// while none is ticked, which onSave relies on (CLAUDE.md §2.1: no empty outfit); the Dress
-	// page's ticks and the preview never change for a tick. Each tab keeps its name while the
-	// window is open, the Update tab its outfit, the Create tab an icon chosen in Choose icon,
-	// until a Create starts that tab again (SetOutfits). Create saves at once (with Apply Now on,
-	// after its popup when it asks first, BeginCreateAndApply); Update asks in its
-	// confirm popup first (with Apply Now on, in the Apply popup when that asks first,
-	// OpenUpdateQuestion), and before that about the outfit's pieces that are not loaded
-	// (Missing items). A save that took goes back to the Dress page (SetOutfits).
+	// Contract: its own ticks (StartSaveTicks) are all Create and Update save, but for the items
+	// an Update of what they wear keeps (PiecesToWrite), and both are greyed while none is
+	// ticked, which onSave relies on (CLAUDE.md §2.1: no empty outfit); the Dress page's ticks
+	// and the preview never change for a tick. Each tab keeps its name while the window is open,
+	// the Update tab its outfit, the Create tab an icon chosen in Choose icon, until a Create
+	// starts that tab again (SetOutfits). Create saves at once (with Apply Now on, after its
+	// popup when it asks first, BeginCreateAndApply); Update asks in its confirm popup first
+	// (with Apply Now on, in the Apply popup when that asks first, OpenUpdateQuestion), and
+	// before that about the outfit's pieces that are not loaded (Missing items). A save that
+	// took goes back to the Dress page (SetOutfits).
 	void DrawSavePage(State& a_state)
 	{
 		BeginPageDisabled(a_state);  // not greyed for a drop in the Update tab's list (quietSave)
@@ -5416,7 +5445,7 @@ namespace CaptureWindow::Internal
 			DrawError(a_state.error);
 		}
 		const bool dresses = CreateApplies(a_state) || UpdateApplies(a_state) || UpdatesWornOutfit(a_state);
-		const auto pieces = SavePieces(a_state);
+		const auto pieces = PiecesToWrite(a_state);
 		DrawStoreNote(a_state, StoringPieces(a_state, a_state.updateTab ? a_state.chosenOutfit : -1, pieces), dresses);
 		DrawGiveNote(a_state, pieces, dresses);
 		const auto action = DrawSaveButtons(a_state, input.enter, input.escapeTaken);
