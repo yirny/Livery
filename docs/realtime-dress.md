@@ -52,6 +52,15 @@ The Dress page has no Apply: a tick dresses the actor.
   one that no ticked item outside the outfit covers (body slot) is left off; an unticked one
   such an item covers keeps the state it had. An outfit with every item unticked writes nothing
   (the last non-empty state stays), so the next evaluation wears the outfit again.
+- **A shield Livery keeps off is not unticked by the user.** While their situation's `Unequip
+  weapons`, or Nothing, keeps a shield among the pieces off (docs/design.md §7 Switching,
+  `Assignments::ShieldsKeptOff`), the Dress page lists it unticked (`Piece::keptOff`). As the
+  ticks go on it counts as ticked unless a ticked item has its slot (`OutfitRows::WithKeptOff`
+  in `WearTicks`), so no row leaves it off (`EXCL`), the adjustment does not either, and the
+  dressing leaves it off; ticked by hand it goes on. The Update button counts it among the
+  outfit's items the same way (`BaseTicks`), so it is neither `Removed` nor the only change.
+  While it is kept off it leaves its outfit or its row only on the Wardrobe page or the Edit
+  page. A group's member's Wardrobe ticks are read as they are (`WearMemberTicks`).
 - **Items outside the outfit are a temporary adjustment**, and so is every change `EXCL` does
   not take. The adjustment lives while (worn row, worn outfit, layer row, layer) stay the same:
   a dressing with the same four puts it on again (a Situations page save, `Library::Update`), a

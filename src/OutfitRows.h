@@ -725,6 +725,27 @@ namespace OutfitRows
 		return adjusted;
 	}
 
+	// `a_ticked` with each piece of `a_keptOff` that is not among them and shares no body slot
+	// (`a_slotsOf`, a mask) with one that is, after them: a piece kept off with no act of the
+	// user's (a shield a situation's Unequip weapons took off, docs/design.md §7 Switching) is
+	// unticked in a list that shows what is worn, and reads as ticked unless the ticks put
+	// another piece in its place.
+	template <class Piece, class SlotsOf>
+	std::vector<Piece> WithKeptOff(std::vector<Piece> a_ticked, const std::vector<Piece>& a_keptOff, SlotsOf&& a_slotsOf)
+	{
+		std::uint32_t taken = 0;
+		for (const auto& piece : a_ticked) {
+			taken |= a_slotsOf(piece);
+		}
+		for (const auto& piece : a_keptOff) {
+			if ((a_slotsOf(piece) & taken) == 0 && std::ranges::find(a_ticked, piece) == a_ticked.end()) {
+				a_ticked.push_back(piece);
+				taken |= a_slotsOf(piece);
+			}
+		}
+		return a_ticked;
+	}
+
 	// The items an outfit (`a_outfit`, its loaded pieces) is to leave off on its row by the ticks
 	// `a_ticked` (armor FormIDs by `a_armorOf`), ascending: a ticked item never; an unticked one
 	// that no ticked piece outside the outfit shares a body slot (`a_slotsOf`, a mask) with,

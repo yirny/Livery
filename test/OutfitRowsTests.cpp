@@ -970,6 +970,22 @@ TEST_CASE("ExcludedByTicks keeps an item another ticked piece covers as it was",
 	CHECK(OutfitRows::ExcludedByTicks(Ids{ 0b0001, 0b0011 }, Ids{}, Ids{ 0b0011 }, Self, Self) == Ids{ 0b0001 });
 }
 
+TEST_CASE("WithKeptOff counts a piece kept off as ticked unless a ticked one has its slot", "[rows][adjustment]")
+{
+	const Ids shield{ 0b1000 };
+	CHECK(OutfitRows::WithKeptOff(Ids{ 0b0001, 0b0010 }, shield, Self) == Ids{ 0b0001, 0b0010, 0b1000 });
+	CHECK(OutfitRows::WithKeptOff(Ids{ 0b0001, 0b1000 }, shield, Self) == Ids{ 0b0001, 0b1000 });    // ticked by hand: once
+	CHECK(OutfitRows::WithKeptOff(Ids{ 0b0001, 0b11000 }, shield, Self) == Ids{ 0b0001, 0b11000 });  // another shield ticked
+	CHECK(OutfitRows::WithKeptOff(Ids{ 0b0001 }, Ids{}, Self) == Ids{ 0b0001 });
+	// So the outfit does not leave it off on its row, and the adjustment does not either.
+	const Ids  outfit{ 0b0001, 0b0010, 0b1000 };
+	const auto ticked = OutfitRows::WithKeptOff(Ids{ 0b0001 }, shield, Self);
+	CHECK(OutfitRows::ExcludedByTicks(outfit, Ids{}, ticked, Self, Self) == Ids{ 0b0010 });
+	OutfitRows::Adjustment adjustment;
+	OutfitRows::SetTicks(adjustment, outfit, ticked, Self);
+	CHECK(adjustment.leftOff == Ids{ 0b0010 });
+}
+
 TEST_CASE("ExcludedByTicks reads a base and the layer over it alike", "[rows][adjustment]")
 {
 	const Ids base{ 0b0001, 0b0100, 0b10000 };  // a helmet, a cuirass, a cloak

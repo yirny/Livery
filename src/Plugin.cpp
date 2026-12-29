@@ -2158,9 +2158,12 @@ namespace
 
 	// The situations whose Unequip weapons the open window turned on: at its close those who
 	// wear one of them have their hands emptied (Assignments::UnequipWeaponsWornFor), as if the
-	// situation had begun. One turned off again leaves the list.
+	// situation had begun; the captured actor's were already, at the save (TurnedOnUnequip,
+	// g_unequippedAtSave), so the close leaves them what went on since: a shield ticked by hand.
+	// One turned off again leaves the list.
 	// Contract: game thread; emptied by the close that runs it, and at kPreLoadGame.
 	std::vector<Situations::Situation> g_unequipAtClose;
+	RE::FormID                         g_unequippedAtSave = 0;
 
 	// Writes the Situations page's names, colours, rules and order to situations.json
 	// (SituationStore::Apply); returns why not, having changed nothing. After the write the
@@ -3209,6 +3212,21 @@ namespace
 		return pieces;
 	}
 
+	// The pieces of `armors` Livery keeps off `actor` now with no act of the user's
+	// (Assignments::ShieldsKeptOff), ascending, for Piece::keptOff.
+	// Contract: game thread; no preview on (it reads what they wear).
+	std::vector<std::size_t> KeptOffPieces(RE::Actor& actor, const std::vector<RE::TESObjectARMO*>& armors)
+	{
+		std::vector<std::size_t> pieces;
+		const auto               shields = Assignments::ShieldsKeptOff(actor);
+		for (std::size_t i = 0; i < armors.size() && !shields.empty(); ++i) {
+			if (std::ranges::find(shields, armors[i]->GetFormID()) != shields.end()) {
+				pieces.push_back(i);
+			}
+		}
+		return pieces;
+	}
+
 	// The captured actor's pieces as the open window lists them now (ActorPiecesOf), from
 	// `inventory`, their armor now, with what a save does with each (PieceStorageNow) and their
 	// real items (PieceItemsOf).
@@ -3217,6 +3235,7 @@ namespace
 		const std::vector<RE::TESObjectARMO*>& offered)
 	{
 		auto pieces = ActorPiecesOf(Assignments::ChoicesOf(actor.GetFormID()), inventory, armors, offered, DressesFromCarried(actor));
+		pieces.keptOff = KeptOffPieces(actor, armors);
 		pieces.storage = PieceStorageNow(actor, armors, offered);
 		pieces.items = PieceItemsOf(actor, armors, pieces.groups);
 		return pieces;
@@ -4251,6 +4270,22 @@ namespace
 		return same(before.worn) && (!before.layerRow || same(*before.layerRow)) && !Assignments::WouldRedress(actor, Assignments::SituationsNow(actor));
 	}
 
+	// The situation `actorID` wears now when `save` turns its Unequip weapons on: their hands are
+	// emptied at once, with the window open; everyone else's wait for its close (g_unequipAtClose).
+	// Contract: game thread; read ahead of WriteSituations, which changes the rules it compares.
+	std::optional<Situations::Situation> TurnedOnUnequip(const CaptureWindow::SituationSave& save, RE::FormID actorID)
+	{
+		const auto choices = Assignments::ChoicesOf(actorID);
+		if (!choices) {
+			return std::nullopt;
+		}
+		const auto* old = SituationStore::RulesOf(choices->worn);
+		const bool  turnsOn = old && !old->unequipWeapons && std::ranges::any_of(save.edits, [&choices](const auto& edit) {
+			return edit.situation == choices->worn && edit.rules && edit.rules->unequipWeapons;
+		});
+		return turnsOn ? std::optional{ choices->worn } : std::nullopt;
+	}
+
 	// The places the never-worn mark may meet (Situations::PlaceFacts): those of every
 	// situation's rules, and those the Add place popup offers.
 	// Contract: game thread.
@@ -4339,6 +4374,7 @@ namespace
 				return;
 			}
 			const bool written = !save.edits.empty() || !save.order.empty();
+			const auto turnedOn = unloaded ? std::nullopt : TurnedOnUnequip(save, actorID);
 			if (written) {
 				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);
@@ -4380,15 +4416,27 @@ namespace
 			if (written && !redressed && target && !unloaded && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				redressed = RedressCaptured(*target, {}, armors, offered, save.previewPieces ? &shown : nullptr);
 			}
+			// Unequip weapons turned on for the situation they still wear: after the dressings above,
+			// which put a shield on again. A shield may come off, so the Dress page follows what
+			// they wear, with its ticks not gone on yet kept over that when nothing else changed
+			// it (OutfitList::keepTicks), which the window hands over again.
+			bool followsTicks = false;
+			if (const auto now = target && turnedOn ? Assignments::ChoicesOf(actorID) : std::nullopt; now && now->worn == *turnedOn) {
+				followsTicks = pending && wearBefore && ShownWearOf(actorID) == wearBefore;
+				redressed = DressCaptured(
+					*target, [&] { Assignments::UnequipWeaponsWornFor(std::span{ &*turnedOn, 1 }, actorID); }, armors, offered, save.previewPieces ? &shown : nullptr);
+				g_unequippedAtSave = actorID;
+			}
 			// A save that left what they wear as it was (a row they do not wear now, or one whose
 			// outfit and items stay) keeps the Dress page's ticks not gone on yet, and the Dress
 			// page keeps them too; one that changed it is what they wear now (docs/realtime-dress.md).
-			if (redressed && pending && wearBefore && ShownWearOf(actorID) == wearBefore) {
+			if (!followsTicks && redressed && pending && wearBefore && ShownWearOf(actorID) == wearBefore) {
 				g_dressTicks = std::move(pending);
 				redressed.reset();
 			}
 			auto list = CurrentOutfitList(actorID, armors);  // after the rows changed
 			list.actorPieces = std::move(redressed);
+			list.keepTicks = followsTicks;
 			CaptureWindow::SetOutfits(std::move(list));
 		};
 		// A user's situation with no conditions: it never applies, and nobody's rows change.
@@ -5410,7 +5458,8 @@ namespace
 	// Leaves the window's actor as the window's close leaves them: the preview ends on them, they
 	// are dressed in the Dress page's ticks (g_dressTicks), the
 	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
-	// wear a situation whose Unequip weapons was turned on have their hands emptied, the poll
+	// wear a situation whose Unequip weapons was turned on have their hands emptied (but the
+	// window's actor, whose were at the save: g_unequippedAtSave), the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
 	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
@@ -5461,8 +5510,9 @@ namespace
 			}
 		}
 		RedressAtClose();
+		const auto unequipped = std::exchange(g_unequippedAtSave, 0);
 		if (const auto unequip = std::exchange(g_unequipAtClose, {}); !unequip.empty()) {
-			Assignments::UnequipWeaponsWornFor(unequip);
+			Assignments::UnequipWeaponsWornFor(unequip, 0, unequipped);
 		}
 		if (std::exchange(g_situationsEdited, false)) {
 			Situations::SeeAnew();
@@ -5624,6 +5674,11 @@ namespace
 			if (const auto group = UnwornOutfitGroup(armors[i], livery, layer);
 				group && !piece.selected && (carried || !carriedOnly || BorrowsOutfitPiece(armors[i], livery, layer))) {
 				piece.group = *group;
+			}
+		}
+		if (!saveOnly && !opening.unloaded) {
+			for (const auto index : KeptOffPieces(actor, armors)) {
+				request.pieces[index].keptOff = true;
 			}
 		}
 		// The chests' items join the list only while the window offers them, so a window
@@ -6502,6 +6557,7 @@ namespace
 			// the preview without dressing anyone.
 			OutfitPreview::Abandon();
 			g_unequipAtClose.clear();
+			g_unequippedAtSave = 0;
 			g_redressAtClose.clear();  // its actor is going away with the world
 			g_dressTicks.reset();      // likewise: the close dresses nobody in them
 			CaptureWindow::Close();    // discard a pending capture; its actor is going away

@@ -29,7 +29,7 @@
 //                 dresses: the keys of what is gone forgotten)
 //   API         - RegisterCoSave / RegisterSinks / SetMayBorrow / DesignateWornOnce / ReleaseEveryone / Assign / Change / AssignAway / ChangeAway / MarkPending /
 //                 SetAdjustmentAway / WearTicks / WearTicksAway / RulesNow / ForgetArmor / SetRows / Refresh / PickAnother /
-//                 WearFor / UnequipWeaponsWornFor / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
+//                 WearFor / UnequipWeaponsWornFor / ShieldsKeptOff / HasMembers / MemberGroups / CountMembers / DressMember / ReleaseMember / WouldRedress /
 //                 SituationsNow / WouldPick / ArmorOf / ActorsWithSituations / ActorsAssignedByHand / UsesOf / HoldersOf / ForgetOutfit /
 //                 ForgetSituation / Unassign / ChoicesOf / AddedCopiesOf / WearsOwnPiece / StoreWornPiece / AtDefaultOf /
 //                 ForgetGoneItems / SuspendLocks / ResumeLocks / MarkAddedCopies / UnmarkAddedCopies / NoteShownInMenu / IsDressedNpc /
@@ -576,6 +576,9 @@ namespace
 		// The items this dressing puts on before any other of their armor, their tempering too (the
 		// Dress page's ticks, docs/wardrobe-storage.md §8.3; PieceRule::exact): this dressing only.
 		std::vector<StorageRules::Identity> items;
+		// The shields Livery keeps off them (KeptOffShields) that this dressing puts on all the
+		// same: those ticked by hand on the Dress page.
+		std::vector<RE::FormID> shieldsOn;
 		// Outfits just given (Assign, Change), or picked (Refresh): a random one of `givenRows`
 		// worn now wears `givenBase` as its base, and one of `givenLayerRows` `givenLayer` as its
 		// layer (0 for a draw of none).
@@ -1450,6 +1453,15 @@ namespace
 	// back to the Default's, under the same layer, with a log line that says why. Returns the
 	// dressing's result, or nullopt when nothing changed; the assignment's `worn`, `wornOutfit`,
 	// `layerRow` and `layer` tell what went on.
+	bool KeepsShieldOff(const Assignment& a_assignment, const RE::Actor& a_actor);
+
+	// The armor of the shields among their pieces Livery keeps off them now (KeepsShieldOff, below):
+	// none for one whose shield is on, put on in a fight or ticked by hand.
+	std::vector<RE::FormID> KeptOffShields(const Assignment& a_assignment, RE::Actor& a_actor)
+	{
+		return KeepsShieldOff(a_assignment, a_actor) ? Dressing::ShieldsOff(a_actor, a_assignment.pieces) : std::vector<RE::FormID>{};
+	}
+
 	std::optional<Redressed> Redress(Assignment& a_assignment, RE::Actor& a_actor, const Situations::Applicable& a_now, const RedressOptions& a_options = {})
 	{
 		const auto rows = LiveRows(a_assignment);
@@ -1457,6 +1469,12 @@ namespace
 		if (!a_options.force && IsWorn(a_assignment, due)) {
 			return std::nullopt;
 		}
+		// Contract: a dressing that keeps `worn` leaves a shield kept off before it off. Dress puts
+		// every piece on, so it comes off again below, locked (docs/design.md §7 Switching); one
+		// that moves `worn` is UnequipsWeaponsAfter's. Read before Wear, which puts it on.
+		const auto before = a_assignment.worn;
+		auto       keptOff = KeptOffShields(a_assignment, a_actor);
+		std::erase_if(keptOff, [&a_options](RE::FormID a_shield) { return std::ranges::find(a_options.shieldsOn, a_shield) != a_options.shieldsOn.end(); });
 		// Read before Wear, which changes what they wear and so a random Default's kept pick.
 		const auto defaultOutfit = due.row != Situation::kDefault ? OutfitFor(a_assignment, rows, Situation::kDefault, a_options) : due.outfit;
 		auto       worn = Wear(a_assignment, a_actor, due, a_options.leaveOut, a_options.items);
@@ -1475,6 +1493,9 @@ namespace
 			due.row = Situation::kDefault;
 			due.outfit = defaultOutfit;
 			redressed.result = Wear(a_assignment, a_actor, due, a_options.leaveOut, a_options.items).result;
+		}
+		if (!keptOff.empty() && a_assignment.worn == before && KeepsShieldOff(a_assignment, a_actor)) {
+			Dressing::TakeOffAgain(a_actor, a_assignment.pieces, keptOff);
 		}
 		return redressed;
 	}
@@ -3543,7 +3564,8 @@ namespace Assignments
 		return true;
 	}
 
-	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut, std::vector<StorageRules::Identity> a_items)
+	void WearTicks(RE::Actor& a_actor, std::vector<RE::TESObjectARMO*> a_ticked, const std::vector<RE::TESObjectARMO*>& a_leaveOut, std::vector<StorageRules::Identity> a_items,
+		bool a_asWorn)
 	{
 		if (!CanBeDressed(a_actor)) {
 			return;
@@ -3590,7 +3612,24 @@ namespace Assignments
 			return;  // a member always has a record
 		}
 		const bool player = a_actor.IsPlayerRef();
-		const auto ticked = player && !Settings::PlayerAddsMissingPieces() ? WithNotCarried(*assignment, a_actor, a_ticked) : a_ticked;
+		auto       ticked = player && !Settings::PlayerAddsMissingPieces() ? WithNotCarried(*assignment, a_actor, a_ticked) : a_ticked;
+		// A shield Livery keeps off them is unticked on the Dress page with no act of the user's:
+		// it counts as ticked unless a ticked item has its slot, so no row leaves it off and the
+		// adjustment does not either, and the dressing below leaves it off. One ticked by hand
+		// goes on.
+		std::vector<RE::FormID> shieldsOn;
+		if (a_asWorn) {
+			std::vector<RE::TESObjectARMO*> keptOff;
+			for (const auto id : KeptOffShields(*assignment, a_actor)) {
+				auto* shield = RE::TESForm::LookupByID<RE::TESObjectARMO>(id);
+				if (shield && std::ranges::find(a_ticked, shield) != a_ticked.end()) {
+					shieldsOn.push_back(id);
+				} else if (shield) {
+					keptOff.push_back(shield);
+				}
+			}
+			ticked = OutfitRows::WithKeptOff(std::move(ticked), keptOff, SlotsOf);
+		}
 		// The real items ticked go on for this dressing alone: no tick designates an item
 		// (docs/wardrobe-storage.md §8.3).
 		if (!member) {
@@ -3604,7 +3643,7 @@ namespace Assignments
 		OutfitRows::Adjustment adjustment{ .row = due.row, .outfit = due.outfit, .layerRow = due.layerRow, .layer = due.layer };
 		OutfitRows::SetTicks(adjustment, RowsArmor(*assignment, a_actor, due), ticked, [](const RE::TESObjectARMO* a_piece) { return a_piece->GetFormID(); });
 		assignment->adjustment = std::move(adjustment);
-		Refresh(a_actor, a_leaveOut, made.picks, a_items);
+		Refresh(a_actor, a_leaveOut, made.picks, a_items, shieldsOn);
 		// Contract: the player keeps no adjustment (SetAdjustmentAway refuses them too): theirs dressed them once, and
 		// their next dressing wears what the rows put on. Only one with none ticked stays, above.
 		if (auto* again = player ? FindAssignment(id) : nullptr) {
@@ -3704,7 +3743,7 @@ namespace Assignments
 		if (a_away) {
 			WearTicksAway(a_actor, *ticked);
 		} else {
-			WearTicks(a_actor, std::move(*ticked), {});
+			WearTicks(a_actor, std::move(*ticked), {}, {}, false);  // their intent, not what they wear
 		}
 	}
 
@@ -3808,7 +3847,8 @@ namespace Assignments
 		return picks;
 	}
 
-	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks, const std::vector<StorageRules::Identity>& a_items)
+	void Refresh(RE::Actor& a_actor, const std::vector<RE::TESObjectARMO*>& a_leaveOut, const Picks& a_picks, const std::vector<StorageRules::Identity>& a_items,
+		const std::vector<RE::FormID>& a_shieldsOn)
 	{
 		const auto id = a_actor.GetFormID();
 		auto*      assignment = FindAssignment(id);
@@ -3825,6 +3865,7 @@ namespace Assignments
 			.force = true,
 			.leaveOut = a_leaveOut,
 			.items = a_items,
+			.shieldsOn = a_shieldsOn,
 			.givenBase = a_picks.base,
 			.givenLayer = a_picks.layer,
 			.givenRows = { assignment->worn }
@@ -3915,11 +3956,14 @@ namespace Assignments
 		return true;
 	}
 
-	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations)
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations, RE::FormID a_only, RE::FormID a_except)
 	{
 		// Read first: an unequip runs the engine's equip code, which must not meet the list mid-walk.
 		std::vector<std::pair<RE::FormID, Situation>> wearers;
 		for (const auto& assignment : g_assignments) {
+			if ((a_only != 0 && assignment.actor != a_only) || assignment.actor == a_except) {
+				continue;
+			}
 			// The rules read again: Restore Presets may have turned it off since.
 			const auto* rules = std::ranges::find(a_situations, assignment.worn) != a_situations.end() ? SituationStore::RulesOf(assignment.worn) : nullptr;
 			if (rules && rules->unequipWeapons) {
@@ -3933,6 +3977,12 @@ namespace Assignments
 			}
 			UnequipWeapons(*actor, worn);
 		}
+	}
+
+	std::vector<RE::FormID> ShieldsKeptOff(RE::Actor& a_actor)
+	{
+		const auto* assignment = FindAssignment(a_actor.GetFormID());
+		return assignment ? KeptOffShields(*assignment, a_actor) : std::vector<RE::FormID>{};
 	}
 
 	bool HasMembers()
