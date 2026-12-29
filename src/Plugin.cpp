@@ -2158,12 +2158,12 @@ namespace
 
 	// The situations whose Unequip weapons the open window turned on: at its close those who
 	// wear one of them have their hands emptied (Assignments::UnequipWeaponsWornFor), as if the
-	// situation had begun; the captured actor's were already, at the save (TurnedOnUnequip,
-	// g_unequippedAtSave), so the close leaves them what went on since: a shield ticked by hand.
+	// situation had begun; the captured actor's were already, at the save (TurnedOnUnequip) or by
+	// the dressing that put the situation on them since, so the close (LeaveTarget) leaves them
+	// out, with what went on after that: a shield ticked by hand.
 	// One turned off again leaves the list.
 	// Contract: game thread; emptied by the close that runs it, and at kPreLoadGame.
 	std::vector<Situations::Situation> g_unequipAtClose;
-	RE::FormID                         g_unequippedAtSave = 0;
 
 	// Writes the Situations page's names, colours, rules and order to situations.json
 	// (SituationStore::Apply); returns why not, having changed nothing. After the write the
@@ -4425,7 +4425,6 @@ namespace
 				followsTicks = pending && wearBefore && ShownWearOf(actorID) == wearBefore;
 				redressed = DressCaptured(
 					*target, [&] { Assignments::UnequipWeaponsWornFor(std::span{ &*turnedOn, 1 }, actorID); }, armors, offered, save.previewPieces ? &shown : nullptr);
-				g_unequippedAtSave = actorID;
 			}
 			// A save that left what they wear as it was (a row they do not wear now, or one whose
 			// outfit and items stay) keeps the Dress page's ticks not gone on yet, and the Dress
@@ -5456,15 +5455,15 @@ namespace
 	RE::FormID g_openedOn = 0;
 
 	// Leaves the window's actor as the window's close leaves them: the preview ends on them, they
-	// are dressed in the Dress page's ticks (g_dressTicks), the
-	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
-	// wear a situation whose Unequip weapons was turned on have their hands emptied (but the
-	// window's actor, whose were at the save: g_unequippedAtSave), the poll
-	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
-	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
-	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the
-	// close). A group the window edited is left too. The NPC is judged for the NPC groups again
-	// (GroupMembers::Reconsider): the window may have left them assigned by hand no more.
+	// are dressed in the Dress page's ticks (g_dressTicks), the actors the Wardrobe page or the
+	// Situations page left for the close are redressed, those who wear a situation whose Unequip
+	// weapons was turned on have their hands emptied (but the captured actor, whose were with the
+	// window open: g_unequipAtClose), the poll sees everyone anew when the situations' conditions
+	// or order changed (Situations::SeeAnew), and an NPC looks where they like again. The
+	// movement hold stays: it is on the actor the camera shows, whom a switch to a far actor or a
+	// group keeps (MovementHold::End at the close). A group the window edited is left too. The NPC
+	// is judged for the NPC groups again (GroupMembers::Reconsider): the window may have left them
+	// assigned by hand no more.
 	// `gameHalts`: the window shows the next target with Live Preview off, so the game freezes
 	// (OutfitPreview::End).
 	// Contract: game thread, as the window closes or switches to another target
@@ -5487,7 +5486,8 @@ namespace
 				Assignments::MarkPending(edited);
 			}
 		}
-		GroupMembers::Reconsider(std::exchange(g_capturedActor, 0));
+		const auto captured = std::exchange(g_capturedActor, 0);
+		GroupMembers::Reconsider(captured);
 		g_refreshCapturedWorn = nullptr;
 		g_awayActor = 0;
 		g_groupTarget.clear();
@@ -5510,9 +5510,8 @@ namespace
 			}
 		}
 		RedressAtClose();
-		const auto unequipped = std::exchange(g_unequippedAtSave, 0);
 		if (const auto unequip = std::exchange(g_unequipAtClose, {}); !unequip.empty()) {
-			Assignments::UnequipWeaponsWornFor(unequip, 0, unequipped);
+			Assignments::UnequipWeaponsWornFor(unequip, 0, captured);  // theirs would take off a shield the ticks above put on
 		}
 		if (std::exchange(g_situationsEdited, false)) {
 			Situations::SeeAnew();
@@ -6557,7 +6556,6 @@ namespace
 			// the preview without dressing anyone.
 			OutfitPreview::Abandon();
 			g_unequipAtClose.clear();
-			g_unequippedAtSave = 0;
 			g_redressAtClose.clear();  // its actor is going away with the world
 			g_dressTicks.reset();      // likewise: the close dresses nobody in them
 			CaptureWindow::Close();    // discard a pending capture; its actor is going away
