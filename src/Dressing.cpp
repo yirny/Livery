@@ -1319,6 +1319,11 @@ namespace Dressing
 			const auto  before = CountOf(npc, *piece);
 			// The extra list is used at once: the move rebuilds the player's lists.
 			if (const auto instance = item ? PickItemToGive(player, *piece, *item, allowWorn, copies) : PickCopyToGive(player, *piece, allowWorn, copies)) {
+				// Off before the move: on the NPC it could not be told from an outfit item of theirs.
+				if (instance->extra && instance->extra->RemoveByType(RE::ExtraDataType::kOutfitItem)) {
+					player.AddChange(RE::TESObjectREFR::ChangeFlags::kInventory);  // the move may not take
+					logger::info("Hand-over: took the outfit mark off armor {:08X}, from {:08X} to {:08X}", piece->GetFormID(), player.GetFormID(), npc.GetFormID());
+				}
 				player.RemoveItem(piece, 1, RE::ITEM_REMOVE_REASON::kStoreInContainer, instance->extra, &npc);
 			}
 			if (CountOf(npc, *piece) <= before) {

@@ -73,9 +73,9 @@ namespace Storage
 	bool HoldsFor(std::uint32_t a_outfit, RE::FormID a_armor);
 
 	// The items of `a_owner` that may be stored: items of a plugin's armor that `a_allowed` accepts,
-	// not worn, not a favorite, not a quest item, not an outfit item of theirs, not locked by
-	// Livery and not on loan to them (an unworn one goes back by Settle). Those with the same
-	// values are listed once, with their count.
+	// not worn, not a favorite, not a quest item, not an outfit item of an NPC's (the player's with
+	// an outfit mark, taken from an NPC, may be), not locked by Livery and not on loan to them (an
+	// unworn one goes back by Settle). Those with the same values are listed once, with their count.
 	std::vector<Item> Candidates(RE::Actor& a_owner, const Allowed& a_allowed);
 
 	// Whether the plain limit refuses item `a_item` a new storing (docs/wardrobe-storage.md §3): a
@@ -86,7 +86,8 @@ namespace Storage
 	// Moves one item of `a_owner` with these values into the container, which is placed at the
 	// first call. False, with nothing changed, when no such item may be stored (Candidates), the
 	// plain limit refuses it (RefusesPlain, asked right before the move), the container cannot be
-	// used, or the move did not take.
+	// used, or the move did not take. The player's item loses its outfit mark (ExtraOutfitItem)
+	// once stored.
 	bool Store(RE::Actor& a_owner, const Identity& a_item, const Allowed& a_allowed);
 
 	// Moves one stored item with these values to the player. False, with nothing changed, when
@@ -273,7 +274,7 @@ namespace Storage
 	// unmanaged) nor one the plain limit refuses. False, with nothing changed, when that move is
 	// not due now or did not take, and for kReplace, which the caller does (StoreReplaced, once the
 	// item is off). An NPC's item, and one the player wears, is recorded as their own (TakeBack,
-	// Release).
+	// Release); the player's loses its outfit mark (ExtraOutfitItem) as it is kept on loan.
 	bool KeepSaved(RE::Actor& a_owner, const SavedItem& a_saved, const Allowed& a_allowed);
 
 	// A save's kReplace, once the worn item is off: Store, and an NPC's item is recorded as their
