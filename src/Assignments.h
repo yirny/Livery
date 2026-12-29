@@ -267,9 +267,10 @@ namespace Assignments
 
 	// Takes off what the hands hold of everyone who wears one of `a_situations` now, while their
 	// 3D is loaded and they are alive and out of combat (the player not in beast form): Unequip
-	// weapons was turned on for those situations while they wore them.
+	// weapons was turned on for those situations while they wore them. With `a_only`, of that
+	// actor alone.
 	// Contract: game thread; no preview is on.
-	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations);
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations, RE::FormID a_only = 0);
 
 	// Makes them a member of `a_groups` (not empty) with `a_rows`, the groups' merged rows with
 	// the random rows' picks kept (ChoicesOf, GroupMerge::Merge), and dresses them for their

@@ -3915,11 +3915,14 @@ namespace Assignments
 		return true;
 	}
 
-	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations)
+	void UnequipWeaponsWornFor(std::span<const Situations::Situation> a_situations, RE::FormID a_only)
 	{
 		// Read first: an unequip runs the engine's equip code, which must not meet the list mid-walk.
 		std::vector<std::pair<RE::FormID, Situation>> wearers;
 		for (const auto& assignment : g_assignments) {
+			if (a_only != 0 && assignment.actor != a_only) {
+				continue;
+			}
 			// The rules read again: Restore Presets may have turned it off since.
 			const auto* rules = std::ranges::find(a_situations, assignment.worn) != a_situations.end() ? SituationStore::RulesOf(assignment.worn) : nullptr;
 			if (rules && rules->unequipWeapons) {

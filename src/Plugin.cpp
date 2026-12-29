@@ -2158,7 +2158,8 @@ namespace
 
 	// The situations whose Unequip weapons the open window turned on: at its close those who
 	// wear one of them have their hands emptied (Assignments::UnequipWeaponsWornFor), as if the
-	// situation had begun. One turned off again leaves the list.
+	// situation had begun; the captured actor's were already, at the save (TurnedOnUnequip). One
+	// turned off again leaves the list.
 	// Contract: game thread; emptied by the close that runs it, and at kPreLoadGame.
 	std::vector<Situations::Situation> g_unequipAtClose;
 
@@ -4227,6 +4228,22 @@ namespace
 		return same(before.worn) && (!before.layerRow || same(*before.layerRow)) && !Assignments::WouldRedress(actor, Assignments::SituationsNow(actor));
 	}
 
+	// The situation `actorID` wears now when `save` turns its Unequip weapons on: their hands are
+	// emptied at once, with the window open; everyone else's wait for its close (g_unequipAtClose).
+	// Contract: game thread; read ahead of WriteSituations, which changes the rules it compares.
+	std::optional<Situations::Situation> TurnedOnUnequip(const CaptureWindow::SituationSave& save, RE::FormID actorID)
+	{
+		const auto choices = Assignments::ChoicesOf(actorID);
+		if (!choices) {
+			return std::nullopt;
+		}
+		const auto* old = SituationStore::RulesOf(choices->worn);
+		const bool  turnsOn = old && !old->unequipWeapons && std::ranges::any_of(save.edits, [&choices](const auto& edit) {
+			return edit.situation == choices->worn && edit.rules && edit.rules->unequipWeapons;
+		});
+		return turnsOn ? std::optional{ choices->worn } : std::nullopt;
+	}
+
 	// The places the never-worn mark may meet (Situations::PlaceFacts): those of every
 	// situation's rules, and those the Add place popup offers.
 	// Contract: game thread.
@@ -4315,6 +4332,7 @@ namespace
 				return;
 			}
 			const bool written = !save.edits.empty() || !save.order.empty();
+			const auto turnedOn = unloaded ? std::nullopt : TurnedOnUnequip(save, actorID);
 			if (written) {
 				if (const auto error = WriteSituations(save)) {
 					CaptureWindow::SetError(*error);
@@ -4355,6 +4373,16 @@ namespace
 			// runs, so the preview and the Dress page's ticks stay as they are.
 			if (written && !redressed && target && !unloaded && !target->IsDead() && Assignments::WouldRedress(*target, Assignments::SituationsNow(*target))) {
 				redressed = RedressCaptured(*target, {}, armors, offered, save.previewPieces ? &shown : nullptr);
+			}
+			// Unequip weapons turned on for the situation they still wear: after the dressings above,
+			// which put a shield on again. It changes no armor Livery has on them, so the Dress page's
+			// ticks not gone on yet stay, and the preview shows them again.
+			if (const auto now = target && turnedOn ? Assignments::ChoicesOf(actorID) : std::nullopt; now && now->worn == *turnedOn) {
+				const bool  ticksStay = pending && wearBefore && ShownWearOf(actorID) == wearBefore;
+				const auto* begin = save.previewPieces ? &shown : ticksStay ? &pending->ticked :
+				                                                              nullptr;
+				redressed = DressCaptured(
+					*target, [&] { Assignments::UnequipWeaponsWornFor(std::span{ &*turnedOn, 1 }, actorID); }, armors, offered, begin);
 			}
 			// A save that left what they wear as it was (a row they do not wear now, or one whose
 			// outfit and items stay) keeps the Dress page's ticks not gone on yet, and the Dress
@@ -5386,7 +5414,8 @@ namespace
 	// Leaves the window's actor as the window's close leaves them: the preview ends on them, they
 	// are dressed in the Dress page's ticks (g_dressTicks), the
 	// actors the Wardrobe page or the Situations page left for the close are redressed, those who
-	// wear a situation whose Unequip weapons was turned on have their hands emptied, the poll
+	// wear a situation whose Unequip weapons was turned on have their hands emptied (the window's
+	// actor's were at the save, so they hold only what went on since), the poll
 	// sees everyone anew when the situations' conditions or order changed (Situations::SeeAnew),
 	// and an NPC looks where they like again. The movement hold stays: it is on the actor the
 	// camera shows, whom a switch to a far actor or a group keeps (MovementHold::End at the

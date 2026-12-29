@@ -987,9 +987,12 @@ again until the situations change. A situation with `Unequip weapons` on
 (`Dressing::UnequipHands`: weapons, a torch, a shield; a spell stays) once, when a dressing
 changes `worn` to it: the poll's (`WearFor`), a group's member's (`DressMember`, a new member
 from the Default), or the window's (`Refresh`, `Change`: an outfit put on the row of the
-situation they are in). When the Situations page's save turns the flag on, those who wear that
-situation have their hands emptied as the window closes or switches target
-(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Never while the actor is in
+situation they are in). When the Situations page's save turns the flag on, the window's actor
+has their hands emptied at once if they wear that situation (`TurnedOnUnequip` in `Plugin.cpp`;
+the live preview begins again after it), and everyone else who wears it as the window closes or
+switches target, a group's members included
+(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Turning it off puts nothing
+back on at once. Never while the actor is in
 combat; a fallback to the Default never does, and a dressing that keeps `worn` and a 3D load do
 not. Nothing as the base does the same on any row, the Default included, with no flag: once, when
 a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
