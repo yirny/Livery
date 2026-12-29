@@ -189,6 +189,7 @@
 	X(kOutfitsInWardrobe, "{0} outfits in the Wardrobe")                          \
 	X(kOutfitsInWardrobeOne, "{0} outfit in the Wardrobe")                        \
 	X(kOutfitsShown, "{0} of {1} outfits")                                        \
+	X(kOutfitsSelected, "{0} outfits selected")                                   \
 	X(kItemsCount, "{0} items")                                                   \
 	X(kItemsCountOne, "{0} item")                                                 \
 	X(kItemsCountUnloaded, "{0} items, {1} not loaded")                           \
@@ -267,6 +268,8 @@
 	X(kRemoveFromWardrobe, "Remove {0} from the Wardrobe?")                                                                                                                                     \
 	X(kUsedBy, "Used by:")                                                                                                                                                                      \
 	X(kRemoveFallback, "Situations using it fall back to the default outfit. Where it is the default outfit, its items stay as an outfit not in the Wardrobe.")                                 \
+	X(kRemoveSeveralFromWardrobe, "Remove {0} outfits from the Wardrobe?")                                                                                                                      \
+	X(kRemoveSeveralFallback, "Situations using them fall back to the default outfit. Where one is the default outfit, its items stay as an outfit not in the Wardrobe.")                       \
 	X(kNotCarriedFrom, "You don't carry these items from {0}:")                                                                                                                                 \
 	X(kOnlyCarriedEquipped, "Only carried items will be equipped.")                                                                                                                             \
 	X(kCarryNone, "You carry none of these items.")                                                                                                                                             \
@@ -277,7 +280,8 @@
 	X(kKeepMissingTip, "Keep them in {0}.")
 
 // The Wardrobe's categories (docs/outfit-categories.md): the outfit lists' headings, the New
-// category popup, the category editor and its Remove popup.
+// category popup, the category editor and its Remove popup, and the multiple selection's
+// Category field (docs/memo-outfit-multi-select.md §4).
 #define LIVERY_STRINGS_CATEGORIES(X)                                            \
 	X(kCategoryNone, "None")                                                    \
 	X(kAddCategory, "Add Category...")                                          \
@@ -287,6 +291,8 @@
 	X(kUncategorized, "Uncategorized")                                          \
 	X(kCategoryOutfitsCount, "{0} outfits")                                     \
 	X(kCategoryOutfitsCountOne, "{0} outfit")                                   \
+	X(kCategoryField, "Category")                                               \
+	X(kCategoryMixed, "(Mixed)")                                                \
 	X(kRemoveCategoryQuestion, "Remove {0}?")                                   \
 	X(kCategoryOutfitsUncategorized, "Its outfits will move to Uncategorized.") \
 	X(kCategoryNameTaken, "A category named \"{0}\" already exists.")           \
@@ -932,6 +938,7 @@
 	X(kHudRemovedOutfit, "Livery: removed \"{0}\".")                                                    \
 	X(kHudRemovedOutfitFrom, "Livery: removed \"{0}\"; cleared from {1} characters.")                   \
 	X(kHudRemovedOutfitFromOne, "Livery: removed \"{0}\"; cleared from {1} character.")                 \
+	X(kHudRemovedOutfits, "Livery: removed {0} outfits.")                                               \
 	X(kHudCreatedChest, "Livery: created the collection \"{0}\".")                                      \
 	X(kHudRemovedChest, "Livery: removed the collection \"{0}\".")                                      \
 	X(kHudNotReady, "Livery is not ready.")                                                             \

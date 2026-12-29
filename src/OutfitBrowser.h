@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -93,12 +95,24 @@ namespace OutfitBrowser
 	// Sorts by `key`, reversed while `descending` (never for Custom), then refreshes.
 	void SetSort(State& state, const CaptureWindow::Request& request, SortKey key, bool descending);
 
-	// Where an outfit dropped under Custom over the row shown at `visible[shown]` goes: right
-	// before that row, or with `below` right before the next row shown under its heading, or right
-	// after it when it is the last one shown there, in that heading's category. So a row the
-	// search hides never comes between the outfit and the row it was dropped by.
+	// Where the outfits `carried` (ExistingOutfit::id; one, or the Wardrobe page's multiple
+	// selection, docs/memo-outfit-multi-select.md §4) dropped under Custom over the row shown at
+	// `visible[shown]` go: right before that row, or with `below` right before the next row shown
+	// under its heading, or right after it when it is the last one shown there, in that heading's
+	// category. So a row the search hides never comes between them and the row they were dropped
+	// by. The outfit they go next to is never one of them: where that row is carried, it keeps
+	// its place and the others join it there, next to the nearest outfit of the category that
+	// stays (the one before it in the custom order, else the one after it). nullopt where the drop
+	// would move nothing: every outfit of the category is carried, or they stand at that place
+	// together already.
 	// Contract: `shown` < visible.size().
-	Place PlaceAt(const State& state, const CaptureWindow::Request& request, std::size_t shown, bool below);
+	std::optional<Place> PlaceAt(const State& state, const CaptureWindow::Request& request, std::size_t shown, bool below, std::span<const std::uint32_t> carried);
+
+	// The outfits (ExistingOutfit::id) of the rows shown from outfit `from`'s row to outfit `to`'s,
+	// both included, in the list's order whichever comes first: a Shift + click's range
+	// (docs/memo-outfit-multi-select.md §2). A row under a closed heading is not shown. Empty when
+	// either has no row shown.
+	std::vector<std::uint32_t> RangeOf(const State& state, const CaptureWindow::Request& request, std::uint32_t from, std::uint32_t to);
 
 	bool IsSearching(const State& state);
 	bool IsFiltering(const State& state);

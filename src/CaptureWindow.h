@@ -819,11 +819,13 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t outfit)> onEditRevert;
 		std::function<void(const EditDone& done)> onEditDone;
 
-		// Runs on the game thread when the user confirms the Wardrobe page's Remove of library
-		// outfit `outfit`. The library write comes first; a refused or failed write assigns nothing.
-		// The window stays open: it must end by calling SetOutfits() with the library as written,
-		// or SetError(). Empty greys Remove.
-		std::function<void(std::uint32_t outfit)> onManageRemove;
+		// Runs on the game thread when the user confirms the Wardrobe page's Remove of the library
+		// outfits `outfits`: the one selected, or its multiple selection
+		// (docs/memo-outfit-multi-select.md §5), which one library write takes out together. The
+		// library write comes first; a refused or failed write assigns nothing. The window stays
+		// open: it must end by calling SetOutfits() with the library as written, or SetError().
+		// Empty greys Remove.
+		std::function<void(const std::vector<std::uint32_t>& outfits)> onManageRemove;
 
 		// Runs on the game thread when the user presses the Wardrobe page's Duplicate:
 		// library outfit `outfit` as the library has it is copied under `name`, an unused one; no
@@ -855,15 +857,17 @@ namespace CaptureWindow
 		std::function<void(std::uint32_t folder)>                             onFolderRemove;
 
 		// Run on the game thread from a drop in an outfit list (docs/outfit-categories.md §5):
-		// onOutfitPlace with the outfit dropped, which goes right before outfit `anchor`, or right
-		// after it with `after`, in its category, or with `anchor` 0 last in category `folder` (0 for
-		// none); onFolderPlace with the category dropped, which goes right before category `anchor`,
-		// or right after it with `after`, or last with `anchor` 0. As the handlers above, but each
-		// must end by calling SetOutfits() with OutfitList::dropped set too, or SetError(). Empty
-		// leaves the lists with no grip and no drag, but on the Situations page, whose rows drag
-		// onto its situations.
-		std::function<void(std::uint32_t outfit, std::uint32_t folder, std::uint32_t anchor, bool after)> onOutfitPlace;
-		std::function<void(std::uint32_t folder, std::uint32_t anchor, bool after)>                       onFolderPlace;
+		// onOutfitPlace with the outfits dropped (one, or the Wardrobe page's multiple selection,
+		// docs/memo-outfit-multi-select.md §4), which go together right before outfit `anchor`, or
+		// right after it with `after`, in its category, or with `anchor` 0 into category `folder` (0
+		// for none), those not there already last, which the multiple selection's Category field
+		// asks for too; onFolderPlace with the category dropped, which goes right before category
+		// `anchor`, or right after it with `after`, or last with `anchor` 0. As the handlers above,
+		// but each must end by calling SetOutfits() with OutfitList::dropped set too, or SetError().
+		// Empty leaves the lists with no grip and no drag, but on the Situations page, whose rows
+		// drag onto its situations.
+		std::function<void(const std::vector<std::uint32_t>& outfits, std::uint32_t folder, std::uint32_t anchor, bool after)> onOutfitPlace;
+		std::function<void(std::uint32_t folder, std::uint32_t anchor, bool after)>                                            onFolderPlace;
 
 		// Run on the game thread from the Situations page (docs/situation-management-ui.md §5, §6;
 		// docs/custom-situations.md §7): onSituationsSave with the page's edits, shortly after

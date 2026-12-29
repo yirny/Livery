@@ -444,15 +444,19 @@ namespace GroupStore
 		return Commit(std::move(table));
 	}
 
-	std::optional<std::string> ForgetOutfit(std::uint32_t a_outfit)
+	std::optional<std::string> ForgetOutfit(std::span<const std::uint32_t> a_outfits)
 	{
-		auto table = g_table;
-		if (!GroupTable::ForgetOutfit(table, a_outfit)) {
+		auto        table = g_table;
+		std::size_t held = 0;
+		for (const auto outfit : a_outfits) {
+			held += GroupTable::ForgetOutfit(table, outfit) ? 1 : 0;
+		}
+		if (held == 0) {
 			return std::nullopt;
 		}
 		auto problem = Commit(std::move(table));
 		if (!problem) {
-			logger::info("Took the removed outfit {} off the groups' rows in group-rows.json", a_outfit);
+			logger::info("Took {} removed outfit(s) off the groups' rows in group-rows.json", held);
 		}
 		return problem;
 	}

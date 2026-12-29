@@ -3815,8 +3815,8 @@ namespace
 		request.onFolderCreate = [show](const std::string& name, const std::string& icon) { show(Library::CreateFolder(name, icon), false); };
 		request.onFolderUpdate = [show](const CaptureWindow::FolderEdit& edit) { show(Library::UpdateFolder(edit.folder, edit.name, edit.icon), false); };
 		request.onFolderRemove = [show](std::uint32_t folder) { show(Library::RemoveFolder(folder), false); };
-		request.onOutfitPlace = [show](std::uint32_t outfit, std::uint32_t folder, std::uint32_t anchor, bool after) {
-			show(anchor != 0 ? Library::PlaceOutfit(outfit, anchor, after) : Library::SetOutfitFolder(outfit, folder), true);
+		request.onOutfitPlace = [show](const std::vector<std::uint32_t>& outfits, std::uint32_t folder, std::uint32_t anchor, bool after) {
+			show(anchor != 0 ? Library::PlaceOutfit(outfits, anchor, after) : Library::SetOutfitFolder(outfits, folder), true);
 		};
 		request.onFolderPlace = [show](std::uint32_t folder, std::uint32_t anchor, bool after) { show(Library::PlaceFolder(folder, anchor, after), true); };
 	}
@@ -4069,34 +4069,58 @@ namespace
 		const auto handle = actor ? actor->GetHandle() : RE::ActorHandle{};
 		const auto actorID = actor ? actor->GetFormID() : RE::FormID{};
 		AttachEdit(request, actor, armors, unloaded);
-		// The outfit leaves every row, and a Default this leaves wearing nothing keeps its
-		// pieces (Assignments::ForgetOutfit); one HUD message sums it up. The captured actor,
-		// redressed at once, is shown as they are now, and the Dress page follows.
-		request.onManageRemove = [handle, actorID, armors, unloaded](std::uint32_t outfit) {
+		// The outfits (one, or the Wardrobe page's multiple selection) leave the library in one
+		// write, then every row, each as a single Remove takes it: a Default this leaves wearing
+		// nothing keeps its pieces (Assignments::ForgetOutfit; with several, those of the one taken
+		// last); one HUD message sums it up. The captured actor, redressed once, is shown as they
+		// are now, and the Dress page follows.
+		request.onManageRemove = [handle, actorID, armors, unloaded](const std::vector<std::uint32_t>& outfits) {
 			const auto& offered = g_offered;
-			const auto* stored = Library::Find(outfit);
-			// Read before Remove, which leaves `stored` stale. The armor forms stay valid.
-			const auto name = stored ? stored->name : std::string{};
-			const auto pieces = stored ? Library::LoadedPieces(*stored) : std::vector<RE::TESObjectARMO*>{};
-			const bool layer = stored && stored->layer;
-			const auto users = Assignments::UsesOf(outfit).size();
-			const bool shownAway = unloaded && WearsOutfit(ShownChoices(actorID), outfit);  // the Dress page follows its Default without it
-			if (const auto error = Library::Remove(outfit)) {
+			// Read before Remove, which leaves the library's outfits stale. The armor forms stay valid.
+			struct Removed
+			{
+				std::uint32_t                   id = 0;
+				std::string                     name;
+				std::vector<RE::TESObjectARMO*> pieces;
+				bool                            layer = false;
+			};
+			std::vector<Removed> removed;
+			const auto           shown = unloaded ? ShownChoices(actorID) : std::nullopt;
+			bool                 shownAway = false;  // the Dress page follows its Default without them
+			for (const auto outfit : outfits) {
+				const auto* stored = Library::Find(outfit);
+				removed.push_back({ outfit, stored ? stored->name : std::string{}, stored ? Library::LoadedPieces(*stored) : std::vector<RE::TESObjectARMO*>{},
+					stored && stored->layer });
+				shownAway = shownAway || WearsOutfit(shown, outfit);
+			}
+			const auto users = outfits.size() == 1 ? Assignments::UsesOf(outfits.front()).size() : 0;
+			if (const auto error = Library::Remove(outfits)) {
 				CaptureWindow::SetError(*error);
 				return;
 			}
-			Storage::KeepDesignations(outfit, {});  // its designated items, of this save; other saves' stay unused
-			std::erase_if(g_recentSaves, [outfit](const StorageRules::RecentSave& save) { return save.outfit == outfit; });
-			const auto wearing = Assignments::ForgetOutfit(outfit, pieces, layer);
-			// The outfit is gone from the library already, so a failed write here undoes nothing:
-			// the id left on a group's row gives nothing (GroupMembers).
-			if (const auto error = GroupStore::ForgetOutfit(outfit)) {
-				logger::warn("group-rows.json still lists the removed outfit {} on a group's row: {}", outfit, *error);
+			std::vector<RE::FormID> wearing;
+			for (const auto& outfit : removed) {
+				Storage::KeepDesignations(outfit.id, {});  // its designated items, of this save; other saves' stay unused
+				std::erase_if(g_recentSaves, [&outfit](const StorageRules::RecentSave& save) { return save.outfit == outfit.id; });
+				for (const auto id : Assignments::ForgetOutfit(outfit.id, outfit.pieces, outfit.layer)) {
+					if (std::ranges::find(wearing, id) == wearing.end()) {
+						wearing.push_back(id);
+					}
+				}
+			}
+			// The outfits are gone from the library already, so a failed write here undoes nothing:
+			// an id left on a group's row gives nothing (GroupMembers).
+			if (const auto error = GroupStore::ForgetOutfit(outfits)) {
+				logger::warn("group-rows.json still lists {} removed outfit(s) on the groups' rows: {}", outfits.size(), *error);
 			}
 			GroupMembers::OnOutfitsChanged();  // the groups' rows give their members something else, or nothing
-			const auto text = users == 0 ? Strings::Text::kHudRemovedOutfit : users == 1 ? Strings::Text::kHudRemovedOutfitFromOne :
-			                                                                               Strings::Text::kHudRemovedOutfitFrom;
-			Notify(Strings::Format(text, name, users));
+			if (removed.size() == 1) {
+				const auto text = users == 0 ? Strings::Text::kHudRemovedOutfit : users == 1 ? Strings::Text::kHudRemovedOutfitFromOne :
+				                                                                               Strings::Text::kHudRemovedOutfitFrom;
+				Notify(Strings::Format(text, removed.front().name, users));
+			} else {
+				Notify(Strings::Format(Strings::Text::kHudRemovedOutfits, removed.size()));  // the popup named them and who has them
+			}
 			const auto                                target = handle.get();
 			std::optional<CaptureWindow::ActorPieces> redressed;
 			for (const auto id : wearing) {

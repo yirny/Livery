@@ -1,8 +1,7 @@
 # Memo: selecting several outfits
 
-The design as decided; not built. It is built in three steps: the selection alone, then the
-category of several outfits, then their removal. Each new library write path enters CLAUDE.md
-§2.1 as it is built.
+Built in three steps: the selection alone, then the category of several outfits, then their
+removal. Each new library write path is in CLAUDE.md §2.1.
 
 ## 1. Where
 
@@ -36,9 +35,9 @@ lists do:
 
 ## 3. The right column
 
-With a multiple selection, in place of an outfit's form: `N outfits selected`, the Category
-field (§4) and Remove (§5). The preview shows what the target wears now. No Wear Now,
-Duplicate or Edit...: those act on one outfit.
+With a multiple selection, in place of an outfit's form: `N outfits selected` with Remove (§5)
+at that line's right end, then the Category field (§4). The preview shows what the target wears
+now. No Wear Now, Duplicate or Edit...: those act on one outfit.
 
 ## 4. Category
 
@@ -53,23 +52,31 @@ Duplicate or Edit...: those act on one outfit.
   `N outfits`. The payload carries a mark that it stands for the selection, whose ids are read
   at the drop.
 - Drops (docs/outfit-categories.md §5) with several outfits carried: between two rows under
-  Custom, they go to that place together, in the order they stood in, the row they go next to
-  never one of them; on a heading or a category's rows, as the field's choice. Nothing where
-  every outfit carried is in that category already.
+  Custom, they go to that place together, in the order they stood in; on a heading or a
+  category's rows, as the field's choice. Nothing where every outfit carried is in that
+  category already.
+- The outfit they go next to is never one of them (`OutfitBrowser::PlaceAt`): where the row the
+  place is taken from is carried, it keeps its place and the others join it there, next to the
+  nearest outfit of the category that stays (the one before it in the custom order, else the
+  one after it). A drop where they stand together already does nothing and shows nothing, a
+  single outfit's too.
 - `Library::PlaceOutfit` and `SetOutfitFolder` take several outfits, each still one write;
-  `Request::onOutfitPlace` hands them over.
+  `Request::onOutfitPlace` hands them over, the field's choice as a drop on that category.
 
 ## 5. Remove
 
-- One popup: `Remove N outfits from the Wardrobe?`, each outfit's name with who has it under
-  it, then `Remove` / `Cancel`.
+- One popup (`DrawRemoveSeveralPopup`), of a fixed width: `Remove N outfits from the Wardrobe?`,
+  each outfit's name, in name order, with who has it under it (the lines of a single
+  Remove's `Used by:`), in an area that scrolls to keep the popup within the screen; while
+  anyone has one, the line on what becomes of them (§6); then `Remove` / `Cancel` (Escape).
+- `Request::onManageRemove` takes the outfits, one for a single Remove.
 - One write of `outfits.json` takes them all out, or none: a refused or failed write changes no
   row and nobody's clothes.
 - Then, for each outfit, what a single Remove does (docs/outfit-management-ui.md §5): its
   designated items, Recently Saved, `Assignments::ForgetOutfit`. The groups' rows lose them in
-  one write of `group-rows.json`. The window's target is redressed once, the others who wore one
-  as after a single Remove. One HUD line, `Livery: removed N outfits.`, without the count of
-  characters: the popup named them.
+  one write of `group-rows.json` (`GroupStore::ForgetOutfit`). The window's target is redressed
+  once, the others who wore one as after a single Remove. One HUD line,
+  `Livery: removed N outfits.`, without the count of characters: the popup named them.
 - Accepted: a Default whose outfits all go at once keeps the items of the one taken last, not
   of the one worn, as two single removes in a row leave it. `Assignments` does not change for
   this.

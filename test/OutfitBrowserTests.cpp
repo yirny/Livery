@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -419,9 +420,9 @@ namespace
 		}
 	}
 
-	bool SamePlace(const OutfitBrowser::Place& place, std::uint32_t folder, std::uint32_t anchor, bool after)
+	bool SamePlace(const std::optional<OutfitBrowser::Place>& place, std::uint32_t folder, std::uint32_t anchor, bool after)
 	{
-		return place.folder == folder && place.anchor == anchor && place.after == after;
+		return place && place->folder == folder && place->anchor == anchor && place->after == after;
 	}
 }
 
@@ -449,11 +450,11 @@ TEST_CASE("A drop under Custom goes by the row shown, in its category", "[browse
 	OutfitBrowser::State state;
 	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
 	// Shown: Scout, Guard Uniform | Town Dress | Bare, iron set.
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, false), 7, 5, false));  // before Scout
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, true), 7, 2, false));   // before Guard Uniform
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true), 7, 2, true));    // after Guard Uniform, the last of Guards
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 2, true), 3, 3, true));    // after Town Dress
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, false), 0, 4, false));  // before Bare, Uncategorized
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, false, {}), 7, 5, false));  // before Scout
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 0, true, {}), 7, 2, false));   // before Guard Uniform
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true, {}), 7, 2, true));    // after Guard Uniform, the last of Guards
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 2, true, {}), 3, 3, true));    // after Town Dress
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, false, {}), 0, 4, false));  // before Bare, Uncategorized
 }
 
 TEST_CASE("A drop during a search never puts a hidden row between", "[browser][categories]")
@@ -465,8 +466,94 @@ TEST_CASE("A drop during a search never puts a hidden row between", "[browser][c
 	Search(state, "o");
 	OutfitBrowser::Refresh(state, request);
 	REQUIRE(VisibleNames(state, request) == std::vector<std::string>{ "Town Dress", "Scout", "Guard Uniform", "iron set" });  // Bare hidden
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true), 0, 2, false));                                           // right before Guard Uniform, after Bare
-	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true), 0, 1, true));                                            // after iron set
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true, {}), 0, 2, false));                                       // right before Guard Uniform, after Bare
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true, {}), 0, 1, true));                                        // after iron set
+}
+
+TEST_CASE("Outfits dropped together go next to a row that stays", "[browser][categories]")
+{
+	auto request = MakeRequest();  // no category: no headings
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
+	// Shown: Town Dress, Scout, Bare, Guard Uniform, iron set.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, false, Ids{ 5, 2 }), 0, 3, true));  // over Scout, carried: it stays after Town Dress
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true, Ids{ 5, 2 }), 0, 1, false));  // under Guard Uniform: before iron set
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 4, false, Ids{ 5, 1 }), 0, 2, true));  // over iron set, the last and carried: after Guard Uniform
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 0, false, Ids{ 3, 5, 4, 2, 1 }));          // no row stays
+}
+
+TEST_CASE("A drop where the outfits stand already is none", "[browser][categories]")
+{
+	auto request = MakeRequest();  // no category: no headings
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
+	// Shown: Town Dress, Scout, Bare, Guard Uniform, iron set.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 2, false, Ids{ 4 }));                       // Bare over itself
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 2, true, Ids{ 4 }));                        // under itself
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 1, true, Ids{ 4 }));                        // under the row before it
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 3, false, Ids{ 4 }));                       // over the row after it
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 3, true, Ids{ 4 }), 0, 1, false));      // under the row after it: before iron set
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 4, true, Ids{ 2, 1 }));                     // the last two, under the last
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 2, true, Ids{ 2, 1 }));                     // and under the row before them
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 2, false, Ids{ 2, 1 }), 0, 4, false));  // over that row: before Bare
+
+	// A row the search hides stands between Scout and the next row shown: a drop by that row moves
+	// Scout past it, one where Scout stands does not.
+	Search(state, "o");
+	OutfitBrowser::Refresh(state, request);
+	REQUIRE(VisibleNames(state, request) == std::vector<std::string>{ "Town Dress", "Scout", "Guard Uniform", "iron set" });  // Bare hidden
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, true, Ids{ 5 }), 0, 2, false));                                 // Scout, right before Guard Uniform
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 0, true, Ids{ 5 }));                                                   // under Town Dress: where it stands
+}
+
+TEST_CASE("Outfits dropped together take the category of the row dropped by", "[browser][categories]")
+{
+	auto request = MakeFolderRequest();
+	SetFileOrder(request);
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request, OutfitBrowser::SortKey::kCustom);
+	// Shown: Scout, Guard Uniform | Town Dress | Bare, iron set.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 1, false, Ids{ 5, 4 }), 7, 2, false));  // Scout stands there, Bare comes from Uncategorized
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 1, false, Ids{ 5 }));                       // Scout alone: where it stands
+	CHECK(SamePlace(OutfitBrowser::PlaceAt(state, request, 2, false, Ids{ 5, 2 }), 3, 3, false));  // all of Guards, before Town Dress
+	CHECK_FALSE(OutfitBrowser::PlaceAt(state, request, 0, false, Ids{ 5, 2 }));                    // among themselves: no row of Guards stays
+}
+
+TEST_CASE("A range takes the rows shown between two outfits, in the list's order", "[browser][range]")
+{
+	const auto           request = MakeRequest();  // no category: no headings
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	// Shown: Bare, Guard Uniform, iron set, Scout, Town Dress.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(OutfitBrowser::RangeOf(state, request, 2, 5) == Ids{ 2, 1, 5 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 2) == Ids{ 2, 1, 5 });  // upwards: the same rows
+	CHECK(OutfitBrowser::RangeOf(state, request, 4, 4) == Ids{ 4 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 0, 4).empty());  // no row to start from
+
+	Search(state, "o");
+	OutfitBrowser::Refresh(state, request);
+	CHECK(OutfitBrowser::RangeOf(state, request, 2, 3) == Ids{ 2, 1, 5, 3 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 4, 3).empty());  // Bare is hidden
+}
+
+TEST_CASE("A range crosses headings and leaves out the rows under a closed one", "[browser][range]")
+{
+	const auto           request = MakeFolderRequest();
+	OutfitBrowser::State state;
+	OutfitBrowser::Reset(state, request);
+	// Shown: Guard Uniform, Scout | Town Dress | Bare, iron set.
+	using Ids = std::vector<std::uint32_t>;
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 4) == Ids{ 5, 3, 4 });
+
+	CHECK(OutfitBrowser::Toggle(state, 3));
+	CHECK(OutfitBrowser::RangeOf(state, request, 5, 4) == Ids{ 5, 4 });
+	CHECK(OutfitBrowser::RangeOf(state, request, 3, 4).empty());  // Town Dress is under the closed heading
 }
 
 TEST_CASE("Outfit colours are named by key; an unknown key draws the default", "[icons]")

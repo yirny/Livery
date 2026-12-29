@@ -372,6 +372,9 @@ The preview shows the ticks; a layer over what they wear now (`EditPageShown`).
   (their FormID when not in memory) with the rows that hold it (`Lydia: Default, Town`),
   then `Situations using it fall back to the default outfit. Where it is the default outfit,
   its items stay as an outfit not in the Wardrobe.` and `Remove` / `Cancel`.
+- With several outfits selected (docs/memo-outfit-multi-select.md §5), `Remove` is on the
+  `N outfits selected` line and its popup names each of them with who has it; they go in one
+  write, and the rest of this section holds for each.
 - Order: the outfit's loaded pieces are read, then `Library::Remove` writes the file; a
   refused or failed write changes no assignment. Then `Assignments::ForgetOutfit` takes the
   outfit off every row (docs/situation-management-ui.md §1): a `chosen` that was it becomes

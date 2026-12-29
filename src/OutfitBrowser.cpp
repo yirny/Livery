@@ -12,7 +12,13 @@
 
 #include <algorithm>
 #include <compare>
+#include <cstddef>
+#include <iterator>
+#include <optional>
+#include <span>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -162,6 +168,43 @@ namespace
 			begin = end;
 		}
 	}
+
+	// The outfits listed under category `a_folder`'s heading (0 for Uncategorized: those in none,
+	// or in a category the request does not list), in its custom order (ExistingOutfit::order),
+	// the rows the search hides included: their ids.
+	std::vector<std::uint32_t> FolderRun(const CaptureWindow::Request& a_request, std::uint32_t a_folder)
+	{
+		const auto&                                        folders = a_request.folders;
+		std::vector<std::pair<std::size_t, std::uint32_t>> placed;
+		for (const auto& outfit : a_request.existingOutfits) {
+			const bool listed = std::ranges::find(folders, outfit.folder, &CaptureWindow::FolderInfo::id) != folders.end();
+			if ((listed ? outfit.folder : 0) == a_folder) {
+				placed.emplace_back(outfit.order, outfit.id);
+			}
+		}
+		std::ranges::sort(placed);
+		std::vector<std::uint32_t> run;
+		for (const auto& [order, id] : placed) {
+			run.push_back(id);
+		}
+		return run;
+	}
+
+	// Whether the outfits `a_carried` stand together at `a_place` already, in its category's run
+	// `a_run` (FolderRun): a drop there moves nothing.
+	bool StandAt(std::span<const std::uint32_t> a_run, const OutfitBrowser::Place& a_place, std::span<const std::uint32_t> a_carried)
+	{
+		const auto isCarried = [&](std::uint32_t a_id) { return std::ranges::find(a_carried, a_id) != a_carried.end(); };
+		const auto anchor = std::ranges::find(a_run, a_place.anchor);
+		const auto count = static_cast<std::ptrdiff_t>(a_carried.size());
+		if (count == 0 || anchor == a_run.end() || std::ranges::count_if(a_run, isCarried) != count) {
+			return false;  // one of them comes from another category
+		}
+		if (a_place.after) {
+			return a_run.end() - anchor > count && std::all_of(anchor + 1, anchor + 1 + count, isCarried);
+		}
+		return anchor - a_run.begin() >= count && std::all_of(anchor - count, anchor, isCarried);
+	}
 }
 
 namespace OutfitBrowser
@@ -238,7 +281,7 @@ namespace OutfitBrowser
 		Refresh(a_state, a_request);
 	}
 
-	Place PlaceAt(const State& a_state, const CaptureWindow::Request& a_request, std::size_t a_shown, bool a_below)
+	std::optional<Place> PlaceAt(const State& a_state, const CaptureWindow::Request& a_request, std::size_t a_shown, bool a_below, std::span<const std::uint32_t> a_carried)
 	{
 		// The run of rows under the heading of the row dropped by; the whole list with none.
 		std::size_t   end = a_state.visible.size();
@@ -251,13 +294,46 @@ namespace OutfitBrowser
 			}
 		}
 		const auto idAt = [&](std::size_t a_place) { return a_request.existingOutfits[static_cast<std::size_t>(a_state.visible[a_place])].id; };
-		if (!a_below) {
-			return { .folder = folder, .anchor = idAt(a_shown) };
+		// The row the place is taken from: the one right under it, which they go before, or the
+		// last one shown under the heading, which they go after.
+		const std::size_t under = a_shown + (a_below ? 1 : 0);
+		const bool        last = under == end;
+		const auto        row = idAt(last ? end - 1 : under);
+		Place             place{ .folder = folder, .anchor = row, .after = last };
+		const auto        run = FolderRun(a_request, folder);
+		const auto        stays = [&](std::uint32_t a_id) { return std::ranges::find(a_carried, a_id) == a_carried.end(); };
+		if (!stays(row)) {
+			// A carried row keeps its place and the others join it there: next to the nearest
+			// outfit of the category that stays, the one before it, else the one after it.
+			const auto at = std::ranges::find(run, row);
+			const auto before = std::find_if(std::make_reverse_iterator(at), run.rend(), stays);
+			const auto after = std::find_if(at, run.end(), stays);
+			if (before == run.rend() && after == run.end()) {
+				return std::nullopt;
+			}
+			place.anchor = before != run.rend() ? *before : *after;
+			place.after = before != run.rend();
 		}
-		if (a_shown + 1 < end) {
-			return { .folder = folder, .anchor = idAt(a_shown + 1) };
+		return StandAt(run, place, a_carried) ? std::nullopt : std::optional{ place };
+	}
+
+	std::vector<std::uint32_t> RangeOf(const State& a_state, const CaptureWindow::Request& a_request, std::uint32_t a_from, std::uint32_t a_to)
+	{
+		// The rows shown, top to bottom: every one with no heading, else those under an open one.
+		std::vector<std::uint32_t> shown;
+		for (std::size_t place = 0; place < a_state.visible.size(); ++place) {
+			const auto section = std::ranges::find_if(a_state.sections, [place](const Section& a_section) { return place >= a_section.begin && place < a_section.begin + a_section.count; });
+			if (section == a_state.sections.end() || IsOpen(a_state, section->folder)) {
+				shown.push_back(a_request.existingOutfits[static_cast<std::size_t>(a_state.visible[place])].id);
+			}
 		}
-		return { .folder = folder, .anchor = idAt(a_shown), .after = true };
+		const auto from = std::ranges::find(shown, a_from);
+		const auto to = std::ranges::find(shown, a_to);
+		if (from == shown.end() || to == shown.end()) {
+			return {};
+		}
+		const auto [first, last] = std::minmax(from, to);
+		return std::vector<std::uint32_t>(first, std::next(last));
 	}
 
 	bool IsSearching(const State& a_state)
