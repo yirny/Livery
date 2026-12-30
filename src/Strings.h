@@ -914,7 +914,7 @@
 	X(kGapExtraOne, ", {0} extra item worn")                                                           \
 	X(kGapExtraMany, ", {0} extra items worn")                                                         \
 	X(kGapUntilNearby, " until they are next nearby")                                                  \
-	X(kGapUndressedForNow, ", undressed for now")                                                      \
+	X(kGapUndressedForNow, ", nothing equipped for now")                                               \
 	X(kSummarySaveOnly, "{0} dresses as they please. You can save what they wear, but not change it.") \
 	X(kUsedByLine, "{0}: {1}")                                                                         \
 	X(kNewOutfitName, "New Outfit {0}")                                                                \
@@ -999,8 +999,8 @@
 	X(kHudOwnClothesNow, "{0}. Own clothes now")                                                                     \
 	X(kHudUndressedNow, "{0}. Undressed now")                                                                        \
 	X(kHudUndressedNowFor, "{0}. Undressed now for {1}")                                                             \
-	X(kHudUndressedForNow, "Livery: {0}: undressed for now")                                                         \
-	X(kHudUndressedAway, "Livery: {0}: undressed when they are next nearby")                                         \
+	X(kHudUndressedForNow, "Livery: {0}: nothing equipped for now")                                                  \
+	X(kHudUndressedAway, "Livery: {0}: nothing equipped when they are next nearby")                                  \
 	X(kHudChildrenNotDressed, "Livery: children cannot be dressed.")                                                 \
 	X(kHudDead, "Livery: {0} is dead.")                                                                              \
 	X(kHudReleased, "Livery: released {0} characters.")                                                              \

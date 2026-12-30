@@ -1746,7 +1746,7 @@ namespace
 	// `... until they are next nearby.`: the HUD is hidden while the window is open, and nothing
 	// on them shows the change.
 	// With nothing on for now by the Dress page's ticks (Choices::undressedForNow) the outfit is
-	// only theirs too, and the line says so first: `Assigned X as Default, undressed for now.`
+	// only theirs too, and the line says so first: `Assigned X as Default, nothing equipped for now.`
 	// For the player (`player`) the line names an outfit or nothing: whether Livery holds what
 	// you wear tells you nothing, as you change it yourself.
 	// A group's member (`actor`) has the group named under that line (MemberGroupOf).
