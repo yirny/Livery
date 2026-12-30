@@ -1133,7 +1133,7 @@ Checks the design rests on:
 
 ## 8. Open in-game checks
 
-- Quickload with the window open, then New Game.
+None.
 
 ## 9. Piece icons
 

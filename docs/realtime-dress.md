@@ -75,12 +75,18 @@ The Dress page has no Apply: a tick dresses the actor.
   it, and the base's by the layer's. A base item a layer item hid is left off once that layer
   item is unticked. Every item unticked is temporary, as for the base; a layer leaves a row only
   on the Situations page.
-- **Empty is not their own clothes.** No tick at all writes nothing (`EXCL`, the adjustment, the
-  Default's items): as the ticks go on they wear again what they wore, their last adjustment
-  included. Own clothes come back only by Restore Outfit; Nothing goes on a row only when set
-  by hand. An adjustment that would leave nothing of what the rows put on is erased as it goes
-  on (`WithAdjustment`; `AtDefaultOf` does not show it). Wearing nothing for now is a planned
-  change (docs/memo-dress-empty-ticks.md).
+- **No tick at all wears nothing for now**, for anyone, the player and one Livery has not
+  dressed before too. It is an adjustment with none ticked (`Adjustment::allOff`) for what they
+  wear: Livery keeps every item off them, as under Nothing, and writes no row, no `EXCL` and no
+  Default's item. It stays through a save and load and ends as every adjustment does: a dressing
+  of anything else, or a Wear Now on its row. Items ticked again (`Equip All`) replace it. Own
+  clothes come back only by Restore Outfit; Nothing goes on a row only when set by hand. For an
+  NPC whose 3D is not loaded it is for the Default the window shows and goes on when they are
+  next dressed (`WearTicksAway`).
+- **An adjustment with items ticked never leaves them bare**: one that would leave nothing of
+  what the rows put on is erased as it goes on (`WithAdjustment`; `AtDefaultOf` does not show
+  it). When every ticked item stayed with the player, nothing is written and they wear again what
+  they wore, their last adjustment included.
 - **An NPC with no outfit on the Default** (no base on its list, dressed for the Default): the
   ticks persist as the Default's items (`ASGN`, as 1.2.0). A base on the Default's list, even
   one that put nothing on, is never replaced by them: the ticks are then an adjustment. A
@@ -111,7 +117,7 @@ The Dress page has no Apply: a tick dresses the actor.
   - NPC assigned by hand: as above.
   - Group member: every Dress page change is temporary (unticked outfit items too) and they stay
     a member.
-  - Player: no adjustment is recorded (it dresses them once); unticked outfit items go to
+  - Player: no adjustment is recorded (it dresses them once) but one with no tick; unticked outfit items go to
     `EXCL`, the items they do not carry counting as ticked while they dress from their
     inventory only. With no outfit on the Default, as an NPC: the Default's items.
   - NPC whose 3D is not loaded: the ticks are read against the Default the window shows
@@ -149,10 +155,12 @@ The Dress page has no Apply: a tick dresses the actor.
 ## Mechanism
 
 - **Adjustment** (`OutfitRows::Adjustment`) on the actor's record: the four values it was made
-  for (`IsFor`), the items added, the items of what the rows put on left off for now.
+  for (`IsFor`), the items added, the items of what the rows put on left off for now, and
+  whether none was ticked (`allOff`; `UndressedForNow` while it is on them).
   `Wear()` (`src/Assignments.cpp`), once the armor list is put together and before
   `Dressing::Dress`, applies it when the four match what is due and erases it otherwise, or
-  when it would leave nothing of a list that is not empty.
+  when it would leave nothing of a list that is not empty, unless none was ticked (`allOff`),
+  which takes everything off (`Others::kTakeOffAll`).
   Applying (`Adjusted`) takes the left-off items out, takes out every item an added item covers
   (body slot), and puts the added items first: `Dressing::Dress` and the preview leave off a
   piece whose slot an earlier one holds.
@@ -173,8 +181,8 @@ The Dress page has no Apply: a tick dresses the actor.
   co-save, a file removed; `WearsGoneOutfit`) is it for what that dressing wears instead
   (`DueFor`, the rows as `LiveRows` sees them, its picks given to `Refresh`), and the ticks go on
   over that. The items they keep stay on through a dressing of what they wear already
-  (docs/design.md §2). With no tick nothing is written and `Refresh` dresses them in what they
-  wore.
+  (docs/design.md §2). With no tick only the adjustment is set (`allOff`), and `Refresh` takes
+  everything off them.
   The poll after the close finds them in what is due and leaves the adjustment on.
 - **While the window is open** the ticks reach the actor through the preview's inventory-only
   dressing (`src/OutfitPreview.cpp`), which writes nothing; the preview stays on with Live

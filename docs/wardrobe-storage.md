@@ -992,9 +992,8 @@ Stage 1 (these are not recorded as passed):
 10. Release everyone: every item comes back, the log has the deletion, and after a save and load
     no container is recorded.
 
-Designated items and collections (106 has not passed yet: give the outfit with Wear Now first; of
-107, whether the In Collection row shows the item's marks was not reported; 108 to 111 passed on
-2026-12-27):
+Designated items and collections (106 passed on 2026-12-30; of 107, whether the In Collection row
+shows the item's marks was not reported; 108 to 111 passed on 2026-12-27):
 
 106. A follower (Full management) wears an outfit that designates a Silver Ring of Health, on loan
      to them; the player carries a Silver Ring of Stamina they enchanted. On the follower's Dress
