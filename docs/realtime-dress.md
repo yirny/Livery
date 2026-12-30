@@ -58,9 +58,11 @@ The Dress page has no Apply: a tick dresses the actor.
   ticks go on it counts as ticked unless a ticked item has its slot (`OutfitRows::WithKeptOff`
   in `WearTicks`), so no row leaves it off (`EXCL`), the adjustment does not either, and the
   dressing leaves it off; ticked by hand it goes on. The Update button counts it among the
-  outfit's items the same way (`BaseTicks`), so it is neither `Removed` nor the only change.
-  While it is kept off it leaves its outfit or its row only on the Wardrobe page or the Edit
-  page. A group's member's Wardrobe ticks are read as they are (`WearMemberTicks`).
+  outfit's items the same way (`BaseTicks`), so it is neither `Removed` nor the only change, and
+  so does the Save page's Update Existing for the outfit or the layer they wear (`PiecesToWrite`),
+  whose list shows the shield only when it was ticked by hand. While it is kept off it leaves its
+  outfit or its row only on the Wardrobe page or the Edit page. A group's member's Wardrobe ticks
+  are read as they are (`WearMemberTicks`).
 - **Items outside the outfit are a temporary adjustment**, and so is every change `EXCL` does
   not take. The adjustment lives while (worn row, worn outfit, layer row, layer) stay the same:
   a dressing with the same four puts it on again (a Situations page save, `Library::Update`), a

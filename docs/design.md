@@ -992,8 +992,10 @@ has their hands emptied at once if they wear that situation (`TurnedOnUnequip` i
 the live preview begins again after it, and the Dress page follows what they wear with its
 ticks not gone on yet kept, `OutfitList::keepTicks`), and everyone else who wears it as the
 window closes or switches target, a group's members included
-(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). Turning it off puts nothing
-back on at once. Never while the actor is in
+(`Assignments::UnequipWeaponsWornFor`, while the flag is still on). That never includes the
+window's actor, whose 3D is loaded: one dressed for that situation after the save had their
+hands emptied by that dressing, and a shield ticked by hand since stays on. Turning it off puts
+nothing back on at once. Never while the actor is in
 combat; a fallback to the Default never does, and a dressing that keeps `worn` and a 3D load do
 not. Nothing as the base does the same on any row, the Default included, with no flag: once, when
 a dressing on those paths puts it on (`worn` changed, or the base on the same row changed to
