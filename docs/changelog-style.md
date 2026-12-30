@@ -30,13 +30,14 @@ Cut:
 - Explanations that only make sense once the player has tried the feature.
 - What the description or the README explains.
 - Minor fixes, and fixes of behavior that was never meant to work: these go under `A few minor fixes.`
+- Minor changes to the window's look or layout: these go under `A few minor UI improvements.`
 
 ## 3. Order
 
 1. Major new features.
 2. Changes that matter to players updating from the last version.
 3. Other new features.
-4. Other changes and improvements.
+4. Other changes and improvements, ending with `A few minor UI improvements.` when there are any.
 5. Fixes, ending with `A few minor fixes.`
 
 Order by importance to the player, not by kind of change; new features may fall into two runs.
@@ -76,7 +77,8 @@ Shortening is not a goal in itself: weigh what a phrase tells the player against
 
 - A named feature, where the line introduces it or refers to it as a feature, takes Title Case: NPC Groups, Layered Outfits, Custom Situations, Collections, Selection Chances.
 - The things a feature handles stay lower case: outfits, groups, situations, collections (`Added Duplicate buttons for outfits and groups.`).
-- Page names and labels are written as in the window: Dress, Situations, `Enable NPC groups`, `Unequip weapons`, `Unequip All`, `Equip All`, `Refresh`, `Corpse loot`.
+- Page names and labels are written as in the window: Dress, Situations, `Unequip All`, `Equip All`, `Refresh`.
+- A settings label or option name (first word capitalized only) is written in double quotes: `"Player equipment"`, `"Inventory only"`, `"Release everyone"`. Title Case labels of the window take none.
 
 ## 7. Reviewing a draft
 

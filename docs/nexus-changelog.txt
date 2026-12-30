@@ -1,3 +1,26 @@
+Version 1.4.0
+The Wardrobe now stores your actual items. Items you add to outfits or collections are automatically stored in the Wardrobe, with their enchantments and tempering intact. Livery takes them out and puts them back as needed when changing outfits. Stored items are specific to each save. Before uninstalling Livery, use "Release everyone" to get your stored items back.
+Followers also take enchanted or tempered items from the Wardrobe as needed, and wear copies of unmodified ones. They won't take the last item one of your outfits needs.
+Added Manage Stored Items to the Wardrobe page, where you can store items or take them back.
+Replaced "Dress yourself from inventory only" with "Player equipment", with three options: "Items and copies", "Actual items only" (default) and "Inventory only". If the old setting was on, you now have "Actual items only", which also uses items from the Wardrobe. Otherwise, you have "Items and copies". Choose "Inventory only" to keep your items out of the Wardrobe.
+When you save an outfit, Livery now remembers any player enchantments on its items. When applying an outfit, Livery will no longer equip player-enchanted items unless the outfit calls for them. These items are never copied, so they must be in your inventory or the Wardrobe.
+Removed the "Transfer items to NPCs" option. Items you select from your inventory when dressing an NPC are now transferred to them.
+Added Variations to the Dress page, which lists items from your outfits and collections similar to the item you select. Turn it off with "Show equipment variations".
+Added Outfit Categories to the Wardrobe. Drag outfits and categories to reorder them.
+You can now select multiple outfits on the Wardrobe page with Ctrl + click or Shift + click to move them to a category or remove them all at once.
+Redesigned the Edit page, opened with Edit... on the Wardrobe page. Outfit names, icons and layer settings are now changed there, and the Wardrobe page's Save button is gone.
+The Wardrobe now flags outfits containing items from mods that aren't loaded. Use Clean Up on the Edit page to remove the missing items from the outfit.
+On the Situations page, click an assigned outfit to see its items in the right column. The third column has been removed.
+You can now change the color of situation and NPC group icons.
+Added more icon colors.
+The Exit buttons are gone. Press Esc or the Cancel button on your gamepad to close Livery, just as you would with vanilla menus.
+Unticking every item on the Dress page now leaves the character with nothing equipped until their next outfit change.
+A few minor UI improvements.
+Fixed an issue where NPCs arriving after you changed their group's outfits would keep wearing their old clothes.
+Fixed parts of some gloves and bracers, such as wrist guards, remaining visible on NPCs after an outfit change.
+Fixed characters briefly undressing when their current outfit was reapplied.
+A few minor fixes.
+HAPPY HOLIDAYS!
 Version 1.3.1
 Equipped items you take from an NPC by trading or pickpocketing are no longer replaced with a copy unless they're part of the NPC's saved outfit.
 Livery no longer redresses characters on its own during OStim NG scenes or Bathing in Skyrim and Dirt and Blood baths.
