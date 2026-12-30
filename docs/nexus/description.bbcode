@@ -3,11 +3,11 @@
 [font=Roboto]Manage what you and your NPCs wear, save their equipment as outfits, and let Livery change their outfits to suit the situation.
 Aim at an NPC and press [b][color=#EAD08F]Shift + V[/color][/b]. Aim anywhere else to open Livery on yourself.
 
-[b][color=#a7c17b]NEW in 1.3.0[/color][/b] 
-Give each hold's guards your favorite armor, add variety to bandit outfits, or have townsfolk put on hoods when it rains - [b]NPC Groups[/b], [b]Layered Outfits[/b] and [b]weighted outfit selection[/b] open up new ways to use the clothes and armor you've collected.
+[b][color=#a7c17b]NEW in 1.4.0[/color][/b]
+The Wardrobe now stores your actual items!
+No more filling up your inventory with enchanted and tempered gear just to wear it with your outfits, or trying to remember which chest you left it in. Your followers can wear it too.
 
-The basic features are as simple as ever. Enable NPC Groups or Custom Situations whenever you want to take things further.
-The Dress page is now even simpler: select an item to equip it, just like in your own inventory. The Apply button is gone.[/font]
+See the Features section and changelog for details.[/font]
 
 [center][youtube]UXS1YtRKhoo[/youtube][/center]
 
@@ -15,7 +15,7 @@ The Dress page is now even simpler: select an item to equip it, just like in you
 
 [font=Roboto][b][size=4][color=#a7c17b]◆ Dress NPCs ◆[/color][/size][/b]
 
-✧ Change an NPC's equipment through a dedicated interface, using items from their inventory or yours.
+✧ Change an NPC's equipment through a dedicated interface, using items from their inventory, yours or the Wardrobe.
 ✧ Dress as many followers as you like; what you put on stays on.
 ✧ Live Preview keeps the game running while you dress. Move, rotate and zoom the camera to check every angle.
 ✧ Manage the outfits of NPCs you've dressed, even from afar.
@@ -25,13 +25,18 @@ The Dress page is now even simpler: select an item to equip it, just like in you
 ✧ Save what a character is wearing as an outfit, straight from their equipment.
 ✧ It hangs in your Wardrobe, ready to wear whenever you like.
 
+[b][size=4][color=#a7c17b]◆ Store Items ◆[/color][/size][/b]
+
+✧ Items you add to outfits or collections are automatically stored in the Wardrobe, with their enchantments and tempering intact.
+✧ Livery takes them out and puts them back as needed when changing outfits.
+✧ Followers can wear enchanted or tempered items from the Wardrobe, but won't take the last item one of your outfits needs.
+
 [b][size=4][color=#a7c17b]◆ Situational Outfits ◆[/color][/size][/b]
 
 ✧ Assign outfits for situations like Town, Castle, Home, Sleep or Cold.
 ✧ Livery switches them automatically, with assignments saved per character.
 ✧ Assign multiple outfits to a situation for random selection. Livery picks one whenever the situation becomes active.
 ✧ You can also adjust how often each outfit is picked.
-✧ No equipment is lost when switching outfits.
 
 [b][size=4][color=#a7c17b]◆ Custom Situations ◆[/color][/size][/b]
 
@@ -67,24 +72,22 @@ The Dress page is now even simpler: select an item to equip it, just like in you
 [font=Roboto][b][size=4][color=#a7c17b]◆ Simple and Streamlined ◆[/color][/size][/b]
 
 ✧ Intuitive interface: aim, press the hotkey, select the items.
-✧ Simple at its core. Advanced features like NPC Groups and Custom Situations stay out of the way until you enable them.
+✧ Simple at its core. Advanced features stay out of the way until you enable them.
 ✧ Lightweight by design: an SKSE plugin only. No ESP or ESM in your load order, no Papyrus scripts in the background.
 
 [b][size=4][color=#a7c17b]◆ Immersion-Conscious ◆[/color][/size][/b]
 
-✧ An interface that belongs in Skyrim.
-✧ Three skins cut to fit Skyrim: Vanilla, Nordic and Modern. Every color is yours to change.
+✧ Three skins cut to fit your Skyrim: Vanilla, Nordic and Modern. Every color is yours to change.
 ✧ A window that looks and handles like Skyrim's own menus, with familiar SkyUI item icons.
 ✧ Compact, so the NPC stays in view: dressing them feels like part of the conversation, not a trip to a menu.
-✧ Open Livery on an NPC and they'll turn to face you and greet you. [color=#9f9f9f](Configurable)[/color]
+✧ NPCs notice when you open Livery on them. They'll turn to face you and greet you. [color=#9f9f9f](Configurable)[/color]
 
 [b][size=4][color=#a7c17b]◆ Fair Gameplay ◆[/color][/size][/b]
 
 ✧ By default, Livery dresses only you, your followers and your spouse. [color=#9f9f9f](Configurable)[/color]
 ✧ Friends let you save their outfit, much as the game lets you help yourself to their things. [color=#9f9f9f](Configurable)[/color]
-✧ An outfit is built from equipment that actually exists in someone's inventory or that an NPC is wearing.
-✧ By default, you can only wear items you actually carry. [color=#9f9f9f](Configurable)[/color]
-✧ Items Livery provides to NPCs can't normally be taken through trading or pickpocketing.
+✧ By default, you wear only actual items from your inventory or the Wardrobe. [color=#9f9f9f](Configurable)[/color]
+✧ Copies Livery creates for NPCs can't normally be taken through trading or pickpocketing.
 
 [b][size=4][color=#a7c17b]◆ Your Game, Your Rules ◆[/color][/size][/b]
 
@@ -107,7 +110,7 @@ To switch targets, click the character's name at the top of the Dress or Situati
 [*][font=Roboto]Open Livery on the NPC.[/font][/*]
 [*][font=Roboto]Select the items you want them to wear, just as you would in your own inventory.[/font][/*]
 [/list]
-[font=Roboto]By default, items selected from your inventory are transferred to the NPC. [color=#9f9f9f](Configurable)[/color]
+[font=Roboto]Items you select from your inventory are transferred to the NPC.
 
 [b][color=#EAD08F]Add from Wardrobe...[/color][/b] puts a saved outfit's items on the list.
 
@@ -117,18 +120,26 @@ To switch targets, click the character's name at the top of the Dress or Situati
 [*][font=Roboto]Open Livery. Select the items you want to save.[/font][/*]
 [*][font=Roboto]Press [b][color=#EAD08F]Save to Wardrobe...[/color][/b].[/font][/*]
 [*][font=Roboto]Name it, pick an icon and press [b][color=#EAD08F]Create[/color][/b].
-Untick [b][color=#EAD08F]Apply Now[/color][/b] if you only want to save it.[/font][/*]
+Untick [b][color=#EAD08F]Wear Now[/color][/b] if you only want to save it.[/font][/*]
 [/list]
-[font=Roboto]Use the [b][color=#EAD08F]Update Existing Outfit[/color][/b] tab to change an outfit already in your Wardrobe.
+[font=Roboto]Saving an outfit automatically stores its items in the Wardrobe.
+Use the [b][color=#EAD08F]Update Existing Outfit[/color][/b] tab to change an outfit already in your Wardrobe.
 
 [b][size=4][color=#a7c17b]◆ Wear an outfit from the Wardrobe ◆[/color][/size][/b][/font]
 
 [list=1]
 [*][font=Roboto]Pick the [b][color=#EAD08F]Wardrobe[/color][/b] tab on the left.[/font][/*]
-[*][font=Roboto]Select an outfit, then press [b][color=#EAD08F]Apply to [character name][/color][/b].[/font][/*]
+[*][font=Roboto]Select an outfit, then press [b][color=#EAD08F]Wear Now[/color][/b].[/font][/*]
 [/list]
-[font=Roboto]Rename an outfit, change its icon, duplicate it or remove it on the same page.
+[font=Roboto]Press [b][color=#EAD08F]Edit...[/color][/b] to rename an outfit, change its icon or change which items it includes. [b][color=#EAD08F]Remove[/color][/b] and [b][color=#EAD08F]Duplicate[/color][/b] are beside it.
 You can wear only the pieces you want — leave the helmet off, for example, without changing the saved outfit.
+
+[b][size=4][color=#a7c17b]◆ Manage stored items ◆[/color][/size][/b]
+
+On the Wardrobe page, press [b][color=#EAD08F]Manage Stored Items[/color][/b] to see what's stored, take items back or store more.
+Livery takes items out and puts them back automatically as you change outfits, so you rarely need to do this yourself.
+
+If you prefer to keep your gear in your inventory, set [b][color=#EAD08F]Player equipment[/color][/b] to [b][color=#EAD08F]Inventory only[/color][/b].
 
 [b][size=4][color=#a7c17b]◆ Set situational outfits ◆[/color][/size][/b][/font]
 
@@ -155,7 +166,7 @@ Turn on [b][color=#EAD08F]Enable collections[/color][/b] in the settings first.[
 [*][font=Roboto]Add items from your or the NPC's inventory, the Wardrobe or other collections.[/font][/*]
 [*][font=Roboto]When dressing an NPC, use [b][color=#EAD08F]Add from Collection...[/color][/b] on the Dress page to load a collection, then select the pieces you want to wear.[/font][/*]
 [/list]
-[b][color=#EAD08F]Dress with Collection...[/color][/b] in the collection editor takes you straight to the Dress page with its items already on the list.
+[font=Roboto][b][color=#EAD08F]Dress with Collection...[/color][/b] in the collection editor takes you straight to the Dress page with its items already on the list.
 
 [b][size=4][color=#a7c17b]◆ Configure Livery ◆[/color][/size][/b]
 
@@ -191,6 +202,17 @@ In the window, the D-pad moves between items, A presses one, B goes back, and th
 [*][font=Roboto]Launch Skyrim via SKSE.[/font][/*]
 [/list]
 
+[font=Roboto][b][size=4][color=#a7c17b]◆ Updating from 1.3.x ◆[/color][/size][/b]
+
+It's safe to update mid-playthrough. No special steps are required.
+
+A few things to keep in mind:
+
+✧ [b]Existing outfits.[/b] Updating Livery won't automatically move items from your existing outfits into the Wardrobe. New outfits store their items automatically, and so do items you add to an existing outfit. To store the rest yourself, have them in your inventory, open [b][color=#EAD08F]Manage Stored Items[/color][/b] on the Wardrobe page, tick them on the [b][color=#EAD08F]Your Inventory[/color][/b] tab and press [b][color=#EAD08F]Store[/color][/b].
+✧ [b]Player-enchanted items.[/b] Outfits now equip a player-enchanted item only when it was saved with them. Livery remembers the ones worn as part of an outfit when you first load your save. For any other, equip it on the Dress page while wearing the outfit and press [b][color=#EAD08F]Update[/color][/b].
+✧ [b]Tempered items.[/b] Livery still picks the matching item with the highest tempering level available. It can now take items from the Wardrobe too.
+✧ [b]Player equipment.[/b] If you had [b][color=#EAD08F]Dress yourself from inventory only[/color][/b] enabled, you now have [b][color=#EAD08F]Actual items only[/color][/b], which also uses items from the Wardrobe. To keep the old behavior without using Wardrobe storage, choose [b][color=#EAD08F]Inventory only[/color][/b] instead.[/font]
+
 [center][img]https://raw.githubusercontent.com/yirny/Livery/main/docs/assets/nexus/h2_compatibility.png[/img][/center]
 
 [font=Roboto]Other outfit managers may interfere with Livery's dressing, especially automatic outfit switching. It's best to let one mod handle each character's outfits.
@@ -212,12 +234,13 @@ Skyrim VR is not supported (I don't own it to test).[/font]
 
 [center][img]https://raw.githubusercontent.com/yirny/Livery/main/docs/assets/nexus/h2_uninstall.png[/img][/center]
 
-[font=Roboto]Before uninstalling, press [b][color=#EAD08F]Release everyone[/color][/b] in SKSE Menu Framework, or set [font=Courier New]ReleaseEveryone=1[/font] under [font=Courier New][Uninstall][/font] in Livery.ini and load your save.
+[font=Roboto]Before uninstalling, use [b][color=#EAD08F]Release everyone[/color][/b] to get your stored items back and release all NPCs managed by Livery.
+Press [b][color=#EAD08F]Release everyone[/color][/b] in SKSE Menu Framework, or set [font=Courier New]ReleaseEveryone=1[/font] under [font=Courier New][Uninstall][/font] in Livery.ini and load your save.
 
 Then save, quit and remove Livery.
 Don't reload a save before removing Livery, as this allows NPC Groups to dress people again.
 
-If you skip this step, dressed NPCs may keep their outfits locked on and Livery-created items become ordinary items. Livery adds no plugin file to your load order.[/font]
+[b]If you skip this step, you may lose access to items stored in the Wardrobe.[/b] Dressed NPCs may also keep their outfits locked on, and Livery-created items may become ordinary items.[/font]
 
 [center][img]https://raw.githubusercontent.com/yirny/Livery/main/docs/assets/nexus/h2_faq.png[/img][/center]
 
@@ -225,19 +248,25 @@ If you skip this step, dressed NPCs may keep their outfits locked on and Livery-
 By design. Livery puts the outfit back on when the NPC's 3D loads, their situation changes or the game re-equips them, not every frame, so other mods can undress them for a while.
 
 [b][color=#a7c17b]I can't wear an outfit myself.[/color][/b]
-By default, Livery won't provide missing items to the player. You might just sell them!
-You can turn off [b][color=#EAD08F]Dress yourself from inventory only[/color][/b] to allow it.
+By default, you need the actual items in your inventory or the Wardrobe.
+To let Livery make copies of missing items, set [b][color=#EAD08F]Player equipment[/color][/b] to [b][color=#EAD08F]Items and copies[/color][/b].
 
 [b][color=#a7c17b]Does Livery keep my enchantments and tempering?[/color][/b]
-Yes, as long as the character has the item. Outfits and collections remember which items you added, not the exact copies.
-Livery picks a player-enchanted copy first, then the most tempered, then a plain one. Only a missing item is provided as a plain copy.
-Livery doesn't distinguish between different player-enchanted copies of the same base item.
-Enchanted items from a plugin, like a Ring of Health, are items in their own right and keep their effect.
+Yes. The Wardrobe stores the actual items, with their enchantments and tempering intact.
+Saved outfits also remember which enchantment you chose. If you have several matching items, Livery uses the one with the highest tempering level.
+
+[b][color=#a7c17b]Can followers use my stored items?[/color][/b]
+Yes. Followers take enchanted or tempered items from the Wardrobe as needed. They wear copies of unmodified items.
+
+[b][color=#a7c17b]Why won't my follower wear an enchanted or tempered item from the Wardrobe?[/color][/b]
+They may be saving it for you! Followers won't take the last available item one of your outfits needs.
+Store another matching item in the Wardrobe and they should be able to wear it.
+Or select it yourself on the Dress page.
 
 [b][color=#a7c17b]An NPC is no longer wearing what I selected on the Dress page.[/color][/b]
 If the NPC is wearing an outfit from the Wardrobe, any extra items you equip on the Dress page are temporary. They may come off when the NPC changes outfits.
 
-For NPC group members, all Dress page changes are temporary. To keep them, save and apply a new outfit, or use [b][color=#EAD08F]Update[/color][/b] to change the saved outfit itself.
+For NPC group members, all Dress page changes are temporary. To keep them, save and apply a new outfit, or edit the existing one with [b][color=#EAD08F]Edit...[/color][/b] on the Wardrobe page.
 
 [b][color=#a7c17b]An NPC won't equip gear I give them—or equips gear I don't want them to.[/color][/b]
 NPCs won't replace gear assigned by Livery. To change it, edit their outfit in Livery instead.
@@ -260,7 +289,7 @@ You can change this under [b][color=#EAD08F]Corpse loot[/color][/b] in the setti
 
 [b][color=#a7c17b]Where is my outfit data stored?[/color][/b]
 Outfits, situations, collections and groups are stored in [font=Courier New]Data\SKSE\Plugins\Livery\[/font], shared by all saves.
-Individual NPC outfit assignments are saved with your game.
+[b]The actual items stored in the Wardrobe are specific to each save[/b], as are individual NPC outfit assignments.
 Outfits survive a load order change.
 
 [b][color=#a7c17b]Is Livery available in other languages?[/color][/b]
@@ -287,18 +316,15 @@ The log is reset each time Skyrim starts, so send the one from the session in wh
 [font=Roboto][b][size=4][color=#a7c17b]◆ In progress ◆[/color][/size][/b][/font]
 
 [list]
-[*][font=Roboto]Let the Wardrobe [b]store actual items[/b].
-Livery provides a dedicated storage space for outfit items. This would also be a convenient place to pull player-enchanted and tempered items from.[/font][/*]
+[*][font=Roboto]Assign [b]individual hotkeys[/b] to outfits.
+Switch to your favorite outfits without opening Livery.[/font][/*]
 [/list]
 
 [font=Roboto][b][size=4][color=#a7c17b]◆ Ideas, not planned yet (tell me which you'd use) ◆[/color][/size][/b][/font]
 
 [list]
-[*][font=Roboto][b]Separate Wardrobes[/b] for different player characters, with import/export support.
-Keep a different collection of outfits for each of your characters.[/font][/*]
-[*][font=Roboto][b]Custom tags[/b] on outfits, like "Light Armor", "Casual" or a mod author's name.
-Easier to find things, but busier lists.
-For now, icons and colors are the way to organize.[/font][/*]
+[*][font=Roboto][b]Separate sets of outfits[/b] for different player characters, with import/export support.
+Keep your mage's wardrobe separate from your warrior's, for example.[/font][/*]
 [*][font=Roboto][b]Opening Livery from dialogue.[/b]
 More immersive, but it needs an ESP.[/font][/*]
 [/list]

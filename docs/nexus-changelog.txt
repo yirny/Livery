@@ -1,6 +1,6 @@
 Version 1.4.0
 The Wardrobe now stores your actual items. Items you add to outfits or collections are automatically stored in the Wardrobe, with their enchantments and tempering intact. Livery takes them out and puts them back as needed when changing outfits. Stored items are specific to each save. Before uninstalling Livery, use "Release everyone" to get your stored items back.
-Followers also take enchanted or tempered items from the Wardrobe as needed, and wear copies of unmodified ones. They won't take the last item one of your outfits needs.
+Followers also take enchanted or tempered items from the Wardrobe as needed, but they won't take the last available item one of your outfits needs. They still wear copies of unmodified items.
 Added Manage Stored Items to the Wardrobe page, where you can store items or take them back.
 Replaced "Dress yourself from inventory only" with "Player equipment", with three options: "Items and copies", "Actual items only" (default) and "Inventory only". If the old setting was on, you now have "Actual items only", which also uses items from the Wardrobe. Otherwise, you have "Items and copies". Choose "Inventory only" to keep your items out of the Wardrobe.
 When you save an outfit, Livery now remembers any player enchantments on its items. When applying an outfit, Livery will no longer equip player-enchanted items unless the outfit calls for them. These items are never copied, so they must be in your inventory or the Wardrobe.
