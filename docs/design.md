@@ -620,8 +620,8 @@ would have to be kept in step).
   writes in memory and drop them when they reload the file. A setting is written as it changes,
   the lists' sorts as the window closes (lost if the game crashes first).
   The SKSE Menu Framework page shows the same settings and applies a change at once;
-  its Restore default settings, after a popup, resets every one but the palette. README.md's
-  Settings table lists the keys.
+  its Restore default settings, after a popup, resets every one but the palette. Livery.ini's
+  own comments describe the keys.
 
 ## 5. Co-save
 
