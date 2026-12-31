@@ -250,5 +250,4 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 ## Wear Now (docs/wardrobe-edit.md §2.3)
 
 - Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`)
-  wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
-  `Apply to [character name]`).
+  wait for the wording pass.
