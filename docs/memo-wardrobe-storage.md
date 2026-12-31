@@ -107,9 +107,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
   the next opening.
 - Whether the Dress page needs a page-wide line saying its ticks can be changed back until
   Livery closes or an outfit is saved: judged in game.
-- Changelog lines for 1.4.0, for the wording pass: `Changes on the Dress page now apply when you
-  close Livery, switch characters, or apply an outfit, instead of when you change tabs.`;
-  `Added Wear Now to the Update Existing Outfit tab.`
 
 ## Player equipment limits
 
@@ -118,11 +115,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 - Without copies for the player, a stored item they may borrow counts as carried and can be
   unticked on the Dress page, but `WithNotCarried` ticks it again while it is not in their
   inventory, so the untick leaves nothing off (from stage 2; seen in code, not in game).
-- Changelog lines for 1.4.0, drafts for the wording pass: `Removed "Transfer items to NPCs":
-  items you select from your inventory now always move to the NPC.`; `"Dress yourself from
-  inventory only" is now "Player equipment": Items and copies, Actual items only (default) or
-  Inventory only. Your earlier choice carries over.`; and, high on the list, that an item you
-  enchanted yourself is worn with an outfit only when that outfit was saved with it.
 
 ## Stage 3D limits
 
@@ -257,10 +249,6 @@ Not decided; none of this is built. The spec as built: docs/wardrobe-storage.md.
 
 ## Wear Now (docs/wardrobe-edit.md §2.3)
 
-- Changelog lines for 1.4.0, drafts for the wording pass: `Apply to <name> on the Wardrobe page
-  is now Wear Now, and Apply Now and Create and Apply on the Save page are now Wear Now and Create
-  and Wear.`; `Removed Apply as Default: to change the default outfit while a situation's outfit
-  is worn, use the Situations page.`
 - Texts that still say "apply an outfit" (`kPlayerHelpMove`, `kStoredItemsHelp`)
   wait for the wording pass; so do docs/nexus/*.bbcode (`Apply Now`,
   `Apply to [character name]`).
